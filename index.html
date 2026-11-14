@@ -5656,6 +5656,7 @@ async function renderXraySlots() {
   const afterSlot = document.getElementById('xraySlotAfter');
 
   async function setSlot(slot, key, label) {
+    if (!slot) return;
     const data = key ? await DB.getXray(key) : null;
     slot.innerHTML = `
       <input type="file" accept="image/*" id="${slot.id === 'xraySlotBefore' ? 'xrayInputBefore' : 'xrayInputAfter'}">
@@ -7175,8 +7176,7 @@ function renderColunaPlanejamentoGeral(p) {
     </div>`;
 }
 
-function renderColunaCirurgiasPlanejadas(p) {
-  const el = document.getElementById('pdSurgeryList');
+function renderColunaCirurgiasPlanejadas(p, el = document.getElementById('pdSurgeryList')) {
   if (!el) return;
   const planejadas = (p.surgeries || []).filter(s => !s.executada);
   if (!planejadas.length) {
@@ -7214,8 +7214,7 @@ function renderColunaCirurgiasPlanejadas(p) {
 }
 
 /* Renderizar coluna 3: cirurgias executadas */
-function renderColunaCirurgiasExecutadas(p) {
-  const el = document.getElementById('pdSurgeryExecutadas');
+function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurgeryExecutadas')) {
   if (!el) return;
   const executadas = (p.surgeries || []).filter(s => s.executada);
   if (!executadas.length) {
@@ -10835,6 +10834,8 @@ async function buscarPacientes() {
 async function abrirFichaPaciente(pid) {
   const p = await DB.getPatient(pid);
   if (!p) return;
+  const mesmoPaciente = state.fichaPacienteId === pid;
+  state.fichaPacienteId = pid;
   state.currentPatient = p;
   esconderViewsAntigas();
   document.getElementById('view-home').style.display = 'none';
@@ -10886,8 +10887,11 @@ async function abrirFichaPaciente(pid) {
     alertasEl.innerHTML = alertas.map(al => `<div style="font-family:var(--sans);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:#fff;background:${al.cor};padding:4px 8px;white-space:nowrap;">${al.txt}</div>`).join('');
   }
 
-  // Abrir aba padrão
-  abrirAbaPaciente('cadastro', document.querySelector('#pfTabsBar .pf-tab'));
+  // Abrir aba: a última usada neste paciente, ou Cadastro
+  let abaAlvo = (mesmoPaciente && state.fichaAba) ? state.fichaAba : 'cadastro';
+  let btnAba = document.querySelector(`#pfTabsBar .pf-tab[onclick*="'${abaAlvo}'"]`);
+  if (!btnAba) { abaAlvo = 'cadastro'; btnAba = document.querySelector('#pfTabsBar .pf-tab'); }
+  abrirAbaPaciente(abaAlvo, btnAba);
 }
 
 function abrirAbaPaciente(aba, btn) {
@@ -10895,12 +10899,45 @@ function abrirAbaPaciente(aba, btn) {
   if (btn) btn.classList.add('active');
   const el = document.getElementById('pfContent');
   const p = state.currentPatient;
+  state.fichaAba = aba;
   if (aba === 'cadastro') el.innerHTML = renderAbaCadastro(p);
+  else if (aba === 'cirurgias-plan') renderAbaCirurgiasPlanejadas(p, el);
+  else if (aba === 'cirurgias-exec') renderAbaCirurgiasExecutadas(p, el);
   else if (aba === 'fotos') el.innerHTML = renderAbaFotos(p);
   else if (aba === 'pre-cirurgicas') el.innerHTML = renderAbaPreCirurgicas(p);
   else if (aba === 'diagnostico') el.innerHTML = renderAbaDiagnostico(p);
   else if (aba === 'orcamentos') el.innerHTML = renderAbaOrcamentos(p);
   else el.innerHTML = renderAbaEmDesenv(aba);
+}
+
+const PF_BTN_SEC = 'background:transparent;border:1px solid var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:10px 16px;cursor:pointer;';
+const PF_BTN_PRI = 'background:var(--champagne);border:1px solid var(--champagne);color:#070707;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:10px 16px;cursor:pointer;';
+
+function planejarCirurgiaDaFicha() {
+  const p = state.currentPatient;
+  if (!p) return;
+  if (!p.planejamento || !p.planejamento.procedimentos?.length) {
+    toast('Crie primeiro o Planejamento Geral deste paciente', 'warning');
+    openPlanejamento();
+    return;
+  }
+  openSurgeryForm(null);
+}
+
+function renderAbaCirurgiasPlanejadas(p, el) {
+  el.innerHTML = `<div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <button onclick="openPlanejamento()" style="${PF_BTN_SEC}">Planejamento Geral</button>
+      <button onclick="planejarCirurgiaDaFicha()" style="${PF_BTN_PRI}">+ Planejar Cirurgia</button>
+    </div>
+    <div id="pfCirurgiasPlanList"></div>
+  </div>`;
+  renderColunaCirurgiasPlanejadas(p, document.getElementById('pfCirurgiasPlanList'));
+}
+
+function renderAbaCirurgiasExecutadas(p, el) {
+  el.innerHTML = `<div id="pfCirurgiasExecList"></div>`;
+  renderColunaCirurgiasExecutadas(p, document.getElementById('pfCirurgiasExecList'));
 }
 
 function renderAbaEmDesenv(aba) {
@@ -11464,7 +11501,8 @@ function renderAbaDiagnostico(p) {
     return `<div style="text-align:center;padding:60px;">
       <div style="font-size:40px;opacity:0.2;margin-bottom:16px;">🦷</div>
       <div style="font-family:var(--sans);font-size:16px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Nenhum diagnóstico registrado</div>
-      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-faint);">Acesse o Planejamento Geral</div>
+      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-faint);margin-bottom:20px;">Crie o Planejamento Geral deste paciente</div>
+      <button onclick="openPlanejamento()" style="${PF_BTN_PRI}">+ Novo Planejamento</button>
     </div>`;
   }
   const total = plan.procedimentos.reduce((s,proc)=>s+(HONORARIOS[proc.tipo]||0),0);
@@ -11539,10 +11577,7 @@ function confirmarExcluirDiagnostico() {
 
 function abrirEdicaoDiagnostico() {
   // Abrir tela de planejamento do sistema existente
-  document.querySelectorAll('section.view, div[id^="view-"]').forEach(el => el.style.display = 'none');
-  const planView = document.getElementById('view-planejamento');
-  if (planView) { planView.style.display = 'block'; openPlanejamento(); }
-  else { toast('Abrindo planejamento...','info'); openPlanejamento(); }
+  openPlanejamento();
 }
 
 function gerarOrcamentoDialog() {
