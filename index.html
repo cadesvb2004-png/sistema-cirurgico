@@ -1358,7 +1358,6 @@ body { padding-bottom: 90px; }
         <span class="brand-sub">Sistema Cirúrgico · CRO/BA 31637</span>
       </div>
     </div>
-    <button class="header-action" id="newPatientBtn">+ Novo</button>
   </div>
 </header>
 
@@ -1506,7 +1505,7 @@ body { padding-bottom: 90px; }
           <button onclick="buscarPacientes()" style="background:var(--champagne);color:#070707;border:none;padding:12px 20px;cursor:pointer;font-size:16px;">🔍</button>
         </div>
       </div>
-      <button onclick="openNewPatient()" class="btn btn-primary">+ Novo Paciente</button>
+      <button onclick="openPatientForm(null)" class="btn btn-primary">+ Novo Paciente</button>
     </div>
     <div style="padding:0 32px 32px;" id="patientListResults">
       <div style="text-align:center;padding:80px 20px;">
@@ -4522,16 +4521,51 @@ let state = {
   surgeryDraft: null
 };
 
-function setView(name) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.getElementById('view-' + name).classList.add('active');
-  state.currentView = name;
+const VIEWS_NOVAS = ['view-home', 'view-patient-list', 'view-patient-ficha'];
+
+// Esconde as telas do sistema antigo (sections .view)
+function esconderViewsAntigas() {
+  document.querySelectorAll('section.view').forEach(v => {
+    v.classList.remove('active');
+    v.style.display = 'none';
+  });
+}
+
+function marcarNav(name) {
   document.querySelectorAll('.nav-item').forEach(n => {
     const active = (name === 'list' && n.dataset.view === 'list') ||
                    (name === 'stats' && n.dataset.view === 'stats') ||
                    ((name === 'settings' || name === 'clinics' || name === 'clinic-form' || name === 'clinic-detail') && n.dataset.view === 'settings');
     n.classList.toggle('active', active);
   });
+}
+
+function setView(name) {
+  // Lista e detalhe antigos foram substituídos pelo novo módulo de pacientes
+  if (name === 'list') {
+    state.currentView = name;
+    marcarNav(name);
+    abrirModuloPacientes();
+    window.scrollTo(0, 0);
+    return;
+  }
+  if (name === 'patient-detail' && state.currentPatient?.id) {
+    state.currentView = name;
+    marcarNav('list');
+    abrirFichaPaciente(state.currentPatient.id);
+    window.scrollTo(0, 0);
+    return;
+  }
+  // Demais telas: esconder as novas e mostrar a section pedida
+  VIEWS_NOVAS.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+  esconderViewsAntigas();
+  const alvo = document.getElementById('view-' + name);
+  if (alvo) { alvo.style.display = ''; alvo.classList.add('active'); }
+  state.currentView = name;
+  marcarNav(name);
   window.scrollTo(0, 0);
 }
 
@@ -4569,7 +4603,7 @@ async function renderPatientList() {
     container.innerHTML = `
       <div class="empty-state" style="grid-column: 1 / -1;">
         <div class="empty-state-title">${q || state.typeFilter !== 'todos' ? 'Nenhum paciente encontrado' : 'Comece pelo primeiro paciente'}</div>
-        <div class="empty-state-text">${q || state.typeFilter !== 'todos' ? 'Tente outro termo ou filtro.' : 'Toque em + Novo no topo para cadastrar.'}</div>
+        <div class="empty-state-text">${q || state.typeFilter !== 'todos' ? 'Tente outro termo ou filtro.' : 'Use o botão + Novo Paciente para cadastrar.'}</div>
       </div>`;
     return;
   }
@@ -4860,8 +4894,7 @@ async function savePatient() {
     pendingPhotoData = null;
     toast(isNew ? 'Paciente cadastrado' : 'Paciente atualizado');
     state.currentPatient = patient;
-    await renderPatientList();
-    openPatient(patient.id);
+    abrirFichaPaciente(patient.id);
 
   } catch(err) {
     console.error('Erro ao salvar paciente:', err);
@@ -8411,8 +8444,6 @@ document.querySelectorAll('[data-back]').forEach(btn => {
   });
 });
 
-// New patient
-document.getElementById('newPatientBtn')?.addEventListener('click', () => openPatientForm(null));
 
 // Save patient
 document.getElementById('savePatientBtn')?.addEventListener('click', savePatient);
@@ -10725,6 +10756,7 @@ function toastEmDesenv(modulo) {
 }
 
 function showHome() {
+  esconderViewsAntigas();
   document.getElementById('view-home').style.display = 'block';
   document.getElementById('view-patient-list').style.display = 'none';
   document.getElementById('view-patient-ficha').style.display = 'none';
@@ -10735,6 +10767,7 @@ function showHome() {
 // ═══════════════════════════════════════════════════════
 
 function abrirModuloPacientes() {
+  esconderViewsAntigas();
   document.getElementById('view-home').style.display = 'none';
   document.getElementById('view-patient-list').style.display = 'block';
   document.getElementById('view-patient-ficha').style.display = 'none';
@@ -10803,6 +10836,8 @@ async function abrirFichaPaciente(pid) {
   const p = await DB.getPatient(pid);
   if (!p) return;
   state.currentPatient = p;
+  esconderViewsAntigas();
+  document.getElementById('view-home').style.display = 'none';
   document.getElementById('view-patient-list').style.display = 'none';
   document.getElementById('view-patient-ficha').style.display = 'block';
   // Preencher header
