@@ -4021,6 +4021,112 @@ function procedureDetailLabel(s) {
   if (s.arcada) return `Arcada ${s.arcada}`;
   return '';
 }
+/* =====================================================
+   INDICADOR DE SALVAMENTO (padrão para todas as telas)
+   Escurece a tela e mostra uma barra de progresso enquanto
+   qualquer gravação/exclusão no banco está em andamento.
+   ===================================================== */
+const SaveOverlay = (() => {
+  let pendentes = 0, el = null, abertoEm = 0, timerFechar = null;
+  const MIN_VISIVEL_MS = 500;
+
+  function criar() {
+    if (el) return el;
+    const style = document.createElement('style');
+    style.textContent = `
+      #saveOverlay { position:fixed; inset:0; z-index:200000; display:none; align-items:center; justify-content:center;
+        background:rgba(7,7,7,0.62); backdrop-filter:blur(1px); cursor:progress; }
+      #saveOverlay.show { display:flex; animation:saveOverlayIn 0.15s ease; }
+      #saveOverlay .so-box { background:#141414; border:1px solid var(--champagne, #c9a86a); padding:28px 36px;
+        min-width:280px; max-width:80vw; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.5); }
+      #saveOverlay .so-msg { font-family:var(--sans, sans-serif); font-size:11px; font-weight:700; text-transform:uppercase;
+        letter-spacing:0.18em; color:var(--champagne, #c9a86a); margin-bottom:16px; }
+      #saveOverlay .so-track { height:4px; background:rgba(201,168,106,0.18); overflow:hidden; position:relative; }
+      #saveOverlay .so-bar { position:absolute; top:0; bottom:0; width:40%; background:var(--champagne, #c9a86a);
+        animation:saveOverlayBar 1.1s ease-in-out infinite; }
+      #saveOverlay .so-hint { font-family:var(--sans, sans-serif); font-size:10px; color:#8a8a8a; margin-top:14px; letter-spacing:0.04em; }
+      @keyframes saveOverlayBar { 0% { left:-40%; } 100% { left:100%; } }
+      @keyframes saveOverlayIn { from { opacity:0; } to { opacity:1; } }
+    `;
+    document.head.appendChild(style);
+    el = document.createElement('div');
+    el.id = 'saveOverlay';
+    el.setAttribute('role', 'alert');
+    el.setAttribute('aria-live', 'assertive');
+    el.innerHTML = `<div class="so-box">
+      <div class="so-msg" id="saveOverlayMsg">Salvando...</div>
+      <div class="so-track"><div class="so-bar"></div></div>
+      <div class="so-hint">Aguarde, não feche esta tela.</div>
+    </div>`;
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function mostrar(msg) {
+    criar();
+    if (timerFechar) { clearTimeout(timerFechar); timerFechar = null; }
+    document.getElementById('saveOverlayMsg').textContent = msg || 'Salvando...';
+    if (!el.classList.contains('show')) { abertoEm = Date.now(); el.classList.add('show'); }
+  }
+
+  // atrasoMs > 0: só aparece se a operação ainda estiver em andamento após esse tempo
+  // (evita piscar quando o formulário é barrado na validação)
+  function abrir(msg, atrasoMs = 0) {
+    pendentes++;
+    if (atrasoMs > 0) setTimeout(() => { if (pendentes > 0) mostrar(msg); }, atrasoMs);
+    else mostrar(msg);
+  }
+
+  function fechar() {
+    pendentes = Math.max(0, pendentes - 1);
+    if (pendentes > 0) return;
+    const falta = Math.max(150, MIN_VISIVEL_MS - (Date.now() - abertoEm));
+    if (timerFechar) clearTimeout(timerFechar);
+    timerFechar = setTimeout(() => {
+      timerFechar = null;
+      if (pendentes === 0 && el) el.classList.remove('show');
+    }, falta);
+  }
+
+  // Envolve uma função assíncrona: mostra o indicador até ela terminar (com sucesso ou erro)
+  async function durante(msg, fn, atrasoMs = 0) {
+    abrir(msg, atrasoMs);
+    try { return await fn(); }
+    finally { fechar(); }
+  }
+
+  return { abrir, fechar, durante };
+})();
+
+// Todas as gravações e exclusões passam pelo DB — o indicador é aplicado aqui, uma única vez
+(function aplicarIndicadorNoDB() {
+  const operacoes = {
+    savePatient: 'Salvando...', saveClinic: 'Salvando...', saveXray: 'Salvando imagem...',
+    deletePatient: 'Excluindo...', deleteClinic: 'Excluindo...', deleteXray: 'Excluindo imagem...'
+  };
+  Object.entries(operacoes).forEach(([nome, msg]) => {
+    const original = DB[nome];
+    if (typeof original !== 'function') return;
+    DB[nome] = function (...args) {
+      return SaveOverlay.durante(msg, () => original.apply(DB, args));
+    };
+  });
+})();
+
+// Botões de salvar: o indicador cobre o processo inteiro (do clique até a tela seguinte abrir)
+savePatient      = comIndicadorDeSalvamento(savePatient);
+saveSurgery      = comIndicadorDeSalvamento(saveSurgery);
+saveClinic       = comIndicadorDeSalvamento(saveClinic);
+saveAnamnese     = comIndicadorDeSalvamento(saveAnamnese);
+savePlanejamento = comIndicadorDeSalvamento(savePlanejamento);
+salvarExecucao   = comIndicadorDeSalvamento(salvarExecucao);
+
+function comIndicadorDeSalvamento(fn) {
+  return function (...args) {
+    return SaveOverlay.durante('Salvando...', () => fn.apply(this, args), 150);
+  };
+}
+
 function toast(msg, kind) {
   const el = document.getElementById('toast');
   el.textContent = msg;
