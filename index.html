@@ -12150,14 +12150,13 @@ function recarregarAbaOrcamentos() { recarregarAba('orcamentos'); }
 // As cobranças saem dos contratos (orçamentos aprovados): entrada, cartão e cada boleto.
 // Só os pagamentos (baixas) e os lançamentos avulsos ficam salvos, em p.financeiro.
 const FIN_PARCELAS_CREDITO = 18;
-// Taxas padrão da maquininha (valem até serem alteradas no botão Taxas).
-// Crédito 2x a 18x: 5,59% + antecipação de 2,99% ao mês; a parcela k é antecipada k meses,
-// então na média são (n+1)/2 meses: 5,59 + 2,99 × (n+1)/2.
-const FIN_TAXAS_PADRAO = (() => {
-  const credito = { 1: 4.99 };
-  for (let n = 2; n <= 18; n++) credito[n] = Math.round((5.59 + 2.99 * (n + 1) / 2) * 100) / 100;
-  return { pix: 0, dinheiro: 0, debito: 2.39, boleto: 2.15, credito };
-})();
+// Taxas padrão da maquininha, Visa/Master (valem até serem alteradas no botão Taxas).
+// Já incluem a antecipação: o valor cai de uma vez na conta.
+const FIN_TAXAS_PADRAO = {
+  pix: 0, dinheiro: 0, debito: 2.39, boleto: 2.15,
+  credito: { 1: 0.58, 2: 3.98, 3: 3.98, 4: 4.98, 5: 5.98, 6: 6.98, 7: 7.98, 8: 7.98, 9: 7.98, 10: 7.98, 11: 7.98, 12: 7.98,
+    13: 13.39, 14: 13.39, 15: 13.39, 16: 13.39, 17: 13.39, 18: 13.39 }
+};
 
 async function carregarTaxas(forcar = false) {
   if (window._taxas && !forcar) return window._taxas;
