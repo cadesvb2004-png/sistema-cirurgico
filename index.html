@@ -896,6 +896,38 @@ body { padding-bottom: 90px; }
 .nav-item.active::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 24px; height: 1px; background: var(--champagne); }
 .nav-icon { font-family: var(--serif); font-size: 16px; line-height: 1; }
 
+/* ALMOXARIFADO */
+.almox-scan { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
+.almox-scan input { flex:1; }
+.almox-alertas { margin-bottom:14px; }
+.almox-alerta { font-size:12px; padding:8px 12px; margin-bottom:4px; cursor:pointer; border-left:3px solid var(--warning); background:rgba(212,164,86,0.08); color:var(--text); }
+.almox-alerta.danger { border-left-color:var(--danger); background:rgba(199,84,80,0.08); }
+.almox-tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:1px solid var(--border); margin-bottom:12px; }
+.almox-tab { background:transparent; border:none; border-bottom:2px solid transparent; padding:10px 14px; font-family:var(--sans); font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); cursor:pointer; }
+.almox-tab.active { color:var(--champagne); border-bottom-color:var(--champagne); }
+.almox-tab span { opacity:.6; margin-left:4px; }
+.almox-item { display:flex; align-items:center; gap:14px; padding:12px 14px; border:1px solid var(--border); background:var(--bg-card); margin-bottom:6px; cursor:pointer; }
+.almox-item:hover { border-color:var(--champagne); }
+.almox-item-nome { font-size:14px; font-weight:600; color:var(--text); }
+.almox-item-desc { font-size:11px; color:var(--text-dim); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.almox-item-val { font-size:11px; color:var(--text-dim); white-space:nowrap; }
+.almox-item-qtd { font-family:var(--sans); font-size:18px; font-weight:700; color:var(--success); min-width:60px; text-align:right; }
+.almox-item-qtd small { font-size:10px; font-weight:500; margin-left:3px; color:var(--text-dim); }
+.almox-item-qtd.baixo { color:var(--warning); } .almox-item-qtd.zero { color:var(--danger); }
+.almox-modal { position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9000; display:flex; align-items:flex-start; justify-content:center; padding:40px 16px; overflow:auto; }
+.almox-modal-box { background:var(--bg-card); border:1px solid var(--border); padding:22px; width:100%; }
+.almox-modal-title { font-family:var(--sans); font-size:15px; font-weight:700; color:var(--text); margin-bottom:14px; }
+.almox-modal-acoes { display:flex; gap:8px; justify-content:flex-end; margin-top:16px; flex-wrap:wrap; }
+.almox-sub { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.14em; color:var(--champagne); margin:16px 0 8px; }
+.almox-det-linha { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:5px 0; border-bottom:1px solid var(--border); }
+.almox-det-linha span { color:var(--text-dim); }
+.almox-mov { display:flex; gap:12px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); color:var(--text); }
+.almox-mov.entrada span:last-child { color:var(--success); }
+.almox-prod-linha { display:flex; align-items:center; gap:8px; padding:10px; background:var(--bg-input); border:1px solid var(--border); margin-bottom:6px; }
+.exec-prod-op { display:flex; width:100%; justify-content:space-between; gap:10px; text-align:left; background:transparent; border:none; border-bottom:1px solid var(--border); padding:10px 4px; cursor:pointer; font-family:var(--sans); font-size:13px; color:var(--text); }
+.exec-prod-op small { display:block; font-size:11px; color:var(--text-dim); }
+.exec-prod-op:hover { background:var(--bg-input); }
+
 /* LIGHTBOX */
 .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.95); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
 .lightbox.active { display: flex; }
@@ -3237,6 +3269,17 @@ body { padding-bottom: 90px; }
         <button type="button" class="alergia-chip" data-broca="Outro" onclick="toggleBrocaChip(this)">Outro</button>
       </div>
     </div>
+    <!-- Produtos usados (almoxarifado) -->
+    <div class="form-section">
+      <div class="form-section-title">Produtos Utilizados · Baixa no Almoxarifado</div>
+      <div class="form-hint" style="margin-bottom:10px;">Passe o leitor de código de barras em cada caixa usada (implantes, componentes, insumos). Ao salvar a cirurgia, tudo sai do estoque e o lote fica registrado no prontuário.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+        <input class="form-input" id="exec-produto-scan" style="flex:1;min-width:220px;" placeholder="▥ Leia o código de barras aqui (ou digite o nome e Enter)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();execLeituraProduto(this.value);}">
+        <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="execEscolherProduto()">+ Escolher do estoque</button>
+      </div>
+      <div id="exec-produtos-list"></div>
+    </div>
+
     <!-- Retorno obrigatório -->
     <div style="background:var(--bg-input);border:1px solid var(--champagne);padding:16px;margin:16px 0;">
       <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:12px;">Retorno / Remoção de Sutura <span style="color:var(--danger);">*Obrigatório</span></div>
@@ -3484,6 +3527,13 @@ body { padding-bottom: 90px; }
     <div id="statsContent"></div>
   </section>
 
+  <!-- ALMOXARIFADO -->
+  <section class="view" id="view-almox">
+    <h1 class="page-title">Almoxarifado</h1>
+    <p class="page-sub">Estoque da maleta · insumos, implantes, instrumentais e equipamentos</p>
+    <div id="almoxContent"></div>
+  </section>
+
   <!-- SETTINGS -->
   <section class="view" id="view-settings">
     <h1 class="page-title">Sistema</h1>
@@ -3541,6 +3591,10 @@ body { padding-bottom: 90px; }
   <button class="nav-item" data-view="stats">
     <span class="nav-icon">▲</span>
     <span>Estatística</span>
+  </button>
+  <button class="nav-item" data-view="almox">
+    <span class="nav-icon">▥</span>
+    <span>Almoxarifado</span>
   </button>
   <button class="nav-item" data-view="settings">
     <span class="nav-icon">◆</span>
@@ -4777,6 +4831,7 @@ function marcarNav(name) {
   document.querySelectorAll('.nav-item').forEach(n => {
     const active = (name === 'list' && n.dataset.view === 'list') ||
                    (name === 'stats' && n.dataset.view === 'stats') ||
+                   (name === 'almox' && n.dataset.view === 'almox') ||
                    ((name === 'settings' || name === 'clinics' || name === 'clinic-form' || name === 'clinic-detail') && n.dataset.view === 'settings');
     n.classList.toggle('active', active);
   });
@@ -7697,6 +7752,7 @@ function openEditarCirurgiaExecutada(s) {
   execState.implantesConf = s.implantesConf || {};
   execState.anestesicos = s.bloco2?.anestesicos || s.bloco1?.anestesicos || [];
   execState.fios = s.bloco2?.fios || [];
+  execState.produtos = JSON.parse(JSON.stringify(s.produtosUsados || []));
   execState.brocas = s.bloco2?.brocas || [];
   execState.tecnicas = s.bloco3?.tecnicas || [];
   execState.bloco1 = s.bloco1 || {};
@@ -9175,6 +9231,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     if (v === 'list') { await renderPatientList(); setView('list'); }
     else if (v === 'stats') { await renderStats(); setView('stats'); }
     else if (v === 'settings') { setView('settings'); }
+    else if (v === 'almox') { await abrirAlmoxarifado(); }
   });
 });
 
@@ -9782,7 +9839,7 @@ const execState = {
   surgery: null, cronometroInterval: null, inicio: null, termino: null, duracao: 0,
   procedimentosConfirmados: {}, justificativas: {},
   enxertos: {}, implantesConf: {},
-  anestesicos: [], fios: [], brocas: [],
+  anestesicos: [], fios: [], brocas: [], produtos: [],
   tecnicas: [], bloco1: {}, bloco2: {}, bloco3: {}, bloco4: {},
   snState: {} // estado dos botões SIM/NÃO
 };
@@ -9978,7 +10035,7 @@ function openExecutarCirurgia(surgery) {
   execState.procedimentosConfirmados = {};
   execState.justificativas = {};
   execState.enxertos = {}; execState.implantesConf = {};
-  execState.anestesicos = []; execState.fios = []; execState.brocas = [];
+  execState.anestesicos = []; execState.fios = []; execState.brocas = []; execState.produtos = [];
   execState.tecnicas = []; execState.bloco1 = {}; execState.bloco2 = {}; execState.bloco3 = {}; execState.bloco4 = {};
   execState.snState = {};
 
@@ -10686,10 +10743,550 @@ function renderExecAnestesicos() {
   }).join('');
 }
 
+/* =====================================================
+   ALMOXARIFADO (estoque único: maleta)
+   Cada item fica numa linha da tabela images (key almox:item:<id>),
+   com seus lotes e o histórico de movimentações.
+   ===================================================== */
+const ALMOX_CATS = [
+  { id: 'insumos', nome: 'Insumos' },
+  { id: 'implantes', nome: 'Implantes e Componentes' },
+  { id: 'instrumentais', nome: 'Instrumentais Cirúrgicos' },
+  { id: 'equipamentos', nome: 'Equipamentos' }
+];
+const almox = { itens: [], carregado: false, aba: 'insumos', busca: '' };
+
+const AlmoxDB = {
+  async carregar() {
+    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('almox:item:')}%25&limit=5000`);
+    almox.itens = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean);
+    almox.carregado = true;
+    return almox.itens;
+  },
+  async salvar(item) {
+    item.atualizadoEm = Date.now();
+    await supaFetch('/images', {
+      method: 'POST',
+      body: JSON.stringify({ key: 'almox:item:' + item.id, data: JSON.stringify(item), created_at: item.criadoEm || Date.now() }),
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    const i = almox.itens.findIndex(x => x.id === item.id);
+    if (i >= 0) almox.itens[i] = item; else almox.itens.push(item);
+  },
+  async excluir(id) {
+    await supaFetch(`/images?key=eq.${encodeURIComponent('almox:item:' + id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+    almox.itens = almox.itens.filter(x => x.id !== id);
+  }
+};
+
+async function almoxGarantirCarregado() {
+  if (!almox.carregado) { try { await AlmoxDB.carregar(); } catch (e) { console.error('almox', e); } }
+}
+
+const almoxEsc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const almoxNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const almoxEstoque = it => (it.lotes || []).reduce((s, l) => s + (Number(l.qtd) || 0), 0);
+const almoxHoje = () => new Date().toISOString().slice(0, 10);
+const almoxDias = d => d ? Math.floor((new Date(d + 'T12:00:00') - new Date(almoxHoje() + 'T12:00:00')) / 86400000) : null;
+const almoxFmtData = d => d ? d.split('-').reverse().join('/') : '—';
+const almoxMoeda = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function almoxDescricao(it) {
+  const extra = it.categoria === 'implantes' ? [it.linha, it.plataforma, it.diametro && it.comprimento ? `${it.diametro} × ${it.comprimento} mm` : (it.diametro || it.comprimento)].filter(Boolean).join(' · ') : '';
+  return [it.marca, it.modelo, extra].filter(Boolean).join(' · ');
+}
+
+/* ── Código de barras ──────────────────────────────────
+   Leitor USB funciona como teclado: digita o código e aperta Enter.
+   Caixas de implante costumam trazer GS1 (DataMatrix/GS1-128):
+   (01) GTIN, (17) validade AAMMDD, (10) lote, (21) série.            */
+function lerCodigoBarras(bruto) {
+  let c = String(bruto || '').trim().replace(/^\][A-Za-z]\d/, '');
+  const r = { codigo: c, gtin: '', lote: '', validade: '', serie: '' };
+  const parenteses = c.match(/^\(\d{2,4}\)/);
+  if (parenteses) {
+    const partes = [...c.matchAll(/\((\d{2,4})\)([^(]*)/g)];
+    partes.forEach(([, ai, v]) => {
+      if (ai === '01') r.gtin = v;
+      if (ai === '17') r.validade = gs1Data(v);
+      if (ai === '10') r.lote = v;
+      if (ai === '21') r.serie = v;
+    });
+  } else if (/^01\d{14}/.test(c) && c.length > 16) {
+    let s = c, guard = 0;
+    while (s.length && guard++ < 10) {
+      const ai = s.slice(0, 2);
+      if (ai === '01') { r.gtin = s.slice(2, 16); s = s.slice(16); }
+      else if (ai === '17' || ai === '11') { if (ai === '17') r.validade = gs1Data(s.slice(2, 8)); s = s.slice(8); }
+      else if (ai === '10' || ai === '21') {
+        s = s.slice(2);
+        // campo variável: termina no separador GS ou no próximo AI conhecido (17/11 + 6 dígitos no fim)
+        let fim = s.indexOf('\x1d');
+        if (fim < 0) { const m = s.match(/(17|11)\d{6}$/); fim = m ? s.length - m[0].length : s.length; }
+        const v = s.slice(0, fim); s = s.slice(fim).replace(/^\x1d/, '');
+        if (ai === '10') r.lote = v; else r.serie = v;
+      } else break;
+    }
+  }
+  if (r.gtin) r.codigo = r.gtin;
+  return r;
+}
+function gs1Data(aammdd) {
+  if (!/^\d{6}$/.test(aammdd)) return '';
+  let dd = aammdd.slice(4, 6);
+  const mm = aammdd.slice(2, 4), aa = aammdd.slice(0, 2);
+  if (dd === '00') dd = String(new Date(2000 + +aa, +mm, 0).getDate());
+  return `20${aa}-${mm}-${dd}`;
+}
+const almoxCodigoIgual = (a, b) => a && b && String(a).replace(/^0+/, '') === String(b).replace(/^0+/, '');
+function almoxAcharPorCodigo(codigo) {
+  return almox.itens.find(it => !it.inativo && (almoxCodigoIgual(it.codigoBarras, codigo) || (it.codigosExtras || []).some(c => almoxCodigoIgual(c, codigo))));
+}
+
+/* ── Tela principal ─────────────────────────────────── */
+async function abrirAlmoxarifado() {
+  setView('almox');
+  const el = document.getElementById('almoxContent');
+  if (el && !almox.carregado) el.innerHTML = '<div class="loading">Carregando estoque...</div>';
+  await almoxGarantirCarregado();
+  renderAlmox();
+}
+
+function almoxAlertas() {
+  const out = [];
+  almox.itens.filter(it => !it.inativo).forEach(it => {
+    const est = almoxEstoque(it);
+    if (it.categoria !== 'equipamentos' && Number(it.estoqueMinimo) > 0 && est <= Number(it.estoqueMinimo))
+      out.push({ nivel: est <= 0 ? 'danger' : 'warning', texto: `${it.nome}: ${est <= 0 ? 'sem estoque' : `só ${est} ${it.unidade || 'un.'}`} (mínimo ${it.estoqueMinimo})`, id: it.id, compra: true });
+    (it.lotes || []).forEach(l => {
+      const d = almoxDias(l.validade);
+      if (l.validade && Number(l.qtd) > 0 && d !== null && d <= 60)
+        out.push({ nivel: d < 0 ? 'danger' : 'warning', texto: `${it.nome}${l.lote ? ' lote ' + l.lote : ''}: ${d < 0 ? 'VENCIDO em ' : 'vence em '}${almoxFmtData(l.validade)}`, id: it.id });
+    });
+    if (it.categoria === 'equipamentos' && it.proxManutencao) {
+      const d = almoxDias(it.proxManutencao);
+      if (d !== null && d <= 30) out.push({ nivel: d < 0 ? 'danger' : 'warning', texto: `${it.nome}: manutenção ${d < 0 ? 'atrasada desde' : 'em'} ${almoxFmtData(it.proxManutencao)}`, id: it.id });
+    }
+  });
+  return out;
+}
+
+function renderAlmox() {
+  const el = document.getElementById('almoxContent');
+  if (!el) return;
+  const alertas = almoxAlertas();
+  const q = almoxNorm(almox.busca);
+  const lista = almox.itens.filter(it => !it.inativo && it.categoria === almox.aba &&
+    (!q || almoxNorm([it.nome, it.marca, it.modelo, it.codigoBarras, it.codigoFornecedor, it.linha].join(' ')).includes(q)))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const contagem = id => almox.itens.filter(it => !it.inativo && it.categoria === id).length;
+  const valorTotal = almox.itens.filter(it => !it.inativo).reduce((s, it) => s + almoxEstoque(it) * (Number(it.custoUnit) || 0), 0);
+  el.innerHTML = `
+    <div class="almox-scan">
+      <span style="font-size:18px;">▥</span>
+      <input id="almoxScanInput" class="form-input" placeholder="Leia o código de barras aqui (ou digite e Enter) — ou busque pelo nome" autocomplete="off" value="${almoxEsc(almox.busca)}">
+      <button class="btn btn-primary" onclick="almoxAbrirForm(null)">+ Novo item</button>
+    </div>
+    ${alertas.length ? `<div class="almox-alertas">${alertas.map(a => `<div class="almox-alerta ${a.nivel}" onclick="almoxAbrirItem('${a.id}')">${a.nivel === 'danger' ? '⛔' : '⚠'} ${almoxEsc(a.texto)}</div>`).join('')}
+      ${alertas.some(a => a.compra) ? `<button class="btn btn-ghost" style="font-size:11px;margin-top:6px;" onclick="almoxListaCompras()">🛒 Lista de compras</button>` : ''}</div>` : ''}
+    <div class="almox-tabs">${ALMOX_CATS.map(c => `<button class="almox-tab ${almox.aba === c.id ? 'active' : ''}" onclick="almox.aba='${c.id}';renderAlmox()">${c.nome} <span>${contagem(c.id)}</span></button>`).join('')}</div>
+    <div class="almox-lista">
+      ${lista.length ? lista.map(it => {
+        const est = almoxEstoque(it);
+        const baixo = it.categoria !== 'equipamentos' && Number(it.estoqueMinimo) > 0 && est <= Number(it.estoqueMinimo);
+        const prox = (it.lotes || []).filter(l => Number(l.qtd) > 0 && l.validade).sort((a, b) => a.validade.localeCompare(b.validade))[0];
+        return `<div class="almox-item" onclick="almoxAbrirItem('${it.id}')">
+          <div style="flex:1;min-width:0;">
+            <div class="almox-item-nome">${almoxEsc(it.nome)}</div>
+            <div class="almox-item-desc">${almoxEsc(almoxDescricao(it)) || '&nbsp;'}${it.codigoBarras ? ` · <span style="opacity:.7">${almoxEsc(it.codigoBarras)}</span>` : ''}</div>
+          </div>
+          ${prox ? `<div class="almox-item-val">val. ${almoxFmtData(prox.validade)}</div>` : ''}
+          <div class="almox-item-qtd ${est <= 0 ? 'zero' : baixo ? 'baixo' : ''}">${est}<small>${almoxEsc(it.unidade || 'un.')}</small></div>
+        </div>`;
+      }).join('') : `<div style="padding:30px;text-align:center;color:var(--text-faint);font-size:13px;">${q ? 'Nada encontrado nesta aba.' : 'Nenhum item cadastrado nesta aba ainda.'}</div>`}
+    </div>
+    <div style="margin-top:14px;font-size:11px;color:var(--text-dim);text-align:right;">Valor em estoque (custo): <b>${almoxMoeda(valorTotal)}</b></div>`;
+  const inp = document.getElementById('almoxScanInput');
+  inp.addEventListener('input', () => { almox.busca = inp.value; clearTimeout(inp._t); inp._t = setTimeout(() => { const pos = inp.selectionStart; renderAlmox(); const n = document.getElementById('almoxScanInput'); n.focus(); n.setSelectionRange(pos, pos); }, 250); });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); almoxLeituraTela(inp.value); } });
+  if (!document.querySelector('.almox-modal')) inp.focus();
+}
+
+// Código lido na tela do almoxarifado: item conhecido -> entrada; desconhecido -> cadastro
+function almoxLeituraTela(valor) {
+  if (!valor.trim()) return;
+  const lido = lerCodigoBarras(valor);
+  const it = almoxAcharPorCodigo(lido.codigo);
+  if (it) { almox.busca = ''; renderAlmox(); almoxAbrirMov(it.id, 'entrada', lido); return; }
+  if (/^\d{8,}$/.test(lido.codigo) || lido.gtin) {
+    almox.busca = ''; renderAlmox();
+    almoxAbrirForm(null, { categoria: (lido.lote || lido.validade) ? 'implantes' : almox.aba, codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
+    toast('Código novo: cadastre o produto');
+  }
+}
+
+/* ── Modal genérico ─────────────────────────────────── */
+function almoxModal(html, largura = 560) {
+  document.querySelectorAll('.almox-modal').forEach(m => m.remove());
+  const ov = document.createElement('div');
+  ov.className = 'almox-modal';
+  ov.innerHTML = `<div class="almox-modal-box" style="max-width:${largura}px;">${html}</div>`;
+  ov.addEventListener('mousedown', e => { if (e.target === ov) ov.remove(); });
+  document.body.appendChild(ov);
+  return ov;
+}
+function almoxFecharModal() { document.querySelectorAll('.almox-modal').forEach(m => m.remove()); if (state.currentView === 'almox') renderAlmox(); }
+
+/* ── Cadastro / edição ──────────────────────────────── */
+const ALMOX_MARCAS = {
+  insumos: ['DFL', 'Septodont', 'Nova DFL', 'Terumo', 'Injex', 'Procare', 'AllPrime', 'Swann-Morton', 'Solidor', 'Lamedid', 'Ethicon', 'Shalon', 'Bioline', 'Techsuture', 'Maquira', 'Descarpack', 'Supermax'],
+  implantes: ['SIN', 'Neodent', 'Intraoss', 'Straumann', 'Implacil', 'Conexão', 'Geistlich', 'Bionnovation'],
+  instrumentais: ['Golgran', 'Quinelato', 'SSWhite', 'Hu-Friedy', 'Trinity', 'Neodent', 'SIN'],
+  equipamentos: ['Driller', 'NSK', 'W&H', 'Kavo', 'Dabi Atlante', 'Cristófoli', 'Gnatus', 'Woodpecker']
+};
+
+function almoxAbrirForm(id, pre = {}) {
+  const it = id ? almox.itens.find(x => x.id === id) : { categoria: almox.aba, unidade: 'un.', fornecedor: 'Dental Cremer', localizacao: 'Maleta', ...pre };
+  const cat = it.categoria;
+  const campo = (k, rot, tipo = 'text', extra = '') => `<div class="form-field"><label class="form-label" style="font-size:10px;">${rot}</label><input class="form-input" data-af="${k}" type="${tipo}" value="${almoxEsc(it[k] ?? '')}" ${extra}></div>`;
+  almoxModal(`
+    <div class="almox-modal-title">${id ? 'Editar item' : 'Novo item'}</div>
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Categoria</label>
+        <select class="form-select" data-af="categoria" onchange="almoxTrocarCatForm(this.value)">${ALMOX_CATS.map(c => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${c.nome}</option>`).join('')}</select></div>
+      ${campo('nome', 'Nome do produto *', 'text', 'placeholder="Ex: Fio de sutura nylon 4-0"')}
+    </div>
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Marca</label>
+        <input class="form-input" data-af="marca" list="almoxMarcasList" value="${almoxEsc(it.marca || '')}">
+        <datalist id="almoxMarcasList">${(ALMOX_MARCAS[cat] || []).map(m => `<option value="${m}">`).join('')}</datalist></div>
+      ${campo('modelo', 'Modelo / referência')}
+    </div>
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Código de barras</label>
+        <input class="form-input" data-af="codigoBarras" value="${almoxEsc(it.codigoBarras || '')}" placeholder="Leia com o leitor aqui" onkeydown="if(event.key==='Enter'){event.preventDefault();const l=lerCodigoBarras(this.value);this.value=l.codigo;if(l.lote){const x=document.querySelector('[data-af=loteInicial]');if(x)x.value=l.lote;}if(l.validade){const y=document.querySelector('[data-af=validadeInicial]');if(y)y.value=l.validade;}}"></div>
+      ${campo('codigoFornecedor', 'Código na Dental Cremer')}
+    </div>
+    <div id="almoxCamposCat">${almoxCamposCategoria(it)}</div>
+    <div class="form-row cols-3">
+      ${campo('unidade', 'Unidade de uso', 'text', 'placeholder="un., caixa, tubete..."')}
+      ${campo('estoqueMinimo', 'Estoque mínimo', 'number', 'min="0"')}
+      ${campo('custoUnit', 'Custo por unidade (R$)', 'number', 'min="0" step="0.01"')}
+    </div>
+    <div class="form-row cols-2">
+      ${campo('fornecedor', 'Fornecedor')}
+      ${campo('localizacao', 'Onde fica')}
+    </div>
+    ${id ? '' : `<div class="almox-sub">Estoque inicial (opcional)</div>
+    <div class="form-row cols-3">
+      ${campo('qtdInicial', 'Quantidade', 'number', 'min="0"')}
+      ${campo('loteInicial', 'Lote')}
+      ${campo('validadeInicial', 'Validade', 'date')}
+    </div>`}
+    <div class="form-field"><label class="form-label" style="font-size:10px;">Observações</label><textarea class="form-textarea" data-af="obs" rows="2">${almoxEsc(it.obs || '')}</textarea></div>
+    <div class="almox-modal-acoes">
+      ${id ? `<button class="btn btn-ghost" style="color:var(--danger);margin-right:auto;" onclick="almoxExcluir('${id}')">Excluir</button>` : ''}
+      <button class="btn btn-ghost" onclick="almoxFecharModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="almoxSalvarForm('${id || ''}')">Salvar</button>
+    </div>`, 640);
+  setTimeout(() => document.querySelector(pre.codigoBarras ? '[data-af=nome]' : '[data-af=nome]')?.focus(), 50);
+}
+
+function almoxCamposCategoria(it) {
+  const campo = (k, rot, tipo = 'text', extra = '') => `<div class="form-field"><label class="form-label" style="font-size:10px;">${rot}</label><input class="form-input" data-af="${k}" type="${tipo}" value="${almoxEsc(it[k] ?? '')}" ${extra}></div>`;
+  if (it.categoria === 'implantes') return `
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Tipo</label>
+        <select class="form-select" data-af="tipoImplante">${['Implante', 'Cicatrizador', 'Munhão / pilar', 'Mini pilar', 'Transferente', 'Análogo', 'Parafuso', 'Cilindro / UCLA', 'Tapa-implante', 'Outro componente'].map(t => `<option ${it.tipoImplante === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${campo('linha', 'Linha', 'text', 'placeholder="Ex: Strong SW, Helix GM"')}
+    </div>
+    <div class="form-row cols-3">
+      ${campo('plataforma', 'Plataforma / conexão', 'text', 'placeholder="Ex: HE, CM, GM"')}
+      ${campo('diametro', 'Diâmetro (mm)', 'text')}
+      ${campo('comprimento', 'Comprimento / altura (mm)', 'text')}
+    </div>`;
+  if (it.categoria === 'instrumentais') return `
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Estado</label>
+        <select class="form-select" data-af="estado">${['Bom', 'Desgastado', 'Para descartar'].map(t => `<option ${it.estado === t ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      ${campo('dataCompra', 'Data de compra', 'date')}
+    </div>`;
+  if (it.categoria === 'equipamentos') return `
+    <div class="form-row cols-2">
+      ${campo('numeroSerie', 'Nº de série')}
+      ${campo('dataCompra', 'Data de compra', 'date')}
+    </div>
+    <div class="form-row cols-2">
+      ${campo('garantiaAte', 'Garantia até', 'date')}
+      ${campo('proxManutencao', 'Próxima manutenção', 'date')}
+    </div>`;
+  return '';
+}
+function almoxTrocarCatForm(cat) {
+  const dados = almoxLerForm(); dados.categoria = cat;
+  document.getElementById('almoxCamposCat').innerHTML = almoxCamposCategoria(dados);
+  document.getElementById('almoxMarcasList').innerHTML = (ALMOX_MARCAS[cat] || []).map(m => `<option value="${m}">`).join('');
+}
+function almoxLerForm() {
+  const o = {};
+  document.querySelectorAll('.almox-modal [data-af]').forEach(el => { o[el.dataset.af] = el.value.trim(); });
+  return o;
+}
+
+async function almoxSalvarForm(id) {
+  const f = almoxLerForm();
+  if (!f.nome) { toast('Informe o nome do produto', 'danger'); return; }
+  if (f.codigoBarras) {
+    const outro = almoxAcharPorCodigo(f.codigoBarras);
+    if (outro && outro.id !== id) { toast(`Este código já é do item "${outro.nome}"`, 'danger'); return; }
+  }
+  const { qtdInicial, loteInicial, validadeInicial, ...campos } = f;
+  const base = id ? almox.itens.find(x => x.id === id) : { id: uid(), criadoEm: Date.now(), lotes: [], movs: [] };
+  const item = { ...base, ...campos, estoqueMinimo: f.estoqueMinimo === '' ? '' : Number(f.estoqueMinimo), custoUnit: f.custoUnit === '' ? '' : Number(f.custoUnit) };
+  if (!id && Number(qtdInicial) > 0) almoxAplicarMov(item, { tipo: 'entrada', qtd: Number(qtdInicial), lote: loteInicial, validade: validadeInicial, motivo: 'Estoque inicial' });
+  try { await AlmoxDB.salvar(item); } catch (e) { toast('Erro ao salvar no banco', 'danger'); return; }
+  toast(id ? 'Item atualizado ✓' : 'Item cadastrado ✓');
+  almox.aba = item.categoria;
+  almoxFecharModal();
+  if (typeof almox._aposCadastro === 'function') { const fn = almox._aposCadastro; almox._aposCadastro = null; fn(item, { lote: loteInicial, validade: validadeInicial }); }
+}
+
+async function almoxExcluir(id) {
+  const it = almox.itens.find(x => x.id === id);
+  if (!it || !confirm(`Excluir "${it.nome}" do almoxarifado? O histórico de uso nas cirurgias continua no prontuário.`)) return;
+  await AlmoxDB.excluir(id);
+  toast('Item excluído');
+  almoxFecharModal();
+}
+
+/* ── Movimentações ──────────────────────────────────── */
+// Entrada soma no lote; saída tira do lote indicado ou do que vence primeiro
+function almoxAplicarMov(item, mov) {
+  item.lotes = item.lotes || []; item.movs = item.movs || [];
+  const qtd = Number(mov.qtd) || 0;
+  const reg = { id: uid(), data: mov.data || almoxHoje(), criadoEm: Date.now(), ...mov, qtd };
+  if (mov.tipo === 'entrada') {
+    let l = item.lotes.find(x => (x.lote || '') === (mov.lote || '') && (!mov.validade || (x.validade || '') === mov.validade));
+    if (!l) { l = { lote: mov.lote || '', validade: mov.validade || '', qtd: 0 }; item.lotes.push(l); }
+    l.qtd = (Number(l.qtd) || 0) + qtd;
+  } else {
+    let resta = qtd;
+    const usados = [];
+    const ordem = item.lotes.slice().sort((a, b) => {
+      if (mov.lote) { if ((a.lote || '') === mov.lote) return -1; if ((b.lote || '') === mov.lote) return 1; }
+      return (a.validade || '9999').localeCompare(b.validade || '9999');
+    });
+    for (const l of ordem) {
+      if (resta <= 0) break;
+      const tira = Math.min(resta, Math.max(0, Number(l.qtd) || 0));
+      if (tira > 0) { l.qtd = (Number(l.qtd) || 0) - tira; resta -= tira; usados.push(l.lote || ''); }
+    }
+    if (resta > 0) { // sem saldo: registra mesmo assim (fica negativo) para não perder o uso
+      let l = item.lotes.find(x => (x.lote || '') === (mov.lote || '')) || item.lotes[0];
+      if (!l) { l = { lote: mov.lote || '', validade: mov.validade || '', qtd: 0 }; item.lotes.push(l); }
+      l.qtd = (Number(l.qtd) || 0) - resta;
+      usados.push(l.lote || '');
+    }
+    if (!reg.lote) reg.lote = [...new Set(usados.filter(Boolean))].join(', ');
+    item.lotes = item.lotes.filter(l => Number(l.qtd) !== 0 || item.lotes.length === 1);
+  }
+  item.movs.unshift(reg);
+  return reg;
+}
+
+function almoxAbrirMov(id, tipo, lido = {}) {
+  const it = almox.itens.find(x => x.id === id);
+  if (!it) return;
+  almoxModal(`
+    <div class="almox-modal-title">${tipo === 'entrada' ? '+ Entrada' : '− Saída'} · ${almoxEsc(it.nome)}</div>
+    <div class="form-row cols-3">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Quantidade</label><input class="form-input" id="amQtd" type="number" min="1" value="1"></div>
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Lote</label>
+        ${tipo === 'entrada' ? `<input class="form-input" id="amLote" value="${almoxEsc(lido.lote || '')}">` :
+          `<select class="form-select" id="amLote"><option value="">O que vence primeiro</option>${(it.lotes || []).filter(l => l.lote).map(l => `<option value="${almoxEsc(l.lote)}">${almoxEsc(l.lote)} (${l.qtd})</option>`).join('')}</select>`}</div>
+      ${tipo === 'entrada' ? `<div class="form-field"><label class="form-label" style="font-size:10px;">Validade</label><input class="form-input" id="amVal" type="date" value="${almoxEsc(lido.validade || '')}"></div>` :
+        `<div class="form-field"><label class="form-label" style="font-size:10px;">Motivo</label><select class="form-select" id="amMotivo"><option>Uso fora de cirurgia</option><option>Vencido</option><option>Perda / dano</option><option>Ajuste de estoque</option></select></div>`}
+    </div>
+    ${tipo === 'entrada' ? `<div class="form-row cols-3">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Data</label><input class="form-input" id="amData" type="date" value="${almoxHoje()}"></div>
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Valor pago total (R$)</label><input class="form-input" id="amValor" type="number" step="0.01" min="0"></div>
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Nota fiscal / pedido</label><input class="form-input" id="amNota"></div>
+    </div>` : ''}
+    <div class="almox-modal-acoes">
+      <button class="btn btn-ghost" onclick="almoxAbrirItem('${id}')">Voltar</button>
+      <button class="btn btn-primary" onclick="almoxSalvarMov('${id}','${tipo}')">Registrar</button>
+    </div>`, 560);
+  setTimeout(() => { const q = document.getElementById('amQtd'); q?.focus(); q?.select(); }, 50);
+}
+
+async function almoxSalvarMov(id, tipo) {
+  const it = almox.itens.find(x => x.id === id);
+  const qtd = Number(document.getElementById('amQtd').value);
+  if (!(qtd > 0)) { toast('Informe a quantidade', 'danger'); return; }
+  const mov = { tipo, qtd, lote: document.getElementById('amLote')?.value.trim() || '' };
+  if (tipo === 'entrada') {
+    mov.validade = document.getElementById('amVal').value;
+    mov.data = document.getElementById('amData').value || almoxHoje();
+    mov.nota = document.getElementById('amNota').value.trim();
+    const valor = Number(document.getElementById('amValor').value);
+    if (valor > 0) { mov.valor = valor; it.custoUnit = Math.round(valor / qtd * 100) / 100; }
+    mov.motivo = 'Compra';
+  } else mov.motivo = document.getElementById('amMotivo').value;
+  almoxAplicarMov(it, mov);
+  try { await AlmoxDB.salvar(it); } catch (e) { toast('Erro ao salvar no banco', 'danger'); return; }
+  toast(tipo === 'entrada' ? `Entrada de ${qtd} registrada ✓` : `Saída de ${qtd} registrada ✓`);
+  almoxAbrirItem(id);
+}
+
+/* ── Detalhe do item ────────────────────────────────── */
+function almoxAbrirItem(id) {
+  const it = almox.itens.find(x => x.id === id);
+  if (!it) return;
+  const est = almoxEstoque(it);
+  const linha = (r, v) => v ? `<div class="almox-det-linha"><span>${r}</span><b>${almoxEsc(v)}</b></div>` : '';
+  almoxModal(`
+    <div class="almox-modal-title" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
+      <span>${almoxEsc(it.nome)}</span><span class="almox-item-qtd ${est <= 0 ? 'zero' : ''}" style="font-size:22px;">${est}<small>${almoxEsc(it.unidade || 'un.')}</small></span></div>
+    <div style="font-size:12px;color:var(--text-dim);margin:-6px 0 12px;">${almoxEsc(ALMOX_CATS.find(c => c.id === it.categoria)?.nome || '')}${it.tipoImplante ? ' · ' + almoxEsc(it.tipoImplante) : ''}</div>
+    ${linha('Marca', it.marca)}${linha('Modelo', it.modelo)}${linha('Linha', it.linha)}${linha('Plataforma', it.plataforma)}
+    ${linha('Diâmetro × comprimento', it.diametro || it.comprimento ? `${it.diametro || '?'} × ${it.comprimento || '?'} mm` : '')}
+    ${linha('Código de barras', it.codigoBarras)}${linha('Código Dental Cremer', it.codigoFornecedor)}
+    ${linha('Estoque mínimo', it.estoqueMinimo !== '' && it.estoqueMinimo != null ? String(it.estoqueMinimo) : '')}${linha('Custo por unidade', it.custoUnit ? almoxMoeda(it.custoUnit) : '')}
+    ${linha('Nº de série', it.numeroSerie)}${linha('Compra', it.dataCompra ? almoxFmtData(it.dataCompra) : '')}${linha('Garantia até', it.garantiaAte ? almoxFmtData(it.garantiaAte) : '')}
+    ${linha('Próxima manutenção', it.proxManutencao ? almoxFmtData(it.proxManutencao) : '')}${linha('Estado', it.estado)}
+    ${linha('Fornecedor', it.fornecedor)}${linha('Onde fica', it.localizacao)}${linha('Obs.', it.obs)}
+    ${(it.lotes || []).some(l => l.lote || l.validade) ? `<div class="almox-sub">Lotes em estoque</div>
+      ${(it.lotes || []).map(l => `<div class="almox-det-linha"><span>${almoxEsc(l.lote || 'sem lote')}${l.validade ? ' · val. ' + almoxFmtData(l.validade) : ''}</span><b>${l.qtd}</b></div>`).join('')}` : ''}
+    <div class="almox-sub">Movimentações</div>
+    <div style="max-height:220px;overflow:auto;">
+      ${(it.movs || []).length ? it.movs.map(m => `<div class="almox-mov ${m.tipo}">
+        <span>${almoxFmtData(m.data)}</span>
+        <span style="flex:1;">${m.tipo === 'entrada' ? '+' : '−'}${m.qtd} · ${almoxEsc(m.motivo || '')}${m.pacienteNome ? ' · ' + almoxEsc(m.pacienteNome) : ''}${m.lote ? ' · lote ' + almoxEsc(m.lote) : ''}${m.nota ? ' · NF ' + almoxEsc(m.nota) : ''}</span>
+      </div>`).join('') : '<div style="font-size:12px;color:var(--text-faint);">Nenhuma movimentação.</div>'}
+    </div>
+    <div class="almox-modal-acoes">
+      <button class="btn btn-ghost" style="margin-right:auto;" onclick="almoxAbrirForm('${id}')">✏ Editar</button>
+      <button class="btn btn-ghost" onclick="almoxFecharModal()">Fechar</button>
+      <button class="btn btn-secondary" onclick="almoxAbrirMov('${id}','saida')">− Saída</button>
+      <button class="btn btn-primary" onclick="almoxAbrirMov('${id}','entrada')">+ Entrada</button>
+    </div>`, 600);
+}
+
+function almoxListaCompras() {
+  const itens = almox.itens.filter(it => !it.inativo && it.categoria !== 'equipamentos' && Number(it.estoqueMinimo) > 0 && almoxEstoque(it) <= Number(it.estoqueMinimo));
+  const texto = itens.map(it => `• ${it.nome}${it.marca ? ' (' + it.marca + ')' : ''}${it.codigoFornecedor ? ' · cód. Cremer ' + it.codigoFornecedor : ''} — tenho ${almoxEstoque(it)}, mínimo ${it.estoqueMinimo}`).join('\n');
+  almoxModal(`<div class="almox-modal-title">🛒 Lista de compras</div>
+    <textarea class="form-textarea" rows="10" style="width:100%;font-size:12px;" readonly>${almoxEsc(texto)}</textarea>
+    <div class="almox-modal-acoes">
+      <button class="btn btn-ghost" onclick="almoxFecharModal()">Fechar</button>
+      <button class="btn btn-primary" onclick="navigator.clipboard?.writeText(this.closest('.almox-modal-box').querySelector('textarea').value);toast('Lista copiada ✓')">Copiar</button>
+    </div>`);
+}
+
+/* =====================================================
+   PRODUTOS USADOS NA CIRURGIA (leitor + baixa automática)
+   ===================================================== */
+function renderExecProdutos() {
+  const el = document.getElementById('exec-produtos-list');
+  if (!el) return;
+  const lista = execState.produtos || [];
+  el.innerHTML = lista.length ? lista.map((p, i) => `
+    <div class="almox-prod-linha">
+      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);">${almoxEsc(p.nome)}</div>
+        <div style="font-size:11px;color:var(--text-dim);">${almoxEsc(p.descricao || '')}${p.lote ? ' · lote <b>' + almoxEsc(p.lote) + '</b>' : ''}${p.validade ? ' · val. ' + almoxFmtData(p.validade) : ''}</div></div>
+      <button class="exec-snbtn" style="padding:6px 0;flex:0 0 36px;width:36px;" onclick="execProdutoQtd(${i},-1)">−</button>
+      <b style="min-width:24px;text-align:center;">${p.qtd}</b>
+      <button class="exec-snbtn" style="padding:6px 0;flex:0 0 36px;width:36px;" onclick="execProdutoQtd(${i},1)">+</button>
+      <button onclick="execState.produtos.splice(${i},1);renderExecProdutos()" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button>
+    </div>`).join('') : `<div style="font-size:12px;color:var(--text-faint);padding:6px 0;">Nenhum produto lido ainda.</div>`;
+}
+function execProdutoQtd(i, d) {
+  const p = execState.produtos[i]; if (!p) return;
+  p.qtd = Math.max(1, (p.qtd || 1) + d); renderExecProdutos();
+}
+function execAdicionarProduto(item, lido = {}) {
+  if (!execState.produtos) execState.produtos = [];
+  const lote = lido.lote || '';
+  const ja = execState.produtos.find(p => p.itemId === item.id && (!lote || (p.lote || '') === lote));
+  if (ja) ja.qtd += 1;
+  else {
+    // sem lote lido: sugere o lote que vence primeiro
+    let validade = lido.validade || '';
+    let loteUsado = lote;
+    if (!loteUsado) {
+      const l = (item.lotes || []).filter(x => Number(x.qtd) > 0).sort((a, b) => (a.validade || '9999').localeCompare(b.validade || '9999'))[0];
+      if (l) { loteUsado = l.lote || ''; validade = validade || l.validade || ''; }
+    }
+    execState.produtos.push({ itemId: item.id, nome: item.nome, descricao: almoxDescricao(item), categoria: item.categoria, lote: loteUsado, validade, qtd: 1 });
+  }
+  renderExecProdutos();
+  toast(`${item.nome} ✓`);
+}
+async function execLeituraProduto(valor) {
+  const inp = document.getElementById('exec-produto-scan');
+  if (!valor.trim()) return;
+  await almoxGarantirCarregado();
+  const lido = lerCodigoBarras(valor);
+  let item = almoxAcharPorCodigo(lido.codigo);
+  if (!item) {
+    const q = almoxNorm(valor);
+    const achados = almox.itens.filter(it => !it.inativo && almoxNorm([it.nome, it.marca, it.modelo].join(' ')).includes(q));
+    if (achados.length === 1) item = achados[0];
+    else if (achados.length > 1) { execEscolherProduto(achados); if (inp) inp.value = ''; return; }
+  }
+  if (inp) inp.value = '';
+  if (item) { execAdicionarProduto(item, lido); inp?.focus(); return; }
+  // código desconhecido: cadastrar agora e já incluir na cirurgia
+  if (confirm('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
+    almox._aposCadastro = (novo, l) => { execAdicionarProduto(novo, { lote: lido.lote || l.lote, validade: lido.validade || l.validade }); setTimeout(() => document.getElementById('exec-produto-scan')?.focus(), 50); };
+    almoxAbrirForm(null, { categoria: lido.gtin ? 'implantes' : 'insumos', codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
+  }
+}
+async function execEscolherProduto(lista) {
+  await almoxGarantirCarregado();
+  lista = lista || almox.itens.filter(it => !it.inativo && it.categoria !== 'equipamentos');
+  lista = lista.slice().sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  almoxModal(`<div class="almox-modal-title">Escolher do estoque</div>
+    <input class="form-input" id="execProdBusca" placeholder="Buscar..." oninput="document.querySelectorAll('.exec-prod-op').forEach(b=>b.style.display=almoxNorm(b.textContent).includes(almoxNorm(this.value))?'':'none')">
+    <div style="max-height:360px;overflow:auto;margin-top:8px;">
+      ${lista.length ? lista.map(it => `<button class="exec-prod-op" onclick="almoxFecharModal();execAdicionarProduto(almox.itens.find(x=>x.id==='${it.id}'))">
+        <span>${almoxEsc(it.nome)}<small>${almoxEsc(almoxDescricao(it))}</small></span><b>${almoxEstoque(it)}</b></button>`).join('') : '<div style="font-size:12px;color:var(--text-faint);">Nenhum item no almoxarifado.</div>'}
+    </div>
+    <div class="almox-modal-acoes"><button class="btn btn-ghost" onclick="almoxFecharModal()">Fechar</button></div>`);
+  setTimeout(() => document.getElementById('execProdBusca')?.focus(), 50);
+}
+
+// Ao salvar a cirurgia: baixa no estoque (uma vez por cirurgia; reeditar ajusta a diferença)
+async function almoxBaixarCirurgia(p, s) {
+  const novos = (s.produtosUsados || []).filter(x => x.itemId);
+  const antigos = s._produtosBaixados || [];
+  if (!novos.length && !antigos.length) return;
+  await almoxGarantirCarregado();
+  const chave = x => x.itemId + '|' + (x.lote || '');
+  const soma = arr => arr.reduce((m, x) => (m[chave(x)] = (m[chave(x)] || 0) + Number(x.qtd || 0), m), {});
+  const a = soma(antigos), n = soma(novos);
+  const alterados = new Set();
+  for (const k of new Set([...Object.keys(a), ...Object.keys(n)])) {
+    const dif = (n[k] || 0) - (a[k] || 0);
+    if (!dif) continue;
+    const [itemId, lote] = k.split('|');
+    const item = almox.itens.find(x => x.id === itemId);
+    if (!item) continue;
+    almoxAplicarMov(item, dif > 0
+      ? { tipo: 'saida', qtd: dif, lote, motivo: 'Cirurgia', pacienteId: p.id, pacienteNome: p.name, cirurgiaId: s.id, data: s.date || almoxHoje() }
+      : { tipo: 'entrada', qtd: -dif, lote, motivo: 'Estorno (cirurgia editada)', pacienteId: p.id, pacienteNome: p.name, cirurgiaId: s.id });
+    alterados.add(item);
+  }
+  for (const it of alterados) { try { await AlmoxDB.salvar(it); } catch (e) { console.error('baixa almox', e); toast('Erro ao baixar o estoque de ' + it.nome, 'danger'); } }
+  s._produtosBaixados = novos.map(x => ({ itemId: x.itemId, lote: x.lote || '', qtd: x.qtd }));
+}
+
 /* ── Fios ── */
 // Marcas vendidas na Dental Cremer (dez/2026)
 const FIO_MARCAS = ['Ethicon', 'Shalon', 'Procare', 'Bioline', 'Techsuture', 'Best Care', 'Wilcos', 'Outra'];
 function renderExecFios() {
+  renderExecProdutos();
   const list = document.getElementById('exec-fios-list');
   if (!list) return;
   if (!execState.fios.length) {
@@ -10800,6 +11397,10 @@ async function salvarExecucao(gerarRelatorio=false) {
     materiaisOk: execState.snState.materiaisOk||'SIM',
     materiaisOkDesc: document.getElementById('exec-materiais-ok-desc')?.value||''
   };
+
+  // Produtos lidos/escolhidos: baixa automática no almoxarifado + rastreabilidade
+  s.produtosUsados = JSON.parse(JSON.stringify(execState.produtos || []));
+  await almoxBaixarCirurgia(p, s);
 
   await DB.savePatient(p);
   toast('Cirurgia salva ✓');
@@ -11019,6 +11620,15 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     html += `<div class="section"><div class="section-title">Fio de Sutura</div>`;
     fiosUsados.forEach(f=>{
       html += `<div class="item">${f.marca?escapeHtml(f.marca)+' ':''}${f.tipo||'—'} ${f.tamanho||''} ${f.qtd?'· '+f.qtd+' unidade(s)':''}<br><span style="font-size:13px;color:#555;">${fioRemocao(f.tipo)}</span></div>`;
+    });
+    html += `</div>`;
+  }
+
+  // Produtos do almoxarifado (com lote = rastreabilidade)
+  if ((s.produtosUsados || []).length) {
+    html += `<div class="section"><div class="section-title">Produtos Utilizados · Rastreabilidade</div>`;
+    s.produtosUsados.forEach(pr => {
+      html += `<div class="item">${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${pr.lote ? '<br><span style="font-size:13px;color:#555;">Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') + '</span>' : ''}</div>`;
     });
     html += `</div>`;
   }
