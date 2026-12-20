@@ -9946,7 +9946,7 @@ function renderBloco1Medicacoes() {
           <button onclick="toggleMedAdm(${i},'nao')" id="exec-b1-med-${i}-nao" class="exec-snbtn">NÃO</button>
         </div>
       </div>
-      <select class="form-select" id="exec-b1-med-${i}-dose">
+      <select class="form-select" id="exec-b1-med-${i}-dose" data-padrao="${escapeHtml(info.opcoes.find(o => info.rec.startsWith(o)) || '')}">
         <option value="">Dose administrada...</option>
         ${info.opcoes.map(d=>`<option value="${d}">${d}</option>`).join('')}
       </select>
@@ -9965,6 +9965,13 @@ function toggleMedAdm(idx, val) {
   if (sim) sim.className = 'exec-snbtn' + (val==='sim'?' exec-sim-ativo':'');
   if (nao) nao.className = 'exec-snbtn' + (val==='nao'?' exec-nao-ativo':'');
   if (just) just.style.display = val==='nao' ? 'block' : 'none';
+  // SIM já marca a dose recomendada; NÃO limpa a dose
+  const dose = document.getElementById(`exec-b1-med-${idx}-dose`);
+  if (dose) {
+    if (val === 'sim' && !dose.value && dose.dataset.padrao) dose.value = dose.dataset.padrao;
+    if (val === 'nao') dose.value = '';
+    dose.dispatchEvent(new Event('change', { bubbles: true }));
+  }
   if (!execState.bloco1.medicacoes) execState.bloco1.medicacoes = {};
   execState.bloco1.medicacoes[idx] = val;
 }
