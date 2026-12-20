@@ -1547,6 +1547,7 @@ body { padding-bottom: 90px; }
       <button class="pf-tab" onclick="abrirAbaPaciente('pre-cirurgicas',this)">Pré-Cirúrgicas</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('diagnostico',this)">Planejamento</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('orcamentos',this)">Orçamentos</button>
+      <button class="pf-tab" onclick="abrirAbaPaciente('financeiro',this)">Financeiro</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-plan',this)">Cirurgias Planejadas</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-exec',this)">Cirurgias Executadas</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('documentos-aba',this)">Documentos</button>
@@ -3767,6 +3768,7 @@ const DB = {
       planejamento: row.planejamento || null,
       orcamentos: row.conditions?._orcamentos || [],
       planejamentos: row.conditions?._planejamentos || [],
+      financeiro: row.conditions?._financeiro || { baixas: {}, avulsos: [] },
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -3781,7 +3783,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -11182,6 +11184,7 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'pre-cirurgicas') el.innerHTML = renderAbaPreCirurgicas(p);
   else if (aba === 'diagnostico') el.innerHTML = renderAbaDiagnostico(p);
   else if (aba === 'orcamentos') el.innerHTML = renderAbaOrcamentos(p);
+  else if (aba === 'financeiro') renderAbaFinanceiro(p, el);
   else if (aba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p);
   else el.innerHTML = renderAbaEmDesenv(aba);
 }
@@ -12143,6 +12146,339 @@ function recarregarAba(aba) {
 }
 function recarregarAbaOrcamentos() { recarregarAba('orcamentos'); }
 
+// ── Financeiro do paciente ───────────────────────────
+// As cobranças saem dos contratos (orçamentos aprovados): entrada, cartão e cada boleto.
+// Só os pagamentos (baixas) e os lançamentos avulsos ficam salvos, em p.financeiro.
+const FIN_PARCELAS_CREDITO = 18;
+const FIN_TAXAS_PADRAO = { pix: 0, dinheiro: 0, debito: 0, boleto: 0, credito: {} };
+
+async function carregarTaxas(forcar = false) {
+  if (window._taxas && !forcar) return window._taxas;
+  const t = { ...FIN_TAXAS_PADRAO, credito: {} };
+  try {
+    const rows = await supaFetch('/counters?key=like.taxa_%25');
+    (rows || []).forEach(r => {
+      const v = (Number(r.value) || 0) / 100;
+      const m = r.key.match(/^taxa_credito_(\d+)$/);
+      if (m) t.credito[m[1]] = v;
+      else { const k = r.key.replace(/^taxa_/, ''); if (k in t) t[k] = v; }
+    });
+  } catch (e) { console.error('carregarTaxas:', e); }
+  window._taxas = t;
+  return t;
+}
+
+// Taxa em reais para receber `valor` numa forma (crédito: % pelo nº de parcelas; boleto: R$ fixo por boleto pago)
+function finTaxa(forma, valor, parcelas) {
+  const t = window._taxas || FIN_TAXAS_PADRAO;
+  let r = 0;
+  if (forma === 'credito') r = valor * (t.credito[String(parcelas || 1)] || 0) / 100;
+  else if (forma === 'debito') r = valor * (t.debito || 0) / 100;
+  else if (forma === 'pix') r = valor * (t.pix || 0) / 100;
+  else if (forma === 'boleto' || forma === 'boleto_vista') r = valor > 0 ? (t.boleto || 0) : 0;
+  return orcR2(Math.min(r, valor));
+}
+
+function finSomarMeses(iso, n) {
+  if (!iso) return '';
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const alvo = new Date(y, m - 1 + n, 1);
+  const ultimo = new Date(alvo.getFullYear(), alvo.getMonth() + 1, 0).getDate();
+  return `${alvo.getFullYear()}-${String(alvo.getMonth() + 1).padStart(2, '0')}-${String(Math.min(d, ultimo)).padStart(2, '0')}`;
+}
+
+function finDados(p) {
+  if (!p.financeiro) p.financeiro = { baixas: {}, avulsos: [] };
+  if (!p.financeiro.baixas) p.financeiro.baixas = {};
+  if (!p.financeiro.avulsos) p.financeiro.avulsos = [];
+  return p.financeiro;
+}
+
+// Lista de cobranças do paciente, a partir dos contratos
+function finCobrancas(p) {
+  const lista = [];
+  (p.orcamentos || []).forEach(o => {
+    if (!o.contratoId || (o.status !== 'aprovado' && o.status !== 'cancelado')) return;
+    const partes = o.pagamento?.partes || [];
+    const dataContrato = (o.aprovadoEm || o.criadoEm || '').slice(0, 10);
+    const ctr = `Contrato ${o.contratoNumero || ''}`.trim();
+    partes.forEach((pt, i) => {
+      const papel = partes.length > 1 ? (i === 0 ? 'Entrada' : 'Restante') : '';
+      const base = { contrato: ctr, cancelado: o.status === 'cancelado', papel, forma: pt.forma };
+      if (pt.forma === 'boleto') {
+        const n = pt.qtd || 1;
+        for (let k = 0; k < n; k++) {
+          lista.push({ ...base, id: `${o.id}:${i}:${k}`, venc: finSomarMeses(pt.primeiroVencimento || dataContrato, k),
+            valor: k === n - 1 ? (pt.valorUltimo ?? pt.valorParcela ?? pt.valor) : (pt.valorParcela ?? pt.valor), parcela: `${k + 1}/${n}` });
+        }
+      } else if (pt.forma === 'credito') {
+        lista.push({ ...base, id: `${o.id}:${i}:0`, venc: dataContrato, valor: pt.valor || 0, parcelas: pt.parcelas || 1 });
+      } else {
+        lista.push({ ...base, id: `${o.id}:${i}:0`, venc: pt.data || dataContrato, valor: pt.valor || 0 });
+      }
+    });
+  });
+  const fin = finDados(p);
+  const hoje = orcHojeISO();
+  lista.forEach(c => {
+    c.baixa = fin.baixas[c.id] || null;
+    c.situacao = c.baixa ? 'pago' : c.cancelado ? 'cancelado' : (c.venc && c.venc < hoje ? 'atrasado' : 'aberto');
+  });
+  // Contrato cancelado: só ficam os pagamentos já feitos
+  return lista.filter(c => !c.cancelado || c.baixa);
+}
+
+function finDescricao(c) {
+  let d = FORMAS_PAGTO[c.forma] || c.forma;
+  if (c.forma === 'credito') d += ` ${c.parcelas}x`;
+  if (c.parcela) d += ` ${c.parcela}`;
+  return d;
+}
+
+const FIN_TH = 'font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;';
+const FIN_TD = 'font-family:var(--sans);font-size:12px;color:var(--text);padding:10px;border-bottom:1px solid var(--border);vertical-align:middle;';
+const FIN_NUM = 'text-align:right;white-space:nowrap;';
+
+function finChip(sit) {
+  const s = {
+    pago: ['Pago', '#fff', 'var(--success)', 'var(--success)'],
+    aberto: ['Em aberto', '#8a6d1a', '#f9f0d8', '#d4b878'],
+    atrasado: ['Atrasado', '#fff', 'var(--danger)', 'var(--danger)']
+  }[sit] || [sit, 'var(--text-dim)', 'transparent', 'var(--border)'];
+  return `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;color:${s[1]};background:${s[2]};border:1px solid ${s[3]};padding:3px 8px;white-space:nowrap;">${s[0]}</span>`;
+}
+
+function finCard(rotulo, valor, cor, sub) {
+  return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 16px;">
+    <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">${rotulo}</div>
+    <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor || 'var(--text)'};margin-top:6px;">${orcFmtBRL(valor)}</div>
+    ${sub ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${sub}</div>` : ''}
+  </div>`;
+}
+
+function renderAbaFinanceiro(p, el) {
+  el.innerHTML = `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">Carregando...</div>`;
+  carregarTaxas().then(() => { if (state.fichaAba === 'financeiro') el.innerHTML = htmlAbaFinanceiro(p); });
+}
+
+function htmlAbaFinanceiro(p) {
+  const fin = finDados(p);
+  const cobs = finCobrancas(p);
+  const ativas = cobs.filter(c => !c.cancelado);
+  const abertas = ativas.filter(c => !c.baixa).sort((a, b) => (a.venc || '').localeCompare(b.venc || ''));
+  const pagos = [
+    ...cobs.filter(c => c.baixa).map(c => ({ tipo: 'cob', id: c.id, data: c.baixa.data, desc: `${c.contrato}${c.papel ? ' · ' + c.papel : ''}${c.cancelado ? ' (cancelado)' : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, parcela: c.parcela, valor: c.baixa.valor, taxa: c.baixa.taxa, obs: c.baixa.obs })),
+    ...fin.avulsos.map(a => ({ tipo: 'avulso', id: a.id, data: a.data, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor, taxa: a.taxa, obs: a.obs }))
+  ].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+
+  const soma = (arr, f) => orcR2(arr.reduce((s, x) => s + (Number(f(x)) || 0), 0));
+  const totalContratos = soma(ativas, c => c.valor);
+  const recebido = soma(pagos, x => x.valor);
+  const taxas = soma(pagos, x => x.taxa);
+  const emAberto = soma(abertas, c => c.valor);
+  const atrasadas = abertas.filter(c => c.situacao === 'atrasado');
+  const atrasado = soma(atrasadas, c => c.valor);
+  const liqPrevisto = soma(abertas, c => c.valor - finTaxa(c.forma, c.valor, c.parcelas));
+
+  const linhaAberta = c => {
+    const tx = finTaxa(c.forma, c.valor, c.parcelas);
+    return `<tr>
+      <td style="${FIN_TD}white-space:nowrap;${c.situacao === 'atrasado' ? 'color:var(--danger);font-weight:700;' : ''}">${orcDataBR(c.venc)}</td>
+      <td style="${FIN_TD}">${escapeHtml(c.contrato)}${c.papel ? ` · <span style="color:var(--text-dim);">${c.papel}</span>` : ''}</td>
+      <td style="${FIN_TD}">${escapeHtml(finDescricao(c))}${c.forma === 'credito' && c.parcelas > 1 ? `<div style="font-size:11px;color:var(--text-dim);">${c.parcelas}x de ${orcFmtBRL(c.valor / c.parcelas)}</div>` : ''}</td>
+      <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(c.valor)}</td>
+      <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${tx ? '− ' + orcFmtBRL(tx) : '—'}</td>
+      <td style="${FIN_TD}${FIN_NUM}font-weight:700;">${orcFmtBRL(c.valor - tx)}</td>
+      <td style="${FIN_TD}">${finChip(c.situacao)}</td>
+      <td style="${FIN_TD}text-align:right;"><button onclick="abrirBaixaFinanceiro('${c.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Dar baixa</button></td>
+    </tr>`;
+  };
+  const linhaPaga = x => `<tr>
+      <td style="${FIN_TD}white-space:nowrap;">${orcDataBR(x.data)}</td>
+      <td style="${FIN_TD}">${escapeHtml(x.desc)}${x.obs ? `<div style="font-size:11px;color:var(--text-dim);">${escapeHtml(x.obs)}</div>` : ''}</td>
+      <td style="${FIN_TD}">${escapeHtml(FORMAS_PAGTO[x.forma] || x.forma || '')}${x.forma === 'credito' ? ` ${x.parcelas || 1}x` : ''}${x.parcela ? ` ${x.parcela}` : ''}</td>
+      <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(x.valor)}</td>
+      <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${x.taxa ? '− ' + orcFmtBRL(x.taxa) : '—'}</td>
+      <td style="${FIN_TD}${FIN_NUM}font-weight:700;color:var(--success);">${orcFmtBRL((x.valor || 0) - (x.taxa || 0))}</td>
+      <td style="${FIN_TD}text-align:right;"><button onclick="desfazerBaixaFinanceiro('${x.tipo}','${x.id}')" title="Desfazer" style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--border);color:var(--text-dim);">Desfazer</button></td>
+    </tr>`;
+  const tabela = (cab, linhas, vazio) => linhas.length
+    ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);"><table style="width:100%;border-collapse:collapse;min-width:760px;"><thead><tr>${cab.map(([t, num]) => `<th style="${FIN_TH}${num ? 'text-align:right;' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`
+    : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);padding:16px;background:var(--bg-card);border:1px solid var(--border);">${vazio}</div>`;
+
+  const semContrato = !cobs.length && !fin.avulsos.length;
+  return `<div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+      <button onclick="abrirTabelaTaxas()" style="${PF_BTN_SEC}">Taxas (cartão e boleto)</button>
+      <button onclick="abrirAvulsoFinanceiro()" style="${PF_BTN_SEC}">+ Lançamento avulso</button>
+    </div>
+    ${semContrato ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;">Este paciente ainda não tem contrato. As parcelas aparecem aqui quando um orçamento é aprovado e o contrato é gerado.</div>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:24px;">
+      ${finCard('Valor dos contratos', totalContratos)}
+      ${finCard('Já pago', recebido, 'var(--success)', `${pagos.length} pagamento${pagos.length === 1 ? '' : 's'}`)}
+      ${finCard('Taxas descontadas', taxas, 'var(--text-dim)')}
+      ${finCard('Líquido recebido', recebido - taxas, 'var(--champagne)', 'o que caiu na conta')}
+      ${finCard('Falta pagar', emAberto, 'var(--text)', `${abertas.length} parcela${abertas.length === 1 ? '' : 's'} · líquido ${orcFmtBRL(liqPrevisto)}`)}
+      ${finCard('Atrasado', atrasado, atrasado > 0 ? 'var(--danger)' : 'var(--text-dim)', `${atrasadas.length} parcela${atrasadas.length === 1 ? '' : 's'}`)}
+    </div>
+    <div style="${ORC_SEC}margin-top:0;">Parcelas em aberto</div>
+    ${tabela([['Vencimento'], ['Contrato'], ['Forma'], ['Valor', 1], ['Taxa', 1], ['Líquido', 1], ['Situação'], ['']], abertas.map(linhaAberta), 'Nenhuma parcela em aberto.')}
+    <div style="${ORC_SEC}">Pagamentos realizados</div>
+    ${tabela([['Pago em'], ['Descrição'], ['Forma'], ['Valor pago', 1], ['Taxa', 1], ['Líquido', 1], ['']], pagos.map(linhaPaga), 'Nenhum pagamento registrado ainda.')}
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:14px;line-height:1.6;">Cartão de crédito: o paciente paga tudo na maquininha e o valor é antecipado, então cai de uma vez na conta, já sem a taxa do número de parcelas. Boleto: a taxa é um valor fixo por boleto pago.</div>
+  </div>`;
+}
+
+// ── Janela simples (overlay) ──
+function finOverlay(id, titulo, corpo, botoes) {
+  document.getElementById(id)?.remove();
+  const ov = document.createElement('div');
+  ov.id = id;
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  ov.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">${titulo}</div>
+    ${corpo}
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button onclick="document.getElementById('${id}').remove()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Cancelar</button>
+      ${botoes}
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  return ov;
+}
+
+function finCamposPagamento(pref, forma, valor, parcelas, data) {
+  return `<div style="${ORC_GRID}">
+    ${orcCampo('Data do pagamento', `${pref}Data`, data || orcHojeISO(), { type: 'date', req: true })}
+    <div>
+      <label class="form-label" for="${pref}Forma">Forma <span class="required">*</span></label>
+      <select class="form-input" id="${pref}Forma" onchange="finAtualizarLiquido('${pref}')">${Object.entries(FORMAS_PAGTO).map(([k, l]) => `<option value="${k}" ${k === forma ? 'selected' : ''}>${l}</option>`).join('')}</select>
+    </div>
+    <div id="${pref}ParcBox" style="${forma === 'credito' ? '' : 'display:none;'}">${orcCampo('Parcelas', `${pref}Parc`, parcelas || 1, { type: 'number', attrs: `min="1" max="${FIN_PARCELAS_CREDITO}" oninput="finAtualizarLiquido('${pref}')"` })}</div>
+    ${orcCampo('Valor pago (R$)', `${pref}Valor`, orcValorInput(valor), { req: true, cls: 'campo-reais', attrs: `inputmode="decimal" placeholder="0,00" oninput="finAtualizarLiquido('${pref}')"` })}
+  </div>
+  <div id="${pref}Liq" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-top:12px;"></div>
+  <div style="margin-top:12px;">${orcCampo('Observação', `${pref}Obs`, '', { attrs: 'placeholder="Opcional"' })}</div>`;
+}
+
+function finLerPagamento(pref) {
+  const forma = document.getElementById(`${pref}Forma`).value;
+  const parcelas = forma === 'credito' ? Math.min(FIN_PARCELAS_CREDITO, Math.max(1, parseInt(document.getElementById(`${pref}Parc`).value) || 1)) : undefined;
+  const valor = orcR2(orcParseValor(document.getElementById(`${pref}Valor`).value));
+  return { data: document.getElementById(`${pref}Data`).value, forma, parcelas, valor, taxa: finTaxa(forma, valor, parcelas), obs: document.getElementById(`${pref}Obs`).value.trim() };
+}
+
+function finAtualizarLiquido(pref) {
+  const forma = document.getElementById(`${pref}Forma`)?.value;
+  const box = document.getElementById(`${pref}ParcBox`);
+  if (box) box.style.display = forma === 'credito' ? '' : 'none';
+  const d = finLerPagamento(pref);
+  const el = document.getElementById(`${pref}Liq`);
+  if (el) el.innerHTML = `Taxa: <strong>${orcFmtBRL(d.taxa)}</strong> · Líquido que cai na conta: <strong style="color:var(--champagne);">${orcFmtBRL(d.valor - d.taxa)}</strong>`;
+}
+
+async function abrirBaixaFinanceiro(cobId) {
+  const p = state.currentPatient;
+  await carregarTaxas();
+  const c = finCobrancas(p).find(x => x.id === cobId);
+  if (!c) return;
+  const forma = c.forma === 'boleto_vista' ? 'boleto_vista' : c.forma;
+  finOverlay('finBaixaOverlay', 'Dar baixa',
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">${escapeHtml(c.contrato)}${c.papel ? ' · ' + c.papel : ''} · ${escapeHtml(finDescricao(c))} · vencimento ${orcDataBR(c.venc)} · <strong style="color:var(--text);">${orcFmtBRL(c.valor)}</strong></div>
+    ${finCamposPagamento('finB', forma, c.valor, c.parcelas)}`,
+    `<button onclick="salvarBaixaFinanceiro('${cobId}')" style="${PF_BTN_PRI}">Confirmar pagamento</button>`);
+  finAtualizarLiquido('finB');
+}
+
+async function finSalvar(p, msg) {
+  try {
+    await SaveOverlay.durante('Salvando...', () => DB.savePatient(p));
+    toast(msg);
+    recarregarAba('financeiro');
+    return true;
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
+}
+
+async function salvarBaixaFinanceiro(cobId) {
+  const p = state.currentPatient;
+  const d = finLerPagamento('finB');
+  if (!d.data) { toast('Informe a data do pagamento', 'warning'); return; }
+  if (!(d.valor > 0)) { toast('Informe o valor pago', 'warning'); return; }
+  finDados(p).baixas[cobId] = { ...d, em: new Date().toISOString() };
+  if (await finSalvar(p, 'Pagamento registrado')) document.getElementById('finBaixaOverlay')?.remove();
+  else delete finDados(p).baixas[cobId];
+}
+
+async function desfazerBaixaFinanceiro(tipo, id) {
+  const p = state.currentPatient;
+  const fin = finDados(p);
+  if (!confirm(tipo === 'avulso' ? 'Excluir este lançamento avulso?' : 'Desfazer este pagamento? A parcela volta para "em aberto".')) return;
+  const antes = JSON.stringify(fin);
+  if (tipo === 'avulso') fin.avulsos = fin.avulsos.filter(a => a.id !== id);
+  else delete fin.baixas[id];
+  if (!(await finSalvar(p, tipo === 'avulso' ? 'Lançamento excluído' : 'Pagamento desfeito'))) p.financeiro = JSON.parse(antes);
+}
+
+async function abrirAvulsoFinanceiro() {
+  await carregarTaxas();
+  finOverlay('finAvulsoOverlay', 'Lançamento avulso',
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">Um pagamento que não está em nenhum contrato (por exemplo, uma consulta ou um procedimento extra).</div>
+    <div style="margin-bottom:12px;">${orcCampo('Descrição', 'finADesc', '', { req: true, attrs: 'placeholder="Ex.: Consulta de avaliação"' })}</div>
+    ${finCamposPagamento('finA', 'pix', 0)}`,
+    `<button onclick="salvarAvulsoFinanceiro()" style="${PF_BTN_PRI}">Salvar lançamento</button>`);
+  finAtualizarLiquido('finA');
+}
+
+async function salvarAvulsoFinanceiro() {
+  const p = state.currentPatient;
+  const d = finLerPagamento('finA');
+  const descricao = document.getElementById('finADesc').value.trim();
+  if (!descricao) { toast('Informe a descrição', 'warning'); return; }
+  if (!d.data) { toast('Informe a data do pagamento', 'warning'); return; }
+  if (!(d.valor > 0)) { toast('Informe o valor pago', 'warning'); return; }
+  const item = { id: 'avl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), descricao, ...d, em: new Date().toISOString() };
+  finDados(p).avulsos.push(item);
+  if (await finSalvar(p, 'Lançamento salvo')) document.getElementById('finAvulsoOverlay')?.remove();
+  else finDados(p).avulsos = finDados(p).avulsos.filter(a => a.id !== item.id);
+}
+
+// ── Tabela de taxas (maquininha e boleto) ──
+async function abrirTabelaTaxas() {
+  const t = await SaveOverlay.durante('Carregando...', () => carregarTaxas(true));
+  const pct = (id, v) => `<input class="form-input" id="${id}" value="${String(v || 0).replace('.', ',')}" inputmode="decimal" style="padding:9px;text-align:right;">`;
+  const linhasCredito = Array.from({ length: FIN_PARCELAS_CREDITO }, (_, i) => i + 1).map(n =>
+    `<div style="display:grid;grid-template-columns:1fr 110px;gap:8px;align-items:center;"><span style="font-family:var(--sans);font-size:12px;color:var(--text);">Crédito ${n}x</span>${pct(`taxaCred_${n}`, t.credito[n])}</div>`).join('');
+  finOverlay('taxasOverlay', 'Taxas (cartão e boleto)',
+    `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin:-8px 0 16px;line-height:1.6;">Percentual descontado pela maquininha sobre o valor total, já com a antecipação (o valor cai de uma vez na conta). Boleto: valor fixo cobrado por boleto pago.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div><label class="form-label" for="taxaDebito">Débito (%)</label>${pct('taxaDebito', t.debito)}</div>
+      <div><label class="form-label" for="taxaPix">Pix (%)</label>${pct('taxaPix', t.pix)}</div>
+      <div><label class="form-label" for="taxaBoleto">Boleto (R$ por boleto pago)</label><input class="form-input campo-reais" id="taxaBoleto" value="${orcValorInput(t.boleto)}" inputmode="decimal" placeholder="0,00" style="padding:9px;text-align:right;"></div>
+    </div>
+    <div style="${ORC_SEC}margin-top:0;">Crédito (% por número de parcelas)</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;">${linhasCredito}</div>`,
+    `<button onclick="salvarTabelaTaxas()" style="${PF_BTN_PRI}">Salvar taxas</button>`);
+}
+
+async function salvarTabelaTaxas() {
+  const t = window._taxas || FIN_TAXAS_PADRAO;
+  const num = id => orcR2(parseFloat(String(document.getElementById(id)?.value || '0').replace(/\./g, '').replace(',', '.')) || 0);
+  const mudou = [];
+  const comparar = (key, novo, atual) => { if (Math.round(novo * 100) !== Math.round((atual || 0) * 100)) mudou.push([key, novo]); };
+  comparar('taxa_debito', num('taxaDebito'), t.debito);
+  comparar('taxa_pix', num('taxaPix'), t.pix);
+  comparar('taxa_boleto', orcR2(orcParseValor(document.getElementById('taxaBoleto')?.value)), t.boleto);
+  for (let n = 1; n <= FIN_PARCELAS_CREDITO; n++) comparar(`taxa_credito_${n}`, num(`taxaCred_${n}`), t.credito[n]);
+  if (mudou.some(([, v]) => v < 0 || v > 100)) { toast('Confira as taxas: use valores entre 0 e 100', 'warning'); return; }
+  try {
+    await SaveOverlay.durante('Salvando...', async () => { for (const [key, v] of mudou) await salvarPrecoChave(key, v); });
+    await carregarTaxas(true);
+    document.getElementById('taxasOverlay')?.remove();
+    toast('Taxas salvas');
+    if (state.fichaAba === 'financeiro') recarregarAba('financeiro');
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+}
+
 // ── Planejamentos (vários por paciente) ──────────────
 // p.planejamentos: propostas de planejamento. p.planejamento: o planejamento em tratamento (usado nas cirurgias).
 function listaPlanejamentos(p) {
@@ -12665,7 +13001,7 @@ function orcRenderPartes() {
       dinheiro: campoData('Data do pagamento'),
       debito: campoData('Data do pagamento'),
       boleto_vista: campoData('Vencimento'),
-      credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: 'min="1" max="24" oninput="orcLerPartes();orcAtualizarInfo()"' }),
+      credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: 'min="1" max="18" oninput="orcLerPartes();orcAtualizarInfo()"' }),
       boleto: orcCampo('Qtd. de boletos', `orcPtQtd_${i}`, pt.qtd || '', { type: 'number', req: true, attrs: 'min="1" max="60" oninput="orcLerPartes();orcAtualizarInfo()"' }) +
               orcCampo('1º vencimento', `orcPtVenc_${i}`, pt.primeiroVencimento, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' })
     }[pt.forma] || '';
