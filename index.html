@@ -15058,10 +15058,58 @@ function abrirFormAtestado() {
       <div class="solAtAf"><label class="form-label" for="solAtDias">Dias de afastamento</label><input type="number" min="1" class="form-input" id="solAtDias" value="1"></div>
       <div class="solAtComp" style="display:none;"><label class="form-label" for="solAtIni">Das</label><input type="time" class="form-input" id="solAtIni" value="08:00"></div>
       <div class="solAtComp" style="display:none;"><label class="form-label" for="solAtFim">Às</label><input type="time" class="form-input" id="solAtFim" value="10:00"></div>
-      <div style="grid-column:1/-1;"><label class="form-label" for="solAtCid">CID (opcional — só com autorização do paciente)</label><input class="form-input" id="solAtCid" placeholder="Ex.: K08.1"></div>
+      <div style="grid-column:1/-1;position:relative;"><label class="form-label" for="solAtCid">CID (opcional — só com autorização do paciente)</label>
+        <input class="form-input" id="solAtCid" autocomplete="off" placeholder="Digite o código (K08.1) ou o nome (convalescença)" oninput="solCidBuscar()" onfocus="solCidBuscar()">
+        <div id="solCidSug" style="position:absolute;left:0;right:0;z-index:6;background:var(--bg-card);border:1px solid var(--border);max-height:260px;overflow-y:auto;display:none;"></div>
+        <div id="solCidDesc" style="font-family:var(--sans);font-size:11px;color:var(--text-faint);margin-top:4px;"></div></div>
     </div>`,
     `<button onclick="gerarAtestado()" style="${PF_BTN_PRI}">Gerar atestado (PDF)</button>`);
 }
+
+// ── CID-10 (DATASUS, revisão 2008): lista carregada sob demanda do arquivo cid10.txt ──
+let _cid10 = null;
+function cid10Carregar() {
+  if (!_cid10) _cid10 = fetch('cid10.txt').then(r => r.ok ? r.text() : '').then(t => t.split('\n').filter(Boolean).map(l => {
+    const i = l.indexOf('|'); const codigo = l.slice(0, i), desc = l.slice(i + 1);
+    return { codigo, desc, chaveCod: codigo.replace('.', '').toLowerCase(), chaveDesc: solNorm(desc) };
+  })).catch(() => { _cid10 = null; return []; });
+  return _cid10;
+}
+async function solCidBuscar() {
+  const inp = document.getElementById('solAtCid'), box = document.getElementById('solCidSug');
+  if (!inp || !box) return;
+  const qBruto = inp.value.trim();
+  document.getElementById('solCidDesc').textContent = '';
+  if (!qBruto) { box.style.display = 'none'; return; }
+  const lista = await cid10Carregar();
+  if (inp.value.trim() !== qBruto) return; // o usuário continuou digitando
+  let achados;
+  if (/^[a-z]\d?[\d.]*$/i.test(qBruto)) {
+    // Busca pelo código (K, K0, K08, K08.1...)
+    const q = qBruto.replace('.', '').toLowerCase();
+    achados = lista.filter(c => c.chaveCod.startsWith(q));
+  } else {
+    // Busca pelo nome: todas as palavras digitadas; primeiro os que começam com o texto
+    const q = solNorm(qBruto), palavras = q.split(/\s+/).filter(Boolean);
+    achados = lista.filter(c => palavras.every(w => c.chaveDesc.includes(w)));
+    achados.sort((a, b) => (b.chaveDesc.startsWith(q) - a.chaveDesc.startsWith(q)) || a.codigo.localeCompare(b.codigo));
+  }
+  const total = achados.length;
+  achados = achados.slice(0, 80);
+  box.innerHTML = total ? achados.map(c => `<div onmousedown="event.preventDefault();solCidEscolher('${c.codigo}')" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12.5px;color:var(--text);" onmouseover="this.style.background='var(--bg-input)'" onmouseout="this.style.background=''"><b style="display:inline-block;min-width:52px;">${c.codigo}</b> ${escapeHtml(c.desc)}</div>`).join('')
+    + (total > achados.length ? `<div style="padding:8px 12px;font-family:var(--sans);font-size:11px;color:var(--text-faint);">${total - achados.length} outros. Continue digitando para filtrar.</div>` : '')
+    : `<div style="padding:8px 12px;font-family:var(--sans);font-size:12px;color:var(--text-faint);">${lista.length ? 'Nenhum CID encontrado.' : 'Não foi possível carregar a lista de CID.'}</div>`;
+  box.style.display = 'block';
+}
+async function solCidEscolher(codigo) {
+  const lista = await cid10Carregar();
+  const c = lista.find(x => x.codigo === codigo);
+  document.getElementById('solAtCid').value = codigo;
+  document.getElementById('solCidSug').style.display = 'none';
+  // A descrição aparece só aqui na tela; no atestado impresso sai apenas o código
+  document.getElementById('solCidDesc').textContent = c ? `${c.desc} (não sai no atestado)` : '';
+}
+document.addEventListener('click', e => { const b = document.getElementById('solCidSug'); if (b && !e.target.closest('#solCidSug, #solAtCid')) b.style.display = 'none'; });
 
 function solAtTipoMudou() {
   const comp = document.getElementById('solAtTipo').value === 'comparecimento';
@@ -15075,7 +15123,9 @@ async function gerarAtestado() {
   const dataISO = document.getElementById('solAtData').value || orcHojeISO();
   const dias = parseInt(document.getElementById('solAtDias').value) || 1;
   const ini = document.getElementById('solAtIni').value, fim = document.getElementById('solAtFim').value;
-  const cid = document.getElementById('solAtCid').value.trim();
+  // No atestado sai só o código do CID, nunca a descrição da doença
+  const cidTxt = document.getElementById('solAtCid').value.trim();
+  const cid = (cidTxt.match(/^[A-Za-z]\d{2}(\.\d)?/) || [cidTxt.split(/\s|—|-/)[0]])[0].toUpperCase();
   const cpf = p?.particular?.cpf ? `, CPF ${escapeHtml(p.particular.cpf)}` : '';
   const nome = escapeHtml(p?.name || '');
   const dataBR = new Date().toLocaleDateString('pt-BR');
