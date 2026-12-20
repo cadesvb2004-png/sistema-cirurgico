@@ -2930,7 +2930,7 @@ body { padding-bottom: 90px; }
     </div>
     <div class="detail-meta" id="sdMeta"></div>
     <div class="utility-bar" style="margin-top: 20px;">
-      <button class="btn btn-secondary" id="sdGerarRelatorioBtn">📊 Gerar Relatório</button>
+      <button class="btn btn-secondary" id="sdGerarRelatorioBtn">🖨️ Imprimir relatório</button>
       <button class="btn btn-secondary" id="editSurgeryBtn">✏ Editar</button>
       <button class="btn btn-danger" id="deleteSurgeryBtn">✕ Excluir</button>
     </div>
@@ -3225,7 +3225,7 @@ body { padding-bottom: 90px; }
 
     <div class="form-actions">
       <button class="btn btn-secondary" id="execB4SalvarBtn">Salvar</button>
-      <button class="btn btn-primary" id="execB4SalvarGerarBtn">Salvar + Gerar Relatório</button>
+      <button class="btn btn-primary" id="execB4SalvarGerarBtn">Salvar + Imprimir relatório</button>
     </div>
   </section>
 
@@ -9383,7 +9383,7 @@ document.getElementById('sdGerarRelatorioBtn')?.addEventListener('click', () => 
   const s = state.currentSurgery;
   if (!p || !s) return;
   const html = gerarHtmlRelatorioCirurgia(p, s);
-  abrirPdfJanela(html, 'Relatório Cirúrgico');
+  imprimirRelatorioCirurgia(p, html);
   registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
 });
 document.getElementById('sdBack')?.addEventListener('click', () => openPatient(state.currentPatient.id));
@@ -11566,13 +11566,18 @@ async function salvarExecucao(gerarRelatorio=false) {
   toast('Cirurgia salva ✓');
   if (gerarRelatorio) {
     const htmlRel = gerarHtmlRelatorioCirurgia(p,s);
-    abrirPdfJanela(htmlRel, 'Relatório Cirúrgico');
+    imprimirRelatorioCirurgia(p, htmlRel);
     await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html: htmlRel });
   }
   await openPatient(p.id);
 }
 
 /* ── Relatório completo ── */
+// Abre o relatório já em PDF A4 (mesmo gerador do contrato): paginado sem buracos, pronto para imprimir
+function imprimirRelatorioCirurgia(p, html) {
+  const janela = abrirJanelaPdf('Gerando o PDF...');
+  return mostrarPdf(janela, html, `Relatório Cirúrgico - ${p?.name || ''}`);
+}
 function gerarHtmlRelatorioCirurgia(paciente, s) {
   const hoje = new Date().toLocaleDateString('pt-BR');
   const plan = paciente?.planejamento;
@@ -11593,27 +11598,27 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   const css = `
     @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Montserrat:wght@400;500;600;700&display=swap');
     *{margin:0;padding:0;box-sizing:border-box;}
-    body{font-family:'Montserrat',sans-serif;color:#1a1a1a;background:#fff;padding:24px 32px;max-width:800px;margin:0 auto;font-size:13.5px;line-height:1.6;}
+    body{font-family:'Montserrat',sans-serif;color:#1a1a1a;background:#fff;padding:24px 32px;max-width:800px;margin:0 auto;font-size:12.5px;line-height:1.5;}
     .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #1a1a1a;}
     .logo-box{width:42px;height:42px;border:2px solid #c9a96e;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#c9a96e;flex-shrink:0;font-family:'Montserrat',sans-serif;}
     .doc-title{font-family:'Montserrat',sans-serif;font-size:22px;font-style:normal;font-weight:400;color:#1a1a1a;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #ddd;}
-    .section{padding:10px 0;border-bottom:1px solid #ebebeb;}
+    .section{padding:8px 0;border-bottom:1px solid #ebebeb;}
     .section:last-of-type{border-bottom:none;}
     .section-title{font-family:'Montserrat',sans-serif;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.18em;color:#c9a96e;margin-bottom:8px;padding-bottom:4px;border-bottom:1px solid #f0e8d8;}
-    .item{font-size:13.5px;color:#1a1a1a;margin-bottom:6px;line-height:1.5;}
+    .item{font-size:12.5px;color:#1a1a1a;margin-bottom:4px;line-height:1.45;}
     .item-label{font-family:'Montserrat',sans-serif;font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:#888;margin-bottom:2px;display:block;}
-    .item-value{font-size:13.5px;font-weight:500;color:#1a1a1a;}
+    .item-value{font-size:12.5px;font-weight:500;color:#1a1a1a;}
     .info-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:10px;background:#f9f8f6;padding:10px 14px;margin-bottom:10px;border-left:2px solid #c9a96e;}
     .info-cell .lbl{font-family:'Montserrat',sans-serif;font-size:9px;text-transform:uppercase;letter-spacing:0.08em;color:#999;margin-bottom:2px;}
     .info-cell .val{font-size:13px;font-weight:500;color:#1a1a1a;}
     .proc-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px dotted #eee;gap:8px;}
     .proc-row:last-child{border-bottom:none;}
-    .proc-label{font-size:13.5px;color:#1a1a1a;flex:1;}
+    .proc-label{font-size:12.5px;color:#1a1a1a;flex:1;}
     .badge-ok{font-family:'Montserrat',sans-serif;font-size:9px;font-weight:700;text-transform:uppercase;color:#2e7d32;background:#e8f5e9;border:1px solid #a5d6a7;padding:2px 8px;white-space:nowrap;}
     .badge-nao{font-family:'Montserrat',sans-serif;font-size:9px;font-weight:700;text-transform:uppercase;color:#c62828;background:#fce4ec;border:1px solid #ef9a9a;padding:2px 8px;white-space:nowrap;}
     .motivo{font-size:11px;color:#777;font-style:normal;margin-top:3px;padding-left:10px;display:block;}
     .imp-card{background:#f9f8f6;border-left:2px solid #c9a96e;padding:8px 12px;margin-bottom:6px;break-inside:avoid;}
-    .imp-title{font-size:13.5px;font-weight:600;color:#1a1a1a;margin-bottom:3px;}
+    .imp-title{font-size:12.5px;font-weight:600;color:#1a1a1a;margin-bottom:3px;}
     .imp-detail{font-family:'Montserrat',sans-serif;font-size:11px;color:#555;line-height:1.6;}
     /* Página 2: two-col com fonte menor */
     .two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:10.5px;line-height:1.4;}
@@ -11628,7 +11633,6 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     .two-col .imp-card{padding:5px 8px;margin-bottom:4px;}
     .two-col .imp-title{font-size:10.5px;}
     .two-col .imp-detail{font-size:9px;}
-    .page-break{page-break-before:always;margin-top:0;padding-top:6px;}
     .sig-container{display:flex;gap:40px;margin-top:20px;justify-content:center;}
     .sig-block{text-align:center;flex:1;max-width:200px;}
     .sig-line{border-top:1px solid #333;margin-bottom:5px;}
@@ -11636,9 +11640,9 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     .sig-sub{font-family:'Montserrat',sans-serif;font-size:8px;text-transform:uppercase;letter-spacing:0.08em;color:#888;margin-top:2px;}
     .footer{margin-top:10px;text-align:center;font-family:'Montserrat',sans-serif;font-size:8px;color:#aaa;border-top:1px solid #eee;padding-top:8px;}
     .nao-section{background:#fff8f8;border-left:2px solid #ef9a9a;padding:6px 10px;margin-top:4px;}
-    @media print{body{padding:16px 22px;} .page-break{page-break-before:always;}}`;
+    @media print{body{padding:16px 22px;}}`;
 
-  let html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório Cirúrgico</title><style>${css}</style></head><body>
+  let html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório Cirúrgico</title><style>${css}</style></head><body><div class="doc-a4">
   <div class="header">
     <div style="display:flex;align-items:center;gap:14px;">
       <div class="logo-box">CV</div>
@@ -11773,15 +11777,14 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     html += `</div>`;
   }
 
-  // PÁGINA 2: seções secundárias em 2 colunas
-  html += `<div class="page-break"></div><div class="two-col">`;
+  // Seções seguintes continuam na mesma folha (sem quebra forçada), numa coluna só
 
   // Fio de sutura
   const fiosUsados = s.bloco2?.fios?.length ? s.bloco2.fios : (s.fios||[]);
   if (fiosUsados.length) {
     html += `<div class="section"><div class="section-title">Fio de Sutura</div>`;
     fiosUsados.forEach(f=>{
-      html += `<div class="item">${f.marca?escapeHtml(f.marca)+' ':''}${f.tipo||'—'} ${f.tamanho||''} ${f.qtd?'· '+f.qtd+' unidade(s)':''}<br><span style="font-size:13px;color:#555;">${fioRemocao(f.tipo)}</span></div>`;
+      html += `<div class="item">${f.marca?escapeHtml(f.marca)+' ':''}${f.tipo||'—'} ${f.tamanho||''} ${f.qtd?'· '+f.qtd+' unidade(s)':''}<br><span style="font-size:11.5px;color:#555;">${fioRemocao(f.tipo)}</span></div>`;
     });
     html += `</div>`;
   }
@@ -11794,7 +11797,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     s.produtosUsados.slice().sort((a, b) => ordemTipo.indexOf(tipoPr(a)) - ordemTipo.indexOf(tipoPr(b))).forEach(pr => {
       const tp = tipoPr(pr), rot = tp === 'outro' ? '' : almoxTipoInfo(tp).nome.replace(/ \(.*\)$/, '') + ': ';
       const extra = [pr.lote ? 'Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') : '', tp === 'fio' ? fioRemocao(pr.nome + ' ' + (pr.descricao || '')) : ''].filter(Boolean).join(' · ');
-      html += `<div class="item">${rot ? `<span class="item-label" style="display:inline;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#c9a96e;font-weight:400;">${escapeHtml(rot.replace(/: $/, ''))}:</span> ` : ''}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:13px;color:#555;">' + extra + '</span>' : ''}</div>`;
+      html += `<div class="item">${rot ? `<span class="item-label" style="display:inline;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#c9a96e;font-weight:400;">${escapeHtml(rot.replace(/: $/, ''))}:</span> ` : ''}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:11.5px;color:#555;">' + extra + '</span>' : ''}</div>`;
     });
     html += `</div>`;
   }
@@ -11834,7 +11837,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   if (s.bloco3?.tecnicas?.length) {
     html += `<div class="section"><div class="section-title">Técnica Cirúrgica</div>`;
     html += `<div class="item">${s.bloco3.tecnicas.join(' · ')}</div>`;
-    if (s.bloco3.obs) html += `<div style="font-size:14px;color:#555;margin-top:6px;">${escapeHtml(s.bloco3.obs)}</div>`;
+    if (s.bloco3.obs) html += `<div style="font-size:12px;color:#555;margin-top:4px;">${escapeHtml(s.bloco3.obs)}</div>`;
     html += `</div>`;
   }
 
@@ -11875,9 +11878,8 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
       <div class="sig-sub">CPF: ${paciente?.particular?.cpf||'—'}</div>
     </div>
   </div>
-  </div><!-- fecha two-col -->
   <div class="footer">Relatório Cirúrgico · Sistema Dr. Cádes Viana · ${hoje}</div>
-</body></html>`;
+</div></body></html>`;
 
   return html;
 }
@@ -12076,6 +12078,7 @@ function reimprimirDoc(idx) {
   const docs = window._docsAbertos || [];
   const doc = docs[idx];
   if (!doc || !doc.html) { toast('Documento não disponível para reimprimir', 'danger'); return; }
+  if (/class="doc-a4"/.test(doc.html)) return mostrarPdf(abrirJanelaPdf('Gerando o PDF...'), doc.html, doc.descricao || doc.tipo || 'Documento');
   abrirPdfJanela(doc.html, doc.descricao || doc.tipo || 'Documento');
 }
 
@@ -15261,17 +15264,17 @@ async function gerarPdfDocA4(html, opts = {}) {
     // de página caiam no mesmo lugar da imagem, mesmo se a fonte ou o zoom do navegador mudarem o layout.
     // Átomos não são cortados entre páginas. As assinaturas formam um bloco só; o título da cláusula,
     // o "Por estarem de acordo" e a linha de local/data vão junto com o que vem depois (prende = true).
-    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .assinaturas, .sig, .footer, .item';
+    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .assinaturas, .sig, .footer, .item, .info-grid, .section > *, .proc-row, .sig-container';
     const medir = (r) => {
       const topoR = r.getBoundingClientRect().top;
       const lista = [...r.querySelectorAll(SEL_ATOMOS)]
-        .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item, .assinaturas') && el.getClientRects().length);
+        .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item, .assinaturas, .info-grid, .imp-card, .sig-container') && el.getClientRects().length);
       return {
         total: r.scrollHeight,
         atomos: lista.map((el, i) => {
           const b = el.getBoundingClientRect();
           const proxAss = lista[i + 1]?.classList?.contains('assinaturas') || (lista[i + 1]?.classList?.contains('local') && lista[i + 2]?.classList?.contains('assinaturas'));
-          return { top: b.top - topoR, bottom: b.bottom - topoR, titulo: el.tagName === 'H2' || el.classList.contains('local') || !!proxAss };
+          return { top: b.top - topoR, bottom: b.bottom - topoR, titulo: el.tagName === 'H2' || el.classList.contains('local') || el.classList.contains('section-title') || !!proxAss };
         }).sort((a, b) => a.top - b.top)
       };
     };
@@ -16527,6 +16530,7 @@ function reimprimirDocFicha(idx) {
   }
   if (!doc?.html) { toast('Documento não disponível', 'danger'); return; }
   if (doc.numero && doc.orcamentoId) return reimprimirContrato(doc.id);
+  if (/class="doc-a4"/.test(doc.html)) return mostrarPdf(abrirJanelaPdf('Gerando o PDF...'), doc.html, doc.descricao || 'Documento');
   abrirPdfJanela(doc.html, doc.descricao || 'Documento');
 }
 
