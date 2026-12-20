@@ -11190,7 +11190,56 @@ function renderAbaCadastro(p) {
         <div><div style="font-family:var(--sans);font-size:9px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-faint);margin-bottom:4px;">WhatsApp</div><div style="font-size:14px;color:var(--text);">${pa.acompWhats||'—'}</div></div>
       </div>
     </div>
+    <div style="margin-top:40px;padding-top:16px;border-top:1px solid var(--border);text-align:right;">
+      <button onclick="limparHistoricoPaciente()" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Limpar histórico clínico</button>
+    </div>
   </div>`;
+}
+
+// Apaga cirurgias, retornos, o planejamento antigo e as propostas/orçamentos não aprovados.
+// Mantém cadastro, fotos, pré-cirúrgicas, documentos e os contratos aprovados (o planejamento em
+// tratamento é refeito só com os procedimentos dos contratos aprovados). Baixa uma cópia antes.
+async function limparHistoricoPaciente(manterCancelados = false) {
+  const p = state.currentPatient;
+  if (!p) return;
+  const aprovados = (p.orcamentos || []).filter(o => o.status === 'aprovado');
+  const manterOrc = (p.orcamentos || []).filter(o => o.status === 'aprovado' || (manterCancelados && o.status === 'cancelado'));
+  const plIds = new Set(manterOrc.map(o => o.planejamentoId));
+  const resumo = [
+    `${(p.surgeries || []).length} cirurgia(s)`,
+    `${(p.retornos || []).length} retorno(s)`,
+    'o planejamento em tratamento atual',
+    `${(p.planejamentos || []).filter(pl => !plIds.has(pl.id)).length} planejamento(s) sem contrato`,
+    `${(p.orcamentos || []).length - manterOrc.length} orçamento(s) não aprovado(s)`
+  ].join(', ');
+  const fica = aprovados.map(o => o.contratoNumero).filter(Boolean).join(', ') || 'nenhum contrato';
+  if (!confirm(`Limpar o histórico de ${p.name}?\n\nVai apagar: ${resumo}.\n\nFica: cadastro, fotos, pré-cirúrgicas, documentos e contrato(s) ${fica}.\n\nUma cópia de segurança será baixada antes.`)) return;
+  try {
+    await SaveOverlay.durante('Limpando o histórico...', async () => {
+      // Cópia de segurança do registro completo
+      const rows = await supaFetch(`/patients?id=eq.${encodeURIComponent(p.id)}&limit=1`);
+      const blob = new Blob([JSON.stringify(rows?.[0] || p)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup-${p.prontuario || p.id}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+
+      p.surgeries = [];
+      p.retornos = [];
+      p.planejamentos = (p.planejamentos || []).filter(pl => plIds.has(pl.id));
+      p.orcamentos = manterOrc;
+      const contratosIds = new Set(manterOrc.map(o => o.contratoId).filter(Boolean));
+      if (p.documentos?.contratos) p.documentos.contratos = p.documentos.contratos.filter(c => contratosIds.has(c.id));
+      // Planejamento em tratamento refeito só com os contratos aprovados
+      p.planejamento = null;
+      p.planejamentos.forEach(pl => { delete pl.ativadoEm; });
+      aprovados.forEach(o => ativarPlanejamentoAprovado(p, o.planejamentoId));
+      if (p.conditions) { delete p.conditions._retornos; }
+      await DB.savePatient(p);
+    });
+    toast('Histórico limpo. A cópia de segurança foi baixada.');
+    abrirFichaPaciente(p.id);
+  } catch (e) { toast('Erro ao limpar: ' + e.message, 'danger'); }
 }
 
 const SVG_ICONS = {
