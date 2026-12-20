@@ -7436,7 +7436,11 @@ function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurg
     el.innerHTML = `<div style="font-size:12px; color:var(--text-faint); font-style:normal;">Nenhuma cirurgia executada</div>`;
     return;
   }
-  el.innerHTML = executadas.map(s => {
+  // Numeração pela ordem de realização (01 = a primeira); a mais recente fica no topo
+  const momento = s => new Date(s.horaInicio || s.horaTermino || (s.date ? s.date + 'T12:00:00' : 0)).getTime() || s.createdAt || 0;
+  const cronologica = executadas.slice().sort((a, b) => momento(a) - momento(b));
+  const numeroDe = s => String(cronologica.indexOf(s) + 1).padStart(2, '0');
+  el.innerHTML = cronologica.slice().reverse().map(s => {
     const plan = p.planejamento;
     const procs = (s.procedimentos||[]).map(i=>plan?.procedimentos?.[i]).filter(Boolean);
     const procLines = procs.map(proc => {
@@ -7481,7 +7485,7 @@ function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurg
     return `
     <div style="background:var(--bg-card);border:1px solid var(--border-strong);padding:14px;margin-bottom:10px;cursor:pointer;" onclick="openSurgery('${s.id}')">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <div style="font-size:11px;color:var(--text-dim);">${formatDate(s.date)||'—'} · Dr. Cádes Viana</div>
+        <div style="font-size:11px;color:var(--text-dim);"><b class="cir-numero" style="font-size:13px;color:var(--champagne);margin-right:8px;">Cirurgia ${numeroDe(s)}</b>${formatDate(s.date)||'—'} · Dr. Cádes Viana</div>
         <div style="font-size:10px;color:var(--success);font-weight:600;">✓ EXECUTADA</div>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11px;color:var(--text-dim);margin-bottom:10px;">
