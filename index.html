@@ -14719,6 +14719,7 @@ function examesDaPreCirurgica(R, p) {
   add('Hemograma completo', 'Avaliação geral do sangue (anemia, defesas e plaquetas) para uma cirurgia segura.');
   add('Glicemia em jejum', 'Verificar o açúcar no sangue, que influencia a cicatrização e a integração do implante.');
   add('Vitamina D (25-hidroxivitamina D)', 'A vitamina D participa da formação do osso e da fixação do implante.');
+  add('Hemoglobina glicada (HbA1c)', 'Mostra a média do açúcar no sangue dos últimos 3 meses, que influencia a cicatrização e a fixação do implante.');
 
   const idade = typeof calcAge === 'function' ? calcAge(p?.birthDate) : null;
   if (sim('af-anemia')) {
