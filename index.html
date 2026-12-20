@@ -11717,7 +11717,12 @@ const MARCAS_IMPLANTE = ['SIN', 'NEODENT', 'INTRAOSS'];
 // O 1º contrato de cada ano recebe o nº (CONTRATO_NUMERO_BASE + 1), ex.: 2027-101
 const CONTRATO_NUMERO_BASE = 100;
 
-const FORMAS_PAGTO = { pix: 'Pix', debito: 'Cartão de débito', credito: 'Cartão de crédito', boleto: 'Boleto' };
+const FORMAS_PAGTO = { pix: 'Pix', dinheiro: 'Dinheiro / espécie', debito: 'Cartão de débito', credito: 'Cartão de crédito', boleto_vista: 'Boleto à vista', boleto: 'Boleto' };
+// A 1ª parte do pagamento é a entrada; as demais pagam o restante
+const FORMAS_ENTRADA = ['pix', 'dinheiro', 'debito', 'credito', 'boleto_vista'];
+const FORMAS_RESTANTE = ['pix', 'dinheiro', 'debito', 'credito', 'boleto'];
+// Formas pagas de uma vez, com uma data (pagamento ou vencimento)
+const FORMAS_COM_DATA = ['pix', 'dinheiro', 'debito', 'boleto_vista'];
 
 // ── Utilidades ───────────────────────────────────────
 function orcFmtBRL(v) {
@@ -11823,7 +11828,7 @@ function orcContratos(p) {
 // Guardada na tabela "counters" em centavos: preco_<tipo>_pix, preco_<tipo>_cartao, preco_<tipo>_boleto
 const FAIXAS_PRECO = { pix: 'Pix / dinheiro', cartao: 'Cartão', boleto: 'Boleto' };
 // Qual coluna de preço cada forma de pagamento usa (débito é à vista, como Pix/dinheiro)
-const FAIXA_DA_FORMA = { pix: 'pix', debito: 'pix', credito: 'cartao', boleto: 'boleto' };
+const FAIXA_DA_FORMA = { pix: 'pix', dinheiro: 'pix', debito: 'pix', credito: 'cartao', boleto_vista: 'boleto', boleto: 'boleto' };
 
 async function carregarPrecos(forcar = false) {
   if (window._precos && !forcar) return window._precos;
@@ -12183,11 +12188,11 @@ function renderAbaDiagnostico(p) {
 // ── Aba Orçamentos ───────────────────────────────────
 function resumoPagamento(pg) {
   if (!pg || !Array.isArray(pg.partes)) return '—';
-  return pg.partes.map(pt => {
+  return pg.partes.map((pt, i) => (i === 0 && pg.partes.length > 1 ? 'Entrada ' : '') + (() => {
     if (pt.forma === 'credito') return `Crédito ${pt.parcelas || 1}x ${orcFmtBRL((pt.valor || 0) / (pt.parcelas || 1))}`;
     if (pt.forma === 'boleto') return `Boleto ${pt.qtd || 0}x ${orcFmtBRL(pt.valorParcela)}`;
-    return `${FORMAS_PAGTO[pt.forma]} ${orcFmtBRL(pt.valor)}`;
-  }).join(' + ');
+    return `${FORMAS_PAGTO[pt.forma] || pt.forma} ${orcFmtBRL(pt.valor)}`;
+  })()).join(' + ');
 }
 
 const DOCS_AVALISTA = { rg: 'RG', cpf: 'CPF', comprovante: 'Comprovante de residência' };
@@ -12465,8 +12470,8 @@ function orcTotaisFaixa() {
 // A entrada (Pix/débito) é abatida desse valor e o restante vai para o cartão/boleto.
 // Cada parte tem um modo: 'pct' (% digitado), 'valor' (R$ digitado) ou 'resto' (completa o que falta).
 function orcFaixaBase(partes) {
-  const fs = (partes || window._orcForm?.partes || []).map(pt => pt.forma);
-  const c = fs.includes('credito'), b = fs.includes('boleto');
+  const fs = (partes || window._orcForm?.partes || []).map(pt => FAIXA_DA_FORMA[pt.forma]);
+  const c = fs.includes('cartao'), b = fs.includes('boleto');
   if (!c && !b) return 'pix';
   if (c && b) { const t = orcTotaisFaixa(); return t.boleto > t.cartao ? 'boleto' : 'cartao'; }
   return c ? 'cartao' : 'boleto';
@@ -12498,23 +12503,28 @@ function orcRenderPartes() {
   const el = document.getElementById('orcPartes');
   if (!f || !el) return;
   el.innerHTML = f.partes.map((pt, i) => {
+    const campoData = l => orcCampo(l, `orcPtData_${i}`, pt.data, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' });
+    const opcoes = i === 0 ? FORMAS_ENTRADA : FORMAS_RESTANTE;
+    const lista = opcoes.includes(pt.forma) ? opcoes : [pt.forma, ...opcoes];
     const extra = {
-      pix: orcCampo('Data do pagamento', `orcPtData_${i}`, pt.data, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' }),
-      debito: orcCampo('Data do pagamento', `orcPtData_${i}`, pt.data, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' }),
+      pix: campoData('Data do pagamento'),
+      dinheiro: campoData('Data do pagamento'),
+      debito: campoData('Data do pagamento'),
+      boleto_vista: campoData('Vencimento'),
       credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: 'min="1" max="24" oninput="orcLerPartes();orcAtualizarInfo()"' }),
       boleto: orcCampo('Qtd. de boletos', `orcPtQtd_${i}`, pt.qtd || '', { type: 'number', req: true, attrs: 'min="1" max="60" oninput="orcLerPartes();orcAtualizarInfo()"' }) +
               orcCampo('1º vencimento', `orcPtVenc_${i}`, pt.primeiroVencimento, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' })
     }[pt.forma] || '';
     return `<div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 14px;margin-bottom:10px;">
       <div class="orc-pt-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
-        <div><label class="form-label" for="orcPtForma_${i}">Forma</label>
+        <div><label class="form-label" for="orcPtForma_${i}">${i === 0 ? 'Entrada' : 'Restante'}</label>
           <select class="form-select" id="orcPtForma_${i}" onchange="orcFormaAlterada(${i})">
-            ${Object.entries(FORMAS_PAGTO).map(([k, l]) => `<option value="${k}" ${pt.forma === k ? 'selected' : ''}>${l}</option>`).join('')}
+            ${lista.map(k => `<option value="${k}" ${pt.forma === k ? 'selected' : ''}>${FORMAS_PAGTO[k] || k}</option>`).join('')}
           </select></div>
         <div class="orc-pct">${orcCampo('%', `orcPtPct_${i}`, orcPctTexto(pt.fracao), { attrs: `inputmode="decimal" placeholder="0" oninput="orcPctAlterado(${i})"` })}</div>
         ${orcCampo('Valor (R$)', `orcPtValor_${i}`, orcValorInput(pt.valor), { req: true, cls: 'campo-reais', attrs: `inputmode="decimal" placeholder="0,00" oninput="orcValorParteAlterado(${i})"` })}
         ${extra}
-        <button onclick="orcRemoverParte(${i})" title="Remover" style="flex:0 0 40px;background:transparent;border:1px solid var(--border);color:var(--danger);cursor:pointer;height:44px;${f.partes.length <= 1 ? 'visibility:hidden;' : ''}">×</button>
+        <button onclick="orcRemoverParte(${i})" title="Remover" style="flex:0 0 40px;background:transparent;border:1px solid var(--border);color:var(--danger);cursor:pointer;height:44px;${i === 0 ? 'visibility:hidden;' : ''}">×</button>
       </div>
       <div id="orcPtInfo_${i}" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-top:8px;"></div>
     </div>`;
@@ -12615,7 +12625,7 @@ function orcAtualizarInfo() {
   const elB = document.getElementById('orcBaseInfo');
   if (elB) elB.innerHTML = faixaBase === 'pix'
     ? `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço Pix/dinheiro).`
-    : `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço ${faixaBase === 'cartao' ? 'no cartão' : 'no boleto'}, porque há pagamento ${f.partes.some(pt => pt.forma === 'credito') && f.partes.some(pt => pt.forma === 'boleto') ? 'no cartão e no boleto; vale o maior' : faixaBase === 'cartao' ? 'no cartão de crédito' : 'no boleto'}). A entrada no Pix/dinheiro é abatida desse valor.`;
+    : `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço ${faixaBase === 'cartao' ? 'no cartão' : 'no boleto'}, porque há pagamento ${f.partes.some(pt => FAIXA_DA_FORMA[pt.forma] === 'cartao') && f.partes.some(pt => FAIXA_DA_FORMA[pt.forma] === 'boleto') ? 'no cartão e no boleto; vale o maior' : faixaBase === 'cartao' ? 'no cartão de crédito' : 'no boleto'}). A entrada é abatida desse valor.`;
   const rest = orcValorRestante();
   const elR = document.getElementById('orcRestante');
   const elT = document.getElementById('orcTotal');
@@ -12732,7 +12742,7 @@ function orcLerFormulario() {
     if (pt.forma === 'boleto') orcCalcBoleto(pt);
     if (pt.forma !== 'credito') delete pt.parcelas;
     if (pt.forma !== 'boleto') { delete pt.qtd; delete pt.primeiroVencimento; delete pt.valorParcela; delete pt.valorUltimo; }
-    if (pt.forma !== 'pix' && pt.forma !== 'debito') delete pt.data;
+    if (!FORMAS_COM_DATA.includes(pt.forma)) delete pt.data;
   });
   const avalista = document.getElementById('orcTemAvalista')?.checked ? {
     nome: orcVal('orcAvNome'), cpf: orcVal('orcAvCpf'), rg: orcVal('orcAvRg'), nascimento: orcVal('orcAvNasc'),
@@ -12767,9 +12777,9 @@ function orcValidar(d, paraContrato) {
 
   const partes = d.pagamento.partes;
   partes.forEach((pt, n) => {
-    const nome = `Pagamento ${n + 1} (${FORMAS_PAGTO[pt.forma]})`;
+    const nome = n === 0 ? `Entrada (${FORMAS_PAGTO[pt.forma]})` : `Restante ${partes.length > 2 ? n + ' ' : ''}(${FORMAS_PAGTO[pt.forma]})`;
     if (!(pt.valor > 0)) erros.push(`${nome}: informe o valor ou o %.`);
-    if ((pt.forma === 'pix' || pt.forma === 'debito') && !pt.data) erros.push(`${nome}: informe a data do pagamento.`);
+    if (FORMAS_COM_DATA.includes(pt.forma) && !pt.data) erros.push(`${nome}: informe ${pt.forma === 'boleto_vista' ? 'o vencimento' : 'a data do pagamento'}.`);
     if (pt.forma === 'credito' && !(pt.parcelas >= 1)) erros.push(`${nome}: informe as parcelas.`);
     if (pt.forma === 'boleto') {
       if (!(pt.qtd >= 1)) erros.push(`${nome}: informe a quantidade de boletos.`);
@@ -12779,10 +12789,8 @@ function orcValidar(d, paraContrato) {
   const faixaBase = d.pagamento.faixaBase || 'pix';
   if (!(d.totaisFaixa[faixaBase] > 0)) erros.push(`O preço ${FAIXAS_PRECO[faixaBase].toLowerCase()} dos procedimentos está zerado.`);
   if (!d.pagamentoFechado) erros.push('As formas de pagamento precisam somar o valor do tratamento.');
-  if (partes.some(pt => pt.forma === 'credito') && !partes.some(pt => pt.forma === 'pix' || pt.forma === 'debito'))
-    erros.push('No cartão de crédito, o paciente sempre dá uma entrada no Pix/dinheiro: inclua a entrada.');
-  if (partes.some(pt => pt.forma === 'boleto') && !partes.some(pt => pt.forma !== 'boleto'))
-    erros.push('No boleto, a entrada é sempre paga no Pix ou no cartão: inclua a entrada.');
+  if (partes[0]?.forma === 'boleto')
+    erros.push('A entrada não pode ser em boletos parcelados: escolha Pix, dinheiro, cartão ou boleto à vista.');
 
   const pac = d.paciente;
   const nomesPac = { nome: 'nome', cpf: 'CPF', rg: 'RG', nascimento: 'data de nascimento', telefone: 'telefone', endereco: 'endereço', cep: 'CEP' };
@@ -12946,7 +12954,7 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
     ${fx.map(k => `<td class="r">${orcFmtBRL(i.precos?.[k])}</td>`).join('')}</tr>`).join('');
   const partes = d.pagamentoFechado ? (d.pagamento?.partes || []) : [];
   const pagto = partes.length ? `<h2>Forma de pagamento escolhida</h2>
-    ${partes.map(pt => `<p class="opcao">${textoPartePagamento(pt, false)}</p>`).join('')}
+    ${partes.map((pt, i) => `<p class="opcao">${rotuloParte(i, partes.length)}${textoPartePagamento(pt, false)}</p>`).join('')}
     <p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>` : '';
   const validade = new Date((dataISO || orcHojeISO()) + 'T12:00:00');
   validade.setDate(validade.getDate() + 7);
@@ -13184,10 +13192,18 @@ function cabecalhoDocA4(dataISO) {
 }
 
 // Texto de uma forma de pagamento (contrato e orçamento)
+// "Entrada" / "Restante" antes de cada forma, quando o pagamento tem mais de uma parte
+function rotuloParte(i, total) {
+  if (total <= 1) return '';
+  return `<b>${i === 0 ? 'Entrada' : 'Restante'}</b> — `;
+}
+
 function textoPartePagamento(pt, extenso) {
   const ext = v => extenso ? ` (${valorExtenso(v)})` : '';
   const v = `<b>${orcFmtBRL(pt.valor)}${ext(pt.valor)}</b>`;
   if (pt.forma === 'pix') return `Pix: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
+  if (pt.forma === 'dinheiro') return `Dinheiro (espécie): ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
+  if (pt.forma === 'boleto_vista') return `Boleto à vista: ${v}, com vencimento em <b>${orcDataBR(pt.data)}</b>.`;
   if (pt.forma === 'debito') return `Cartão de débito: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
   if (pt.forma === 'credito') {
     const n = pt.parcelas || 1;
@@ -13220,10 +13236,10 @@ function gerarHtmlContrato(orc, numero, dataISO) {
     <p class="campo">Endereço completo: <b>${e(x.endereco)}</b> &nbsp; CEP: <b>${e(x.cep)}</b></p>
     <p class="campo">Telefone/WhatsApp: <b>${e(x.telefone)}</b></p>`;
 
-  const ordemForma = { pix: 0, debito: 1, credito: 2, boleto: 3 };
-  const partes = [...(pg.partes || [])].sort((a, b) => (ordemForma[a.forma] ?? 9) - (ordemForma[b.forma] ?? 9));
-  let pagtoHtml = partes.map(pt => `<p class="opcao">☒ ${textoPartePagamento(pt, true)}</p>`).join('');
-  if (partes.some(pt => pt.forma === 'boleto')) pagtoHtml += `<p>No pagamento por boleto, a entrada é sempre paga no Pix ou no cartão, antes da cirurgia.</p>`;
+  // A entrada (1ª parte) vem primeiro, depois o restante
+  const partes = [...(pg.partes || [])];
+  let pagtoHtml = partes.map((pt, i) => `<p class="opcao">☒ ${rotuloParte(i, partes.length)}${textoPartePagamento(pt, true)}</p>`).join('');
+  if (partes.some(pt => pt.forma === 'boleto')) pagtoHtml += `<p>No pagamento por boletos parcelados, a entrada é sempre paga antes da cirurgia.</p>`;
   if (av) pagtoHtml += `<p>Quando o PACIENTE tiver restrição no CPF, os boletos serão emitidos em nome do AVALISTA identificado na cláusula 1, que assume o pagamento junto com o PACIENTE.</p>`;
 
   const linhasImpl = orc.implantes.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(nomeDenteExtenso(i.dente))}</td><td>${e(i.marca)}</td></tr>`).join('');
