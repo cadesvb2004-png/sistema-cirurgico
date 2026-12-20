@@ -1868,10 +1868,6 @@ body { padding-bottom: 90px; }
 
     <!-- Barra de ações superior -->
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; margin-top:4px;">
-      <button class="btn btn-secondary" id="editPlanejamentoBtn" style="font-size:11px;">Editar</button>
-      <button class="btn btn-secondary" id="plFichaBtn" style="font-size:11px;">Ficha do Paciente</button>
-      <button class="btn btn-secondary" id="novoPlanejamentoBtn" style="font-size:11px;">+ Novo Planejamento</button>
-      <button class="btn btn-secondary" id="excluirPlanejamentoBtn" style="font-size:11px; color:var(--danger); border-color:var(--danger);">Excluir Planejamento</button>
       <button class="btn btn-primary" id="planejarCirurgiaBtn" style="font-size:11px;">Planejar Cirurgia</button>
     </div>
 
@@ -1884,7 +1880,7 @@ body { padding-bottom: 90px; }
 
     <!-- Cabeçalho do planejamento -->
     <div id="plHeader" style="display:none;">
-      <div style="margin-bottom:16px;">
+      <div style="margin-bottom:16px;display:none;">
         <div style="font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--champagne); opacity:0.7; margin-bottom:4px;">Planejamento criado em</div>
         <div id="plCreatedDate" style="font-family:var(--serif); font-size:20px; color:var(--champagne-light);"></div>
       </div>
@@ -8277,7 +8273,7 @@ function renderPlanejamentoProcedimentos(plan) {
     });
   });
 
-  container.innerHTML = procs.map((proc, idx) => {
+  const itensHtml = procs.map((proc, idx) => {
     const isExec = proc.status === 'executado' || (proc.status === undefined && execSetPlan.has(idx));
     const isCancelado = proc.status === 'cancelado';
     const statusColor = isExec ? 'var(--success)' : isCancelado ? 'var(--danger)' : 'var(--champagne)';
@@ -8326,6 +8322,28 @@ function renderPlanejamentoProcedimentos(plan) {
         <div style="font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.1em;color:${statusColor};white-space:nowrap;">${statusLabel}</div>
         ${isClicavel ? '<div style="font-size:10px;color:var(--success);opacity:0.7;">→ Ver cirurgia</div>' : ''}
       </div>
+    </div>`;
+  });
+
+  // Um bloco por contrato aprovado: data do planejamento, quem fez e o número do contrato
+  const grupos = [];
+  procs.forEach((proc, idx) => {
+    const chave = proc.origemPropostaId || plan.origemPropostaId || '_';
+    let g = grupos.find(x => x.chave === chave);
+    if (!g) grupos.push(g = { chave, idxs: [] });
+    g.idxs.push(idx);
+  });
+  container.innerHTML = grupos.map(g => {
+    const pl = (p?.planejamentos || []).find(x => x.id === g.chave);
+    const orc = (p?.orcamentos || []).find(o => o.planejamentoId === g.chave && o.status === 'aprovado');
+    const data = pl?.createdDate || plan.createdDate;
+    return `<div style="margin-bottom:26px;">
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);opacity:0.7;margin-bottom:4px;">Planejamento criado em</div>
+      <div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="font-family:var(--serif);font-size:20px;color:var(--champagne-light);">${formatDate(data)} · Dr. Cádes Viana</div>
+        ${orc?.contratoNumero ? `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Contrato ${escapeHtml(orc.contratoNumero)}</span>` : ''}
+      </div>
+      ${g.idxs.map(i => itensHtml[i]).join('')}
     </div>`;
   }).join('');
 }
@@ -12157,7 +12175,7 @@ function ativarPlanejamentoAprovado(p, planejamentoId) {
   pl.status = 'aprovado';
   if (pl.ativadoEm) return; // já foi para o planejamento em tratamento (ex.: contrato cancelado e refeito)
   pl.ativadoEm = new Date().toISOString();
-  const novos = JSON.parse(JSON.stringify(pl.procedimentos)).map(pr => ({ ...pr, id: uid(), status: 'pendente' }));
+  const novos = JSON.parse(JSON.stringify(pl.procedimentos)).map(pr => ({ ...pr, id: uid(), status: 'pendente', origemPropostaId: pl.id }));
   if (!p.planejamento || !p.planejamento.procedimentos?.length) {
     p.planejamento = { id: uid(), origemPropostaId: pl.id, createdDate: orcHojeISO(), procedimentos: novos, observacoes: pl.observacoes || '', historico: [] };
   } else {
