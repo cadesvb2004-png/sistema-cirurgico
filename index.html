@@ -15163,7 +15163,8 @@ async function gerarPdfDocA4(html, opts = {}) {
   const M = { top: 14, bottom: 18, left: 18, right: 18 };
   const PW = 210, PH = 297;
   const cw = PW - M.left - M.right, ch = PH - M.top - M.bottom;
-  const larguraPx = Math.round(cw * 96 / 25.4);
+  const larguraBase = Math.round(cw * 96 / 25.4);
+  let larguraPx = larguraBase;
   const ifr = document.createElement('iframe');
   ifr.style.cssText = `position:fixed;left:-10000px;top:0;width:${larguraPx}px;height:1400px;border:0;background:#fff;`;
   document.body.appendChild(ifr);
@@ -15179,16 +15180,41 @@ async function gerarPdfDocA4(html, opts = {}) {
     const escala = 2;
     // Mede os blocos na cópia que o html2canvas realmente desenha (onclone), para que as quebras
     // de página caiam no mesmo lugar da imagem, mesmo se a fonte ou o zoom do navegador mudarem o layout.
-    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .sig, .footer, .item';
+    // Átomos não são cortados entre páginas. As assinaturas formam um bloco só; o título da cláusula,
+    // o "Por estarem de acordo" e a linha de local/data vão junto com o que vem depois (prende = true).
+    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .assinaturas, .sig, .footer, .item';
     const medir = (r) => {
       const topoR = r.getBoundingClientRect().top;
+      const lista = [...r.querySelectorAll(SEL_ATOMOS)]
+        .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item, .assinaturas') && el.getClientRects().length);
       return {
         total: r.scrollHeight,
-        atomos: [...r.querySelectorAll(SEL_ATOMOS)]
-          .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item') && el.getClientRects().length)
-          .map(el => { const b = el.getBoundingClientRect(); return { top: b.top - topoR, bottom: b.bottom - topoR, titulo: el.tagName === 'H2' }; })
-          .sort((a, b) => a.top - b.top)
+        atomos: lista.map((el, i) => {
+          const b = el.getBoundingClientRect();
+          const proxAss = lista[i + 1]?.classList?.contains('assinaturas') || (lista[i + 1]?.classList?.contains('local') && lista[i + 2]?.classList?.contains('assinaturas'));
+          return { top: b.top - topoR, bottom: b.bottom - topoR, titulo: el.tagName === 'H2' || el.classList.contains('local') || !!proxAss };
+        }).sort((a, b) => a.top - b.top)
       };
+    };
+    const folga = 6; // px de segurança acima de cada bloco que vai para a próxima folha
+    const calcQuebras = (atomosBrutos, pagPx, total, ajustar = v => v) => {
+      const atomos = atomosBrutos.map(a => ({ ...a, top: Math.max(0, ajustar(a.top) - folga), bottom: ajustar(a.bottom) }));
+      const quebras = [0];
+      let ini = 0;
+      atomos.forEach((a, i) => {
+        if (a.top < ini - 0.5) return;
+        if (a.bottom - ini > pagPx) {
+          let q = a.top;
+          // títulos / fecho vão junto com o bloco seguinte (sobe enquanto o anterior "prende")
+          let k = i - 1;
+          while (k >= 0 && atomos[k].titulo && atomos[k].top > ini + 1) { q = atomos[k].top; k--; }
+          if (q <= ini + 1) q = ini + pagPx;
+          quebras.push(q); ini = q;
+          while (a.bottom - ini > pagPx) { ini += pagPx; quebras.push(ini); }
+        }
+      });
+      while (total - ini > pagPx) { ini += pagPx; quebras.push(ini); }
+      return quebras;
     };
     // Quebra de página forçada (.quebra-pagina): cada trecho é desenhado sozinho e começa no topo de uma folha
     const marcas = [...raiz.querySelectorAll('.quebra-pagina')];
@@ -15199,6 +15225,28 @@ async function gerarPdfDocA4(html, opts = {}) {
       [...pai.children].forEach(el => { if (el.classList.contains('quebra-pagina')) { trechos.push(atual); atual = []; } else atual.push(el); });
       trechos.push(atual);
     } else trechos.push(null);
+
+    // Ajuste automático: se a última folha ficaria quase vazia (ex.: só as assinaturas), diminui um pouco
+    // a letra (desenhando numa largura maior) até tudo caber em uma folha a menos. Máx. ~15% menor.
+    if (trechos.length === 1 && !opts.semAjuste) {
+      const planejar = async (larg) => {
+        ifr.style.width = larg + 'px';
+        await new Promise(r => setTimeout(r, 30));
+        const med0 = medir(raiz);
+        const pagPx0 = ch * (larg / cw);
+        const q = calcQuebras(med0.atomos, pagPx0, med0.total);
+        return { paginas: q.length, ultima: (med0.total - q[q.length - 1]) / pagPx0 };
+      };
+      const base = await planejar(larguraBase);
+      if (base.paginas > 1 && base.ultima < 0.6) {
+        for (const f of [1.03, 1.06, 1.09, 1.12, 1.15, 1.18]) {
+          const r = await planejar(Math.round(larguraBase * f));
+          if (r.paginas < base.paginas) { larguraPx = Math.round(larguraBase * f); break; }
+        }
+      }
+      ifr.style.width = larguraPx + 'px';
+      await new Promise(r => setTimeout(r, 30));
+    }
 
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
@@ -15217,22 +15265,7 @@ async function gerarPdfDocA4(html, opts = {}) {
       const pxPorMm = (canvas.width / escala) / cw;
       const pagPx = ch * pxPorMm;
       const total = canvas.height / escala;
-      const folga = 6; // px de segurança acima de cada bloco que vai para a próxima folha
-      const atomos = med.atomos.map(a => ({ ...a, top: Math.max(0, ajustar(a.top) - folga), bottom: ajustar(a.bottom) }));
-      const quebras = [0];
-      let ini = 0;
-      atomos.forEach((a, i) => {
-        if (a.top < ini - 0.5) return;
-        if (a.bottom - ini > pagPx) {
-          let q = a.top;
-          const ant = atomos[i - 1];
-          if (ant && ant.titulo && ant.top > ini + 1) q = ant.top; // título da cláusula vai junto
-          if (q <= ini + 1) q = ini + pagPx;
-          quebras.push(q); ini = q;
-          while (a.bottom - ini > pagPx) { ini += pagPx; quebras.push(ini); }
-        }
-      });
-      while (total - ini > pagPx) { ini += pagPx; quebras.push(ini); }
+      const quebras = calcQuebras(med.atomos, pagPx, total, ajustar);
       quebras.forEach((y0, i) => {
         const y1 = i + 1 < quebras.length ? quebras[i + 1] : total;
         const hpx = Math.max(1, y1 - y0);
