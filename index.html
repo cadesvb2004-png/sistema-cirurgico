@@ -12234,6 +12234,28 @@ function finCobrancas(p) {
   return lista.filter(c => !c.cancelado || c.baixa);
 }
 
+// Valor dos procedimentos dos contratos ativos já executados e a executar.
+// Cada item do orçamento vale o preço da coluna usada no contrato (Pix, cartão ou boleto);
+// ele é ligado ao procedimento do planejamento em tratamento pelo tipo e pela região.
+function finExecucao(p) {
+  const procs = p.planejamento?.procedimentos || [];
+  const usados = new Set();
+  let executado = 0, total = 0;
+  (p.orcamentos || []).filter(o => o.status === 'aprovado' && o.contratoId).forEach(o => {
+    const faixa = o.pagamento?.faixaBase || 'pix';
+    const daProposta = procs.filter(pr => pr.origemPropostaId && pr.origemPropostaId === o.planejamentoId);
+    const candidatos = daProposta.length ? daProposta : procs;
+    (o.itens || []).filter(i => i.incluir !== false).forEach(i => {
+      const v = Number(i.precos?.[faixa] ?? i.valor) || 0;
+      total += v;
+      const pr = candidatos.find(x => !usados.has(x) && x.tipo === i.tipo && regiaoProcedimento(x) === i.regiao);
+      if (pr) usados.add(pr);
+      if (pr && pr.status === 'executado') executado += v;
+    });
+  });
+  return { executado: orcR2(executado), aExecutar: orcR2(total - executado) };
+}
+
 function finDescricao(c) {
   let d = FORMAS_PAGTO[c.forma] || c.forma;
   if (c.forma === 'credito') d += ` ${c.parcelas}x`;
@@ -12257,7 +12279,7 @@ function finChip(sit) {
 function finCard(rotulo, valor, cor, sub) {
   return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 16px;">
     <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">${rotulo}</div>
-    <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor || 'var(--text)'};margin-top:6px;">${orcFmtBRL(valor)}</div>
+    <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor || 'var(--text)'};margin-top:6px;">${valor < -0.004 ? '− ' + orcFmtBRL(-valor) : orcFmtBRL(valor)}</div>
     ${sub ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${sub}</div>` : ''}
   </div>`;
 }
@@ -12293,6 +12315,10 @@ function htmlAbaFinanceiro(p) {
       <div style="font-size:16px;font-weight:700;color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '+' : '−'} ${orcFmtBRL(Math.abs(difConf))}</div>
       <div>${difConf < 0 ? 'descontado a mais' : 'descontado a menos'} na conferência</div>` : '';
   const liqRecebido = orcR2(recebido - taxas + difConf);
+  // Saldo: o que o paciente já pagou dos contratos menos o que já foi executado
+  const exec = finExecucao(p);
+  const pagoContratos = soma(ativas.filter(c => c.baixa), c => c.baixa.valor);
+  const saldo = orcR2(pagoContratos - exec.executado);
 
   const linhaAberta = c => {
     const tx = finTaxa(c.forma, c.valor, c.parcelas);
@@ -12330,13 +12356,17 @@ function htmlAbaFinanceiro(p) {
       <button onclick="abrirAvulsoFinanceiro()" style="${PF_BTN_SEC}">+ Lançamento avulso</button>
     </div>
     ${semContrato ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;">Este paciente ainda não tem contrato. As parcelas aparecem aqui quando um orçamento é aprovado e o contrato é gerado.</div>` : ''}
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:24px;">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:24px;">
       ${finCard('Valor dos contratos', totalContratos)}
       ${finCard('Já pago', recebido, 'var(--success)', `${pagos.length} pagamento${pagos.length === 1 ? '' : 's'}`)}
       ${finCard('Taxas descontadas', taxas, 'var(--text-dim)', subTaxas)}
       ${finCard('Líquido recebido', liqRecebido, 'var(--champagne)', temDif ? `o que caiu na conta · esperado ${orcFmtBRL(recebido - taxas)}` : 'o que caiu na conta')}
       ${finCard('Falta pagar', emAberto, 'var(--text)', `${abertas.length} parcela${abertas.length === 1 ? '' : 's'} · líquido ${orcFmtBRL(liqPrevisto)}`)}
       ${finCard('Atrasado', atrasado, atrasado > 0 ? 'var(--danger)' : 'var(--text-dim)', `${atrasadas.length} parcela${atrasadas.length === 1 ? '' : 's'}`)}
+      ${finCard('Procedimentos já executados', exec.executado, 'var(--text)', `<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-top:6px;">A serem executados</div>
+        <div style="font-size:16px;font-weight:700;color:var(--text);">${orcFmtBRL(exec.aExecutar)}</div>`)}
+      ${finCard('Saldo do paciente', saldo, saldo < -0.004 ? 'var(--danger)' : saldo > 0.004 ? 'var(--success)' : 'var(--text-dim)',
+        saldo < -0.004 ? 'executado mais do que o paciente pagou' : saldo > 0.004 ? 'paciente pagou mais do que foi executado' : 'pago e executado empatados')}
     </div>
     <div style="${ORC_SEC}margin-top:0;">Parcelas em aberto</div>
     ${tabela([['Vencimento'], ['Contrato'], ['Forma'], ['Valor', 1], ['Taxa', 1], ['Líquido', 1], ['Situação'], ['']], abertas.map(linhaAberta), 'Nenhuma parcela em aberto.')}
