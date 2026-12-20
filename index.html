@@ -2957,10 +2957,10 @@ body { padding-bottom: 90px; }
       </div>
     </div>
 
-    <!-- PA + Glicemia -->
+    <!-- PA (glicemia não é aferida no dia da cirurgia) -->
     <div class="form-section">
       <div class="form-section-title">Aferição Pré-Cirúrgica</div>
-      <div class="form-row cols-3">
+      <div class="form-row cols-2">
         <div class="form-field">
           <label class="form-label">PAS — Sistólica (mmHg)</label>
           <input type="number" class="form-input" id="exec-b1-pas" placeholder="Ex: 120" oninput="execAtualizarPA()">
@@ -2969,13 +2969,8 @@ body { padding-bottom: 90px; }
           <label class="form-label">PAD — Diastólica (mmHg)</label>
           <input type="number" class="form-input" id="exec-b1-pad" placeholder="Ex: 80" oninput="execAtualizarPA()">
         </div>
-        <div class="form-field">
-          <label class="form-label">Glicemia (mg/dL)</label>
-          <input type="number" class="form-input" id="exec-b1-gli" placeholder="Ex: 95" oninput="execAtualizarGli()">
-        </div>
       </div>
       <div id="exec-b1-pa-result" style="display:none;margin-top:8px;"></div>
-      <div id="exec-b1-gli-result" style="display:none;margin-top:8px;"></div>
     </div>
 
     <!-- Medicação pré-operatória -->
@@ -10028,9 +10023,6 @@ function validarEIniciar() {
   const pas = document.getElementById('exec-b1-pas')?.value;
   const pad = document.getElementById('exec-b1-pad')?.value;
   if (!pas || !pad) { toast('Registre a pressão arterial', 'danger'); return; }
-  // Validar glicemia
-  const gli = document.getElementById('exec-b1-gli')?.value;
-  if (!gli) { toast('Registre a glicemia', 'danger'); return; }
   // Validar medicações — SIM/NÃO obrigatório E dose obrigatória se SIM
   const meds = execState.bloco1.medicacoes || {};
   const medItems = document.querySelectorAll('[id^="exec-b1-med-"][id$="-sim"]');
@@ -10050,7 +10042,7 @@ function validarEIniciar() {
   }
 
   // Salvar dados do bloco 1
-  execState.bloco1.pas = pas; execState.bloco1.pad = pad; execState.bloco1.gli = gli;
+  execState.bloco1.pas = pas; execState.bloco1.pad = pad;
 
   // Iniciar cronômetro
   iniciarCronometro();
@@ -10923,7 +10915,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     <div class="section-title">Aferição Pré-Cirúrgica</div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;">
       <div class="item"><span class="item-label">Pressão Arterial</span><span class="item-value">${s.bloco1?.pas||'—'}/${s.bloco1?.pad||'—'} mmHg</span></div>
-      <div class="item"><span class="item-label">Glicemia</span><span class="item-value">${s.bloco1?.gli||'—'} mg/dL</span></div>
+      ${s.bloco1?.gli ? `<div class="item"><span class="item-label">Glicemia</span><span class="item-value">${s.bloco1.gli} mg/dL</span></div>` : ''}
       <div class="item"><span class="item-label">Documentação assinada</span><span class="item-value">${s.bloco1?.documentacao||'—'}</span></div>
     </div>
   </div>`;
