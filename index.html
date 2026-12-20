@@ -3105,164 +3105,13 @@ body { padding-bottom: 90px; }
     </div>
     <div class="form-section">
 
-      <!-- Campo cirúrgico -->
-      <div class="sim-nao-field">
-        <div class="sim-nao-question">Campo cirúrgico estéril</div>
-        <div class="sim-nao-options">
-          <button class="exec-snbtn" id="execCampoSim" onclick="execToggleSN('campo','SIM')">SIM</button>
-          <button class="exec-snbtn" id="execCampoNao" onclick="execToggleSN('campo','NAO')">NÃO</button>
-        </div>
+      <div class="form-section-title">Materiais · Baixa no Almoxarifado</div>
+      <div class="form-hint" style="margin-bottom:10px;">Cada tipo mostra os itens cadastrados no almoxarifado. Escolha o que usou e a quantidade, ou passe o leitor de código de barras. O que não usou, deixe em branco. Ao salvar a cirurgia, tudo sai do estoque e o lote fica no prontuário.</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+        <input class="form-input" id="exec-produto-scan" style="flex:1;min-width:220px;" placeholder="▥ Leia o código de barras aqui (ou digite o nome e Enter)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();execLeituraProduto(this.value);}">
+        <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="lerCodigoPelaCamera(t => execLeituraProduto(t))">📷 Câmera</button>
       </div>
-
-      <!-- Luva do Cirurgião -->
-      <div class="form-field" style="margin-top:16px;">
-        <label class="form-label">Luva do Cirurgião</label>
-        <div class="form-row cols-2" style="margin-top:8px;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Quantidade (pares)</label>
-            <select class="form-select" id="exec-luva-cir-qtd">
-              <option value="">—</option>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Numeração</label>
-            <select class="form-select" id="exec-luva-cir-num">
-              <option value="">—</option>
-              <option value="6">6</option><option value="6.5">6.5</option><option value="7">7</option>
-              <option value="7.5">7.5</option><option value="8">8</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Luva do Auxiliar -->
-      <div class="form-field" style="margin-top:8px;">
-        <label class="form-label">Luva do Auxiliar</label>
-        <div class="radio-pills" style="margin-top:8px; margin-bottom:10px;">
-          <label class="radio-pill"><input type="radio" name="exec-luva-aux-tipo" value="cirurgica" onchange="document.getElementById('execLuvaAuxCirNum').style.display='flex';document.getElementById('execLuvaAuxProcNum').style.display='none'"><span class="radio-pill-label">Cirúrgica</span></label>
-          <label class="radio-pill"><input type="radio" name="exec-luva-aux-tipo" value="procedimento" onchange="document.getElementById('execLuvaAuxCirNum').style.display='none';document.getElementById('execLuvaAuxProcNum').style.display='flex'"><span class="radio-pill-label">Procedimento</span></label>
-        </div>
-        <div class="form-row cols-2" id="execLuvaAuxCirNum" style="display:none;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Quantidade (pares)</label>
-            <select class="form-select" id="exec-luva-aux-qtd">
-              <option value="">—</option>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Numeração</label>
-            <select class="form-select" id="exec-luva-aux-num">
-              <option value="">—</option>
-              <option value="6">6</option><option value="6.5">6.5</option><option value="7">7</option>
-              <option value="7.5">7.5</option><option value="8">8</option>
-            </select>
-          </div>
-        </div>
-        <div class="form-row cols-2" id="execLuvaAuxProcNum" style="display:none;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Quantidade (pares)</label>
-            <select class="form-select" id="exec-luva-aux-proc-qtd">
-              <option value="">—</option>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option><option value="6">6</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Numeração</label>
-            <select class="form-select" id="exec-luva-aux-proc-num">
-              <option value="">—</option>
-              <option value="PP">PP</option><option value="P">P</option>
-              <option value="M">M</option><option value="G">G</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Agulha -->
-      <div class="form-field" style="margin-top:16px;">
-        <label class="form-label">Agulha Gengival</label>
-        <div class="form-row cols-3" style="margin-top:8px;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Marca</label>
-            <select class="form-select" id="exec-agulha-marca">
-              <option value="">Selecione...</option>
-              <option value="DFL">DFL (Unoject / Dencojet)</option>
-              <option value="Septodont">Septodont (Septoject)</option>
-              <option value="Terumo">Terumo</option>
-              <option value="Injex">Injex</option>
-              <option value="Procare">Procare</option>
-              <option value="AllPrime">AllPrime</option>
-              <option value="Outra">Outra</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Comprimento</label>
-            <select class="form-select" id="exec-agulha-tipo">
-              <option value="">Selecione...</option>
-              <option value="Extra-curta (10–16mm)">Extra-curta (10–16mm)</option>
-              <option value="Curta (20–25mm)">Curta (20–25mm)</option>
-              <option value="Longa (30–38mm)">Longa (30–38mm)</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Quantidade</label>
-            <select class="form-select" id="exec-agulha-qtd">
-              <option value="">—</option>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Anestésico injetável -->
-      <div class="form-section-title" style="margin-top:20px;">Anestésico Local</div>
-      <div id="exec-anestesicos-list"></div>
-      <button type="button" class="btn btn-secondary" id="addAnestesicoBtn" style="margin-top:8px;font-size:11px;">+ Adicionar Anestésico</button>
-
-      <!-- Lâmina de bisturi -->
-      <div class="form-field" style="margin-top:20px;">
-        <label class="form-label">Lâmina de Bisturi</label>
-        <div class="form-row cols-3" style="margin-top:8px;">
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Marca</label>
-            <select class="form-select" id="exec-lamina-marca">
-              <option value="">Selecione...</option>
-              <option value="Swann-Morton">Swann-Morton</option>
-              <option value="Solidor">Solidor</option>
-              <option value="Lamedid">Lamedid</option>
-              <option value="Paramount">Paramount</option>
-              <option value="Maxicor">Maxicor</option>
-              <option value="Outra">Outra</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Quantidade</label>
-            <select class="form-select" id="exec-lamina-qtd">
-              <option value="">—</option>
-              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-              <option value="4">4</option><option value="5">5</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label class="form-label" style="font-size:10px;">Numeração</label>
-            <select class="form-select" id="exec-lamina-num">
-              <option value="">—</option>
-              <option value="10">10</option><option value="11">11</option><option value="12">12</option>
-              <option value="15">15</option><option value="15C">15C</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <!-- Fio de sutura -->
-      <div class="form-section-title" style="margin-top:20px;">Fio de Sutura</div>
-      <div id="exec-fios-list"></div>
-      <button type="button" class="btn btn-secondary" id="addFioBtn" style="margin-top:8px;font-size:11px;">+ Adicionar Fio</button>
+      <div id="exec-materiais-tipos"></div>
 
       <!-- Brocas cirúrgicas -->
       <div class="form-section-title" style="margin-top:20px;">Brocas Cirúrgicas</div>
@@ -3274,17 +3123,6 @@ body { padding-bottom: 90px; }
         <button type="button" class="alergia-chip" data-broca="Esférica Peça Reta" onclick="toggleBrocaChip(this)">Esférica Peça Reta</button>
         <button type="button" class="alergia-chip" data-broca="Outro" onclick="toggleBrocaChip(this)">Outro</button>
       </div>
-    </div>
-    <!-- Produtos usados (almoxarifado) -->
-    <div class="form-section">
-      <div class="form-section-title">Produtos Utilizados · Baixa no Almoxarifado</div>
-      <div class="form-hint" style="margin-bottom:10px;">Passe o leitor de código de barras em cada caixa usada (implantes, componentes, insumos). Ao salvar a cirurgia, tudo sai do estoque e o lote fica registrado no prontuário.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-        <input class="form-input" id="exec-produto-scan" style="flex:1;min-width:220px;" placeholder="▥ Leia o código de barras aqui (ou digite o nome e Enter)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();execLeituraProduto(this.value);}">
-        <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="lerCodigoPelaCamera(t => execLeituraProduto(t))">📷 Câmera</button>
-        <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="execEscolherProduto()">+ Escolher do estoque</button>
-      </div>
-      <div id="exec-produtos-list"></div>
     </div>
 
     <!-- Retorno obrigatório -->
@@ -7709,7 +7547,7 @@ function executarCirurgia(surgeryId, modoEdicao) {
 }
 
 function preencherBloco2ComDados(b2) {
-  if (!b2) return;
+  if (!b2 || !document.getElementById('execCampoSim')) return; // tela antiga de materiais (hoje vem do almoxarifado)
   // Campo cirúrgico
   if (b2.campo) execToggleSN('campo', b2.campo);
   // Luvas cirurgião
@@ -10826,6 +10664,26 @@ const almoxMoeda = v => (Number(v) || 0).toLocaleString('pt-BR', { style: 'curre
 // Compra por embalagem (caixa com 50, pacote com 100...); estoque e uso sempre em unidades
 const ALMOX_EMBALAGENS = ['CAIXA', 'PACOTE', 'POTE', 'FRASCO', 'ROLO', 'SACO', 'KIT', 'BLISTER', 'UNIDADE'];
 const almoxQtdEmb = it => Math.max(1, Number(it.qtdEmbalagem) || 1);
+
+// Tipo de material: define em qual seção o item aparece na tela de materiais da cirurgia.
+// cir = contado por cirurgia; abrir = baixa só quando abre um pacote/frasco novo
+const ALMOX_TIPOS_MATERIAL = [
+  { id: 'kit', nome: 'Kit cirúrgico (capote / campos)', cir: true },
+  { id: 'anestesico', nome: 'Anestésico', cir: true },
+  { id: 'agulha', nome: 'Agulha gengival', cir: true },
+  { id: 'lamina', nome: 'Lâmina de bisturi', cir: true },
+  { id: 'fio', nome: 'Fio de sutura', cir: true },
+  { id: 'sugador', nome: 'Sugador cirúrgico', cir: true },
+  { id: 'luva_cir', nome: 'Luva cirúrgica', cir: true },
+  { id: 'luva_proc', nome: 'Luva de procedimento', cir: true },
+  { id: 'gaze', nome: 'Gaze', abrir: true },
+  { id: 'topico', nome: 'Anestésico tópico', abrir: true },
+  { id: 'clorex2', nome: 'Clorexidina 2% (assepsia extraoral)', abrir: true },
+  { id: 'clorex012', nome: 'Clorexidina 0,12% (bochecho)', abrir: true },
+  { id: 'outro', nome: 'Outro' }
+];
+const almoxTipoDe = it => !it ? 'outro' : it.categoria === 'implantes' ? 'implante' : (it.tipoMaterial || 'outro');
+const almoxTipoInfo = id => id === 'implante' ? { id, nome: 'Implantes e componentes', cir: true } : (ALMOX_TIPOS_MATERIAL.find(t => t.id === id) || { id: 'outro', nome: 'Outros produtos' });
 function almoxEstoqueTexto(it, est) {
   const q = almoxQtdEmb(it);
   if (q <= 1 || est <= 0) return '';
@@ -10942,7 +10800,7 @@ function renderAlmox() {
         return `<div class="almox-item" onclick="almoxAbrirItem('${it.id}')">
           <div style="flex:1;min-width:0;">
             <div class="almox-item-nome">${almoxEsc(it.nome)}</div>
-            <div class="almox-item-desc">${almoxEsc(almoxDescricao(it)) || '&nbsp;'}${it.codigoBarras ? ` · <span style="opacity:.7">${almoxEsc(it.codigoBarras)}</span>` : ''}</div>
+            <div class="almox-item-desc">${it.categoria === 'insumos' && it.tipoMaterial ? `<span style="color:var(--champagne);">${almoxEsc(almoxTipoInfo(it.tipoMaterial).nome)}</span> · ` : ''}${almoxEsc(almoxDescricao(it)) || '&nbsp;'}${it.codigoBarras ? ` · <span style="opacity:.7">${almoxEsc(it.codigoBarras)}</span>` : ''}</div>
           </div>
           ${prox ? `<div class="almox-item-val">val. ${almoxFmtData(prox.validade)}</div>` : ''}
           <div class="almox-item-qtd ${est <= 0 ? 'zero' : baixo ? 'baixo' : ''}">${est}<small>UN.</small>${almoxEstoqueTexto(it, est) ? `<div style="font-size:10px;font-weight:500;color:var(--text-dim);">${almoxEstoqueTexto(it, est)}</div>` : ''}</div>
@@ -11082,6 +10940,12 @@ function almoxCamposCategoria(it) {
       ${campo('garantiaAte', 'Garantia até', 'date')}
       ${campo('proxManutencao', 'Próxima manutenção', 'date')}
     </div>`;
+  if (it.categoria === 'insumos') return `
+    <div class="form-row cols-2">
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Tipo de material</label>
+        <select class="form-select" data-af="tipoMaterial"><option value="">Escolha...</option>${ALMOX_TIPOS_MATERIAL.map(t => `<option value="${t.id}" ${it.tipoMaterial === t.id ? 'selected' : ''}>${t.nome}</option>`).join('')}</select></div>
+      <div class="form-hint" style="align-self:end;padding-bottom:8px;">Define em qual seção ele aparece na tela de materiais da cirurgia.</div>
+    </div>`;
   return '';
 }
 function almoxTrocarCatForm(cat) {
@@ -11197,7 +11061,7 @@ function almoxAbrirMov(id, tipo, lido = {}) {
         ${tipo === 'entrada' ? `<input class="form-input" id="amLote" value="${almoxEsc(lido.lote || '')}">` :
           `<select class="form-select" id="amLote"><option value="">O que vence primeiro</option>${(it.lotes || []).filter(l => l.lote).map(l => `<option value="${almoxEsc(l.lote)}">${almoxEsc(l.lote)} (${l.qtd})</option>`).join('')}</select>`}</div>
       ${tipo === 'entrada' ? `<div class="form-field"><label class="form-label" style="font-size:10px;">Validade</label><input class="form-input" id="amVal" type="date" value="${almoxEsc(lido.validade || '')}"></div>` :
-        `<div class="form-field"><label class="form-label" style="font-size:10px;">Motivo</label><select class="form-select" id="amMotivo"><option>Uso fora de cirurgia</option><option>Vencido</option><option>Perda / dano</option><option>Ajuste de estoque</option></select></div>`}
+        `<div class="form-field"><label class="form-label" style="font-size:10px;">Motivo</label><select class="form-select" id="amMotivo"><option>Uso fora de cirurgia</option><option>Aberto para uso</option><option>Vencido</option><option>Perda / dano</option><option>Ajuste de estoque</option></select></div>`}
     </div>
     ${tipo === 'entrada' ? `<div class="form-row cols-3">
       <div class="form-field"><label class="form-label" style="font-size:10px;">Data</label><input class="form-input" id="amData" type="date" value="${almoxHoje()}"></div>
@@ -11231,6 +11095,17 @@ async function almoxSalvarMov(id, tipo) {
   almoxAbrirItem(id);
 }
 
+// Gaze, anestésico tópico, clorexidinas: baixa de uma embalagem inteira quando abre
+async function almoxAbriNovo(id) {
+  const it = almox.itens.find(x => x.id === id);
+  if (!it) return;
+  const q = almoxQtdEmb(it);
+  almoxAplicarMov(it, { tipo: 'saida', qtd: q, motivo: 'Aberto para uso' });
+  try { await AlmoxDB.salvar(it); } catch (e) { toast('Erro ao salvar no banco', 'danger'); return; }
+  toast(`Baixa de ${q > 1 ? '1 ' + (it.embalagem || 'embalagem').toLowerCase() + ' (' + q + ' unidades)' : '1 unidade'} ✓`);
+  almoxAbrirItem(id);
+}
+
 /* ── Detalhe do item ────────────────────────────────── */
 function almoxAbrirItem(id) {
   const it = almox.itens.find(x => x.id === id);
@@ -11240,7 +11115,8 @@ function almoxAbrirItem(id) {
   almoxModal(`
     <div class="almox-modal-title" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;">
       <span>${almoxEsc(it.nome)}</span><span class="almox-item-qtd ${est <= 0 ? 'zero' : ''}" style="font-size:22px;">${est}<small>UN.</small>${almoxEstoqueTexto(it, est) ? `<div style="font-size:10px;font-weight:500;color:var(--text-dim);">${almoxEstoqueTexto(it, est)}</div>` : ''}</span></div>
-    <div style="font-size:12px;color:var(--text-dim);margin:-6px 0 12px;">${almoxEsc(ALMOX_CATS.find(c => c.id === it.categoria)?.nome || '')}${it.tipoImplante ? ' · ' + almoxEsc(it.tipoImplante) : ''}</div>
+    <div style="font-size:12px;color:var(--text-dim);margin:-6px 0 12px;">${almoxEsc(ALMOX_CATS.find(c => c.id === it.categoria)?.nome || '')}${it.tipoImplante ? ' · ' + almoxEsc(it.tipoImplante) : ''}${it.categoria === 'insumos' && it.tipoMaterial ? ' · ' + almoxEsc(almoxTipoInfo(it.tipoMaterial).nome) : ''}</div>
+    ${almoxTipoInfo(almoxTipoDe(it)).abrir ? `<div class="form-hint" style="margin-bottom:10px;">Este item não é contado por cirurgia. Quando abrir ${almoxQtdEmb(it) > 1 ? 'uma embalagem' : 'um'} novo, clique em "Abri um novo" para dar baixa.</div>` : ''}
     ${linha('Marca', it.marca)}${linha('Modelo', it.modelo)}${linha('Linha', it.linha)}${linha('Plataforma', it.plataforma)}
     ${linha('Diâmetro × comprimento', it.diametro || it.comprimento ? `${it.diametro || '?'} × ${it.comprimento || '?'} mm` : '')}
     ${linha('Código de barras', it.codigoBarras)}${linha('Código Dental Cremer', it.codigoFornecedor)}
@@ -11260,6 +11136,7 @@ function almoxAbrirItem(id) {
     <div class="almox-modal-acoes">
       <button class="btn btn-ghost" style="margin-right:auto;" onclick="almoxAbrirForm('${id}')">✏ Editar</button>
       <button class="btn btn-ghost" onclick="almoxFecharModal()">Fechar</button>
+      ${almoxTipoInfo(almoxTipoDe(it)).abrir ? `<button class="btn btn-secondary" onclick="almoxAbriNovo('${id}')">📦 Abri um novo</button>` : ''}
       <button class="btn btn-secondary" onclick="almoxAbrirMov('${id}','saida')">− Saída</button>
       <button class="btn btn-primary" onclick="almoxAbrirMov('${id}','entrada')">+ Entrada</button>
     </div>`, 600);
@@ -11364,22 +11241,63 @@ async function lerCodigoPelaCamera(aoLer) {
    PRODUTOS USADOS NA CIRURGIA (leitor + baixa automática)
    ===================================================== */
 function renderExecProdutos() {
-  const el = document.getElementById('exec-produtos-list');
+  const el = document.getElementById('exec-materiais-tipos');
   if (!el) return;
+  if (!almox.carregado) { el.innerHTML = '<div style="font-size:12px;color:var(--text-faint);">Carregando almoxarifado...</div>'; almoxGarantirCarregado().then(() => { if (almox.carregado) renderExecProdutos(); }); return; }
   const lista = execState.produtos || [];
-  el.innerHTML = lista.length ? lista.map((p, i) => `
-    <div class="almox-prod-linha">
-      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);">${almoxEsc(p.nome)}</div>
-        <div style="font-size:11px;color:var(--text-dim);">${almoxEsc(p.descricao || '')}${p.lote ? ' · lote <b>' + almoxEsc(p.lote) + '</b>' : ''}${p.validade ? ' · val. ' + almoxFmtData(p.validade) : ''}</div></div>
-      <button class="exec-snbtn" style="padding:6px 0;flex:0 0 36px;width:36px;" onclick="execProdutoQtd(${i},-1)">−</button>
-      <b style="min-width:24px;text-align:center;">${p.qtd}</b>
-      <button class="exec-snbtn" style="padding:6px 0;flex:0 0 36px;width:36px;" onclick="execProdutoQtd(${i},1)">+</button>
-      <button onclick="execState.produtos.splice(${i},1);renderExecProdutos()" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button>
-    </div>`).join('') : `<div style="font-size:12px;color:var(--text-faint);padding:6px 0;">Nenhum produto lido ainda.</div>`;
+  const tipoLinha = p => p.tipo || almoxTipoDe(almox.itens.find(x => x.id === p.itemId) || { categoria: p.categoria });
+  const secoes = [...ALMOX_TIPOS_MATERIAL.filter(t => t.cir).map(t => t.id), 'implante'];
+  const ativos = almox.itens.filter(it => !it.inativo && it.categoria !== 'equipamentos');
+  const outrosItens = ativos.filter(it => !secoes.includes(almoxTipoDe(it)) && !almoxTipoInfo(almoxTipoDe(it)).abrir);
+  const temOutros = lista.some(p => !secoes.includes(tipoLinha(p)));
+  if (outrosItens.length || temOutros) secoes.push('outro');
+  el.innerHTML = secoes.map(tipo => {
+    const info = almoxTipoInfo(tipo);
+    const itens = (tipo === 'outro' ? outrosItens : ativos.filter(it => almoxTipoDe(it) === tipo)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const linhas = lista.map((p, i) => ({ p, i })).filter(({ p }) => tipo === 'outro' ? !secoes.slice(0, -1).includes(tipoLinha(p)) : tipoLinha(p) === tipo);
+    return `<div class="exec-mat-tipo" data-tipo="${tipo}" style="border:1px solid var(--border);background:var(--bg-input);padding:10px 12px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span style="font-size:11px;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);font-weight:600;">${almoxEsc(info.nome)}</span>
+        ${linhas.length ? '' : '<span style="font-size:11px;color:var(--text-faint);">não usado</span>'}
+      </div>
+      ${linhas.map(({ p, i }) => `<div class="almox-prod-linha" style="margin-top:8px;">
+        <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);">${almoxEsc(p.nome)}</div>
+          <div style="font-size:11px;color:var(--text-dim);">${almoxEsc(p.descricao || '')}${p.lote ? ' · lote <b>' + almoxEsc(p.lote) + '</b>' : ''}${p.validade ? ' · val. ' + almoxFmtData(p.validade) : ''}</div></div>
+        <button class="exec-snbtn" style="padding:6px 0;flex:0 0 32px;width:32px;" onclick="execProdutoQtd(${i},-1)">−</button>
+        <input class="form-input exec-mat-qtd" type="number" min="1" value="${p.qtd}" style="width:58px;flex:0 0 58px;text-align:center;padding:6px;" onchange="execProdutoQtdSet(${i},this.value)">
+        <button class="exec-snbtn" style="padding:6px 0;flex:0 0 32px;width:32px;" onclick="execProdutoQtd(${i},1)">+</button>
+        <span style="font-size:10px;color:var(--text-dim);">UN.</span>
+        <button onclick="execState.produtos.splice(${i},1);renderExecProdutos()" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button>
+      </div>`).join('')}
+      <div style="margin-top:8px;">
+        ${itens.length || tipo === 'outro'
+          ? `<select class="form-select exec-mat-add" style="font-size:12px;" onchange="execAddDoTipo('${tipo}', this.value); this.value='';">
+              <option value="">+ ${linhas.length ? 'Adicionar outro' : 'Escolher o que usou'}...</option>
+              ${itens.map(it => { const e = almoxEstoque(it); return `<option value="${it.id}">${almoxEsc(it.nome)}${almoxDescricao(it) ? ' · ' + almoxEsc(almoxDescricao(it)) : ''} (estoque ${e} un.)</option>`; }).join('')}
+              ${tipo === 'outro' ? '' : '<option value="__novo">+ Cadastrar novo item deste tipo</option>'}
+            </select>`
+          : `<div style="font-size:12px;color:var(--text-faint);">Nenhum item deste tipo no almoxarifado. <a href="#" style="color:var(--champagne);" onclick="event.preventDefault();execCadastrarTipo('${tipo}')">Cadastrar</a></div>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+function execProdutoQtdSet(i, v) {
+  const p = execState.produtos[i]; if (!p) return;
+  p.qtd = Math.max(1, Math.round(Number(v) || 1)); renderExecProdutos();
+}
+function execAddDoTipo(tipo, id) {
+  if (!id) return;
+  if (id === '__novo') { execCadastrarTipo(tipo); return; }
+  const it = almox.itens.find(x => x.id === id);
+  if (it) execAdicionarProduto(it);
+}
+function execCadastrarTipo(tipo) {
+  almox._aposCadastro = novo => execAdicionarProduto(novo);
+  almoxAbrirForm(null, tipo === 'implante' ? { categoria: 'implantes' } : { categoria: 'insumos', tipoMaterial: tipo });
 }
 function execProdutoQtd(i, d) {
   const p = execState.produtos[i]; if (!p) return;
-  p.qtd = Math.max(1, (p.qtd || 1) + d); renderExecProdutos();
+  p.qtd = Math.max(1, (Number(p.qtd) || 1) + d); renderExecProdutos();
 }
 function execAdicionarProduto(item, lido = {}) {
   if (!execState.produtos) execState.produtos = [];
@@ -11394,7 +11312,7 @@ function execAdicionarProduto(item, lido = {}) {
       const l = (item.lotes || []).filter(x => Number(x.qtd) > 0).sort((a, b) => (a.validade || '9999').localeCompare(b.validade || '9999'))[0];
       if (l) { loteUsado = l.lote || ''; validade = validade || l.validade || ''; }
     }
-    execState.produtos.push({ itemId: item.id, nome: item.nome, descricao: almoxDescricao(item), categoria: item.categoria, lote: loteUsado, validade, qtd: 1 });
+    execState.produtos.push({ itemId: item.id, nome: item.nome, descricao: almoxDescricao(item), categoria: item.categoria, tipo: almoxTipoDe(item), lote: loteUsado, validade, qtd: 1 });
   }
   renderExecProdutos();
   toast(`${item.nome} ✓`);
@@ -11540,26 +11458,8 @@ async function salvarExecucao(gerarRelatorio=false) {
   s.enxertosConf = execState.enxertos;
   s.implantesConf = execState.implantesConf;
   s.bloco1 = { ...execState.bloco1 };
-  s.bloco2 = {
-    campo: execState.snState.campo||'',
-    luvaCirQtd: document.getElementById('exec-luva-cir-qtd')?.value||'',
-    luvaCirNum: document.getElementById('exec-luva-cir-num')?.value||'',
-    luvaAuxQtd: document.getElementById('exec-luva-aux-qtd')?.value||'',
-    luvaAuxNum: document.getElementById('exec-luva-aux-num')?.value||'',
-    topico: execState.snState.topico||'',
-    assIntra: execState.snState.assIntra||'',
-    assExtra: execState.snState.assExtra||'',
-    agulhaMarca: document.getElementById('exec-agulha-marca')?.value||'',
-    agulhaTipo: document.getElementById('exec-agulha-tipo')?.value||'',
-    agulhaQtd: document.getElementById('exec-agulha-qtd')?.value||'',
-    anestesicos: execState.anestesicos,
-    laminaQtd: document.getElementById('exec-lamina-qtd')?.value||'',
-    laminaMarca: document.getElementById('exec-lamina-marca')?.value||'',
-    laminaNum: document.getElementById('exec-lamina-num')?.value||'',
-    gaze: execState.snState.gaze||'',
-    fios: execState.fios,
-    brocas: execState.brocas
-  };
+  // materiais agora vêm do almoxarifado (s.produtosUsados); campos antigos só ficam em cirurgias antigas
+  s.bloco2 = { ...(execState.bloco2 || {}), brocas: execState.brocas };
   s.bloco3 = { tecnicas: execState.tecnicas, obs: document.getElementById('exec-b3-obs')?.value||'' };
   s.bloco4 = {
     intercorrencia: execState.snState.intercorrencia||'NAO',
@@ -11779,11 +11679,13 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   }
 
   // Anestesia
-  if (s.bloco2?.anestesicos?.length) {
+  const anestProd = (s.produtosUsados || []).filter(pr => pr.tipo === 'anestesico');
+  if (s.bloco2?.anestesicos?.length || anestProd.length) {
     html += `<div class="section"><div class="section-title">Anestesia Local</div>`;
-    s.bloco2.anestesicos.forEach(a=>{
+    (s.bloco2?.anestesicos || []).forEach(a=>{
       html += `<div class="item">${escapeHtml(a.produto||a.marca||'—')} — ${a.tubetes||'—'} tubete(s)</div>`;
     });
+    anestProd.forEach(a => { html += `<div class="item">${escapeHtml(a.nome)}${a.descricao ? ' · ' + escapeHtml(a.descricao) : ''} — ${a.qtd} tubete(s)</div>`; });
     html += `</div>`;
   }
 
@@ -11802,9 +11704,13 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
 
   // Produtos do almoxarifado (com lote = rastreabilidade)
   if ((s.produtosUsados || []).length) {
-    html += `<div class="section"><div class="section-title">Produtos Utilizados · Rastreabilidade</div>`;
-    s.produtosUsados.forEach(pr => {
-      html += `<div class="item">${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${pr.lote ? '<br><span style="font-size:13px;color:#555;">Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') + '</span>' : ''}</div>`;
+    html += `<div class="section"><div class="section-title">Materiais Utilizados · Rastreabilidade</div>`;
+    const ordemTipo = [...ALMOX_TIPOS_MATERIAL.map(t => t.id), 'implante'];
+    const tipoPr = pr => pr.tipo || (pr.categoria === 'implantes' ? 'implante' : 'outro');
+    s.produtosUsados.slice().sort((a, b) => ordemTipo.indexOf(tipoPr(a)) - ordemTipo.indexOf(tipoPr(b))).forEach(pr => {
+      const tp = tipoPr(pr), rot = tp === 'outro' ? '' : almoxTipoInfo(tp).nome.replace(/ \(.*\)$/, '') + ': ';
+      const extra = [pr.lote ? 'Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') : '', tp === 'fio' ? fioRemocao(pr.nome + ' ' + (pr.descricao || '')) : ''].filter(Boolean).join(' · ');
+      html += `<div class="item">${escapeHtml(rot)}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:13px;color:#555;">' + extra + '</span>' : ''}</div>`;
     });
     html += `</div>`;
   }
