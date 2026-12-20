@@ -11198,7 +11198,26 @@ function almoxListaCompras() {
 const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js';
 let _camLeitor = null;
 
+// Bip curto de leitor de código de barras (gerado no navegador, sem arquivo de som)
+let _bipCtx = null;
+function bipLeitura() {
+  try {
+    _bipCtx = _bipCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (_bipCtx.state === 'suspended') _bipCtx.resume();
+    const t = _bipCtx.currentTime;
+    const o = _bipCtx.createOscillator(), g = _bipCtx.createGain();
+    o.type = 'square'; o.frequency.value = 2400;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.25, t + 0.01);
+    g.gain.setValueAtTime(0.25, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    o.connect(g).connect(_bipCtx.destination);
+    o.start(t); o.stop(t + 0.16);
+  } catch (_) {}
+}
+
 async function lerCodigoPelaCamera(aoLer) {
+  try { _bipCtx = _bipCtx || new (window.AudioContext || window.webkitAudioContext)(); _bipCtx.resume(); } catch (_) {}
   document.querySelectorAll('.cam-modal').forEach(m => m.remove());
   const ov = document.createElement('div');
   ov.className = 'cam-modal';
@@ -11234,6 +11253,7 @@ async function lerCodigoPelaCamera(aoLer) {
       await _camLeitor.decodeFromConstraints({ video }, document.getElementById('camVideo'), (res) => {
         if (!res || !_camLeitor) return;
         const texto = res.getText();
+        bipLeitura();
         if (navigator.vibrate) navigator.vibrate(80);
         fechar();
         aoLer(texto);
