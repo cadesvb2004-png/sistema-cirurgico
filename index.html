@@ -12354,6 +12354,7 @@ function htmlAbaFinanceiro(p) {
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
       <button onclick="abrirTabelaTaxas()" style="${PF_BTN_SEC}">Taxas (cartão e boleto)</button>
       <button onclick="abrirAvulsoFinanceiro()" style="${PF_BTN_SEC}">+ Lançamento avulso</button>
+      ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}">Gerar boletos</button>` : ''}
     </div>
     ${semContrato ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;">Este paciente ainda não tem contrato. As parcelas aparecem aqui quando um orçamento é aprovado e o contrato é gerado.</div>` : ''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:24px;">
@@ -12542,6 +12543,118 @@ async function salvarAvulsoFinanceiro() {
   finDados(p).avulsos.push(item);
   if (await finSalvar(p, 'Lançamento salvo')) document.getElementById('finAvulsoOverlay')?.remove();
   else finDados(p).avulsos = finDados(p).avulsos.filter(a => a.id !== item.id);
+}
+
+// ── Boletos: carnê em PDF (simulação, ainda sem banco ligado) ──
+// Quando o Asaas for ligado, os boletos passam a ser registrados por lá e a linha digitável e o código de barras serão os reais.
+const BOLETO_CONFIG_KEY = 'config:boleto';
+const BOLETO_CONFIG_PADRAO = { nome: DENTISTA_CONTRATO.nome, cpf: DENTISTA_CONTRATO.cpf, banco: 'Asaas (461) · fictício', agencia: '0001', conta: '0000000-0' };
+
+async function carregarConfigBoleto() {
+  if (window._cfgBoleto) return window._cfgBoleto;
+  let cfg = null;
+  try { const raw = await DB.getXray(BOLETO_CONFIG_KEY); if (raw) cfg = JSON.parse(raw); } catch (e) { console.error('carregarConfigBoleto:', e); }
+  window._cfgBoleto = { ...BOLETO_CONFIG_PADRAO, ...(cfg || {}) };
+  return window._cfgBoleto;
+}
+
+// Boletos (parcelados e à vista) ainda não pagos dos contratos ativos
+function finBoletosAbertos(p) {
+  return finCobrancas(p).filter(c => !c.cancelado && !c.baixa && (c.forma === 'boleto' || c.forma === 'boleto_vista'))
+    .sort((a, b) => (a.venc || '').localeCompare(b.venc || ''));
+}
+
+async function abrirGerarBoletos() {
+  const p = state.currentPatient;
+  const lista = finBoletosAbertos(p);
+  if (!lista.length) { toast('Não há boletos em aberto para este paciente', 'warning'); return; }
+  const cfg = await SaveOverlay.durante('Carregando...', () => carregarConfigBoleto());
+  const total = orcR2(lista.reduce((s, c) => s + c.valor, 0));
+  finOverlay('boletoOverlay', 'Gerar boletos',
+    `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;line-height:1.5;"><b>Simulação.</b> O sistema ainda não está ligado ao banco, então o carnê sai marcado como SIMULAÇÃO e não pode ser pago. Use só dados fictícios.</div>
+    <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:6px;"><b>${lista.length} boleto${lista.length === 1 ? '' : 's'} em aberto</b> · total ${orcFmtBRL(total)}</div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:16px;">${lista.map(c => `${orcDataBR(c.venc)} · ${escapeHtml(finDescricao(c))} · ${orcFmtBRL(c.valor)}`).join('<br>')}</div>
+    <div style="${ORC_SEC}margin-top:0;">Dados do beneficiário (quem recebe)</div>
+    <div style="${ORC_GRID}">
+      ${orcCampo('Nome', 'bolNome', cfg.nome, { req: true })}
+      ${orcCampo('CPF', 'bolCpf', cfg.cpf, { req: true })}
+      ${orcCampo('Banco', 'bolBanco', cfg.banco, { req: true })}
+      ${orcCampo('Agência', 'bolAgencia', cfg.agencia, { req: true })}
+      ${orcCampo('Conta', 'bolConta', cfg.conta, { req: true })}
+    </div>`,
+    `<button onclick="gerarCarneBoletos()" style="${PF_BTN_PRI}">Gerar carnê (PDF)</button>`);
+}
+
+async function gerarCarneBoletos() {
+  const p = state.currentPatient;
+  const cfg = {};
+  for (const [k, id] of [['nome', 'bolNome'], ['cpf', 'bolCpf'], ['banco', 'bolBanco'], ['agencia', 'bolAgencia'], ['conta', 'bolConta']]) {
+    cfg[k] = document.getElementById(id)?.value.trim() || '';
+    if (!cfg[k]) { toast('Preencha os dados do beneficiário', 'warning'); return; }
+  }
+  const janela = abrirJanelaPdf('Gerando os boletos...');
+  try {
+    if (JSON.stringify(cfg) !== JSON.stringify(window._cfgBoleto)) {
+      await DB.saveXray(BOLETO_CONFIG_KEY, JSON.stringify(cfg));
+      window._cfgBoleto = cfg;
+    }
+  } catch (e) { console.error('salvar config boleto:', e); }
+  document.getElementById('boletoOverlay')?.remove();
+  const html = gerarHtmlCarne(p, finBoletosAbertos(p), cfg);
+  await mostrarPdf(janela, html, `Boletos - ${p.name || 'paciente'}`, { marca: 'SIMULAÇÃO' });
+}
+
+// Código de barras ilustrativo (não é um código válido)
+function boletoBarrasFicticias(semente) {
+  let h = 0; for (const ch of String(semente)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  let barras = '';
+  for (let i = 0; i < 190; i++) { h = (h * 1103515245 + 12345) >>> 0; const w = 1 + (h >> 16) % 3; barras += `<span style="display:inline-block;width:${w}px;height:100%;background:${i % 2 ? '#fff' : '#1a1a1a'};"></span>`; }
+  return barras;
+}
+
+function gerarHtmlCarne(p, lista, cfg) {
+  const e = escapeHtml;
+  const hoje = orcHojeISO();
+  const orcs = p.orcamentos || [];
+  const css = `
+    .doc-a4 .boleto{border:1px dashed #999;padding:10px 12px;margin-bottom:10px;page-break-inside:avoid;position:relative;}
+    .doc-a4 .bol-top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1a1a1a;padding-bottom:4px;margin-bottom:4px;}
+    .doc-a4 .bol-banco{font-size:13px;font-weight:700;} .doc-a4 .bol-linha{font-size:12px;font-weight:700;letter-spacing:0.04em;}
+    .doc-a4 .bol-grid{display:grid;grid-template-columns:3fr 1fr;border-left:1px solid #ccc;}
+    .doc-a4 .bol-c{border-right:1px solid #ccc;border-bottom:1px solid #ccc;padding:2px 6px;min-height:28px;}
+    .doc-a4 .bol-l{font-size:7.5px;text-transform:uppercase;letter-spacing:0.08em;color:#888;} .doc-a4 .bol-v{font-size:11px;line-height:1.35;}
+    .doc-a4 .bol-v.r{text-align:right;font-weight:700;}
+    .doc-a4 .bol-barras{height:34px;margin-top:6px;white-space:nowrap;overflow:hidden;}
+    .doc-a4 .bol-sim{font-size:9px;font-weight:700;letter-spacing:0.14em;color:#c0392b;text-transform:uppercase;}`;
+  const slip = (c, idx) => {
+    const o = orcs.find(x => c.id.startsWith(x.id + ':')) || {};
+    const pag = o.avalista?.nome ? o.avalista : (o.paciente || {});
+    const pagNome = pag.nome || p.name || '';
+    const nossoNumero = `${String(o.contratoNumero || '').replace(/\D/g, '')}${String(idx + 1).padStart(3, '0')}`;
+    const docNum = `${o.contratoNumero || ''}${c.parcela ? '/' + c.parcela.split('/')[0] : ''}`;
+    const cel = (l, v, cls = '') => `<div class="bol-c"><div class="bol-l">${l}</div><div class="bol-v ${cls}">${v}</div></div>`;
+    return `<div class="boleto">
+      <div class="bol-top"><div class="bol-banco">${e(cfg.banco)}</div><div class="bol-linha">00000.00000 00000.000000 00000.000000 0 00000000000000</div></div>
+      <div class="bol-grid">
+        ${cel('Local de pagamento', 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(c.venc), 'r')}
+        ${cel('Beneficiário', `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
+        ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(nossoNumero), 'r')}
+        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} do contrato ${e(o.contratoNumero || '')}.<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valor), 'r')}
+      </div>
+      <div class="bol-c" style="border-left:1px solid #ccc;"><div class="bol-l">Pagador${o.avalista?.nome ? ' (avalista)' : ''}</div><div class="bol-v">${e(pagNome)}${pag.cpf ? ' · CPF ' + e(pag.cpf) : ''}${pag.endereco ? '<br>' + e(pag.endereco) : ''}${pag.cep ? ' · CEP ' + e(pag.cep) : ''}</div></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
+        <div class="bol-barras">${boletoBarrasFicticias(c.id)}</div>
+        <div class="bol-sim">Simulação · sem valor</div>
+      </div>
+    </div>`;
+  };
+  const total = orcR2(lista.reduce((s, c) => s + c.valor, 0));
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Boletos — ${e(p.name || '')}</title><style>${DOC_A4_CSS}${css}</style></head><body><div class="doc-a4">
+    ${cabecalhoDocA4(hoje)}
+    <div class="doc-title">Carnê de boletos</div>
+    <div class="doc-num">${e(p.name || '')} · ${lista.length} boleto${lista.length === 1 ? '' : 's'} · ${orcFmtBRL(total)} · simulação</div>
+    ${lista.map(slip).join('')}
+  </div></body></html>`;
 }
 
 // ── Tabela de taxas (maquininha e boleto) ──
@@ -13635,8 +13748,8 @@ async function gerarPdfDocA4(html, opts = {}) {
     const topo = raiz.getBoundingClientRect().top;
     const total = raiz.scrollHeight;
     // Blocos que não podem ser cortados entre páginas
-    const atomos = [...raiz.querySelectorAll('.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .sig, .footer')]
-      .filter(el => !el.parentElement.closest('.parte, .sig, .header'))
+    const atomos = [...raiz.querySelectorAll('.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .sig, .footer')]
+      .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header'))
       .map(el => { const r = el.getBoundingClientRect(); return { top: r.top - topo, bottom: r.bottom - topo, titulo: el.tagName === 'H2' }; })
       .sort((a, b) => a.top - b.top);
     const quebras = [0];
@@ -13670,9 +13783,10 @@ async function gerarPdfDocA4(html, opts = {}) {
     const n = pdf.internal.getNumberOfPages();
     for (let i = 1; i <= n; i++) {
       pdf.setPage(i);
-      if (opts.cancelado) {
+      const marca = opts.marca || (opts.cancelado ? 'CANCELADO' : '');
+      if (marca) {
         pdf.setTextColor(225, 160, 158); pdf.setFontSize(54);
-        pdf.text('CANCELADO', PW / 2, PH / 2, { align: 'center', angle: 30 });
+        pdf.text(marca, PW / 2, PH / 2, { align: 'center', angle: 30 });
       }
       pdf.setFontSize(8); pdf.setTextColor(140, 140, 140);
       pdf.text(`Página ${i} de ${n}`, PW - M.right, PH - 8, { align: 'right' });
