@@ -14433,7 +14433,7 @@ async function abrirFormOrcamento(orcId = null, planejamentoId = null, focarApro
   window._orcForm = { id: existente?.id || null, planejamentoId, itens, partes: [], avDocs: { ...(av?.docs || {}) } };
   window._orcForm.partes = existente?.pagamento?.partes
     ? existente.pagamento.partes.map(x => ({ ...x, modo: 'valor' }))
-    : [{ forma: 'pix', fracao: 0, valor: 0, modo: 'pct' }];
+    : [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: orcHojeISO() }]; // padrão: Pix 100% pago hoje
 
   const overlay = document.createElement('div');
   overlay.id = 'orcOverlay';
@@ -14684,6 +14684,7 @@ function orcFormaAlterada(i) {
   const pt = window._orcForm.partes[i];
   pt.forma = document.getElementById(`orcPtForma_${i}`).value;
   if (pt.forma === 'credito' && !pt.parcelas) pt.parcelas = 1;
+  orcDatasPadrao(pt, i);
   orcRenderPartes();
 }
 
@@ -14758,6 +14759,23 @@ function orcAtualizarInfo() {
   if (elT) elT.textContent = fechado ? orcFmtBRL(base) : '—';
 }
 
+// Datas padrão do pagamento
+function orcHojeISO() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+// Boleto: ~30 dias, sempre no dia 10 ou 20 mais próximo (hoje dia 20 -> dia 20 do mês que vem)
+function orcVencBoletoPadrao() {
+  const h = new Date(); h.setHours(12, 0, 0, 0);
+  const alvo = new Date(h.getFullYear(), h.getMonth(), h.getDate() + 30, 12);
+  const cands = [-1, 0, 1].flatMap(m => [10, 20].map(d => new Date(alvo.getFullYear(), alvo.getMonth() + m, d, 12)));
+  cands.sort((a, b) => (Math.abs(a - alvo) - Math.abs(b - alvo)) || (b - a)); // empate: o mais tarde
+  const c = cands[0];
+  return `${c.getFullYear()}-${String(c.getMonth() + 1).padStart(2, '0')}-${String(c.getDate()).padStart(2, '0')}`;
+}
+function orcDatasPadrao(pt, i) {
+  if (i === 0 && (pt.forma === 'pix' || pt.forma === 'dinheiro') && !pt.data) pt.data = orcHojeISO();
+  if (i > 0 && (pt.forma === 'pix' || pt.forma === 'dinheiro')) pt.data = pt.data || ''; // restante: você escolhe a data
+  if (pt.forma === 'boleto' && !pt.primeiroVencimento) pt.primeiroVencimento = orcVencBoletoPadrao();
+}
+
 function orcAddParte() {
   orcLerPartes();
   const f = window._orcForm;
@@ -14766,7 +14784,9 @@ function orcAddParte() {
   // O restante é calculado já com o valor do tratamento da nova forma (ex.: cartão)
   const restNovo = orcR2(orcTotalBase([...f.partes, { forma }]) - f.partes.reduce((s, pt) => s + (pt.valor || 0), 0));
   if (restNovo <= 0) { toast('O pagamento já fecha o valor do tratamento', 'warning'); return; }
-  f.partes.push({ forma, modo: 'resto', valor: 0, fracao: 0, parcelas: forma === 'credito' ? 1 : undefined });
+  const nova = { forma, modo: 'resto', valor: 0, fracao: 0, parcelas: forma === 'credito' ? 1 : undefined };
+  orcDatasPadrao(nova, f.partes.length);
+  f.partes.push(nova);
   orcRenderPartes();
 }
 
