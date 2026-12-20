@@ -13507,6 +13507,16 @@ function recarregarAba(aba) {
   abrirAbaPaciente(aba, btn);
 }
 function recarregarAbaOrcamentos() { recarregarAba('orcamentos'); }
+async function orcArquivar(orcId, arquivar) {
+  const p = state.currentPatient;
+  const o = (p?.orcamentos || []).find(x => x.id === orcId);
+  if (!o || o.status !== 'cancelado') return;
+  o.arquivado = !!arquivar;
+  if (arquivar) o.arquivadoEm = new Date().toISOString(); else delete o.arquivadoEm;
+  try { await DB.savePatient(p); toast(arquivar ? 'Contrato arquivado' : 'Contrato desarquivado'); }
+  catch (e) { o.arquivado = !arquivar; toast('Erro ao salvar', 'danger'); }
+  recarregarAbaOrcamentos();
+}
 
 // ── Financeiro do paciente ───────────────────────────
 // As cobranças saem dos contratos (orçamentos aprovados): entrada, cartão e cada boleto.
@@ -14327,7 +14337,12 @@ function renderAbaOrcamentos(p) {
     </div>`;
   }
   const contratos = orcContratos(p);
-  const cards = lista.map(o => {
+  // Contratos cancelados e arquivados ficam escondidos até clicar em "Ver contratos arquivados"
+  const arquivados = lista.filter(o => o.arquivado);
+  const visiveis = state.orcVerArquivados ? lista : lista.filter(o => !o.arquivado);
+  const barraArq = arquivados.length ? `<div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+      <button onclick="state.orcVerArquivados=!state.orcVerArquivados;recarregarAbaOrcamentos()" style="${PF_BTN_SEC}">${state.orcVerArquivados ? 'Ocultar contratos arquivados' : `Ver contratos arquivados (${arquivados.length})`}</button></div>` : '';
+  const cards = visiveis.map(o => {
     const itens = (o.itens || []).filter(i => i.incluir !== false);
     const contrato = o.contratoId ? contratos.find(c => c.id === o.contratoId) : null;
     const btnImprimir = `<button onclick="imprimirOrcamentoSalvo('${o.id}')" style="${PF_BTN_SEC}">Imprimir orçamento</button>`;
@@ -14338,7 +14353,8 @@ function renderAbaOrcamentos(p) {
         <button onclick="cancelarContratoOrcamento('${o.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Cancelar contrato</button>`;
     } else if (o.status === 'cancelado') {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--danger);border:1px solid var(--danger);padding:4px 10px;">Cancelado${o.contratoNumero ? ' · ' + escapeHtml(o.contratoNumero) : ''}</span>`;
-      acoes = contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_SEC}">Ver contrato cancelado</button>` : '';
+      acoes = (contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_SEC}">Ver contrato cancelado</button>` : '') +
+        (o.arquivado ? `<button onclick="orcArquivar('${o.id}', false)" style="${PF_BTN_SEC}">Desarquivar</button>` : `<button onclick="orcArquivar('${o.id}', true)" style="${PF_BTN_SEC}">Arquivar contrato cancelado</button>`);
     } else {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8a6d1a;background:#f9f0d8;border:1px solid #d4b878;padding:4px 10px;">Em aberto</span>`;
       acoes = `<button onclick="abrirFormOrcamento('${o.id}')" style="${PF_BTN_SEC}">Editar</button>
@@ -14383,7 +14399,7 @@ function renderAbaOrcamentos(p) {
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">${acoes}</div>
     </div>`;
   }).join('');
-  return `<div>${cards}</div>`;
+  return `<div>${barraArq}${cards || '<div style="text-align:center;padding:40px;font-family:var(--sans);font-size:13px;color:var(--text-faint);">Nenhum orçamento ativo. Os arquivados aparecem no botão acima.</div>'}</div>`;
 }
 
 // Data e hora local (dd/mm/aaaa hh:mm:ss) de um registro salvo em ISO
