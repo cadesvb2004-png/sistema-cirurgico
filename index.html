@@ -14402,10 +14402,65 @@ const MED_DB = [
   { nome: 'Paracetamol + Fosfato de codeína', conc: '500 mg + 30 mg', forma: 'Comprimido', via: 'Uso oral', qtd: '12 comprimidos', pos: 'Tomar 1 (um) comprimido de 6 em 6 horas, em caso de dor intensa.', controle: true }
 ];
 
+// Pacote básico (sempre nesta ordem) e lista completa de exames, com a explicação curta que vai na folha
+const EXAMES_BASICOS = ['Hemograma completo', 'Glicemia em jejum', 'Hemoglobina glicada (HbA1c)', 'Vitamina D (25-hidroxivitamina D)'];
 const EXAMES_SOLICITAVEIS = {
-  'Exames laboratoriais': ['Hemograma completo', 'Coagulograma (TP/INR e TTPA)', 'Glicemia de jejum', 'Hemoglobina glicada (HbA1c)', 'Ureia e creatinina', 'TGO (AST) e TGP (ALT)', 'Vitamina D (25-OH)', 'Cálcio sérico', 'Sorologias: HIV, HBsAg, Anti-HBs e Anti-HCV'],
+  'Pacote básico': EXAMES_BASICOS,
+  'Sangue e coagulação': ['Ferritina', 'Ferro sérico', 'Vitamina B12', 'Tempo de protrombina (TP/INR)', 'Tempo de tromboplastina parcial ativada (TTPa)', 'Fibrinogênio'],
+  'Rins e sais minerais': ['Creatinina com taxa de filtração glomerular (TFG)', 'Ureia', 'Potássio', 'Sódio', 'Cálcio sérico', 'Fósforo', 'Paratormônio (PTH)'],
+  'Fígado': ['TGO (AST)', 'TGP (ALT)', 'Gama-GT (GGT)', 'Fosfatase alcalina', 'Bilirrubinas totais e frações', 'Albumina'],
+  'Tireoide, inflamação e metabolismo': ['TSH', 'T4 livre', 'Proteína C reativa (PCR)', 'VHS (velocidade de hemossedimentação)', 'Colesterol total e frações', 'Triglicerídeos'],
+  'Sorologias e imunidade': ['HIV 1 e 2 (anticorpos e antígeno)', 'HBsAg (hepatite B)', 'Anti-HBs', 'Anti-HCV (hepatite C)', 'VDRL (sífilis)', 'Contagem de linfócitos T CD4+'],
+  'Outros': ['Beta-HCG (teste de gravidez)', 'Urina tipo 1 (EAS)', 'Eletrocardiograma (ECG) com laudo'],
   'Exames de imagem': ['Radiografia panorâmica', 'Tomografia computadorizada de feixe cônico (TCFC) — maxila', 'Tomografia computadorizada de feixe cônico (TCFC) — mandíbula', 'Tomografia computadorizada de feixe cônico (TCFC) — maxila e mandíbula', 'Radiografia periapical']
 };
+const EXAME_MOTIVO = {
+  'Hemograma completo': 'Avaliação geral do sangue (anemia, defesas e plaquetas) para uma cirurgia segura.',
+  'Glicemia em jejum': 'Verificar o açúcar no sangue, que influencia a cicatrização e a integração do implante.',
+  'Hemoglobina glicada (HbA1c)': 'Mostra a média do açúcar no sangue dos últimos 3 meses, que influencia a cicatrização e a fixação do implante.',
+  'Vitamina D (25-hidroxivitamina D)': 'A vitamina D participa da formação do osso e da fixação do implante.',
+  'Ferritina': 'Avaliar as reservas de ferro do organismo.',
+  'Ferro sérico': 'Avaliar o ferro no sangue, ligado à anemia.',
+  'Vitamina B12': 'Avaliar a vitamina B12, importante para o sangue e a cicatrização.',
+  'Tempo de protrombina (TP/INR)': 'Avaliar a coagulação do sangue para prevenir sangramento após a cirurgia.',
+  'Tempo de tromboplastina parcial ativada (TTPa)': 'Avaliar a coagulação do sangue para prevenir sangramento após a cirurgia.',
+  'Fibrinogênio': 'Avaliar uma proteína essencial para a formação do coágulo.',
+  'Creatinina com taxa de filtração glomerular (TFG)': 'Avaliar a função dos rins para ajustar a dose dos medicamentos.',
+  'Ureia': 'Avaliar a função dos rins.',
+  'Potássio': 'Avaliar o equilíbrio de sais do organismo, importante para o coração e os rins.',
+  'Sódio': 'Avaliar o equilíbrio de sais do organismo.',
+  'Cálcio sérico': 'O cálcio participa da formação e da qualidade do osso.',
+  'Fósforo': 'O fósforo participa, junto com o cálcio, da formação do osso.',
+  'Paratormônio (PTH)': 'Hormônio que controla o cálcio e o metabolismo do osso.',
+  'TGO (AST)': 'Avaliar o fígado, que metaboliza os remédios e produz os fatores de coagulação.',
+  'TGP (ALT)': 'Avaliar o fígado, que metaboliza os remédios e produz os fatores de coagulação.',
+  'Gama-GT (GGT)': 'Avaliar o fígado e as vias biliares.',
+  'Fosfatase alcalina': 'Avaliar o metabolismo do osso e do fígado.',
+  'Bilirrubinas totais e frações': 'Avaliar o funcionamento do fígado.',
+  'Albumina': 'Avaliar o estado nutricional e a função do fígado, importantes para a cicatrização.',
+  'TSH': 'Confirmar que a tireoide está controlada, importante para o uso de anestésico com adrenalina.',
+  'T4 livre': 'Confirmar que a tireoide está controlada, importante para o uso de anestésico com adrenalina.',
+  'Proteína C reativa (PCR)': 'Verificar se há inflamação ou infecção no organismo.',
+  'VHS (velocidade de hemossedimentação)': 'Verificar se há inflamação no organismo.',
+  'Colesterol total e frações': 'Avaliação da saúde cardiovascular.',
+  'Triglicerídeos': 'Avaliação da saúde cardiovascular.',
+  'HIV 1 e 2 (anticorpos e antígeno)': 'Exame de rotina para segurança do paciente e da equipe cirúrgica.',
+  'HBsAg (hepatite B)': 'Exame de rotina para segurança do paciente e da equipe cirúrgica.',
+  'Anti-HBs': 'Verificar a proteção (vacina) contra a hepatite B.',
+  'Anti-HCV (hepatite C)': 'Exame de rotina para segurança do paciente e da equipe cirúrgica.',
+  'VDRL (sífilis)': 'Exame de rotina para segurança do paciente e da equipe cirúrgica.',
+  'Contagem de linfócitos T CD4+': 'Confirmar que as defesas do organismo estão adequadas para cicatrizar sem infecção.',
+  'Beta-HCG (teste de gravidez)': 'Confirmar se há gravidez, o que muda os medicamentos e exames de imagem.',
+  'Urina tipo 1 (EAS)': 'Avaliar os rins e descartar infecção urinária.',
+  'Eletrocardiograma (ECG) com laudo': 'Avaliar o coração antes da cirurgia.',
+  'Radiografia panorâmica': 'Visão geral dos dentes e dos ossos da face para o planejamento.',
+  'Radiografia periapical': 'Imagem detalhada da região a ser tratada.'
+};
+function exameMotivo(nome) {
+  if (EXAME_MOTIVO[nome]) return EXAME_MOTIVO[nome];
+  if (/^Tomografia/.test(nome)) return 'Avaliar a altura, a espessura e a qualidade do osso para planejar a posição do implante.';
+  return '';
+}
 
 function solNorm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
 function solMedTexto(m) { return `${m.nome} ${m.conc}`; }
@@ -14668,32 +14723,55 @@ function abrirFormExames() {
   let k = 0;
   const grupos = Object.entries(EXAMES_SOLICITAVEIS).map(([g, lista]) => `<div style="margin-bottom:12px;">
       <div class="form-label" style="margin-bottom:6px;">${g}</div>
-      ${lista.map(ex => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-family:var(--sans);font-size:13px;color:var(--text);cursor:pointer;"><input type="checkbox" class="solEx" value="${escapeHtml(ex)}" id="solEx_${k++}"> ${escapeHtml(ex)}</label>`).join('')}
+      ${lista.map(ex => `<label style="display:flex;align-items:center;gap:8px;padding:4px 0;font-family:var(--sans);font-size:13px;color:var(--text);cursor:pointer;"><input type="checkbox" class="solEx" value="${escapeHtml(ex)}" id="solEx_${k++}" onchange="solExContar()"> ${escapeHtml(ex)}</label>`).join('')}
     </div>`).join('');
-  solModal('Solicitar exames', `${grupos}
+  solModal('Solicitar exames', `
+    <button type="button" onclick="solExBasicos()" style="width:100%;padding:14px;margin-bottom:6px;background:var(--champagne);border:0;color:#111;font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">✓ Solicitar exames básicos</button>
+    <div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);margin-bottom:14px;">Hemograma completo, glicemia em jejum, hemoglobina glicada e vitamina D. Depois marque na lista qualquer exame a mais.</div>
+    ${grupos}
     <label class="form-label" for="solExOutros">Outros exames (um por linha)</label>
     <textarea class="form-textarea" id="solExOutros" rows="2"></textarea>
     <label class="form-label" for="solExIndic" style="margin-top:10px;">Indicação clínica</label>
-    <textarea class="form-textarea" id="solExIndic" rows="2">Avaliação pré-operatória para cirurgia de implantes dentários.</textarea>`,
-    `<button onclick="gerarSolicitacaoExames()" style="${PF_BTN_PRI}">Gerar solicitação (PDF)</button>`);
+    <textarea class="form-textarea" id="solExIndic" rows="2">Avaliação pré-operatória para cirurgia de implante(s) dentário(s).</textarea>`,
+    `<button id="solExGerarBtn" onclick="gerarSolicitacaoExames()" style="${PF_BTN_PRI}">Gerar solicitação (PDF)</button>`);
+}
+
+function solExBasicos() {
+  document.querySelectorAll('.solEx').forEach(c => { if (EXAMES_BASICOS.includes(c.value)) c.checked = true; });
+  solExContar();
+}
+
+function solExContar() {
+  const n = document.querySelectorAll('.solEx:checked').length;
+  const b = document.getElementById('solExGerarBtn');
+  if (b) b.textContent = n ? `Gerar solicitação com ${n} ${n === 1 ? 'exame' : 'exames'} (PDF)` : 'Gerar solicitação (PDF)';
+}
+
+// Mesmo layout da solicitação automática: exames numerados, cada um com a explicação para o paciente
+function gerarHtmlSolicitacaoExames(p, lista, indic) {
+  const dataBR = new Date().toLocaleDateString('pt-BR');
+  return solDocHtml('Solicitação de Exames', `${solCabecalho(dataBR)}
+    <div class="doc-title">Solicitação de Exames</div>
+    ${solDadosPaciente(p)}
+    <p>Solicito a realização dos seguintes exames:</p>
+    ${lista.map((x, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(x.exame)}</b></span></div>
+      ${x.motivos?.length ? `<div class="item-pos">${escapeHtml(x.motivos.join(' '))}</div>` : ''}</div>`).join('')}
+    ${indic ? `<p style="margin-top:14px;"><b>Indicação clínica:</b> ${escapeHtml(indic)}</p>` : ''}
+    <p style="margin-top:10px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
+    ${solAssinatura()}`);
 }
 
 async function gerarSolicitacaoExames() {
-  const exames = [...document.querySelectorAll('.solEx:checked')].map(c => c.value)
+  const marcados = [...document.querySelectorAll('.solEx:checked')].map(c => c.value);
+  // Pacote básico sempre primeiro, na ordem fixa; depois os demais na ordem da lista
+  const exames = EXAMES_BASICOS.filter(e => marcados.includes(e))
+    .concat(marcados.filter(e => !EXAMES_BASICOS.includes(e)))
     .concat((document.getElementById('solExOutros').value || '').split('\n').map(s => s.trim()).filter(Boolean));
   if (!exames.length) { toast('Marque pelo menos um exame', 'danger'); return; }
   const indic = document.getElementById('solExIndic').value.trim();
   const p = state.currentPatient;
-  const dataBR = new Date().toLocaleDateString('pt-BR');
-  const html = solDocHtml('Solicitação de Exames', `${solCabecalho(dataBR)}
-    <div class="doc-title">Solicitação de Exames</div>
-    ${solDadosPaciente(p)}
-    <p>Solicito a realização dos seguintes exames:</p>
-    ${exames.map((ex, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(ex)}</b></span></div></div>`).join('')}
-    ${indic ? `<p style="margin-top:14px;"><b>Indicação clínica:</b> ${escapeHtml(indic)}</p>` : ''}
-    <p style="margin-top:18px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
-    ${solAssinatura()}
-    <div class="footer">Sistema Cirúrgico — Dr. Cádes Viana · ${dataBR}</div>`);
+  const lista = exames.map(e => ({ exame: e, motivos: exameMotivo(e) ? [exameMotivo(e)] : [] }));
+  const html = gerarHtmlSolicitacaoExames(p, lista, indic);
   const janela = abrirJanelaPdf('Gerando a solicitação...');
   document.getElementById('solOverlay')?.remove();
   await mostrarPdf(janela, html, `Exames - ${p.name || ''}`);
@@ -14718,9 +14796,8 @@ function examesDaPreCirurgica(R, p) {
   // Pacote básico
   add('Hemograma completo', 'Avaliação geral do sangue (anemia, defesas e plaquetas) para uma cirurgia segura.');
   add('Glicemia em jejum', 'Verificar o açúcar no sangue, que influencia a cicatrização e a integração do implante.');
-  // Ordem fixa do pacote básico (pedido do Dr. Cádes): hemograma, glicemia, HbA1c, vitamina D
-  add('Hemoglobina glicada (HbA1c)', 'Mostra a média do açúcar no sangue dos últimos 3 meses, que influencia a cicatrização e a fixação do implante.');
-  add('Vitamina D (25-hidroxivitamina D)', 'A vitamina D participa da formação do osso e da fixação do implante.');
+  // Pacote básico, sempre primeiro e nesta ordem (hemograma, glicemia, HbA1c, vitamina D)
+  EXAMES_BASICOS.forEach(e => add(e, EXAME_MOTIVO[e]));
 
   const idade = typeof calcAge === 'function' ? calcAge(p?.birthDate) : null;
   if (sim('af-anemia')) {
