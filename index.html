@@ -1944,7 +1944,8 @@ body { padding-bottom: 90px; }
 
     <div class="form-actions">
       <button class="btn btn-ghost" id="pfCancel2">Cancelar</button>
-      <button class="btn btn-primary" id="savePlanejamentoBtn">Salvar Planejamento</button>
+      <button class="btn btn-secondary" id="savePlanejamentoBtn">Salvar Planejamento</button>
+      <button class="btn btn-primary" id="saveGerarOrcBtn" style="display:none;" onclick="salvarPlanejamentoProposta(true)">Salvar e gerar orçamento</button>
     </div>
   </section>
 
@@ -8293,6 +8294,7 @@ function openPlanejamentoForm(modo = 'novo') {
   const plan = p.planejamento;
 
   state.planejamentoModo = modo;
+  pfMostrarBotaoOrcamento(false);
 
   document.getElementById('pfTitle2').textContent = modo === 'editar' ? 'Alterar Planejamento' : 'Novo Planejamento';
   document.getElementById('pfDataHoje').textContent = formatDate(new Date().toISOString().slice(0, 10));
@@ -11926,8 +11928,17 @@ function listaPlanejamentos(p) {
   return lista;
 }
 
+// "Salvar e gerar orçamento" só aparece nos planejamentos (propostas) da aba Planejamento
+function pfMostrarBotaoOrcamento(on) {
+  const b = document.getElementById('saveGerarOrcBtn');
+  if (b) b.style.display = on ? '' : 'none';
+  const s = document.getElementById('savePlanejamentoBtn');
+  if (s) s.className = on ? 'btn btn-secondary' : 'btn btn-primary';
+}
+
 function novoPlanejamentoProposta() {
   openPlanejamentoForm('novo');
+  pfMostrarBotaoOrcamento(true);
   state.planejamentoModo = 'proposta-nova';
   state.propostaId = null;
   document.getElementById('pfTitle2').textContent = 'Novo Planejamento';
@@ -11939,6 +11950,7 @@ function editarPlanejamentoProposta(id) {
   if (!pl) return;
   openPlanejamentoForm('novo');
   state.planejamentoModo = 'proposta-editar';
+  pfMostrarBotaoOrcamento(true);
   state.propostaId = id;
   document.getElementById('pfTitle2').textContent = 'Editar Planejamento';
   document.getElementById('pfObservacoes').value = pl.observacoes || '';
@@ -11952,11 +11964,11 @@ function voltarDoPlanejamentoForm() {
     state.planejamentoModo = null;
     document.querySelectorAll('section.view').forEach(el => el.style.display = 'none');
     state.fichaAba = 'diagnostico';
-    abrirFichaPaciente(p.id);
+    return abrirFichaPaciente(p.id);
   } else openPlanejamento();
 }
 
-async function salvarPlanejamentoProposta() {
+async function salvarPlanejamentoProposta(gerarOrcamento = false) {
   const p = state.currentPatient;
   if (!pfProcDraft.length) { toast('Adicione pelo menos um procedimento', 'danger'); return; }
   const semRegiao = pfProcDraft.find(pr => ['exo_simples','exo_incluso','enxerto_preenchimento','implante_unitario'].includes(pr.tipo) && !pr.dentes?.length);
@@ -11969,16 +11981,20 @@ async function salvarPlanejamentoProposta() {
   });
   if (!p.planejamentos) p.planejamentos = [];
   const obs = document.getElementById('pfObservacoes').value.trim();
+  let plId;
   if (state.planejamentoModo === 'proposta-editar') {
     const pl = p.planejamentos.find(x => x.id === state.propostaId);
     if (!pl) return;
     pl.procedimentos = expandidos; pl.observacoes = obs; pl.atualizadoEm = new Date().toISOString();
+    plId = pl.id;
   } else {
-    p.planejamentos.push({ id: uid(), createdDate: orcHojeISO(), criadoEm: new Date().toISOString(), procedimentos: expandidos, observacoes: obs, status: 'proposta' });
+    plId = uid();
+    p.planejamentos.push({ id: plId, createdDate: orcHojeISO(), criadoEm: new Date().toISOString(), procedimentos: expandidos, observacoes: obs, status: 'proposta' });
   }
-  await DB.savePatient(p);
+  try { await DB.savePatient(p); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   toast(state.planejamentoModo === 'proposta-editar' ? 'Planejamento alterado' : 'Planejamento criado');
-  voltarDoPlanejamentoForm();
+  await voltarDoPlanejamentoForm();
+  if (gerarOrcamento) abrirFormOrcamento(null, plId);
 }
 
 async function excluirPlanejamentoProposta(id) {
