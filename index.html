@@ -1498,11 +1498,13 @@ body { padding-bottom: 90px; }
     <div style="background:var(--bg-card);border-bottom:1px solid var(--border);padding:20px 32px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
       <div style="display:flex;align-items:center;gap:16px;flex:1;">
         <button onclick="showHome()" style="background:transparent;border:none;color:var(--text-dim);cursor:pointer;font-size:20px;padding:4px;">←</button>
-        <div style="display:flex;flex:1;max-width:600px;">
+        <div style="display:flex;flex:1;max-width:600px;position:relative;">
           <input type="text" id="patientSearchInput" placeholder="Buscar por nome, CPF, profissão, cidade ou bairro..."
             style="flex:1;background:var(--bg-input);border:1px solid var(--border);border-right:none;color:var(--text);font-family:var(--sans);font-size:13px;padding:12px 16px;outline:none;"
-            onkeydown="if(event.key==='Enter')buscarPacientes()">
+            autocomplete="off" oninput="pacBuscaDigitando()" onfocus="pacBuscaDigitando()"
+            onkeydown="if(event.key==='Enter'){document.getElementById('pacSug').style.display='none';buscarPacientes();}">
           <button onclick="buscarPacientes()" style="background:var(--champagne);color:#070707;border:none;padding:12px 20px;cursor:pointer;font-size:16px;">🔍</button>
+          <div id="pacSug" style="position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--bg-card);border:1px solid var(--border);max-height:340px;overflow-y:auto;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.12);"></div>
         </div>
       </div>
       <button onclick="openPatientForm(null)" class="btn btn-primary">+ Novo Paciente</button>
@@ -1511,7 +1513,7 @@ body { padding-bottom: 90px; }
       <div style="text-align:center;padding:80px 20px;">
         <div style="font-size:48px;opacity:0.2;margin-bottom:16px;">👤</div>
         <div style="font-family:var(--serif);font-size:20px;font-style:normal;color:var(--text-dim);margin-bottom:8px;">Encontrar Pacientes</div>
-        <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--text-faint);">Digite e pressione Enter para buscar</div>
+        <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--text-faint);">Digite o nome ou o CPF</div>
       </div>
     </div>
   </div>
@@ -11183,13 +11185,51 @@ function abrirModuloPacientes() {
   document.getElementById('view-patient-list').style.display = 'block';
   document.getElementById('view-patient-ficha').style.display = 'none';
   document.getElementById('patientSearchInput').value = '';
+  pacCarregarLista(true);
   document.getElementById('patientListResults').innerHTML = `
     <div style="text-align:center;padding:80px 20px;">
       <div style="font-size:48px;opacity:0.2;margin-bottom:16px;">👤</div>
       <div style="font-family:var(--serif);font-size:20px;font-style:normal;color:var(--text-dim);margin-bottom:8px;">Encontrar Pacientes</div>
-      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--text-faint);">Digite e pressione Enter para buscar</div>
+      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--text-faint);">Digite o nome ou o CPF</div>
     </div>`;
 }
+
+// ── Busca de pacientes enquanto digita (nome ou CPF), com lista suspensa ──
+let _pacLista = null, _pacTimer = null;
+function pacCarregarLista(forcar) {
+  if (!_pacLista || forcar) _pacLista = supaFetch('/patients?select=id,name,prontuario,particular,birth_date&order=name.asc&limit=5000')
+    .then(rows => (rows || []).map(r => ({ id: r.id, nome: r.name || '', prontuario: r.prontuario || '', cpf: r.particular?.cpf || '', chave: solNorm(r.name || ''), cpfDig: (r.particular?.cpf || '').replace(/\D/g, '') })))
+    .catch(() => { _pacLista = null; return []; });
+  return _pacLista;
+}
+function pacBuscaDigitando() {
+  clearTimeout(_pacTimer);
+  _pacTimer = setTimeout(pacMostrarSugestoes, 120);
+}
+async function pacMostrarSugestoes() {
+  const inp = document.getElementById('patientSearchInput'), box = document.getElementById('pacSug');
+  if (!inp || !box) return;
+  const bruto = inp.value.trim();
+  if (!bruto) { box.style.display = 'none'; return; }
+  const lista = await pacCarregarLista();
+  if (inp.value.trim() !== bruto) return;
+  const q = solNorm(bruto), dig = bruto.replace(/\D/g, '');
+  const porCpf = /^[\d.\-\s]+$/.test(bruto);
+  let achados = porCpf
+    ? (dig ? lista.filter(p => p.cpfDig.includes(dig)) : [])
+    : lista.filter(p => p.chave.includes(q));
+  // Primeiro quem começa com o que foi digitado (nome ou sobrenome), depois o resto, em ordem alfabética
+  const peso = p => porCpf ? (p.cpfDig.startsWith(dig) ? 0 : 1) : (p.chave.startsWith(q) ? 0 : p.chave.split(/\s+/).some(w => w.startsWith(q)) ? 1 : 2);
+  achados.sort((a, b) => peso(a) - peso(b) || a.chave.localeCompare(b.chave));
+  box.innerHTML = achados.length ? achados.slice(0, 100).map(p => `<div onmousedown="event.preventDefault();document.getElementById('pacSug').style.display='none';abrirFichaPaciente('${p.id}')"
+      style="padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;font-family:var(--sans);" onmouseover="this.style.background='var(--bg-input)'" onmouseout="this.style.background=''">
+      <span style="font-size:13px;color:var(--text);font-weight:500;">${escapeHtml(p.nome || '—')}</span>
+      <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">${p.cpf ? 'CPF ' + escapeHtml(p.cpf) + ' · ' : ''}<span style="color:var(--champagne);font-weight:600;">${escapeHtml(p.prontuario || '')}</span></span>
+    </div>`).join('') + (achados.length > 100 ? `<div style="padding:8px 16px;font-family:var(--sans);font-size:11px;color:var(--text-faint);">Mais ${achados.length - 100}. Continue digitando.</div>` : '')
+    : `<div style="padding:12px 16px;font-family:var(--sans);font-size:12px;color:var(--text-faint);">Nenhum paciente encontrado.</div>`;
+  box.style.display = 'block';
+}
+document.addEventListener('click', e => { const b = document.getElementById('pacSug'); if (b && !e.target.closest('#pacSug, #patientSearchInput')) b.style.display = 'none'; });
 
 async function buscarPacientes() {
   const query = document.getElementById('patientSearchInput').value.trim().toLowerCase();
