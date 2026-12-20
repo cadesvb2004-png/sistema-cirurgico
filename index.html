@@ -2122,8 +2122,8 @@ body { padding-bottom: 90px; }
           <div class="alert-box warning" style="margin-top:8px;">
             <span class="alert-box-icon">⚠</span>
             <div class="alert-box-content">
-              <div class="alert-box-title">Suspensão Pré-Cirúrgica Necessária</div>
-              <div class="alert-box-text">Encaminhar ao médico prescritor para avaliação de suspensão do AAS 4 a 5 dias antes do procedimento cirúrgico. Não suspender por conta própria sem orientação médica. Documentar com laudo.</div>
+              <div class="alert-box-title">Manter o AAS</div>
+              <div class="alert-box-text">AAS isolado não deve ser suspenso para implante (SDCEP 2022 / ADA): a suspensão aumenta o risco cardiovascular. Reforçar a hemostasia local (sutura, esponja hemostática, ácido tranexâmico). Encaminhamento só se usar outro antiplaquetário junto (dupla antiagregação).</div>
             </div>
           </div>
           <div style="margin-top:10px;">
@@ -2131,6 +2131,48 @@ body { padding-bottom: 90px; }
             <span id="af-aas-encaminhamento-status" style="font-size:11px;color:var(--success);margin-left:10px;display:none;">✓ Gerado</span>
           </div>
         </div>
+      </div>
+
+      <!-- Anticoagulante / antiplaquetários / sangramento / coração -->
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Faz uso de anticoagulante oral (ex.: Marevan, Xarelto, Eliquis, Pradaxa)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-anticoagulante" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-anticoagulante" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-anticoagulante-detail"><select class="form-select" data-draft="af-anticoag-qual">
+            <option value="">Qual anticoagulante?</option>
+            <option value="varfarina">Varfarina (Marevan, Coumadin)</option>
+            <option value="apixabana">Apixabana (Eliquis)</option>
+            <option value="rivaroxabana">Rivaroxabana (Xarelto)</option>
+            <option value="dabigatrana">Dabigatrana (Pradaxa)</option>
+            <option value="edoxabana">Edoxabana (Lixiana)</option>
+            <option value="outro">Outro / não sabe</option>
+          </select><div class="alert-box warning" style="margin-top:8px;"><span class="alert-box-icon">⚠</span><div class="alert-box-content"><div class="alert-box-title">Não suspender por conta própria</div><div class="alert-box-text">Varfarina: INR até 24 h antes (72 h se estável); INR abaixo de 4 opera sem suspender. Apixabana/dabigatrana: pular só a dose da manhã. Rivaroxabana/edoxabana: tomar 4 h após parar o sangramento. Hemostasia local reforçada (SDCEP 2022).</div></div></div></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Usa outro antiplaquetário além do AAS (clopidogrel, ticagrelor, prasugrel)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-antiplaquetario" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-antiplaquetario" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-antiplaquetario-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-antiplaq-qual" placeholder="QUAL MEDICAMENTO"><div class="alert-box warning" style="margin-top:8px;"><span class="alert-box-icon">⚠</span><div class="alert-box-content"><div class="alert-box-title">Dupla antiagregação</div><div class="alert-box-text">Não suspender sem o cardiologista. Gerar encaminhamento para parecer do médico prescritor.</div></div></div></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Já teve sangramento prolongado após extração/cirurgia ou tem distúrbio de coagulação (ex.: hemofilia)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-sangramento" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-sangramento" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-sangramento-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-sangramento-qual" placeholder="DESCREVA"></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Tem doença do coração: infarto, AVC, stent, arritmia, prótese de válvula ou endocardite?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-cardiopatia" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-cardiopatia" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-cardiopatia-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-cardiopatia-qual" placeholder="QUAL E QUANDO (EX.: INFARTO EM 2024)"><div class="alert-box warning" style="margin-top:8px;"><span class="alert-box-icon">⚠</span><div class="alert-box-content"><div class="alert-box-title">Atenção</div><div class="alert-box-text">Infarto ou AVC há menos de 6 meses: adiar cirurgia eletiva. Prótese de válvula ou endocardite prévia: profilaxia antibiótica (amoxicilina 2 g, 1 h antes).</div></div></div></div>
       </div>
 
       <!-- 6. Bifosfonato -->
@@ -2234,6 +2276,52 @@ body { padding-bottom: 90px; }
           <input type="hidden" id="af-bifosfonato-suspensao" value="">
           <div id="af-bifosfonato-liberacao"></div>
         </div>
+      </div>
+
+      <!-- Rim (diálise), tireoide, corticoide, infecções, câncer -->
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Faz hemodiálise?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-dialise" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-dialise" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-dialise-detail"><div class="alert-box warning" style="margin-top:8px;"><span class="alert-box-icon">⚠</span><div class="alert-box-content"><div class="alert-box-title">Hemodiálise</div><div class="alert-box-text">Operar no dia seguinte à diálise. Ajustar doses com o nefrologista.</div></div></div></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Tem doença da tireoide (hipotireoidismo ou hipertireoidismo)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-tireoide" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-tireoide" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-tireoide-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-tireoide-qual" placeholder="QUAL / MEDICAMENTO"></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Usa corticoide de forma contínua (ex.: prednisona)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-corticoide" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-corticoide" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-corticoide-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-corticoide-qual" placeholder="MEDICAMENTO E DOSE"></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Tem hepatite B, hepatite C ou HIV?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-infecto" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-infecto" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-infecto-detail"><div style="display:flex;gap:16px;flex-wrap:wrap;font-family:var(--sans);font-size:13px;color:var(--text);">
+            <label><input type="checkbox" data-draft="af-infecto-hepb"> Hepatite B</label>
+            <label><input type="checkbox" data-draft="af-infecto-hepc"> Hepatite C</label>
+            <label><input type="checkbox" data-draft="af-infecto-hiv"> HIV</label>
+          </div></div>
+      </div>
+      <div class="sim-nao-field">
+        <div class="sim-nao-question">Tem ou teve câncer, faz quimioterapia, radioterapia na cabeça/pescoço, ou usa imunossupressor (transplante)?</div>
+        <div class="sim-nao-options">
+          <button class="sim-nao-btn" data-field="af-cancer" data-value="SIM">SIM</button>
+          <button class="sim-nao-btn" data-field="af-cancer" data-value="NAO">NÃO</button>
+        </div>
+        <div class="sim-nao-detail" id="af-cancer-detail"><input type="text" class="form-input uppercase-auto" data-draft="af-cancer-qual" placeholder="DESCREVA (TIPO, TRATAMENTO, QUANDO)"><div class="alert-box warning" style="margin-top:8px;"><span class="alert-box-icon">⚠</span><div class="alert-box-content"><div class="alert-box-title">Atenção</div><div class="alert-box-text">Radioterapia na cabeça/pescoço ou antirreabsortivo oncológico: implante contraindicado sem parecer do oncologista.</div></div></div></div>
       </div>
 
       <!-- 7. Antidepressivo -->
@@ -2619,6 +2707,7 @@ body { padding-bottom: 90px; }
       <button class="btn" id="afCancel" style="border-radius:50px;border:2px solid var(--danger);color:var(--danger);background:transparent;padding:10px 20px;">✕ Cancelar</button>
       <button class="btn btn-secondary" id="printReceituarioFormBtn" style="font-size:12px;">🖨 Receituário</button>
       <button class="btn btn-secondary" id="printRecomendacoesFormBtn" style="font-size:12px;">🖨 Recomendações</button>
+      <button class="btn btn-secondary" type="button" onclick="gerarExamesPreCirurgica('form')" style="font-size:12px;">🧪 Solicitação de Exames</button>
       <button class="btn btn-secondary" id="printAnamneseFormBtn" style="font-size:12px;opacity:0.4;pointer-events:none;" disabled>📄 Imprimir Pré-Cirúrgica</button>
       <button class="btn btn-primary" id="saveAnamneseBtn" style="background:var(--success);border-color:var(--success);">✓ Salvar Pré-Cirúrgica</button>
     </div>
@@ -2636,6 +2725,7 @@ body { padding-bottom: 90px; }
       <button class="btn btn-secondary" id="editAnamneseBtn" style="font-size:11px;">✏ Editar Respostas</button>
       <button class="btn btn-secondary" id="printReceituarioBtn" style="font-size:11px;">🖨 Receituário</button>
       <button class="btn btn-secondary" id="printRecomendacoesBtn" style="font-size:11px;">🖨 Recomendações</button>
+      <button class="btn btn-secondary" type="button" onclick="gerarExamesPreCirurgica('detalhe')" style="font-size:11px;">🧪 Solicitação de Exames</button>
       <button class="btn btn-secondary" id="printAnamneseBtn" style="font-size:11px;opacity:0.4;" disabled>📄 Imprimir Pré-Cirúrgica</button>
       <button class="btn btn-secondary" id="adLaudosBtn" style="font-size:11px;">📎 Laudos / Documentos</button>
       <button class="btn" id="deleteAnamneseBtn" style="font-size:11px;border-color:var(--danger);color:var(--danger);background:transparent;">🗑 Excluir</button>
@@ -7263,11 +7353,31 @@ function compilarAlertas(anamnese) {
 
   // ── AAS ──────────────────────────────────────────────────────
   if (sim('af-aas'))
-    add('AAS — Encaminhar ao médico para suspensão 4-5 dias antes da cirurgia', 'warning');
+    add(sim('af-antiplaquetario') ? 'DUPLA ANTIAGREGAÇÃO — Não suspender; pedir parecer do cardiologista/prescritor. Hemostasia local reforçada' : 'AAS — Manter o uso (não suspender). Hemostasia local reforçada', 'warning');
+  else if (sim('af-antiplaquetario'))
+    add('ANTIPLAQUETÁRIO — Não suspender; pedir parecer do médico prescritor. Hemostasia local reforçada', 'warning');
+
+  // ── ANTICOAGULANTE ────────────────────────────────────────────
+  if (sim('af-anticoagulante')) {
+    const ac = R['af-anticoag-qual'] || '';
+    add(ac === 'varfarina' ? 'VARFARINA — INR até 24 h antes (72 h se estável). INR < 4: operar sem suspender. INR ≥ 4: adiar'
+      : ac === 'apixabana' || ac === 'dabigatrana' ? `${ac.toUpperCase()} — Não suspender; pular apenas a dose da manhã do dia da cirurgia. Operar cedo, hemostasia local`
+      : ac === 'rivaroxabana' || ac === 'edoxabana' ? `${ac.toUpperCase()} — Não suspender; se toma de manhã, adiar a dose para 4 h após a hemostasia. Operar cedo, hemostasia local`
+      : 'ANTICOAGULANTE — Identificar o medicamento; não suspender sem o médico. Hemostasia local reforçada', 'warning');
+  }
+  if (sim('af-sangramento')) add('HISTÓRICO DE SANGRAMENTO — Coagulograma antes da cirurgia; hemostasia local reforçada', 'warning');
+  if (sim('af-cardiopatia')) add('CARDIOPATIA — Infarto/AVC < 6 meses: adiar. Prótese valvar/endocardite prévia: profilaxia antibiótica (amoxicilina 2 g 1 h antes)', 'warning');
+  if (sim('af-dialise')) add('HEMODIÁLISE — Operar no dia seguinte à diálise; ajustar doses com o nefrologista', 'warning');
+  if (sim('af-cancer')) add('CÂNCER / RADIOTERAPIA / IMUNOSSUPRESSÃO — Parecer do médico assistente antes da cirurgia', 'warning');
 
   // ── BISFOSFONATO ──────────────────────────────────────────────
-  if (sim('af-bifosfonato'))
-    add('BISFOSFONATO — Operar somente 4 meses após suspensão documentada', 'danger');
+  if (sim('af-bifosfonato')) {
+    const rb = R['af-bifos-risco']?.nivel || '';
+    if (rb.includes('MUITO ALTO')) add('BISFOSFONATO ONCOLÓGICO — Implante contraindicado (AAOMS 2022). Encaminhar ao oncologista', 'danger');
+    else if (rb.includes('ALTO') || rb.includes('MODERADO')) add('BISFOSFONATO — Pedir laudo do médico prescritor antes da cirurgia (pausa a critério do médico)', 'warning');
+    else if (rb) add('BISFOSFONATO — Risco baixo: liberar com termo de consentimento, sem laudo', 'warning');
+    else add('BISFOSFONATO — Responder o questionário de risco', 'warning');
+  }
 
   // ── TABAGISMO ─────────────────────────────────────────────────
   if (sim('af-fumante'))
@@ -7799,6 +7909,7 @@ function openAnamneseForm(anamnese = null) {
   }
 
   renderExamesTable(anamnese?.exames || {});
+  restaurarCamposDraft();
   atualizarAlertasCompilados();
   applyUppercaseToFormFields();
   // Ocultar nova ficha e lista
@@ -8970,6 +9081,20 @@ document.getElementById('newAnamneseBtn')?.addEventListener('click', () => {
   state.editingAnamnese = null;
   openAnamneseForm(null);
 });
+
+// Anamnese Form — campos de detalhe com data-draft (select, texto, checkbox) gravam no rascunho
+document.addEventListener('change', (e) => {
+  const el = e.target.closest?.('[data-draft]');
+  if (!el || !el.closest('#view-anamnese-form')) return;
+  anamneseDraft[el.dataset.draft] = el.type === 'checkbox' ? (el.checked ? 'sim' : '') : el.value.trim();
+  atualizarAlertasCompilados();
+});
+function restaurarCamposDraft() {
+  document.querySelectorAll('#view-anamnese-form [data-draft]').forEach(el => {
+    const v = anamneseDraft[el.dataset.draft] || '';
+    if (el.type === 'checkbox') el.checked = v === 'sim'; else el.value = v;
+  });
+}
 
 // Anamnese Form — botões Sim/Não dinâmicos
 document.querySelectorAll('.sim-nao-btn').forEach(btn => {
@@ -10676,11 +10801,20 @@ function gerarHtmlPreCirurgica(paciente, a) {
       ['HAS / Hipertensão', R['af-antihipertensivo']],
       ['Medicamentos em uso', R['af-medicamento']],
       ['Acompanhamento médico', R['af-acompanhamento']],
-      ['AAS / Anticoagulante', R['af-aas']],
+      ['AAS', R['af-aas']],
+      ['Anticoagulante', R['af-anticoagulante'] === 'SIM' ? 'SIM' + (R['af-anticoag-qual'] ? ' — ' + R['af-anticoag-qual'] : '') : R['af-anticoagulante']],
+      ['Outro antiplaquetário', R['af-antiplaquetario'] === 'SIM' ? 'SIM' + (R['af-antiplaq-qual'] ? ' — ' + R['af-antiplaq-qual'] : '') : R['af-antiplaquetario']],
+      ['Sangramento / coagulação', R['af-sangramento']],
+      ['Cardiopatia', R['af-cardiopatia'] === 'SIM' ? 'SIM' + (R['af-cardiopatia-qual'] ? ' — ' + R['af-cardiopatia-qual'] : '') : R['af-cardiopatia']],
+      ['Hemodiálise', R['af-dialise']],
+      ['Tireoide', R['af-tireoide']],
+      ['Corticoide contínuo', R['af-corticoide']],
+      ['Hepatite / HIV', R['af-infecto'] === 'SIM' ? ['Hepatite B','Hepatite C','HIV'].filter((_, i) => R[['af-infecto-hepb','af-infecto-hepc','af-infecto-hiv'][i]] === 'sim').join(', ') || 'SIM' : R['af-infecto']],
+      ['Câncer / radioterapia / imunossupressão', R['af-cancer']],
       ['Bifosfonato', R['af-bifosfonato']],
       ['Antidepressivo', R['af-antidepressivo']],
       ['Disfunção renal', R['af-renal']],
-      ['Disfunção hepática', R['af-hepatica']],
+      ['Disfunção hepática', R['af-hepatico'] || R['af-hepatica']],
       ['Diabetes', R['af-diabetes']],
       ['Alergias', (R['af-alergias-lista']||[]).join(', ') || R['af-alergia']],
       ['Tabagismo', R['af-fumante']],
@@ -14295,6 +14429,7 @@ function renderAbaSolicitacoes(p) {
   return `<div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
       <button onclick="abrirFormReceita()" style="${PF_BTN_PRI}">+ Receituário</button>
+      <button onclick="gerarExamesPreCirurgica('ultima')" style="${PF_BTN_SEC}">🧪 Exames da pré-cirúrgica</button>
       <button onclick="abrirFormExames()" style="${PF_BTN_SEC}">+ Solicitar exames</button>
       <button onclick="abrirFormAtestado()" style="${PF_BTN_SEC}">+ Atestado</button>
     </div>
@@ -14567,6 +14702,108 @@ async function gerarSolicitacaoExames() {
   recarregarAba('solicitacoes');
 }
 
+// ── Exames laboratoriais gerados pela pré-cirúrgica ──────────
+// Pacote básico (todo paciente, decisão do Dr. Cádes) + exames por condição relatada.
+// Base: SDCEP 2022 (anticoagulantes/antiplaquetários), AAOMS 2022 (bifosfonato: CTX não indicado),
+// IJERPH 2023 (HbA1c < 8% antes de implante).
+function examesDaPreCirurgica(R, p) {
+  R = R || {};
+  const sim = k => R[k] === 'SIM';
+  const lista = [];
+  const add = (exame, motivo) => {
+    const ja = lista.find(x => x.exame === exame);
+    if (ja) { if (motivo && !ja.motivos.includes(motivo)) ja.motivos.push(motivo); }
+    else lista.push({ exame, motivos: motivo ? [motivo] : [] });
+  };
+  // Pacote básico
+  add('Hemograma completo', 'Avaliação geral do sangue (anemia, defesas e plaquetas) para uma cirurgia segura.');
+  add('Glicemia em jejum', 'Verificar o açúcar no sangue, que influencia a cicatrização e a integração do implante.');
+  add('Vitamina D (25-hidroxivitamina D)', 'A vitamina D participa da formação do osso e da fixação do implante.');
+
+  const idade = typeof calcAge === 'function' ? calcAge(p?.birthDate) : null;
+  if (sim('af-anemia')) {
+    add('Hemograma completo', 'Acompanhar a anemia relatada para garantir boa cicatrização e escolher o anestésico mais seguro.');
+    add('Ferritina', 'Avaliar as reservas de ferro, ligadas à anemia relatada.');
+  }
+  if (sim('af-anticoagulante')) {
+    const ac = R['af-anticoag-qual'] || '';
+    if (ac === 'varfarina' || ac === 'outro' || !ac)
+      add('Tempo de protrombina (TP/INR) — colher até 24 h antes da cirurgia', 'Confirmar que o INR está abaixo de 4, faixa segura para operar sem suspender o anticoagulante.');
+    if (ac !== 'varfarina')
+      add('Creatinina com taxa de filtração glomerular (TFG)', 'O anticoagulante é eliminado pelos rins; o exame ajuda a planejar a dose no dia da cirurgia.');
+  }
+  if (sim('af-antiplaquetario') || sim('af-sangramento') || sim('af-dialise')) {
+    const motivo = sim('af-sangramento') ? 'Verificar a coagulação, já que houve sangramento prolongado ou distúrbio de coagulação.' : sim('af-dialise') ? 'A hemodiálise pode alterar a coagulação; o exame previne sangramento após a cirurgia.' : 'Verificar a coagulação, já que usa mais de um antiplaquetário.';
+    add('Tempo de protrombina (TP/INR)', motivo);
+    add('Tempo de tromboplastina parcial ativada (TTPa)', motivo);
+  }
+  if (sim('af-diabetes'))
+    add('Hemoglobina glicada (HbA1c)', 'Confirmar que o diabetes está controlado (HbA1c abaixo de 8%), o que melhora a fixação do implante.');
+  if (sim('af-renal') || sim('af-dialise')) {
+    const m = 'Avaliar a função dos rins para ajustar a dose dos medicamentos da cirurgia.';
+    add('Creatinina com taxa de filtração glomerular (TFG)', m);
+    add('Ureia', m);
+    add('Potássio', m);
+    add('Hemograma completo', 'Quem tem problema renal pode ter anemia; o exame confere isso.');
+  }
+  const infHep = sim('af-infecto') && (R['af-infecto-hepb'] === 'sim' || R['af-infecto-hepc'] === 'sim');
+  if (sim('af-hepatico') || sim('af-etilista') || infHep) {
+    const m = sim('af-etilista') && !sim('af-hepatico') && !infHep
+      ? 'O consumo de álcool pode afetar o fígado, que produz os fatores de coagulação e metaboliza os remédios.'
+      : 'O fígado produz os fatores de coagulação e metaboliza os remédios; o exame garante segurança no sangramento e na receita.';
+    ['TGO (AST)', 'TGP (ALT)', 'Gama-GT (GGT)', 'Tempo de protrombina (TP/INR)', 'Albumina'].forEach(ex => add(ex, m));
+  }
+  if (sim('af-infecto') && R['af-infecto-hiv'] === 'sim')
+    add('Contagem de linfócitos T CD4+', 'Confirmar que as defesas do organismo estão adequadas para cicatrizar sem infecção.');
+  if (sim('af-cancer'))
+    add('Hemograma completo', 'Confirmar defesas (neutrófilos) e plaquetas adequadas após tratamento de câncer ou imunossupressão.');
+  if (sim('af-corticoide'))
+    add('Glicemia em jejum', 'O corticoide pode elevar a glicose e atrasar a cicatrização.');
+  if (sim('af-tireoide')) {
+    const m = 'Confirmar que a tireoide está controlada, importante para o uso de anestésico com adrenalina.';
+    add('TSH', m);
+    add('T4 livre', m);
+  }
+  if ((sim('af-has') || sim('af-hipertensao') || sim('af-antihipertensivo')) && idade != null && idade >= 60) {
+    const m = 'Conferir os rins e o potássio, que podem ser afetados pelos remédios de pressão.';
+    add('Creatinina com taxa de filtração glomerular (TFG)', m);
+    add('Potássio', m);
+  }
+  return lista;
+}
+
+function gerarHtmlExamesPreCirurgica(p, lista) {
+  const dataBR = new Date().toLocaleDateString('pt-BR');
+  return solDocHtml('Solicitação de Exames', `${solCabecalho(dataBR)}
+    <div class="doc-title">Solicitação de Exames Laboratoriais</div>
+    ${solDadosPaciente(p)}
+    <p>Solicito a realização dos seguintes exames:</p>
+    ${lista.map((x, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(x.exame)}</b></span></div>
+      ${x.motivos.length ? `<div class="item-pos">${escapeHtml(x.motivos.join(' '))}</div>` : ''}</div>`).join('')}
+    <p style="margin-top:14px;"><b>Indicação clínica:</b> Avaliação pré-operatória para cirurgia de implante(s) dentário(s).</p>
+    <p style="margin-top:10px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
+    ${solAssinatura()}`);
+}
+
+// fonte: 'form' (pré-cirúrgica aberta), 'detalhe' (pré-cirúrgica selecionada) ou 'ultima' (mais recente do paciente)
+async function gerarExamesPreCirurgica(fonte) {
+  const p = state.currentPatient;
+  if (!p) return;
+  let R;
+  if (fonte === 'form') R = anamneseDraft;
+  else if (fonte === 'detalhe') R = state.currentAnamnese?.respostas;
+  else R = [...(p.anamneses || [])].sort(ordemAnamnese)[0]?.respostas;
+  if (!R) { toast('Preencha uma pré-cirúrgica primeiro', 'danger'); return; }
+  const lista = examesDaPreCirurgica(R, p);
+  const janela = abrirJanelaPdf('Gerando a solicitação de exames...');
+  const html = gerarHtmlExamesPreCirurgica(p, lista);
+  await mostrarPdf(janela, html, `Exames - ${p.name || ''}`);
+  const exames = lista.map(x => x.exame);
+  const resumo = exames.join(', ');
+  await registrarDocPaciente(p, 'solicitacao', { descricao: `Solicitação de exames (pré-cirúrgica) — ${resumo}`, resumo, html, origem: 'solicitacoes', exames });
+  if (fonte === 'ultima') recarregarAba('solicitacoes');
+}
+
 // ── Atestado ─────────────────────────────────────────
 function abrirFormAtestado() {
   const hoje = orcHojeISO();
@@ -14724,16 +14961,18 @@ function classificarRiscoBifosfonato() {
   let conduta = '';
   let encaminhar = false;
 
-  // Nível 3 — Muito alto: EV, oncológico ou Denosumab
-  if (via === 'injetavel' || cancer || med.includes('Zoledronico') || med.includes('Pamidronato') || med.includes('Denosumab')) {
+  // Regras da AAOMS 2022 (MRONJ). O risco depende do uso (oncológico x osteoporose), da via, do tempo e dos fatores de risco.
+  const fatorRisco = corticoide || diabetes || tabaco;
+  // Nível 3 — Muito alto: uso oncológico (implante contraindicado)
+  if (cancer || med.includes('Pamidronato')) {
     nivel = 3;
   }
-  // Nível 2 — Alto: oral longo + múltiplos fatores graves
-  else if (tempo === 'mais4' && (corticoide || diabetes || tabaco || temProtocolo)) {
+  // Nível 2 — Alto: injetável/denosumabe para osteoporose, ou oral há mais de 4 anos com fator de risco
+  else if (via === 'injetavel' || med.includes('Zoledronico') || med.includes('Denosumab') || (tempo === 'mais4' && (fatorRisco || temProtocolo))) {
     nivel = 2;
   }
-  // Nível 1 — Moderado: oral longo isolado, ou fator + cirurgia complexa
-  else if (tempo === 'mais4' || (corticoide && temProtocolo) || (diabetes && temProtocolo) || (tabaco && temProtocolo)) {
+  // Nível 1 — Moderado: oral há mais de 4 anos, ou com corticoide / diabetes / tabagismo
+  else if (tempo === 'mais4' || fatorRisco || temProtocolo) {
     nivel = 1;
   }
   // Nível 0 — Baixo: oral, curta duração, sem comorbidades relevantes
@@ -14744,14 +14983,14 @@ function classificarRiscoBifosfonato() {
   const nivelTexto = ['RISCO BAIXO','RISCO MODERADO','RISCO ALTO','RISCO MUITO ALTO'][nivel];
   const cores = ['var(--success)','var(--warning)','var(--danger)','var(--danger)'];
   const condutas = [
-    'Uso oral de curta duração sem comorbidades. Cirurgia pode ser realizada com consentimento informado rigoroso. Solicitar avaliação médica é recomendado.',
-    'Drug holiday recomendado: suspender 2–3 meses antes da cirurgia e retomar 2–3 meses após boa cicatrização. Encaminhar ao médico prescritor para autorização.',
-    'Risco elevado de MRONJ. Drug holiday de 3–4 meses recomendado. Encaminhamento obrigatório ao médico prescritor. Evitar grandes enxertos e carga imediata. Documentar consentimento.',
-    'Via injetável ou uso oncológico. Implantes geralmente contraindicados, especialmente protocolo total. Encaminhamento obrigatório. Discutir alternativas protéticas.'
+    'Uso oral há menos de 4 anos, sem fatores de risco (risco de osteonecrose ≤ 0,05%). Implante liberado com termo de consentimento informando o risco baixo e retornos periódicos. Laudo médico não é necessário. Exame CTX não é indicado (AAOMS 2022).',
+    'Uso oral há mais de 4 anos ou com corticoide, diabetes ou tabagismo. Pedir laudo do médico prescritor antes da cirurgia; a pausa do medicamento fica a critério do médico (AAOMS 2022 não tem consenso sobre pausa). Termo de consentimento.',
+    'Injetável (ácido zoledrônico) ou denosumabe para osteoporose, ou uso oral longo com fator de risco. Laudo do médico prescritor obrigatório, com a data da última dose. Denosumabe não deve ser interrompido sem o médico; cirurgia em geral 3–4 meses após a última dose. Termo de consentimento.',
+    'Uso oncológico (câncer). Risco de osteonecrose de até 5–18%: implante contraindicado (AAOMS 2022). Encaminhar ao oncologista e discutir alternativas protéticas.'
   ];
 
   conduta = condutas[nivel];
-  encaminhar = true; // sempre gerar encaminhamento, mesmo risco baixo
+  encaminhar = nivel >= 1; // risco baixo: só termo de consentimento, sem laudo
 
   resEl.style.display = 'block';
   resEl.style.borderColor = cores[nivel];
@@ -14782,7 +15021,7 @@ function verificarDesbloqueioImprimir() {
   }
   // Calcular quais documentos são obrigatórios no contexto atual
   const obrigatorios = ['receituario', 'recomendacoes'];
-  if (anamneseDraft['af-aas'] === 'SIM') obrigatorios.push('aas');
+  if (anamneseDraft['af-antiplaquetario'] === 'SIM') obrigatorios.push('aas');
   const paResult = anamneseDraft['af-pa-result'];
   if (paResult?.encaminhamento) obrigatorios.push('cardio');
   const gliResult = anamneseDraft['af-gli-result'];
@@ -14819,16 +15058,16 @@ async function gerarEncaminhamentoAAS() {
   if (!p) return;
   const dose = document.getElementById('af-aas-dose')?.value || 'não informada';
   const html = gerarHtmlEncaminhamento(p, {
-    tipo: 'AAS / Antiagregante Plaquetário',
+    tipo: 'Antiagregação Plaquetária',
     especialidade: 'Médico Prescritor / Clínico Geral / Cardiologista',
-    motivo: `O paciente acima faz uso contínuo de AAS (Ácido Acetilsalicílico)${dose ? ' — ' + dose : ''} e será submetido a procedimento cirúrgico de implantes dentários nesta clínica.`,
-    solicitacao: `Solicito avaliação quanto à possibilidade de suspensão temporária do AAS no período perioperatório, orientando o paciente sobre: (1) quantos dias antes da cirurgia deverá suspender o medicamento; (2) quando poderá retomar o uso após o procedimento. A decisão de suspensão é de responsabilidade do médico prescritor, devendo ser documentada em prontuário.`
+    motivo: `O paciente acima faz uso contínuo de antiagregante(s) plaquetário(s)${anamneseDraft['af-aas'] === 'SIM' ? ' — AAS' + (dose && dose !== 'não informada' ? ' ' + dose : '') : ''}${anamneseDraft['af-antiplaq-qual'] ? ' + ' + anamneseDraft['af-antiplaq-qual'] : ''} e será submetido a cirurgia de implante(s) dentário(s), procedimento de baixo porte, nesta clínica.`,
+    solicitacao: `Conforme as diretrizes atuais (SDCEP 2022), a cirurgia pode ser realizada sem suspender a antiagregação, com hemostasia local reforçada. Solicito parecer quanto à: (1) manutenção do esquema antiplaquetário no perioperatório; (2) eventual contraindicação temporária ao procedimento eletivo (ex.: stent recente). A decisão é de responsabilidade do médico prescritor, devendo ser documentada em prontuário.`
   });
   abrirPdfJanela(html, 'Encaminhamento — AAS');
   marcarDocGerado('aas');
   const st = document.getElementById('af-aas-encaminhamento-status');
   if (st) st.style.display = 'inline';
-  await registrarDocPaciente(p, 'encaminhamento', { tipo: 'Encaminhamento AAS', descricao: 'Suspensão do AAS pré-cirúrgico', html });
+  await registrarDocPaciente(p, 'encaminhamento', { tipo: 'Encaminhamento AAS', descricao: 'Parecer sobre antiagregação plaquetária', html });
 }
 
 // ── Gerar encaminhamento Cardiologista ────────────────
@@ -14960,7 +15199,7 @@ async function gerarPdfPreCirurgica() {
 
   // Em modo edição/novo: verificar documentos obrigatórios
   const obrigatorios = ['receituario','recomendacoes'];
-  if (anamneseDraft['af-aas']==='SIM') obrigatorios.push('aas');
+  if (anamneseDraft['af-antiplaquetario']==='SIM') obrigatorios.push('aas');
   const pa = classificarPA(anamneseDraft['af-pas'], anamneseDraft['af-pad'], 'simples');
   if (pa?.encaminhamento) obrigatorios.push('cardio');
   const gli = classificarGlicemia(anamneseDraft['af-glicemia']);
