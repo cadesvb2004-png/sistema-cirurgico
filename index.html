@@ -954,7 +954,7 @@ body { padding-bottom: 90px; }
   position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%) translateY(20px);
   background: var(--bg-card); border: 1px solid var(--champagne); color: var(--champagne);
   font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em;
-  padding: 14px 24px; z-index: 110; opacity: 0; pointer-events: none; transition: all 0.3s ease;
+  padding: 14px 24px; z-index: 10050; opacity: 0; pointer-events: none; transition: all 0.3s ease;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 .toast.danger { border-color: var(--danger); color: var(--danger); }
@@ -11095,12 +11095,34 @@ function almoxLerForm() {
   return o;
 }
 
+function almoxErroForm(msg) {
+  let el = document.querySelector('.almox-modal .almox-form-erro');
+  const acoes = document.querySelector('.almox-modal .almox-modal-acoes');
+  if (!el && acoes) { el = document.createElement('div'); el.className = 'almox-form-erro'; el.style.cssText = 'margin-top:12px;padding:10px 12px;border:1px solid var(--danger);color:var(--danger);font-size:13px;'; acoes.before(el); }
+  if (el) el.innerHTML = msg;
+  toast(msg.replace(/<[^>]+>/g, ''), 'danger');
+}
+
 async function almoxSalvarForm(id) {
+  const btn = document.querySelector('.almox-modal .almox-modal-acoes .btn-primary');
+  if (btn?.disabled) return;
+  try {
+    if (btn) { btn.disabled = true; btn.textContent = 'Salvando...'; }
+    await almoxSalvarFormInterno(id);
+  } catch (e) {
+    console.error('almoxSalvarForm', e);
+    almoxErroForm('Não foi possível salvar: ' + almoxEsc(e?.message || e));
+  } finally {
+    if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = 'Salvar'; }
+  }
+}
+
+async function almoxSalvarFormInterno(id) {
   const f = almoxLerForm();
-  if (!f.nome) { toast('Informe o nome do produto', 'danger'); return; }
+  if (!f.nome) { almoxErroForm('Informe o nome do produto.'); return; }
   if (f.codigoBarras) {
     const outro = almoxAcharPorCodigo(f.codigoBarras);
-    if (outro && outro.id !== id) { toast(`Este código já é do item "${outro.nome}"`, 'danger'); return; }
+    if (outro && outro.id !== id) { almoxErroForm(`Este código de barras já está cadastrado no item <b>${almoxEsc(outro.nome)}</b>. <a href="#" style="color:var(--champagne);" onclick="event.preventDefault();almoxAbrirItem('${outro.id}')">Abrir esse item</a>`); return; }
   }
   // maiúsculas e sem acento em todo texto (menos o código de barras)
   ['nome', 'marca', 'modelo', 'codigoFornecedor', 'linha', 'plataforma', 'unidade', 'fornecedor', 'localizacao', 'obs', 'numeroSerie', 'loteInicial'].forEach(k => { if (typeof f[k] === 'string') f[k] = toUpperNoAccent(f[k]); });
@@ -11112,7 +11134,7 @@ async function almoxSalvarForm(id) {
     estoqueMinimo: f.estoqueMinimo === '' ? '' : Number(f.estoqueMinimo),
     custoUnit: preco > 0 ? Math.round(preco / qEmb * 10000) / 10000 : (base.custoUnit || '') };
   if (!id && Number(qtdInicial) > 0) almoxAplicarMov(item, { tipo: 'entrada', qtd: Number(qtdInicial) * qEmb, lote: loteInicial, validade: validadeInicial, motivo: 'Estoque inicial' });
-  try { await AlmoxDB.salvar(item); } catch (e) { toast('Erro ao salvar no banco', 'danger'); return; }
+  try { await AlmoxDB.salvar(item); } catch (e) { almoxErroForm('Erro ao salvar no banco: ' + almoxEsc(e?.message || e)); return; }
   toast(id ? 'Item atualizado ✓' : 'Item cadastrado ✓');
   almox.aba = item.categoria;
   almoxFecharModal();
