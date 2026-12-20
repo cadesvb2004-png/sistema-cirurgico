@@ -12148,7 +12148,13 @@ function renderAbaOrcamentos(p) {
         ${btnImprimir}
         <button onclick="abrirFormOrcamento('${o.id}', null, true)" style="${PF_BTN_PRI}">Aprovar e gerar contrato</button>`;
     }
-    const resumoItens = itens.map(i => `${PROC_TIPOS[i.tipo] || i.tipo} (${i.regiao})${i.marca ? ' · ' + i.marca : ''}`).join(' · ');
+    // Procedimentos agrupados: nome do procedimento e, embaixo, uma linha por região (com a marca do implante)
+    const grupos = {};
+    itens.forEach(i => (grupos[i.tipo] = grupos[i.tipo] || []).push(i));
+    const procsHtml = Object.entries(grupos).map(([tipo, its]) => `<div style="margin-top:8px;">
+        <div style="font-weight:700;color:var(--text);">${escapeHtml(PROC_TIPOS[tipo] || tipo)}</div>
+        ${its.map(i => `<div style="padding-left:14px;color:var(--text-dim);">${/^\d{2}$/.test(String(i.regiao || '').trim()) ? 'Região do ' : 'Região: '}${escapeHtml(i.regiao || '—')}${i.marca ? ` · <strong style="color:var(--text);">${escapeHtml(i.marca)}</strong>` : ''}</div>`).join('')}
+      </div>`).join('');
     const docs = o.avalista?.docs || {};
     const docsHtml = o.avalista ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:10px;">Documentos do avalista: ${Object.entries(DOCS_AVALISTA).map(([k, l]) =>
       docs[k] ? `<a href="#" onclick="abrirDocAvalista('${o.id}','${k}');return false;" style="color:var(--champagne);">${l} ✓</a>` : `<span style="color:var(--text-faint);">${l} (falta)</span>`).join(' · ')}</div>` : '';
@@ -12156,13 +12162,17 @@ function renderAbaOrcamentos(p) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
         <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--text-dim);">
           <span>${formatDate((o.criadoEm || '').slice(0, 10))}</span>
+          ${o.status === 'aprovado' && o.aprovadoEm ? `<span style="color:var(--success);font-weight:600;">Aprovado em ${formatDate(o.aprovadoEm.slice(0, 10))}</span>` : ''}
           <span>Total: <strong style="color:var(--champagne);">${orcFmtBRL(o.valorTotal)}</strong></span>
           <span>${escapeHtml(resumoPagamento(o.pagamento))}</span>
           ${o.avalista ? `<span>Avalista: ${escapeHtml(o.avalista.nome || '')}</span>` : ''}
         </div>
         ${chip}
       </div>
-      <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:8px;">${escapeHtml(resumoItens)}</div>
+      <div style="font-family:var(--sans);font-size:12px;margin:12px 0 12px;padding-top:10px;border-top:1px solid var(--border);">
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);">Procedimentos</div>
+        ${procsHtml}
+      </div>
       ${docsHtml}
       <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">${acoes}</div>
     </div>`;
