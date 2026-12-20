@@ -12285,6 +12285,14 @@ function htmlAbaFinanceiro(p) {
   const atrasadas = abertas.filter(c => c.situacao === 'atrasado');
   const atrasado = soma(atrasadas, c => c.valor);
   const liqPrevisto = soma(abertas, c => c.valor - finTaxa(c.forma, c.valor, c.parcelas));
+  // Conferência: diferença entre o que caiu na conta e o líquido esperado (negativo = descontaram a mais)
+  const conferidos = pagos.filter(x => x.conferido != null);
+  const difConf = soma(conferidos, x => x.conferido - ((x.valor || 0) - (x.taxa || 0)));
+  const temDif = Math.abs(difConf) >= 0.005;
+  const subTaxas = temDif ? `<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-top:6px;">Diferença</div>
+      <div style="font-size:16px;font-weight:700;color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '+' : '−'} ${orcFmtBRL(Math.abs(difConf))}</div>
+      <div>${difConf < 0 ? 'descontado a mais' : 'descontado a menos'} na conferência</div>` : '';
+  const liqRecebido = orcR2(recebido - taxas + difConf);
 
   const linhaAberta = c => {
     const tx = finTaxa(c.forma, c.valor, c.parcelas);
@@ -12325,8 +12333,8 @@ function htmlAbaFinanceiro(p) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;margin-bottom:24px;">
       ${finCard('Valor dos contratos', totalContratos)}
       ${finCard('Já pago', recebido, 'var(--success)', `${pagos.length} pagamento${pagos.length === 1 ? '' : 's'}`)}
-      ${finCard('Taxas descontadas', taxas, 'var(--text-dim)')}
-      ${finCard('Líquido recebido', recebido - taxas, 'var(--champagne)', 'o que caiu na conta')}
+      ${finCard('Taxas descontadas', taxas, 'var(--text-dim)', subTaxas)}
+      ${finCard('Líquido recebido', liqRecebido, 'var(--champagne)', temDif ? `o que caiu na conta · esperado ${orcFmtBRL(recebido - taxas)}` : 'o que caiu na conta')}
       ${finCard('Falta pagar', emAberto, 'var(--text)', `${abertas.length} parcela${abertas.length === 1 ? '' : 's'} · líquido ${orcFmtBRL(liqPrevisto)}`)}
       ${finCard('Atrasado', atrasado, atrasado > 0 ? 'var(--danger)' : 'var(--text-dim)', `${atrasadas.length} parcela${atrasadas.length === 1 ? '' : 's'}`)}
     </div>
