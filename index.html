@@ -4374,6 +4374,30 @@ function applyUppercaseToFormFields() {
   });
 }
 
+/* Regra do sistema: todo texto digitado ou colado fica em MAIÚSCULAS e SEM ACENTO,
+   em qualquer campo, mesmo sem a classe uppercase-auto. Exceções: login, chaves do
+   banco, e-mail, Instagram e campos de código de barras (data-keep-case). */
+const CAMPOS_SEM_MAIUSCULA = /^(loginUser|loginPass|cfg-|pf-email|.*instagram|almoxScanInput|exec-produto-scan)/i;
+function campoAceitaMaiuscula(el) {
+  if (!el || el.readOnly || el.disabled) return false;
+  if (el.tagName === 'TEXTAREA') return !el.closest('[data-keep-case]');
+  if (el.tagName !== 'INPUT') return false;
+  const t = (el.getAttribute('type') || 'text').toLowerCase();
+  if (!['text', 'search', ''].includes(t)) return false;
+  if (el.closest('[data-keep-case]') || el.dataset.af === 'codigoBarras') return false;
+  if (CAMPOS_SEM_MAIUSCULA.test(el.id || '')) return false;
+  return true;
+}
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (e.isComposing || !campoAceitaMaiuscula(el)) return;
+  const antes = el.value, depois = toUpperNoAccent(antes);
+  if (antes === depois) return;
+  const ini = el.selectionStart, fim = el.selectionEnd;
+  el.value = depois;
+  try { if (ini !== null) el.setSelectionRange(ini, fim); } catch (_) {}
+}, true);
+
 /* E-mail: só remove acentos e força minúsculo */
 function attachEmailNormalize(input) {
   input.addEventListener('input', (e) => {
@@ -10846,7 +10870,7 @@ function gs1Data(aammdd) {
   if (dd === '00') dd = String(new Date(2000 + +aa, +mm, 0).getDate());
   return `20${aa}-${mm}-${dd}`;
 }
-const almoxCodigoIgual = (a, b) => a && b && String(a).replace(/^0+/, '') === String(b).replace(/^0+/, '');
+const almoxCodigoIgual = (a, b) => a && b && String(a).replace(/^0+/, '').toUpperCase() === String(b).replace(/^0+/, '').toUpperCase();
 function almoxAcharPorCodigo(codigo) {
   return almox.itens.find(it => !it.inativo && (almoxCodigoIgual(it.codigoBarras, codigo) || (it.codigosExtras || []).some(c => almoxCodigoIgual(c, codigo))));
 }
@@ -10955,7 +10979,7 @@ const ALMOX_MARCAS = {
 };
 
 function almoxAbrirForm(id, pre = {}) {
-  const it = id ? almox.itens.find(x => x.id === id) : { categoria: almox.aba, unidade: 'un.', fornecedor: 'Dental Cremer', localizacao: 'Maleta', ...pre };
+  const it = id ? almox.itens.find(x => x.id === id) : { categoria: almox.aba, unidade: 'UN.', fornecedor: 'DENTAL CREMER', localizacao: 'MALETA', ...pre };
   const cat = it.categoria;
   const campo = (k, rot, tipo = 'text', extra = '') => `<div class="form-field"><label class="form-label" style="font-size:10px;">${rot}</label><input class="form-input" data-af="${k}" type="${tipo}" value="${almoxEsc(it[k] ?? '')}" ${extra}></div>`;
   almoxModal(`
@@ -11049,6 +11073,8 @@ async function almoxSalvarForm(id) {
     const outro = almoxAcharPorCodigo(f.codigoBarras);
     if (outro && outro.id !== id) { toast(`Este código já é do item "${outro.nome}"`, 'danger'); return; }
   }
+  // maiúsculas e sem acento em todo texto (menos o código de barras)
+  ['nome', 'marca', 'modelo', 'codigoFornecedor', 'linha', 'plataforma', 'unidade', 'fornecedor', 'localizacao', 'obs', 'numeroSerie', 'loteInicial'].forEach(k => { if (typeof f[k] === 'string') f[k] = toUpperNoAccent(f[k]); });
   const { qtdInicial, loteInicial, validadeInicial, ...campos } = f;
   const base = id ? almox.itens.find(x => x.id === id) : { id: uid(), criadoEm: Date.now(), lotes: [], movs: [] };
   const item = { ...base, ...campos, estoqueMinimo: f.estoqueMinimo === '' ? '' : Number(f.estoqueMinimo), custoUnit: f.custoUnit === '' ? '' : Number(f.custoUnit) };
