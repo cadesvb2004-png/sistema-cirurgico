@@ -10801,6 +10801,7 @@ document.getElementById('sdAddRetornoBtn')?.addEventListener('click', () => {
 async function registrarDocPaciente(p, tipo, dados) {
   if (!p) return;
   if (!p.documentos) p.documentos = { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[] };
+  ['receituarios', 'encaminhamentos', 'relatorios', 'preCirurgicas'].forEach(k => { if (!Array.isArray(p.documentos[k])) p.documentos[k] = []; });
   const hoje = new Date().toISOString();
   const docId = Date.now() + '_' + Math.random().toString(36).slice(2,6);
   // Salvar metadados + HTML completo (conditions JSONB suporta dados grandes)
@@ -10816,7 +10817,17 @@ async function registrarDocPaciente(p, tipo, dados) {
   else if (tipo === 'encaminhamento') window._docsCache[p.id].encaminhamentos.push(doc);
   else if (tipo === 'relatorio') window._docsCache[p.id].relatorios.push(doc);
   else if (tipo === 'preCirurgica') window._docsCache[p.id].preCirurgicas.push(doc);
-  try { await DB.savePatient(p); } catch(e) { console.error('Erro ao salvar doc:', e); }
+  // Salva no banco (tenta 2 vezes). Se não conseguir, avisa: antes o erro era silencioso e o documento
+  // sumia da aba Documentos ao recarregar a ficha.
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    try { await DB.savePatient(p); return true; }
+    catch (e) {
+      console.error('Erro ao salvar doc:', e);
+      if (tentativa === 2) toast('O documento foi gerado, mas não foi salvo na aba Documentos: ' + (e.message || e), 'danger');
+      else await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+  return false;
 }
 
 
