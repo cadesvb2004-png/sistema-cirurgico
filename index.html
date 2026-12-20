@@ -1121,6 +1121,10 @@ body { padding-bottom: 90px; }
 .exam-status.ok { color: var(--success); background: rgba(110,156,110,0.1); }
 .exam-status.atencao { color: var(--warning); background: rgba(212,164,86,0.1); }
 .exam-status.critico { color: var(--danger); background: rgba(199,84,80,0.1); }
+.exam-table tr.exam-lido td { background: rgba(201,169,97,0.10); }
+.exam-ia-box { margin-top:12px; padding:12px 14px; border:1px solid var(--border); font-size:12px; color:var(--text-dim); line-height:1.5; }
+.exam-ia-box b { color: var(--text); }
+.precir-rascunho-banner { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:16px; padding:12px 14px; border:1px solid var(--warning); background:rgba(212,164,86,0.08); font-size:13px; }
 .exam-status.vazio { color: var(--text-faint); }
 
 /* Alert tag no topo da ficha (FLAG VERMELHA) */
@@ -1976,6 +1980,8 @@ body { padding-bottom: 90px; }
       </div>
     </div>
 
+    <div id="af-rascunho-banner"></div>
+
     <!-- PARTE 1: Identificação -->
     <div class="form-section">
       <div class="form-section-title">Identificação</div>
@@ -2641,12 +2647,15 @@ body { padding-bottom: 90px; }
       </div>
 
       <div class="form-field">
-        <label class="form-label">Upload do PDF dos Exames</label>
-        <div style="display:flex; gap:10px; align-items:center; margin-top:6px;">
-          <button type="button" class="btn btn-secondary" id="af-exam-upload-btn" style="font-size:11px; padding:10px 16px;">📎 Anexar PDF</button>
-          <input type="file" id="af-exam-upload-input" accept=".pdf,image/*" style="display:none;">
+        <label class="form-label">Resultados dos Exames (PDF, foto ou print)</label>
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+          <button type="button" class="btn btn-secondary" id="af-exam-upload-btn" style="font-size:11px; padding:10px 16px;">📎 Anexar exames</button>
+          <input type="file" id="af-exam-upload-input" accept=".pdf,image/*" multiple style="display:none;">
+          <button type="button" class="btn btn-primary" id="af-exam-ler-btn" style="font-size:11px; padding:10px 16px; display:none;">🤖 Ler resultados</button>
           <span id="af-exam-upload-status" style="font-size:12px; color:var(--text-dim);"></span>
         </div>
+        <div class="form-hint" style="margin-top:6px;">Pode anexar várias fotos ou páginas. O botão "Ler resultados" preenche a tabela abaixo sem sair da pré-cirúrgica; confira os valores antes de salvar.</div>
+        <div id="af-exam-ia-result"></div>
       </div>
 
       <div style="overflow-x:auto;">
@@ -7071,15 +7080,24 @@ const EXAMES_CONFIG = [
   { id: 'plaquetas', name: 'Plaquetas',            unit: 'mil/mm³', ref: '150–400', atenMin: 100, atenMax: null, critiMin: 50,  critiMax: null, dir: 'baixo' },
   { id: 'leucocitos',name: 'Leucócitos',           unit: 'mil/mm³', ref: '4–11',    atenMin: null,atenMax: 15,   critiMin: null,critiMax: 20,   dir: 'alto'  },
   { id: 'neutrofilos',name:'Neutrófilos',          unit: '%',       ref: '45–70',   atenMin: 40,  atenMax: null, critiMin: 30,  critiMax: null, dir: 'baixo' },
+  { id: 'glicemia',  name: 'Glicemia Jejum',       unit: 'mg/dL',   ref: '70–99',   atenMin: null,atenMax: 180,  critiMin: null,critiMax: 250,  dir: 'alto'  },
+  { id: 'hba1c',     name: 'HbA1c',               unit: '%',       ref: '< 5,7',   atenMin: null,atenMax: 8,    critiMin: null,critiMax: 9,    dir: 'alto'  },
+  { id: 'vitd',      name: 'Vitamina D (25-OH)',   unit: 'ng/mL',   ref: '30–100',  atenMin: 30,  atenMax: null, critiMin: 12,  critiMax: null, dir: 'baixo' },
   { id: 'tp',        name: 'TP / Tempo Protrombina',unit: 's',      ref: '11–14',   atenMin: null,atenMax: 18,   critiMin: null,critiMax: 25,   dir: 'alto'  },
   { id: 'inr',       name: 'INR',                 unit: '',        ref: '0,8–1,2', atenMin: null,atenMax: 2.5,  critiMin: null,critiMax: 4,    dir: 'alto'  },
   { id: 'ttpa',      name: 'TTPa',                unit: 's',       ref: '25–35',   atenMin: null,atenMax: 45,   critiMin: null,critiMax: 60,   dir: 'alto'  },
-  { id: 'glicemia',  name: 'Glicemia Jejum',       unit: 'mg/dL',   ref: '70–99',   atenMin: null,atenMax: 180,  critiMin: null,critiMax: 250,  dir: 'alto'  },
-  { id: 'hba1c',     name: 'HbA1c',               unit: '%',       ref: '< 5,7',   atenMin: null,atenMax: 8,    critiMin: null,critiMax: 9,    dir: 'alto'  },
   { id: 'creatinina',name: 'Creatinina',           unit: 'mg/dL',   ref: '0,6–1,2', atenMin: null,atenMax: 2,    critiMin: null,critiMax: 3.5,  dir: 'alto'  },
+  { id: 'tfg',       name: 'TFG (filtração glomerular)', unit: 'mL/min/1,73m²', ref: '≥ 90', atenMin: 60, atenMax: null, critiMin: 30, critiMax: null, dir: 'baixo' },
   { id: 'ureia',     name: 'Ureia',               unit: 'mg/dL',   ref: '15–40',   atenMin: null,atenMax: 60,   critiMin: null,critiMax: 100,  dir: 'alto'  },
+  { id: 'potassio',  name: 'Potássio',            unit: 'mEq/L',   ref: '3,5–5,1', atenMin: 3.5, atenMax: 5.5,  critiMin: 3,   critiMax: 6,    dir: 'faixa' },
   { id: 'tgo',       name: 'TGO / AST',           unit: 'U/L',     ref: '< 40',    atenMin: null,atenMax: 80,   critiMin: null,critiMax: 120,  dir: 'alto'  },
   { id: 'tgp',       name: 'TGP / ALT',           unit: 'U/L',     ref: '< 41',    atenMin: null,atenMax: 82,   critiMin: null,critiMax: 123,  dir: 'alto'  },
+  { id: 'ggt',       name: 'Gama-GT (GGT)',        unit: 'U/L',     ref: '< 60',    atenMin: null,atenMax: 120,  critiMin: null,critiMax: 200,  dir: 'alto'  },
+  { id: 'albumina',  name: 'Albumina',             unit: 'g/dL',    ref: '3,5–5,2', atenMin: 3.5, atenMax: null, critiMin: 2.5, critiMax: null, dir: 'baixo' },
+  { id: 'ferritina', name: 'Ferritina',            unit: 'ng/mL',   ref: '15–300',  atenMin: 15,  atenMax: null, critiMin: null,critiMax: null, dir: 'baixo' },
+  { id: 'tsh',       name: 'TSH',                  unit: 'µUI/mL',  ref: '0,4–4,5', atenMin: 0.4, atenMax: 4.5,  critiMin: 0.1, critiMax: 10,   dir: 'faixa' },
+  { id: 't4l',       name: 'T4 livre',             unit: 'ng/dL',   ref: '0,9–1,8', atenMin: 0.8, atenMax: 1.8,  critiMin: 0.5, critiMax: 2.5,  dir: 'faixa' },
+  { id: 'cd4',       name: 'Linfócitos T CD4+',    unit: 'céls/mm³',ref: '≥ 500',   atenMin: 350, atenMax: null, critiMin: 200, critiMax: null, dir: 'baixo' },
   { id: 'hiv',       name: 'HIV 1/2 Ag/Ac',       unit: '',        ref: 'NR',      atenMin: null,atenMax: null, critiMin: null,critiMax: null, dir: 'qualitativo', opcoes: ['NAO REAGENTE', 'REAGENTE'] },
   { id: 'hbsag',     name: 'HBsAg',               unit: '',        ref: 'NR',      atenMin: null,atenMax: null, critiMin: null,critiMax: null, dir: 'qualitativo', opcoes: ['NAO REAGENTE', 'REAGENTE'] },
   { id: 'antihbs',   name: 'Anti-HBs',            unit: 'mUI/mL',  ref: '≥ 10',    atenMin: 10,  atenMax: null, critiMin: null,critiMax: null, dir: 'baixo'  },
@@ -7259,6 +7277,11 @@ function classificarExame(exame, valor) {
   if (exame.dir === 'baixo') {
     if (exame.critiMin !== null && v < exame.critiMin) return 'critico';
     if (exame.atenMin !== null && v < exame.atenMin) return 'atencao';
+    return 'ok';
+  }
+  if (exame.dir === 'faixa') {
+    if ((exame.critiMin !== null && v < exame.critiMin) || (exame.critiMax !== null && v > exame.critiMax)) return 'critico';
+    if ((exame.atenMin !== null && v < exame.atenMin) || (exame.atenMax !== null && v > exame.atenMax)) return 'atencao';
     return 'ok';
   }
   if (exame.dir === 'alto') {
@@ -7770,6 +7793,214 @@ function renderExamesTable(exames = {}) {
   });
 }
 
+/* =====================================================
+   LEITURA DOS EXAMES POR IA (PDF, foto ou print)
+   O arquivo vai para /api/ler-exames (função na Vercel),
+   que chama o Claude; a chave da API fica só na Vercel.
+   ===================================================== */
+let _examesArquivos = [];
+
+function atualizarStatusExamesAnexados() {
+  const st = document.getElementById('af-exam-upload-status');
+  const btn = document.getElementById('af-exam-ler-btn');
+  const n = _examesArquivos.length;
+  if (btn) btn.style.display = n ? '' : 'none';
+  if (!st) return;
+  if (!n) { st.textContent = anamneseDraft['af-exam-filename'] ? `Anexado antes: ${anamneseDraft['af-exam-filename']}` : ''; return; }
+  st.innerHTML = `${n === 1 ? escapeHtmlExIA(_examesArquivos[0].name) : n + ' arquivos'} anexado${n > 1 ? 's' : ''} · <a href="#" onclick="_examesArquivos=[];atualizarStatusExamesAnexados();return false;" style="color:var(--text-dim);">remover</a>`;
+}
+
+function escapeHtmlExIA(t) {
+  return String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function lerArquivoBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+}
+
+// Fotos de celular são grandes: reduz para no máximo 2000 px (continua legível)
+function imagemReduzidaBase64(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const max = 2000;
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Imagem ilegível')); };
+    img.src = url;
+  });
+}
+
+async function lerResultadosExamesIA() {
+  if (!_examesArquivos.length) { toast('Anexe o PDF, a foto ou o print do exame primeiro', 'danger'); return; }
+  const btn = document.getElementById('af-exam-ler-btn');
+  const box = document.getElementById('af-exam-ia-result');
+  const textoOriginal = btn.textContent;
+  btn.disabled = true; btn.textContent = '⏳ Lendo exames...';
+  if (box) box.innerHTML = '';
+  try {
+    const arquivos = [];
+    for (const f of _examesArquivos) {
+      const ehPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      if (ehPdf) arquivos.push({ tipo: 'application/pdf', data: await lerArquivoBase64(f) });
+      else arquivos.push({ tipo: 'image/jpeg', data: await imagemReduzidaBase64(f) });
+    }
+    const exames = EXAMES_CONFIG.map(e => ({ id: e.id, nome: e.name, unidade: e.unit, opcoes: e.dir === 'qualitativo' ? e.opcoes : undefined }));
+    const resp = await fetch('/api/ler-exames', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ arquivos, exames })
+    });
+    let dados = null;
+    try { dados = await resp.json(); } catch (_) {}
+    if (!resp.ok) {
+      if (resp.status === 413) throw new Error('Arquivos muito grandes. Envie um print ou uma foto em vez do PDF inteiro.');
+      throw new Error(dados?.mensagem || dados?.erro || `Falha na leitura (erro ${resp.status}).`);
+    }
+    aplicarResultadosExamesIA(dados || {});
+  } catch (err) {
+    if (box) box.innerHTML = `<div class="exam-ia-box" style="border-color:var(--danger);color:var(--danger);">${escapeHtmlExIA(err.message || 'Não foi possível ler o exame.')} Os dados da pré-cirúrgica continuam aqui; você pode preencher a tabela manualmente.</div>`;
+    toast('Não foi possível ler o exame', 'danger');
+  } finally {
+    btn.disabled = false; btn.textContent = textoOriginal;
+  }
+}
+
+function aplicarResultadosExamesIA(dados) {
+  if (!anamneseDraft.exames) anamneseDraft.exames = {};
+  const lidos = [];
+  (dados.exames || []).forEach(({ id, valor }) => {
+    const cfg = EXAMES_CONFIG.find(e => e.id === id);
+    if (!cfg || valor == null || valor === '') return;
+    let v = String(valor).trim();
+    if (cfg.dir === 'qualitativo') {
+      const norm = v.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      v = /NAO|NEGATIV/.test(norm) ? 'NAO REAGENTE' : /REAGENTE|POSITIV/.test(norm) ? 'REAGENTE' : '';
+      if (!v) return;
+    } else {
+      v = v.replace(',', '.').replace(/[^\d.\-]/g, '');
+      if (v === '' || isNaN(parseFloat(v))) return;
+    }
+    anamneseDraft.exames[id] = v;
+    lidos.push(id);
+  });
+  renderExamesTable(anamneseDraft.exames);
+  lidos.forEach(id => document.querySelector(`#af-exam-tbody [data-exam-id="${id}"]`)?.closest('tr')?.classList.add('exam-lido'));
+
+  const dataEl = document.getElementById('af-exam-date');
+  if (dados.dataColeta && /^\d{4}-\d{2}-\d{2}$/.test(dados.dataColeta) && dataEl) {
+    dataEl.value = dados.dataColeta;
+    dataEl.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  atualizarAlertasCompilados();
+  salvarRascunhoPreCirurgicaAgora();
+
+  const partes = [`<b>${lidos.length} exame${lidos.length === 1 ? '' : 's'} preenchido${lidos.length === 1 ? '' : 's'}</b> (linhas destacadas). Confira os valores antes de salvar.`];
+  const nomeLaudo = (dados.nomePaciente || '').trim();
+  const nomePac = state.currentPatient?.name || '';
+  const semAcento = t => t.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+  if (nomeLaudo && nomePac) {
+    const a = semAcento(nomeLaudo), b = semAcento(nomePac);
+    if (a[0] !== b[0]) partes.push(`<span style="color:var(--danger);font-weight:600;">⚠ O nome no laudo é "${escapeHtmlExIA(nomeLaudo)}". Confirme se o exame é deste paciente.</span>`);
+  }
+  if (!dados.dataColeta) partes.push('A data da coleta não foi encontrada; preencha acima.');
+  if ((dados.outros || []).length) {
+    partes.push('Outros exames no laudo (fora da tabela):<br>' + dados.outros.map(o =>
+      `· ${escapeHtmlExIA(o.nome)}: <b>${escapeHtmlExIA(o.valor)}</b>${o.referencia ? ` <span style="opacity:.7">(ref. ${escapeHtmlExIA(o.referencia)})</span>` : ''}`).join('<br>'));
+  }
+  if (dados.observacao) partes.push(`Obs.: ${escapeHtmlExIA(dados.observacao)}`);
+  const box = document.getElementById('af-exam-ia-result');
+  if (box) box.innerHTML = `<div class="exam-ia-box">${partes.join('<br>')}</div>`;
+  toast(lidos.length ? `${lidos.length} resultados preenchidos ✓` : 'Nenhum exame da tabela encontrado no arquivo', lidos.length ? undefined : 'danger');
+}
+
+/* =====================================================
+   RASCUNHO AUTOMÁTICO DA PRÉ-CIRÚRGICA (neste aparelho)
+   ===================================================== */
+let _rascunhoTimer = null;
+let _rascunhoPendente = false; // banner "continuar?" aberto: não sobrescrever
+
+function chaveRascunhoPreCirurgica() {
+  const pid = state.currentPatient?.id;
+  if (!pid) return null;
+  return `precir_rascunho:${pid}:${state.editingAnamnese?.id || 'nova'}`;
+}
+
+function salvarRascunhoPreCirurgicaAgora() {
+  const form = document.getElementById('view-anamnese-form');
+  if (state._modoVisualizacaoAnamnese || _rascunhoPendente || state.currentView !== 'anamnese-form' || !form || form.style.display === 'none') return;
+  const k = chaveRascunhoPreCirurgica();
+  if (!k) return;
+  try { localStorage.setItem(k, JSON.stringify({ ts: Date.now(), anamnese: montarAnamneseDoForm() })); } catch (_) {}
+}
+
+function agendarRascunhoPreCirurgica() {
+  clearTimeout(_rascunhoTimer);
+  _rascunhoTimer = setTimeout(salvarRascunhoPreCirurgicaAgora, 800);
+}
+
+function limparRascunhoPreCirurgica() {
+  clearTimeout(_rascunhoTimer);
+  const k = chaveRascunhoPreCirurgica();
+  if (k) try { localStorage.removeItem(k); } catch (_) {}
+  _rascunhoPendente = false;
+  const b = document.getElementById('af-rascunho-banner');
+  if (b) b.innerHTML = '';
+}
+
+function verificarRascunhoPreCirurgica(anamneseSalva) {
+  const b = document.getElementById('af-rascunho-banner');
+  if (b) b.innerHTML = '';
+  _rascunhoPendente = false;
+  if (state._modoVisualizacaoAnamnese) return;
+  const k = chaveRascunhoPreCirurgica();
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) {}
+  if (!r?.anamnese) return;
+  if (anamneseSalva && (anamneseSalva.updatedAt || 0) >= r.ts) { localStorage.removeItem(k); return; }
+  _rascunhoPendente = true;
+  const quando = new Date(r.ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  if (b) b.innerHTML = `<div class="precir-rascunho-banner">
+    <span style="flex:1;min-width:200px;">📝 Há uma pré-cirúrgica <b>não salva</b> deste paciente, de ${quando}. Quer continuar de onde parou?</span>
+    <button type="button" class="btn btn-primary" style="font-size:11px;padding:8px 14px;" onclick="restaurarRascunhoPreCirurgica()">Continuar</button>
+    <button type="button" class="btn btn-ghost" style="font-size:11px;padding:8px 14px;" onclick="limparRascunhoPreCirurgica()">Descartar</button>
+  </div>`;
+}
+
+function restaurarRascunhoPreCirurgica() {
+  const k = chaveRascunhoPreCirurgica();
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) {}
+  if (!r?.anamnese) { limparRascunhoPreCirurgica(); return; }
+  const editando = state.editingAnamnese;
+  openAnamneseForm(r.anamnese, { rascunho: true });
+  state.editingAnamnese = editando;
+  document.getElementById('afTitle').textContent = editando ? 'Editar Pré-Cirúrgica' : 'Nova Pré-Cirúrgica';
+  const just = document.getElementById('af-override-justificativa');
+  if (just && r.anamnese.overrideJustificativa) just.value = r.anamnese.overrideJustificativa;
+  _rascunhoPendente = false;
+  const b = document.getElementById('af-rascunho-banner');
+  if (b) b.innerHTML = '';
+  toast('Pré-cirúrgica não salva restaurada ✓');
+}
+
+['input', 'change', 'click'].forEach(ev => document.addEventListener(ev, (e) => {
+  if (e.target.closest?.('#view-anamnese-form') && !e.target.closest('#af-rascunho-banner')) agendarRascunhoPreCirurgica();
+}));
+
 /* Verificar validade dos exames (90 dias) */
 function verificarValidadeExames(dataExame) {
   if (!dataExame) return null;
@@ -7855,7 +8086,7 @@ function atualizarAlertasCompilados() {
 /* =====================================================
    ABRIR FORMULÁRIO DE ANAMNESE
    ===================================================== */
-function openAnamneseForm(anamnese = null) {
+function openAnamneseForm(anamnese = null, opcoes = {}) {
   anamneseDraft = {};
   const p = state.currentPatient;
 
@@ -7883,6 +8114,7 @@ function openAnamneseForm(anamnese = null) {
 
     // Restaurar botões sim/nao
     Object.entries(anamnese.respostas || {}).forEach(([field, val]) => {
+      if (val !== 'SIM' && val !== 'NAO') return;
       const btn = document.querySelector(`.sim-nao-btn[data-field="${field}"][data-value="${val}"]`);
       if (btn) {
         btn.classList.add(val === 'SIM' ? 'selected-sim' : 'selected-nao');
@@ -7912,6 +8144,10 @@ function openAnamneseForm(anamnese = null) {
 
   renderExamesTable(anamnese?.exames || {});
   restaurarCamposDraft();
+  _examesArquivos = [];
+  atualizarStatusExamesAnexados();
+  const iaBox = document.getElementById('af-exam-ia-result');
+  if (iaBox) iaBox.innerHTML = '';
   atualizarAlertasCompilados();
   applyUppercaseToFormFields();
   // Ocultar nova ficha e lista
@@ -7926,6 +8162,7 @@ function openAnamneseForm(anamnese = null) {
   const af = document.getElementById('view-anamnese-form');
   if (af) { af.style.display = ''; af.classList.add('active'); }
   state.currentView = 'anamnese-form';
+  if (!opcoes.rascunho) verificarRascunhoPreCirurgica(anamnese);
   window.scrollTo(0, 0);
 }
 
@@ -8001,6 +8238,7 @@ async function saveAnamnese() {
   }
 
   await DB.savePatient(p);
+  limparRascunhoPreCirurgica();
   state.editingAnamnese = null;
   state.currentAnamnese = anamnese;
   state._modoVisualizacaoAnamnese = false;
@@ -9264,15 +9502,15 @@ document.getElementById('af-exam-upload-btn')?.addEventListener('click', () => {
   document.getElementById('af-exam-upload-input').click();
 });
 document.getElementById('af-exam-upload-input')?.addEventListener('change', (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const statusEl = document.getElementById('af-exam-upload-status');
-  if (statusEl) statusEl.textContent = `${file.name} anexado. Preencha os valores da tabela abaixo.`;
-  // Salvar referência ao nome do arquivo (o PDF em si fica no device)
-  anamneseDraft['af-exam-filename'] = file.name;
-  toast('PDF de exame registrado — preencha os valores na tabela');
+  const files = Array.from(e.target.files || []);
   e.target.value = '';
+  if (!files.length) return;
+  _examesArquivos.push(...files);
+  anamneseDraft['af-exam-filename'] = _examesArquivos.map(f => f.name).join(', ');
+  atualizarStatusExamesAnexados();
+  toast(files.length > 1 ? `${files.length} arquivos anexados` : 'Exame anexado');
 });
+document.getElementById('af-exam-ler-btn')?.addEventListener('click', lerResultadosExamesIA);
 
 // Anamnese Form — salvar/cancelar
 document.getElementById('saveAnamneseBtn')?.addEventListener('click', saveAnamnese);
@@ -11803,6 +12041,7 @@ function ativarEdicaoAnamnese() {
   state.editingAnamnese = state.currentAnamnese;
   bloquearCamposAnamnese(false);
   document.getElementById('afTitle').textContent = 'Editar Pré-Cirúrgica';
+  verificarRascunhoPreCirurgica(state.currentAnamnese);
 }
 
 async function excluirAnamneseAtual() {
@@ -11954,11 +12193,13 @@ function abrirAnamneseParaEdicao() {
   const a = state.currentAnamnese;
   if (!a) return;
   state._modoVisualizacaoAnamnese = false;
+  state.editingAnamnese = a;
   openAnamneseForm(a);
 }
 
 function abrirNovaPreCirurgica() {
   state._modoVisualizacaoAnamnese = false;
+  state.editingAnamnese = null;
   openAnamneseForm(null);
 }
 
@@ -15619,7 +15860,7 @@ document.getElementById('afCancel')?.addEventListener('click', () => {
     <div style="font-family:var(--sans);font-size:13px;color:var(--text-dim);margin-bottom:20px;">Os dados não salvos serão perdidos.</div>
     <div style="display:flex;gap:12px;">
       <button onclick="this.closest('[style*=fixed]').remove()" style="flex:1;background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--sans);font-size:11px;font-weight:600;text-transform:uppercase;padding:10px;cursor:pointer;">Continuar</button>
-      <button onclick="voltarParaListagemPreCirurgicas();this.closest('[style*=fixed]').remove()" style="flex:1;background:var(--danger);color:#fff;border:none;font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;padding:10px;cursor:pointer;">Cancelar mesmo assim</button>
+      <button onclick="limparRascunhoPreCirurgica();voltarParaListagemPreCirurgicas();this.closest('[style*=fixed]').remove()" style="flex:1;background:var(--danger);color:#fff;border:none;font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;padding:10px;cursor:pointer;">Cancelar mesmo assim</button>
     </div>
   </div>`;
   document.body.appendChild(overlay);

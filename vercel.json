@@ -1,0 +1,5 @@
+{
+  "functions": {
+    "api/ler-exames.js": { "maxDuration": 120 }
+  }
+}
