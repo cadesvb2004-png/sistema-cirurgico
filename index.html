@@ -3152,11 +3152,12 @@ body { padding-bottom: 90px; }
             <label class="form-label" style="font-size:10px;">Marca</label>
             <select class="form-select" id="exec-agulha-marca">
               <option value="">Selecione...</option>
-              <option value="BD">BD</option>
-              <option value="Injectec (DFL)">Injectec — DFL</option>
-              <option value="Monoject (Kendall)">Monoject — Kendall</option>
-              <option value="Nipro">Nipro</option>
-              <option value="Ultradent">Ultradent</option>
+              <option value="DFL">DFL (Unoject / Dencojet)</option>
+              <option value="Septodont">Septodont (Septoject)</option>
+              <option value="Terumo">Terumo</option>
+              <option value="Injex">Injex</option>
+              <option value="Procare">Procare</option>
+              <option value="AllPrime">AllPrime</option>
               <option value="Outra">Outra</option>
             </select>
           </div>
@@ -3164,9 +3165,9 @@ body { padding-bottom: 90px; }
             <label class="form-label" style="font-size:10px;">Comprimento</label>
             <select class="form-select" id="exec-agulha-tipo">
               <option value="">Selecione...</option>
-              <option value="Extra-curta (16mm)">Extra-curta (16mm)</option>
-              <option value="Curta (25mm)">Curta (25mm)</option>
-              <option value="Longa (40mm)">Longa (40mm)</option>
+              <option value="Extra-curta (10–16mm)">Extra-curta (10–16mm)</option>
+              <option value="Curta (20–25mm)">Curta (20–25mm)</option>
+              <option value="Longa (30–38mm)">Longa (30–38mm)</option>
             </select>
           </div>
           <div class="form-field">
@@ -3193,11 +3194,11 @@ body { padding-bottom: 90px; }
             <label class="form-label" style="font-size:10px;">Marca</label>
             <select class="form-select" id="exec-lamina-marca">
               <option value="">Selecione...</option>
-              <option value="Solidor">Solidor</option>
               <option value="Swann-Morton">Swann-Morton</option>
-              <option value="Feather">Feather</option>
+              <option value="Solidor">Solidor</option>
               <option value="Lamedid">Lamedid</option>
-              <option value="Advantive">Advantive</option>
+              <option value="Paramount">Paramount</option>
+              <option value="Maxicor">Maxicor</option>
               <option value="Outra">Outra</option>
             </select>
           </div>
@@ -10686,7 +10687,8 @@ function renderExecAnestesicos() {
 }
 
 /* ── Fios ── */
-const FIO_MARCAS = ['Ethicon', 'Shalon', 'Technofio', 'Procare', 'Bioline', 'Outra'];
+// Marcas vendidas na Dental Cremer (dez/2026)
+const FIO_MARCAS = ['Ethicon', 'Shalon', 'Procare', 'Bioline', 'Techsuture', 'Best Care', 'Wilcos', 'Outra'];
 function renderExecFios() {
   const list = document.getElementById('exec-fios-list');
   if (!list) return;
