@@ -7424,18 +7424,61 @@ function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurg
       const torq = conf.torque || imp.torque;
       return `<div style="font-size:11px;color:var(--success);padding-left:10px;">↳ ${escapeHtml(imp.brand||'')} ${imp.diameter||''}×${imp.height||''}mm · Torque: ${torq||'—'} Ncm</div>`;
     }).join('');
+    // Contrato(s) dos procedimentos desta cirurgia
+    const contratos = [];
+    procs.forEach(proc => {
+      const origem = proc.origemPropostaId || plan?.origemPropostaId;
+      const o = (p.orcamentos || []).find(x => x.planejamentoId === origem && x.status === 'aprovado' && x.contratoId);
+      if (o && !contratos.some(c => c.id === o.contratoId)) contratos.push({ id: o.contratoId, numero: o.contratoNumero });
+    });
+    const contratoHtml = contratos.length
+      ? contratos.map(c => `<span style="display:inline-flex;align-items:center;gap:8px;margin-right:14px;">Contrato <b style="color:var(--text);">${escapeHtml(c.numero || '')}</b>
+          <button onclick="event.stopPropagation();reimprimirContrato('${c.id}')" style="${PF_BTN_SEC}padding:4px 10px;font-size:9px;">Ver contrato</button></span>`).join('')
+      : '<span style="color:var(--text-faint);">Sem contrato vinculado</span>';
+    // Horários
+    const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+    let durSeg = s.duracaoSegundos || 0;
+    if (!durSeg && s.horaInicio && s.horaTermino) durSeg = Math.round((new Date(s.horaTermino) - new Date(s.horaInicio)) / 1000);
+    const durTxt = durSeg ? (Math.floor(durSeg / 3600) ? `${Math.floor(durSeg / 3600)}h ${String(Math.floor(durSeg % 3600 / 60)).padStart(2, '0')}min` : `${Math.floor(durSeg / 60)}min`) : '—';
+    // Retorno: verde = atendido; laranja = data ainda não passou; vermelho = data passou e não foi atendido
+    const hojeISO = new Date().toISOString().slice(0, 10);
+    const retornos = (p.retornos || []).map((r, i) => ({ r, i })).filter(x => x.r.cirurgiaId === s.id);
+    const retornoHtml = retornos.length ? retornos.map(({ r, i }) => {
+      const cor = r.atendido ? 'var(--success)' : (r.data || '') >= hojeISO ? '#d98a1c' : 'var(--danger)';
+      const st = r.atendido ? '✓ Atendido' : (r.data || '') >= hojeISO ? 'Agendado' : 'Não compareceu';
+      return `<span style="display:inline-flex;align-items:center;gap:8px;margin-right:14px;">Retorno: <b style="color:${cor};">${formatDate(r.data) || '—'} · ${st}</b>
+        <button onclick="event.stopPropagation();marcarRetornoAtendido(${i})" style="${PF_BTN_SEC}padding:4px 10px;font-size:9px;${r.atendido ? '' : 'border-color:var(--success);color:var(--success);'}">${r.atendido ? 'Desfazer' : 'Marcar atendido'}</button></span>`;
+    }).join('') : '<span style="color:var(--text-faint);">Retorno: não agendado</span>';
     return `
     <div style="background:var(--bg-card);border:1px solid var(--border-strong);padding:14px;margin-bottom:10px;cursor:pointer;" onclick="openSurgery('${s.id}')">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div style="font-size:11px;color:var(--text-dim);">${formatDate(s.date)||'—'} · Dr. Cádes Viana</div>
         <div style="font-size:10px;color:var(--success);font-weight:600;">✓ EXECUTADA</div>
       </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:11px;color:var(--text-dim);margin-bottom:10px;">
+        <span>Início: <b style="color:var(--text);">${hora(s.horaInicio)}</b></span>
+        <span>Término: <b style="color:var(--text);">${hora(s.horaTermino)}</b></span>
+        <span>Tempo total: <b style="color:var(--text);">${durTxt}</b></span>
+      </div>
       <div style="display:flex;flex-direction:column;gap:4px;">
         ${procLines}
         ${impLines}
       </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:var(--text-dim);margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">${contratoHtml}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11px;color:var(--text-dim);margin-top:8px;">${retornoHtml}</div>
     </div>`;
   }).join('');
+}
+
+async function marcarRetornoAtendido(i) {
+  const p = state.currentPatient;
+  const r = p?.retornos?.[i];
+  if (!r) return;
+  r.atendido = !r.atendido;
+  r.atendidoEm = r.atendido ? new Date().toISOString() : null;
+  try { await DB.savePatient(p); toast(r.atendido ? 'Retorno marcado como atendido' : 'Retorno desmarcado'); }
+  catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+  ['pfCirurgiasExecList', 'pdSurgeryExecutadas'].forEach(id => { const el = document.getElementById(id); if (el) renderColunaCirurgiasExecutadas(p, el); });
 }
 
 function retomarCirurgia(surgeryId) {
