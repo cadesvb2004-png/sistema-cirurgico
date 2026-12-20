@@ -12816,16 +12816,47 @@ async function salvarOrcamento(gerarContrato) {
 }
 
 // ── Impressão do orçamento (A4, sem gerar contrato) ──
-async function imprimirOrcamentoDoForm() {
+// Pergunta antes de imprimir: com o valor de cada procedimento ou só o total
+// (o orçamento "só total" não mostra regiões nem valores por item, para o paciente levar para casa)
+function perguntarModoOrcamento(callback) {
+  document.getElementById('orcModoOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'orcModoOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9500;display:flex;align-items:center;justify-content:center;padding:24px;';
+  ov.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:26px;max-width:460px;width:100%;font-family:var(--sans);">
+    <div style="font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px;">Imprimir orçamento</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:18px;">O orçamento deve mostrar o valor de cada procedimento ou apenas o valor total?</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button data-modo="total" style="${PF_BTN_PRI}">Apenas o valor total</button>
+      <button data-modo="detalhado" style="${PF_BTN_SEC}">Valor de cada procedimento</button>
+      <button data-modo="" style="${PF_BTN_SEC}border-color:transparent;">Cancelar</button>
+    </div>
+  </div>`;
+  ov.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b && ev.target !== ov) return;
+    ov.remove();
+    if (b && b.dataset.modo) callback(b.dataset.modo);
+  });
+  document.body.appendChild(ov);
+}
+
+function imprimirOrcamentoDoForm() {
   const d = orcLerFormulario();
   const erros = orcValidar(d, false);
   orcMostrarErros(erros);
   if (erros.length) return;
-  const janela = abrirJanelaPdf('Gerando o orçamento...');
-  await mostrarPdf(janela, gerarHtmlOrcamento(d, orcHojeISO()), `Orçamento - ${d.paciente.nome || state.currentPatient?.name || ''}`);
+  perguntarModoOrcamento(async modo => {
+    const janela = abrirJanelaPdf('Gerando o orçamento...');
+    await mostrarPdf(janela, gerarHtmlOrcamento(d, orcHojeISO(), modo), `Orçamento - ${d.paciente.nome || state.currentPatient?.name || ''}`);
+  });
 }
 
-async function imprimirOrcamentoSalvo(orcId) {
+function imprimirOrcamentoSalvo(orcId) {
+  perguntarModoOrcamento(modo => imprimirOrcamentoSalvoModo(orcId, modo));
+}
+
+async function imprimirOrcamentoSalvoModo(orcId, modo) {
   const o = (state.currentPatient?.orcamentos || []).find(x => x.id === orcId);
   if (!o) return;
   const d = { ...o, itens: orcNormalizarItens(o.itens) };
@@ -12835,10 +12866,25 @@ async function imprimirOrcamentoSalvo(orcId) {
     d.totaisFaixa = t;
   }
   const janela = abrirJanelaPdf('Gerando o orçamento...');
-  await mostrarPdf(janela, gerarHtmlOrcamento(d, (o.atualizadoEm || o.criadoEm || '').slice(0, 10) || orcHojeISO()), `Orçamento - ${o.paciente?.nome || state.currentPatient?.name || ''}`);
+  await mostrarPdf(janela, gerarHtmlOrcamento(d, (o.atualizadoEm || o.criadoEm || '').slice(0, 10) || orcHojeISO(), modo), `Orçamento - ${o.paciente?.nome || state.currentPatient?.name || ''}`);
 }
 
-function gerarHtmlOrcamento(d, dataISO) {
+// Nome do procedimento com a quantidade, para o orçamento "só total" (ex.: 4 implantes unitários)
+const PROC_QTD_NOMES = {
+  implante_unitario: ['implante unitário', 'implantes unitários'],
+  exo_simples: ['exodontia', 'exodontias'],
+  exo_incluso: ['exodontia de dente incluso', 'exodontias de dentes inclusos'],
+  enxerto_preenchimento: ['enxerto de preenchimento', 'enxertos de preenchimento'],
+  enxerto_seio: ['levantamento de seio', 'levantamentos de seio'],
+  protocolo_convencional: ['protocolo convencional', 'protocolos convencionais'],
+  protocolo_atrofica: ['protocolo maxila atrófica', 'protocolos maxila atrófica']
+};
+function procQtdTexto(tipo, n) {
+  const nomes = PROC_QTD_NOMES[tipo];
+  return nomes ? `${n} ${n === 1 ? nomes[0] : nomes[1]}` : `${n} × ${PROC_TIPOS[tipo] || tipo}`;
+}
+
+function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   const e = s => escapeHtml(s == null ? '' : String(s));
   const D = DENTISTA_CONTRATO;
   const p = state.currentPatient || {};
@@ -12853,6 +12899,27 @@ function gerarHtmlOrcamento(d, dataISO) {
   const pagto = partes.length ? `<h2>Forma de pagamento escolhida</h2>
     ${partes.map(pt => `<p class="opcao">${textoPartePagamento(pt, false)}</p>`).join('')}
     <p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>` : '';
+  const validade = new Date((dataISO || orcHojeISO()) + 'T12:00:00');
+  validade.setDate(validade.getDate() + 7);
+  const validadeTxt = `<p style="margin-top:26px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${orcDataBR(validade.toISOString().slice(0, 10))}).</p>`;
+  let procsHtml;
+  if (modo === 'total') {
+    const qtd = {};
+    inc.forEach(i => qtd[i.tipo] = (qtd[i.tipo] || 0) + 1);
+    const precosTxt = tot.cartao === tot.boleto
+      ? [['Pix / dinheiro', tot.pix], ['Cartão ou boleto', tot.cartao]]
+      : [['Pix / dinheiro', tot.pix], ['Cartão', tot.cartao], ['Boleto', tot.boleto]];
+    procsHtml = `<h2>Procedimentos</h2>
+    ${Object.entries(qtd).map(([t, n]) => `<p class="opcao"><b>${e(procQtdTexto(t, n))}</b></p>`).join('')}
+    <h2>Total</h2>
+    <table><tbody>${precosTxt.map(([l, v]) => `<tr><td>${l}</td><td class="r"><b>${orcFmtBRL(v)}</b></td></tr>`).join('')}</tbody></table>`;
+  } else {
+    procsHtml = `<h2>Procedimentos</h2>
+  <table><thead><tr><th class="c">Nº</th><th>Procedimento</th><th>Região</th><th>Marca</th>${fx.map(k => `<th class="r">${FAIXAS_PRECO[k]}</th>`).join('')}</tr></thead>
+  <tbody>${linhas}</tbody>
+  <tfoot><tr><td></td><td colspan="3"><b>Total</b></td>${fx.map(k => `<td class="r"><b>${orcFmtBRL(tot[k])}</b></td>`).join('')}</tr></tfoot></table>
+  <p class="nota">Valores para pagamento à vista no Pix ou em dinheiro, no cartão e no boleto.</p>`;
+  }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Orçamento — ${e(pacNome)}</title><style>${DOC_A4_CSS}</style></head><body><div class="doc-a4">
   ${cabecalhoDocA4(dataISO)}
   <div class="doc-title">Orçamento</div>
@@ -12860,15 +12927,9 @@ function gerarHtmlOrcamento(d, dataISO) {
     <div class="parte-titulo">Paciente</div>
     <p class="campo"><b>${e(pacNome)}</b>${d.paciente?.cpf || p.particular?.cpf ? ` &nbsp; CPF: ${e(d.paciente?.cpf || p.particular?.cpf)}` : ''}${p.prontuario ? ` &nbsp; Prontuário: ${e(p.prontuario)}` : ''}</p>
   </div>
-  <h2>Procedimentos</h2>
-  <table><thead><tr><th class="c">Nº</th><th>Procedimento</th><th>Região</th><th>Marca</th>${fx.map(k => `<th class="r">${FAIXAS_PRECO[k]}</th>`).join('')}</tr></thead>
-  <tbody>${linhas}</tbody>
-  <tfoot><tr><td></td><td colspan="3"><b>Total</b></td>${fx.map(k => `<td class="r"><b>${orcFmtBRL(tot[k])}</b></td>`).join('')}</tr></tfoot></table>
-  <p class="nota">Valores para pagamento à vista no Pix ou em dinheiro, no cartão e no boleto.</p>
+  ${procsHtml}
   ${pagto}
-  <div class="assinaturas" style="margin-top:40px;">
-    <div class="sig"><div class="sig-line"></div><div class="sig-nome"><b>${e(D.nome)}</b></div><div class="sig-doc">${e(D.cro)} · Implantodontista</div></div>
-  </div>
+  ${validadeTxt}
   <div class="footer">Orçamento emitido em ${orcDataBR(dataISO)} — Sistema Dr. Cádes Viana</div>
 </div></body></html>`;
 }
