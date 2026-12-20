@@ -5706,6 +5706,7 @@ function renderImplantCard(imp, idx) {
         <div class="implant-card-title">Implante ${idx + 1}${imp.torque ? ` <span style="${torqueStyle}">· ${imp.torque} Ncm</span>` : ''}</div>
         <button class="implant-remove" data-remove="${idx}">×</button>
       </div>
+      ${idx > 0 ? `<button type="button" onclick="copiarDadosImplante(${idx})" style="margin:-4px 0 12px;padding:8px 14px;font-size:11px;font-family:var(--sans);font-weight:600;text-transform:uppercase;letter-spacing:0.08em;border:1px solid var(--champagne);background:transparent;color:var(--champagne);cursor:pointer;">⧉ Copiar dados do Implante ${idx}</button>` : ''}
       <div class="form-field">
         <label class="form-label">Posição (Dente)</label>
         <select class="form-select" data-field="position">
@@ -5763,6 +5764,22 @@ function attachImplantCardListeners() {
       renderImplantsList();
     });
   });
+}
+
+// Copia marca, diâmetro, comprimento e componente do implante anterior (o dente não é copiado).
+// Depois dá para alterar qualquer campo normalmente.
+function copiarDadosImplante(idx) {
+  const imps = state.surgeryDraft.implants;
+  const ori = imps[idx - 1], dest = imps[idx];
+  if (!ori || !dest) return;
+  if (!ori.brand) { toast(`Preencha primeiro o Implante ${idx}`, 'warning'); return; }
+  dest.brand = ori.brand;
+  dest.diameter = ori.diameter;
+  dest.height = ori.height;
+  dest.componente = ori.componente || null;
+  dest.componenteDetalhe = JSON.parse(JSON.stringify(ori.componenteDetalhe || {}));
+  renderImplantsList();
+  toast(`Dados do Implante ${idx} copiados`);
 }
 
 function addImplant() {
