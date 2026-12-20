@@ -14161,12 +14161,9 @@ function renderAbaDiagnostico(p) {
   }
   const orcs = p.orcamentos || [];
   const numerados = (p.planejamentos || []).slice().sort((a, b) => (a.criadoEm || '').localeCompare(b.criadoEm || ''));
-  const COLS = '1fr 130px 110px 110px 110px';
-  const fx = Object.keys(FAIXAS_PRECO);
+  const COLS = '1fr 160px'; // valores ficam só na aba Orçamentos (forma que o paciente aceitou)
   const cards = lista.map(pl => {
     const procs = ordenarPorDente(pl.procedimentos || []);
-    const tot = { pix: 0, cartao: 0, boleto: 0 };
-    procs.forEach(pr => { const v = precosProcedimento(pr, precos); fx.forEach(f => tot[f] += v[f]); });
     const orcsPl = orcs.filter(o => o.planejamentoId === pl.id);
     const contrato = orcsPl.find(o => o.status === 'aprovado');
     const n = numerados.findIndex(x => x.id === pl.id) + 1;
@@ -14177,19 +14174,14 @@ function renderAbaDiagnostico(p) {
     else chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8a6d1a;background:#f9f0d8;border:1px solid #d4b878;padding:4px 10px;">Proposta</span>`;
 
     const cab = `<div style="display:grid;grid-template-columns:${COLS};gap:8px;padding:4px 0 6px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">
-      <div>Procedimento</div><div>Região</div>${fx.map(f => `<div style="text-align:right;">${FAIXAS_PRECO[f]}</div>`).join('')}</div>`;
-    const celula = v => `<div style="text-align:right;font-weight:600;color:${v ? 'var(--text)' : 'var(--text-faint)'};">${v ? orcFmtBRL(v) : '—'}</div>`;
+      <div>Procedimento</div><div>Região</div></div>`;
     const linhas = procs.map(pr => {
-      const v = precosProcedimento(pr, precos);
       return `<div style="display:grid;grid-template-columns:${COLS};gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12px;">
       <div style="color:var(--text);">${escapeHtml(PROC_TIPOS[pr.tipo] || pr.tipo)}${pr.status === 'executado' ? ' <span style="color:var(--success);font-size:10px;">✓ executado</span>' : ''}</div>
       <div style="color:var(--text-dim);">${escapeHtml(regiaoProcedimento(pr))}</div>
-      ${fx.map(f => celula(v[f])).join('')}
     </div>`;
     }).join('');
-    const totais = `<div style="display:grid;grid-template-columns:${COLS};gap:8px;padding:8px 0;font-family:var(--sans);font-size:12px;">
-      <div style="font-weight:800;color:var(--text);">TOTAL</div><div></div>
-      ${fx.map(f => `<div style="text-align:right;font-weight:800;color:var(--champagne);">${orcFmtBRL(tot[f])}</div>`).join('')}</div>`;
+    const totais = '';
 
     const ativoDeste = p.planejamento && (pl._ativoLegado || p.planejamento.origemPropostaId === pl.id);
     const btns = [];
@@ -14266,10 +14258,13 @@ function renderAbaOrcamentos(p) {
     // Procedimentos agrupados: nome do procedimento e, embaixo, uma linha por região (com a marca do implante)
     const grupos = {};
     ordenarPorDente(itens).forEach(i => (grupos[i.tipo] = grupos[i.tipo] || []).push(i));
+    // Valores: só a coluna da forma que o paciente aceitou (Pix/dinheiro, cartão ou boleto)
+    const faixaOrc = o.pagamento?.faixaBase || 'pix';
+    const valorItem = i => (i.precos ? i.precos[faixaOrc] : i.valor) || 0;
     const procsHtml = Object.entries(grupos).map(([tipo, its]) => `<div style="margin-top:8px;">
         <div style="font-weight:700;color:var(--text);">${escapeHtml(PROC_TIPOS[tipo] || tipo)}</div>
-        ${its.map(i => `<div style="padding-left:14px;color:var(--text-dim);">${/^\d{2}$/.test(String(i.regiao || '').trim()) ? 'Região do ' : 'Região: '}${escapeHtml(i.regiao || '—')}${i.marca ? ` · <strong style="color:var(--text);">${escapeHtml(i.marca)}</strong>` : ''}</div>`).join('')}
-      </div>`).join('');
+        ${its.map(i => `<div style="padding-left:14px;color:var(--text-dim);display:flex;justify-content:space-between;gap:12px;"><span>${/^\d{2}$/.test(String(i.regiao || '').trim()) ? 'Região do ' : 'Região: '}${escapeHtml(i.regiao || '—')}${i.marca ? ` · <strong style="color:var(--text);">${escapeHtml(i.marca)}</strong>` : ''}</span><strong style="color:var(--text);white-space:nowrap;">${orcFmtBRL(valorItem(i))}</strong></div>`).join('')}
+      </div>`).join('') + `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-weight:800;"><span>TOTAL (${escapeHtml(FAIXAS_PRECO[faixaOrc] || '')})</span><span style="color:var(--champagne);">${orcFmtBRL(o.valorTotal)}</span></div>`;
     const docs = o.avalista?.docs || {};
     const docsHtml = o.avalista ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:10px;">Documentos do avalista: ${Object.entries(DOCS_AVALISTA).map(([k, l]) =>
       docs[k] ? `<a href="#" onclick="abrirDocAvalista('${o.id}','${k}');return false;" style="color:var(--champagne);">${l} ✓</a>` : `<span style="color:var(--text-faint);">${l} (falta)</span>`).join(' · ')}</div>` : '';
@@ -14285,7 +14280,7 @@ function renderAbaOrcamentos(p) {
         ${chip}
       </div>
       <div style="font-family:var(--sans);font-size:12px;margin:12px 0 12px;padding-top:10px;border-top:1px solid var(--border);">
-        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);">Procedimentos</div>
+        <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);"><span>Procedimentos</span><span>Valores · ${escapeHtml(FAIXAS_PRECO[o.pagamento?.faixaBase || 'pix'] || '')}</span></div>
         ${procsHtml}
       </div>
       ${docsHtml}
