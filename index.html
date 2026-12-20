@@ -7773,28 +7773,9 @@ function openAnamneseForm(anamnese = null) {
 /* =====================================================
    SALVAR ANAMNESE
    ===================================================== */
-async function saveAnamnese() {
-  const p = state.currentPatient;
-  if (!p) { toast('Erro: paciente não definido', 'danger'); return; }
-
+// Monta a pré-cirúrgica com o que está no formulário agora
+function montarAnamneseDoForm() {
   const date = document.getElementById('af-date').value;
-  if (!date) { toast('Data da avaliação obrigatória', 'danger'); return; }
-
-  // Verificar se tem contraindicação crítica e se justificativa foi preenchida
-  const tempAnamnese = {
-    respostas: anamneseDraft,
-    pa: { pas: anamneseDraft['af-pas'], pad: anamneseDraft['af-pad'], porte: anamneseDraft['af-porte'] },
-    glicemia: anamneseDraft['af-glicemia'],
-    asaConfirmado: document.getElementById('af-asa').value,
-    exames: anamneseDraft.exames || {},
-    medicamentosDetalhe: anamneseDraft['af-medicamento-detalhe'],
-    alergiaDetalhe: anamneseDraft['af-alergia-detalhe']
-  };
-  const alertas = compilarAlertas(tempAnamnese);
-  // Não bloqueia salvamento — contraindicações ficam documentadas na anamnese
-  // Justificativa só é necessária se quiser liberar explicitamente
-
-  // Montar objeto anamnese
   const anamnese = {
     id: state.editingAnamnese?.id || uid(),
     date,
@@ -7826,6 +7807,31 @@ async function saveAnamnese() {
     alergiaDetalhe: anamneseDraft['af-alergia-detalhe']
   };
 
+  return anamnese;
+}
+
+async function saveAnamnese() {
+  const p = state.currentPatient;
+  if (!p) { toast('Erro: paciente não definido', 'danger'); return; }
+
+  const date = document.getElementById('af-date').value;
+  if (!date) { toast('Data da avaliação obrigatória', 'danger'); return; }
+
+  // Verificar se tem contraindicação crítica e se justificativa foi preenchida
+  const tempAnamnese = {
+    respostas: anamneseDraft,
+    pa: { pas: anamneseDraft['af-pas'], pad: anamneseDraft['af-pad'], porte: anamneseDraft['af-porte'] },
+    glicemia: anamneseDraft['af-glicemia'],
+    asaConfirmado: document.getElementById('af-asa').value,
+    exames: anamneseDraft.exames || {},
+    medicamentosDetalhe: anamneseDraft['af-medicamento-detalhe'],
+    alergiaDetalhe: anamneseDraft['af-alergia-detalhe']
+  };
+  const alertas = compilarAlertas(tempAnamnese);
+  // Não bloqueia salvamento — contraindicações ficam documentadas na anamnese
+  // Justificativa só é necessária se quiser liberar explicitamente
+
+  const anamnese = montarAnamneseDoForm();
   if (!p.anamneses) p.anamneses = [];
   if (state.editingAnamnese) {
     const idx = p.anamneses.findIndex(a => a.id === anamnese.id);
@@ -7837,6 +7843,7 @@ async function saveAnamnese() {
 
   await DB.savePatient(p);
   state.editingAnamnese = null;
+  state.currentAnamnese = anamnese;
   state._modoVisualizacaoAnamnese = false;
   toast('Pré-cirúrgica salva ✓');
   document.querySelectorAll('section.view').forEach(el => el.style.display = 'none');
@@ -11090,7 +11097,7 @@ async function abrirFichaPaciente(pid) {
   // Mostrar alertas da pré-cirúrgica mais recente
   const alertasEl = document.getElementById('pfAlertas');
   if (alertasEl) {
-    const anamRec = (p.anamneses||[]).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+    const anamRec = (p.anamneses||[]).sort(ordemAnamnese)[0];
     const alertas = [];
     if (anamRec?.respostas) {
       const r = anamRec.respostas;
@@ -11504,7 +11511,7 @@ async function deletarFotoAlbum(albumId, idx) {
 }
 
 function renderAbaPreCirurgicas(p) {
-  const anamneses = (p.anamneses||[]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const anamneses = (p.anamneses||[]).sort(ordemAnamnese);
   if (!anamneses.length) return `<div style="text-align:center;padding:60px;color:var(--text-faint);font-family:var(--sans);">Nenhuma pré-cirúrgica registrada.<br><br><button onclick="abrirNovaPreCirurgica()" class="btn btn-primary" style="margin-top:12px;">+ Nova Pré-Cirúrgica</button></div>`;
   return `<div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
@@ -11526,7 +11533,7 @@ function renderAbaPreCirurgicas(p) {
 
 function abrirTelaPreCirurgica(idx) {
   const p = state.currentPatient;
-  const anamneses = (p.anamneses||[]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const anamneses = (p.anamneses||[]).sort(ordemAnamnese);
   const a = anamneses[idx];
   if (!a) return;
   state.currentAnamnese = a;
@@ -11560,8 +11567,15 @@ function voltarParaListagemPreCirurgicas() {
   }
 }
 
+// Mais recente primeiro; na mesma data, a última alterada vem antes
+function ordemAnamnese(a, b) {
+  return (b.date || '').localeCompare(a.date || '') || ((b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+}
+
 function ativarEdicaoAnamnese() {
   state._modoVisualizacaoAnamnese = false;
+  // Editar a pré-cirúrgica aberta (antes, salvar criava uma cópia nova e a antiga continuava aparecendo)
+  state.editingAnamnese = state.currentAnamnese;
   bloquearCamposAnamnese(false);
   document.getElementById('afTitle').textContent = 'Editar Pré-Cirúrgica';
 }
@@ -11607,7 +11621,7 @@ function bloquearCamposAnamnese(bloquear) {
 
 function renderTelaPreCirurgicaDetalhe(idx, secao) {
   const p = state.currentPatient;
-  const anamneses = (p.anamneses||[]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const anamneses = (p.anamneses||[]).sort(ordemAnamnese);
   const a = anamneses[idx];
   if (!a) return;
   const el = document.getElementById('pfContent');
@@ -11726,7 +11740,7 @@ function abrirNovaPreCirurgica() {
 function confirmarExcluirPreCirurgica(idx) {
   if (!confirm('Excluir esta pré-cirúrgica? Esta ação não pode ser desfeita.')) return;
   const p = state.currentPatient;
-  const sorted = (p.anamneses||[]).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const sorted = (p.anamneses||[]).sort(ordemAnamnese);
   const aId = sorted[idx]?.id;
   p.anamneses = (p.anamneses||[]).filter(a => a.id !== aId);
   DB.savePatient(p).then(() => {
@@ -13801,7 +13815,9 @@ function gerarHtmlEncaminhamento(paciente, dados) {
 // ── Imprimir pré-cirúrgica como PDF ──────────────────
 async function gerarPdfPreCirurgica() {
   const p = state.currentPatient;
-  const a = state.currentAnamnese;
+  // Fora do modo visualização, imprime o que está no formulário (com as alterações ainda não salvas)
+  const a = state._modoVisualizacaoAnamnese ? state.currentAnamnese
+    : (document.getElementById('af-date')?.value ? montarAnamneseDoForm() : state.currentAnamnese);
   if (!p || !a) return;
 
   // Em modo visualização: imprimir direto sem verificar documentos pendentes
