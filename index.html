@@ -5916,7 +5916,7 @@ async function saveSurgery() {
     // Gerar PDF de planejamento para a auxiliar
     const htmlPlano = gerarHtmlPlanejamentoCirurgia(state.currentPatient, state.surgeryDraft);
     abrirPdfJanela(htmlPlano, 'Planejamento de Cirurgia');
-    await registrarDocPaciente(state.currentPatient, 'relatorio', { descricao: `Planejamento — ${formatDate(state.surgeryDraft.date)||''}`, html: htmlPlano });
+    await registrarDocPaciente(state.currentPatient, 'planejamento', { descricao: `Planejamento — ${formatDate(state.surgeryDraft.date)||''}`, html: htmlPlano });
     await openPatient(state.currentPatient.id);
   } catch(e) {
     console.error('saveSurgery erro:', e);
@@ -10805,25 +10805,28 @@ document.getElementById('sdAddRetornoBtn')?.addEventListener('click', () => {
 // Registrar documentos gerados no paciente
 // ══════════════════════════════════════════════════════
 
+// Mesmo documento = mesmo tipo + mesma descrição + mesmo dia. Reimprimir não cria outro registro.
+function chaveDocumento(d) { return `${d.tipo || ''}|${d.descricao || ''}|${(d.data || '').slice(0, 10)}`; }
+const LISTA_DO_TIPO_DOC = { receituario: 'receituarios', encaminhamento: 'encaminhamentos', relatorio: 'relatorios', preCirurgica: 'preCirurgicas', planejamento: 'planejamentos' };
+
 async function registrarDocPaciente(p, tipo, dados) {
   if (!p) return;
-  if (!p.documentos) p.documentos = { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[] };
-  ['receituarios', 'encaminhamentos', 'relatorios', 'preCirurgicas'].forEach(k => { if (!Array.isArray(p.documentos[k])) p.documentos[k] = []; });
+  if (!p.documentos) p.documentos = {};
+  Object.values(LISTA_DO_TIPO_DOC).forEach(k => { if (!Array.isArray(p.documentos[k])) p.documentos[k] = []; });
   const hoje = new Date().toISOString();
-  const docId = Date.now() + '_' + Math.random().toString(36).slice(2,6);
-  // Salvar metadados + HTML completo (conditions JSONB suporta dados grandes)
-  const doc = { data: hoje, id: docId, ...dados };
-  if (tipo === 'receituario') p.documentos.receituarios.push(doc);
-  else if (tipo === 'encaminhamento') p.documentos.encaminhamentos.push(doc);
-  else if (tipo === 'relatorio') p.documentos.relatorios.push(doc);
-  else if (tipo === 'preCirurgica') p.documentos.preCirurgicas.push(doc);
-  // Também manter no cache em memória para acesso rápido
+  const lista = LISTA_DO_TIPO_DOC[tipo];
+  if (!lista) return;
+  const doc = { data: hoje, id: Date.now() + '_' + Math.random().toString(36).slice(2, 6), ...dados };
+  const coloca = arr => {
+    const i = arr.findIndex(d => chaveDocumento(d) === chaveDocumento(doc));
+    if (i >= 0) arr[i] = { ...doc, id: arr[i].id }; // reimpressão: atualiza o mesmo documento
+    else arr.push(doc);
+  };
+  coloca(p.documentos[lista]);
   if (!window._docsCache) window._docsCache = {};
-  if (!window._docsCache[p.id]) window._docsCache[p.id] = { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[] };
-  if (tipo === 'receituario') window._docsCache[p.id].receituarios.push(doc);
-  else if (tipo === 'encaminhamento') window._docsCache[p.id].encaminhamentos.push(doc);
-  else if (tipo === 'relatorio') window._docsCache[p.id].relatorios.push(doc);
-  else if (tipo === 'preCirurgica') window._docsCache[p.id].preCirurgicas.push(doc);
+  if (!window._docsCache[p.id]) window._docsCache[p.id] = {};
+  if (!window._docsCache[p.id][lista]) window._docsCache[p.id][lista] = [];
+  coloca(window._docsCache[p.id][lista]);
   // Salva no banco (tenta 2 vezes). Se não conseguir, avisa: antes o erro era silencioso e o documento
   // sumia da aba Documentos ao recarregar a ficha.
   for (let tentativa = 1; tentativa <= 2; tentativa++) {
@@ -13466,17 +13469,29 @@ function renderAbaDocumentosFicha(p) {
   const cats = [
     ['contratos', 'Contratos'],
     ['relatorios', 'Relatórios Cirúrgicos'],
+    ['planejamentos', 'Planejamentos Cirúrgicos'],
     ['preCirurgicas', 'Pré-Cirúrgicas'],
     ['receituarios', 'Receituários'],
     ['encaminhamentos', 'Laudos / Encaminhamentos']
   ];
   const cache = window._docsCache?.[p.id] || {};
   window._docsFicha = [];
-  const secoes = cats.map(([k, titulo]) => {
+  const bruto = k => {
     const banco = (p.documentos || {})[k] || [];
     const doCache = cache[k] || [];
     const ids = new Set(banco.map(d => d.id));
-    const lista = [...banco, ...doCache.filter(d => !ids.has(d.id))].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    return [...banco, ...doCache.filter(d => !ids.has(d.id))];
+  };
+  const ehPlan = d => /^Planejamento/i.test(d.descricao || '');
+  const secoes = cats.map(([k, titulo]) => {
+    let todos;
+    if (k === 'relatorios') todos = bruto('relatorios').filter(d => !ehPlan(d));
+    else if (k === 'planejamentos') todos = [...bruto('planejamentos'), ...bruto('relatorios').filter(ehPlan)];
+    else todos = bruto(k);
+    // Uma linha por documento: impressões repetidas (mesmo documento no mesmo dia) aparecem uma vez só
+    const porChave = new Map();
+    todos.sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach(d => porChave.set(chaveDocumento(d), d));
+    const lista = [...porChave.values()].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
     const itens = lista.length ? lista.map(doc => {
       const idx = window._docsFicha.push(doc) - 1;
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
