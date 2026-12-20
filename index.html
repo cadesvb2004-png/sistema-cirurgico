@@ -6599,12 +6599,15 @@ function gerarReceituario(alergias = [], respostas = {}) {
   return itens;
 }
 
+// Endereço provisório de atendimento (trocar quando houver o local definitivo)
+const ENDERECO_ATENDIMENTO = 'DF Plaza Shopping, Rua Copaíba, Lote 1, Águas Claras, Brasília/DF';
+
 /* Gera o HTML do receituário para PDF */
 async function gerarHtmlReceituario(paciente, receituario) {
   const hoje = new Date().toLocaleDateString('pt-BR');
 
   // Endereço: particular = cirurgião, terceiros = clínica
-  let enderecoCirurgiao = 'Rua Frederico Simões, 370, Ap 107, Caminho das Árvores, Salvador/BA';
+  let enderecoCirurgiao = ENDERECO_ATENDIMENTO;
   if (paciente?.type === 'terceiros' && paciente?.terceiros?.clinicId) {
     try {
       const clinica = await DB.getClinic(paciente.terceiros.clinicId);
@@ -6816,7 +6819,7 @@ function gerarHtmlRecomendacoes(paciente) {
         <p>Implantodontista · CRO-DF 9547</p>
       </div>
     </div>
-    <div class="header-right">Salvador/BA<br>${hoje}</div>
+    <div class="header-right">Brasília/DF<br>${hoje}</div>
   </div>
 
   <div style="font-size:22px; font-weight:300; letter-spacing:0.05em; margin-bottom:16px;">RECOMENDAÇÕES</div>
