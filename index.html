@@ -12273,8 +12273,8 @@ function htmlAbaFinanceiro(p) {
   const ativas = cobs.filter(c => !c.cancelado);
   const abertas = ativas.filter(c => !c.baixa).sort((a, b) => (a.venc || '').localeCompare(b.venc || ''));
   const pagos = [
-    ...cobs.filter(c => c.baixa).map(c => ({ tipo: 'cob', id: c.id, data: c.baixa.data, desc: `${c.contrato}${c.papel ? ' · ' + c.papel : ''}${c.cancelado ? ' (cancelado)' : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, parcela: c.parcela, valor: c.baixa.valor, taxa: c.baixa.taxa, obs: c.baixa.obs })),
-    ...fin.avulsos.map(a => ({ tipo: 'avulso', id: a.id, data: a.data, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor, taxa: a.taxa, obs: a.obs }))
+    ...cobs.filter(c => c.baixa).map(c => ({ tipo: 'cob', id: c.id, data: c.baixa.data, desc: `${c.contrato}${c.papel ? ' · ' + c.papel : ''}${c.cancelado ? ' (cancelado)' : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, parcela: c.parcela, valor: c.baixa.valor, taxa: c.baixa.taxa, conferido: c.baixa.conferido, obs: c.baixa.obs })),
+    ...fin.avulsos.map(a => ({ tipo: 'avulso', id: a.id, data: a.data, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor, taxa: a.taxa, conferido: a.conferido, obs: a.obs }))
   ].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
 
   const soma = (arr, f) => orcR2(arr.reduce((s, x) => s + (Number(f(x)) || 0), 0));
@@ -12306,10 +12306,13 @@ function htmlAbaFinanceiro(p) {
       <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(x.valor)}</td>
       <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${x.taxa ? '− ' + orcFmtBRL(x.taxa) : '—'}</td>
       <td style="${FIN_TD}${FIN_NUM}font-weight:700;color:var(--success);">${orcFmtBRL((x.valor || 0) - (x.taxa || 0))}</td>
-      <td style="${FIN_TD}text-align:right;"><button onclick="desfazerBaixaFinanceiro('${x.tipo}','${x.id}')" title="Desfazer" style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--border);color:var(--text-dim);">Desfazer</button></td>
+      <td style="${FIN_TD}${FIN_NUM}">${x.conferido == null ? '<span style="color:var(--text-faint);">não conferido</span>' : orcFmtBRL(x.conferido)}</td>
+      <td style="${FIN_TD}${FIN_NUM}">${x.conferido == null ? '—' : finDiferencaHtml(x.conferido - ((x.valor || 0) - (x.taxa || 0)))}</td>
+      <td style="${FIN_TD}text-align:right;white-space:nowrap;"><button onclick="abrirConferenciaFinanceiro('${x.tipo}','${x.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Conferir</button>
+        <button onclick="desfazerBaixaFinanceiro('${x.tipo}','${x.id}')" title="Desfazer" style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--border);color:var(--text-dim);">Desfazer</button></td>
     </tr>`;
   const tabela = (cab, linhas, vazio) => linhas.length
-    ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);"><table style="width:100%;border-collapse:collapse;min-width:760px;"><thead><tr>${cab.map(([t, num]) => `<th style="${FIN_TH}${num ? 'text-align:right;' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`
+    ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);"><table style="width:100%;border-collapse:collapse;min-width:960px;"><thead><tr>${cab.map(([t, num]) => `<th style="${FIN_TH}${num ? 'text-align:right;' : ''}">${t}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`
     : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);padding:16px;background:var(--bg-card);border:1px solid var(--border);">${vazio}</div>`;
 
   const semContrato = !cobs.length && !fin.avulsos.length;
@@ -12330,7 +12333,7 @@ function htmlAbaFinanceiro(p) {
     <div style="${ORC_SEC}margin-top:0;">Parcelas em aberto</div>
     ${tabela([['Vencimento'], ['Contrato'], ['Forma'], ['Valor', 1], ['Taxa', 1], ['Líquido', 1], ['Situação'], ['']], abertas.map(linhaAberta), 'Nenhuma parcela em aberto.')}
     <div style="${ORC_SEC}">Pagamentos realizados</div>
-    ${tabela([['Pago em'], ['Descrição'], ['Forma'], ['Valor pago', 1], ['Taxa', 1], ['Líquido', 1], ['']], pagos.map(linhaPaga), 'Nenhum pagamento registrado ainda.')}
+    ${tabela([['Pago em'], ['Descrição'], ['Forma'], ['Valor pago', 1], ['Taxa', 1], ['Líquido', 1], ['Conferido na conta', 1], ['Diferença', 1], ['']], pagos.map(linhaPaga), 'Nenhum pagamento registrado ainda.')}
     <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:14px;line-height:1.6;">Cartão de crédito: o paciente paga tudo na maquininha e o valor é antecipado, então cai de uma vez na conta, já sem a taxa do número de parcelas. Boleto: a taxa é um valor fixo por boleto pago.</div>
   </div>`;
 }
@@ -12364,6 +12367,10 @@ function finCamposPagamento(pref, forma, valor, parcelas, data) {
     ${orcCampo('Valor pago (R$)', `${pref}Valor`, orcValorInput(valor), { req: true, cls: 'campo-reais', attrs: `inputmode="decimal" placeholder="0,00" oninput="finAtualizarLiquido('${pref}')"` })}
   </div>
   <div id="${pref}Liq" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-top:12px;"></div>
+  <div style="${ORC_GRID}margin-top:12px;align-items:end;">
+    ${orcCampo('Valor conferido na conta (R$)', `${pref}Conf`, '', { cls: 'campo-reais', attrs: `inputmode="decimal" placeholder="Preencha quando conferir o extrato" oninput="finAtualizarLiquido('${pref}')"` })}
+    <div id="${pref}Dif" style="font-family:var(--sans);font-size:12px;padding-bottom:12px;"></div>
+  </div>
   <div style="margin-top:12px;">${orcCampo('Observação', `${pref}Obs`, '', { attrs: 'placeholder="Opcional"' })}</div>`;
 }
 
@@ -12371,7 +12378,19 @@ function finLerPagamento(pref) {
   const forma = document.getElementById(`${pref}Forma`).value;
   const parcelas = forma === 'credito' ? Math.min(FIN_PARCELAS_CREDITO, Math.max(1, parseInt(document.getElementById(`${pref}Parc`).value) || 1)) : undefined;
   const valor = orcR2(orcParseValor(document.getElementById(`${pref}Valor`).value));
-  return { data: document.getElementById(`${pref}Data`).value, forma, parcelas, valor, taxa: finTaxa(forma, valor, parcelas), obs: document.getElementById(`${pref}Obs`).value.trim() };
+  return { data: document.getElementById(`${pref}Data`).value, forma, parcelas, valor, taxa: finTaxa(forma, valor, parcelas), conferido: finLerConferido(`${pref}Conf`), obs: document.getElementById(`${pref}Obs`).value.trim() };
+}
+
+// Valor conferido no extrato: vazio = ainda não conferido (null)
+function finLerConferido(id) {
+  const v = document.getElementById(id)?.value;
+  return v && String(v).trim() ? orcR2(orcParseValor(v)) : null;
+}
+// Diferença entre o que caiu na conta e o líquido esperado: vermelho se veio menos, verde se veio mais
+function finDiferencaHtml(dif) {
+  dif = orcR2(dif);
+  if (Math.abs(dif) < 0.005) return `<strong style="color:var(--text-dim);">${orcFmtBRL(0)} ✓</strong>`;
+  return dif < 0 ? `<strong style="color:var(--danger);">− ${orcFmtBRL(-dif)}</strong>` : `<strong style="color:var(--success);">+ ${orcFmtBRL(dif)}</strong>`;
 }
 
 function finAtualizarLiquido(pref) {
@@ -12381,6 +12400,8 @@ function finAtualizarLiquido(pref) {
   const d = finLerPagamento(pref);
   const el = document.getElementById(`${pref}Liq`);
   if (el) el.innerHTML = `Taxa: <strong>${orcFmtBRL(d.taxa)}</strong> · Líquido que cai na conta: <strong style="color:var(--champagne);">${orcFmtBRL(d.valor - d.taxa)}</strong>`;
+  const dif = document.getElementById(`${pref}Dif`);
+  if (dif) dif.innerHTML = d.conferido == null ? '' : `Diferença: ${finDiferencaHtml(d.conferido - (d.valor - d.taxa))}`;
 }
 
 async function abrirBaixaFinanceiro(cobId) {
@@ -12413,6 +12434,43 @@ async function salvarBaixaFinanceiro(cobId) {
   finDados(p).baixas[cobId] = { ...d, em: new Date().toISOString() };
   if (await finSalvar(p, 'Pagamento registrado')) document.getElementById('finBaixaOverlay')?.remove();
   else delete finDados(p).baixas[cobId];
+}
+
+function finRegistroPago(p, tipo, id) {
+  const fin = finDados(p);
+  return tipo === 'avulso' ? fin.avulsos.find(a => a.id === id) : fin.baixas[id];
+}
+
+function abrirConferenciaFinanceiro(tipo, id) {
+  const r = finRegistroPago(state.currentPatient, tipo, id);
+  if (!r) return;
+  const liq = orcR2((r.valor || 0) - (r.taxa || 0));
+  finOverlay('finConfOverlay', 'Conferir na conta',
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">Pago em ${orcDataBR(r.data)} · ${escapeHtml(FORMAS_PAGTO[r.forma] || r.forma || '')} · valor pago ${orcFmtBRL(r.valor)} · líquido esperado <strong style="color:var(--champagne);">${orcFmtBRL(liq)}</strong></div>
+    <div style="${ORC_GRID}align-items:end;">
+      ${orcCampo('Valor conferido na conta (R$)', 'finCConf', r.conferido == null ? '' : orcValorInput(r.conferido), { cls: 'campo-reais', attrs: `inputmode="decimal" placeholder="0,00" oninput="finAtualizarConferencia(${liq})"` })}
+      <div id="finCDif" style="font-family:var(--sans);font-size:12px;padding-bottom:12px;"></div>
+    </div>
+    <div style="margin-top:12px;">${orcCampo('Observação', 'finCObs', r.obs || '', { attrs: 'placeholder="Ex.: verificar com a maquininha"' })}</div>`,
+    `<button onclick="salvarConferenciaFinanceiro('${tipo}','${id}')" style="${PF_BTN_PRI}">Salvar conferência</button>`);
+  finAtualizarConferencia(liq);
+}
+
+function finAtualizarConferencia(liq) {
+  const c = finLerConferido('finCConf');
+  const el = document.getElementById('finCDif');
+  if (el) el.innerHTML = c == null ? '' : `Diferença: ${finDiferencaHtml(c - liq)}`;
+}
+
+async function salvarConferenciaFinanceiro(tipo, id) {
+  const p = state.currentPatient;
+  const r = finRegistroPago(p, tipo, id);
+  if (!r) return;
+  const antes = { conferido: r.conferido, obs: r.obs };
+  r.conferido = finLerConferido('finCConf');
+  r.obs = document.getElementById('finCObs').value.trim();
+  if (await finSalvar(p, 'Conferência salva')) document.getElementById('finConfOverlay')?.remove();
+  else Object.assign(r, antes);
 }
 
 async function desfazerBaixaFinanceiro(tipo, id) {
