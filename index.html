@@ -2937,12 +2937,10 @@ body { padding-bottom: 90px; }
     <div class="detail-info-grid" id="sdInfoGrid"></div>
     <div class="section-title">Raios-X</div>
     <div class="xray-display-grid" id="sdXrays"></div>
-    <div class="section-title">Procedimentos Realizados</div>
-    <div id="sdProcedimentos"></div>
-    <div class="section-title">Implantes</div>
-    <div id="sdImplants"></div>
-    <div class="section-title">Enxertos</div>
-    <div id="sdEnxertos"></div>
+    <!-- Procedimentos, implantes e enxertos saíram da tela: o resumo fica no cabeçalho -->
+    <div id="sdProcedimentos" hidden></div>
+    <div id="sdImplants" hidden></div>
+    <div id="sdEnxertos" hidden></div>
     <div class="section-title">Observações</div>
     <div class="form-section" style="margin-bottom: 24px;">
       <div id="sdObservations" style="font-size: 14px; color: var(--text); line-height: 1.7; white-space: pre-wrap;"></div>
@@ -5933,17 +5931,20 @@ async function openSurgery(sid) {
   document.getElementById('sdTitle').textContent = procedureLabel(s);
   document.getElementById('sdMeta').textContent = `${p.name} · ${formatDate(s.date)}`;
 
+  // Cabeçalho: data, início, término, tempo total + resumo do que foi feito (ex.: 6 implantes unitários: 16, 11, ...)
+  const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const durSec = s.duracaoSegundos || (s.horaInicio && s.horaTermino ? Math.round((new Date(s.horaTermino) - new Date(s.horaInicio)) / 1000) : 0);
+  const durTxt = durSec ? `${String(Math.floor(durSec / 3600)).padStart(2, '0')}h ${String(Math.floor(durSec % 3600 / 60)).padStart(2, '0')}min` : '—';
   const infoItems = [
-    { l: 'Data', v: formatDate(s.date) },
-    { l: 'Tipo', v: procedureLabel(s), sm: true }
+    { l: 'Data', v: formatDate(s.date) || '—' },
+    { l: 'Início', v: hora(s.horaInicio) },
+    { l: 'Término', v: hora(s.horaTermino) },
+    { l: 'Tempo total', v: durTxt }
   ];
-  if (s.procedureType === 'protocolo') infoItems.push({ l: 'Arcada', v: s.arcada === 'superior' ? 'Superior' : 'Inferior' });
-  if (s.toothPosition) infoItems.push({ l: 'Região', v: s.toothPosition });
-  infoItems.push({ l: 'Implantes', v: s.implants?.length || 0 });
-
   document.getElementById('sdInfoGrid').innerHTML = infoItems.map(i =>
-    `<div class="detail-info-item"><div class="detail-info-label">${i.l}</div><div class="detail-info-value ${i.sm ? 'sm' : ''}">${i.v}</div></div>`
-  ).join('');
+    `<div class="detail-info-item"><div class="detail-info-label">${i.l}</div><div class="detail-info-value">${i.v}</div></div>`
+  ).join('') + `<div class="detail-info-item" style="grid-column:1/-1;"><div class="detail-info-label">Procedimentos realizados</div>
+    <div style="font-size:15px;color:var(--text);line-height:1.7;">${resumoCirurgiaRealizada(p, s).map(escapeHtml).join('<br>') || '—'}</div></div>`;
 
   const xrayEl = document.getElementById('sdXrays');
   const beforeData = s.beforeXrayKey ? await DB.getXray(s.beforeXrayKey) : null;
@@ -7337,6 +7338,26 @@ function agruparProcedimentos(procs) {
     if (g.arcada) return `${g.label} · ${g.arcada.toUpperCase()}`;
     if (g.lado)   return `${g.label} · ${g.lado.toUpperCase()}`;
     return g.label;
+  });
+}
+
+/* Resumo do que foi realizado numa cirurgia: "6 implantes unitários: 16, 11, 21, 26, 36, 46" */
+function resumoCirurgiaRealizada(p, s) {
+  const plan = p?.planejamento;
+  const grupos = {};
+  (s.procedimentos || []).forEach(i => {
+    const proc = plan?.procedimentos?.[i];
+    if (!proc || s.procedimentosConfirmados?.[i] === 'nao') return;
+    const chave = [proc.tipo, proc.arcada || '', proc.lado || ''].join('|');
+    const g = grupos[chave] || (grupos[chave] = { tipo: proc.tipo, arcada: proc.arcada, lado: proc.lado, dentes: [], n: 0 });
+    g.n++;
+    if (proc.dentes?.length) g.dentes.push(...proc.dentes);
+  });
+  return Object.values(grupos).map(g => {
+    const n = g.dentes.length || g.n;
+    const nome = PROC_QTD_NOMES[g.tipo] ? procQtdTexto(g.tipo, n) : `${n} × ${PROC_TIPOS[g.tipo] || g.tipo}`;
+    const onde = g.dentes.length ? ordenarDentes([...new Set(g.dentes)]).join(', ') : [g.arcada, g.lado].filter(Boolean).join(' ').toUpperCase();
+    return nome.charAt(0).toUpperCase() + nome.slice(1) + (onde ? ': ' + onde : '');
   });
 }
 
