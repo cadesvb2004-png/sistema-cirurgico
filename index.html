@@ -3874,21 +3874,67 @@ const DB = {
       const p = this._rowToPatient(rows[0]);
       // Carregar foto separadamente se existir
       if (rows[0].photo_data) p._photoData = rows[0].photo_data;
+      await this._carregarArquivos(p);
       return p;
     } catch(e) { console.error('getPatient erro:', e); return null; }
+  },
+
+  // Arquivos (fotos, documentos, uploads do avalista) ficam na tabela images, um registro por arquivo.
+  // No paciente fica só a referência (ref). Assim o registro do paciente continua pequeno e salvar é rápido
+  // (registros com vários MB de fotos causavam "statement timeout" no Supabase).
+  _ehDataUrl(v) { return typeof v === 'string' && v.startsWith('data:') && v.length > 200; },
+  _coletarArquivos(raiz) {
+    const achados = [];
+    const visto = new Set();
+    const andar = o => {
+      if (!o || typeof o !== 'object' || visto.has(o)) return;
+      visto.add(o);
+      if (this._ehDataUrl(o.data) || (typeof o.ref === 'string' && o.ref.startsWith('blob:'))) achados.push(o);
+      (Array.isArray(o) ? o : Object.values(o)).forEach(andar);
+    };
+    andar(raiz);
+    return achados;
+  },
+  async _externalizarArquivos(p, row) {
+    const novos = this._coletarArquivos(row.conditions).filter(o => this._ehDataUrl(o.data) && !o.ref);
+    for (const o of novos) {
+      const key = `blob:${p.id}:${uid()}`;
+      await this.saveXray(key, o.data);
+      o.ref = key;
+    }
+  },
+  // Depois de ler o paciente, busca o conteúdo dos arquivos (em lotes)
+  async _carregarArquivos(p) {
+    const objs = this._coletarArquivos({ a: p.fotos, b: p.documentosCadastrais, c: p.orcamentos, d: p.conditions })
+      .filter(o => o.ref && !this._ehDataUrl(o.data));
+    const keys = [...new Set(objs.map(o => o.ref))];
+    const mapa = {};
+    for (let i = 0; i < keys.length; i += 15) {
+      const lote = keys.slice(i, i + 15);
+      try {
+        const rows = await supaFetch(`/images?select=key,data&key=in.(${lote.map(k => '"' + encodeURIComponent(k) + '"').join(',')})`);
+        (rows || []).forEach(r => mapa[r.key] = r.data);
+      } catch (e) { console.error('carregar arquivos:', e); }
+    }
+    objs.forEach(o => { if (mapa[o.ref]) o.data = mapa[o.ref]; });
   },
 
   async savePatient(p) {
     try {
       const row = this._patientToRow(p);
-      // Incluir foto se existir no objeto
-      if (p._photoData) row.photo_data = p._photoData;
+      await this._externalizarArquivos(p, row);
+      // A foto de perfil só é enviada quando muda (ou no cadastro)
+      if (p._photoDirty) row.photo_data = p._photoData || null;
       await supaFetch('/patients', {
         method: 'POST',
-        body: JSON.stringify(row),
+        body: JSON.stringify(row, function (k, v) {
+          if (k === 'data' && this && typeof this.ref === 'string' && this.ref.startsWith('blob:')) return undefined;
+          return v;
+        }),
         headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
         prefer: 'resolution=merge-duplicates,return=minimal'
       });
+      p._photoDirty = false;
     } catch(e) {
       console.error('DB.savePatient erro:', e);
       throw e;
@@ -5004,9 +5050,11 @@ async function savePatient() {
     if (pendingPhotoData !== null && pendingPhotoData !== undefined) {
       if (pendingPhotoData && pendingPhotoData.length > 0) {
         patient._photoData = pendingPhotoData;
+        patient._photoDirty = true;
         patient.photoKey = `photo:patient:${patient.id}`; // manter compatibilidade
       } else if (pendingPhotoData === '') {
         patient._photoData = null;
+        patient._photoDirty = true;
         patient.photoKey = null;
       }
     }
@@ -11199,6 +11247,7 @@ async function processarFotoPaciente(input) {
     const p = state.currentPatient;
     if (!p) return;
     p._photoData = e.target.result;
+    p._photoDirty = true;
     p._hasPhoto = true;
     const fotoEl = document.getElementById('pfFoto');
     if (fotoEl) {
