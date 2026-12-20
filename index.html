@@ -928,6 +928,12 @@ body { padding-bottom: 90px; }
 .exec-prod-op small { display:block; font-size:11px; color:var(--text-dim); }
 .exec-prod-op:hover { background:var(--bg-input); }
 
+.cam-modal { position:fixed; inset:0; background:rgba(0,0,0,0.85); z-index:9500; display:flex; align-items:center; justify-content:center; padding:16px; }
+.cam-box { background:var(--bg-card); border:1px solid var(--border); padding:18px; width:100%; max-width:640px; }
+.cam-video-wrap { position:relative; background:#000; aspect-ratio:16/9; overflow:hidden; }
+.cam-video-wrap video { width:100%; height:100%; object-fit:cover; display:block; }
+.cam-mira { position:absolute; left:20%; right:20%; top:25%; bottom:25%; border:2px solid rgba(201,169,97,0.9); box-shadow:0 0 0 9999px rgba(0,0,0,0.25); pointer-events:none; }
+
 /* LIGHTBOX */
 .lightbox { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.95); display: none; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
 .lightbox.active { display: flex; }
@@ -3275,6 +3281,7 @@ body { padding-bottom: 90px; }
       <div class="form-hint" style="margin-bottom:10px;">Passe o leitor de código de barras em cada caixa usada (implantes, componentes, insumos). Ao salvar a cirurgia, tudo sai do estoque e o lote fica registrado no prontuário.</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
         <input class="form-input" id="exec-produto-scan" style="flex:1;min-width:220px;" placeholder="▥ Leia o código de barras aqui (ou digite o nome e Enter)" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();execLeituraProduto(this.value);}">
+        <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="lerCodigoPelaCamera(t => execLeituraProduto(t))">📷 Câmera</button>
         <button type="button" class="btn btn-secondary" style="font-size:11px;" onclick="execEscolherProduto()">+ Escolher do estoque</button>
       </div>
       <div id="exec-produtos-list"></div>
@@ -10802,7 +10809,7 @@ function almoxDescricao(it) {
    Caixas de implante costumam trazer GS1 (DataMatrix/GS1-128):
    (01) GTIN, (17) validade AAMMDD, (10) lote, (21) série.            */
 function lerCodigoBarras(bruto) {
-  let c = String(bruto || '').trim().replace(/^\][A-Za-z]\d/, '');
+  let c = String(bruto || '').trim().replace(/^\][A-Za-z]\d/, '').replace(/^[\x1d\s]+/, '').replace(/[\x1d\s]+$/, '');
   const r = { codigo: c, gtin: '', lote: '', validade: '', serie: '' };
   const parenteses = c.match(/^\(\d{2,4}\)/);
   if (parenteses) {
@@ -10886,6 +10893,7 @@ function renderAlmox() {
     <div class="almox-scan">
       <span style="font-size:18px;">▥</span>
       <input id="almoxScanInput" class="form-input" placeholder="Leia o código de barras aqui (ou digite e Enter) — ou busque pelo nome" autocomplete="off" value="${almoxEsc(almox.busca)}">
+      <button class="btn btn-secondary" title="Ler pela câmera" onclick="lerCodigoPelaCamera(t => almoxLeituraTela(t))">📷 Câmera</button>
       <button class="btn btn-primary" onclick="almoxAbrirForm(null)">+ Novo item</button>
     </div>
     ${alertas.length ? `<div class="almox-alertas">${alertas.map(a => `<div class="almox-alerta ${a.nivel}" onclick="almoxAbrirItem('${a.id}')">${a.nivel === 'danger' ? '⛔' : '⚠'} ${almoxEsc(a.texto)}</div>`).join('')}
@@ -10919,7 +10927,7 @@ function almoxLeituraTela(valor) {
   const lido = lerCodigoBarras(valor);
   const it = almoxAcharPorCodigo(lido.codigo);
   if (it) { almox.busca = ''; renderAlmox(); almoxAbrirMov(it.id, 'entrada', lido); return; }
-  if (/^\d{8,}$/.test(lido.codigo) || lido.gtin) {
+  if (lido.gtin || (/^\S{6,}$/.test(lido.codigo) && /\d/.test(lido.codigo))) {
     almox.busca = ''; renderAlmox();
     almoxAbrirForm(null, { categoria: (lido.lote || lido.validade) ? 'implantes' : almox.aba, codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
     toast('Código novo: cadastre o produto');
@@ -10964,7 +10972,7 @@ function almoxAbrirForm(id, pre = {}) {
       ${campo('modelo', 'Modelo / referência')}
     </div>
     <div class="form-row cols-2">
-      <div class="form-field"><label class="form-label" style="font-size:10px;">Código de barras</label>
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Código de barras <a href="#" style="color:var(--champagne);margin-left:6px;text-transform:none;letter-spacing:0;" onclick="event.preventDefault();lerCodigoPelaCamera(t=>{const i=document.querySelector('[data-af=codigoBarras]');if(!i)return;i.value=t;i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));});">📷 ler pela câmera</a></label>
         <input class="form-input" data-af="codigoBarras" value="${almoxEsc(it.codigoBarras || '')}" placeholder="Leia com o leitor aqui" onkeydown="if(event.key==='Enter'){event.preventDefault();const l=lerCodigoBarras(this.value);this.value=l.codigo;if(l.lote){const x=document.querySelector('[data-af=loteInicial]');if(x)x.value=l.lote;}if(l.validade){const y=document.querySelector('[data-af=validadeInicial]');if(y)y.value=l.validade;}}"></div>
       ${campo('codigoFornecedor', 'Código na Dental Cremer')}
     </div>
@@ -11182,6 +11190,70 @@ function almoxListaCompras() {
       <button class="btn btn-ghost" onclick="almoxFecharModal()">Fechar</button>
       <button class="btn btn-primary" onclick="navigator.clipboard?.writeText(this.closest('.almox-modal-box').querySelector('textarea').value);toast('Lista copiada ✓')">Copiar</button>
     </div>`);
+}
+
+/* ── Leitura de código pela câmera (notebook ou celular) ──
+   ZXing no próprio navegador: código de listras (EAN, Code 128) e
+   os quadradinhos das caixas de implante (DataMatrix / QR).        */
+const ZXING_URL = 'https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js';
+let _camLeitor = null;
+
+async function lerCodigoPelaCamera(aoLer) {
+  document.querySelectorAll('.cam-modal').forEach(m => m.remove());
+  const ov = document.createElement('div');
+  ov.className = 'cam-modal';
+  ov.innerHTML = `<div class="cam-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+      <b style="font-family:var(--sans);font-size:14px;color:var(--text);">📷 Aponte a câmera para o código</b>
+      <select class="form-select" id="camSelect" style="max-width:220px;display:none;"></select>
+    </div>
+    <div class="cam-video-wrap"><video id="camVideo" playsinline muted></video><div class="cam-mira"></div></div>
+    <div id="camStatus" style="font-size:12px;color:var(--text-dim);margin-top:8px;">Abrindo a câmera...</div>
+    <div class="almox-modal-acoes"><button class="btn btn-ghost" id="camFechar">Cancelar</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const status = t => { const s = document.getElementById('camStatus'); if (s) s.textContent = t; };
+  const fechar = () => { try { _camLeitor?.reset(); } catch (_) {} _camLeitor = null; ov.remove(); };
+  ov.querySelector('#camFechar').onclick = fechar;
+
+  if (!navigator.mediaDevices?.getUserMedia) { status('Este navegador não permite usar a câmera.'); return; }
+  let ZX;
+  try { ZX = await carregarScriptExterno(ZXING_URL, 'ZXing'); } catch (e) { status('Sem internet para carregar o leitor.'); return; }
+
+  const hints = new Map();
+  const F = ZX.BarcodeFormat;
+  hints.set(ZX.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF, F.DATA_MATRIX, F.QR_CODE]);
+  hints.set(ZX.DecodeHintType.TRY_HARDER, true);
+
+  const iniciar = async (deviceId) => {
+    try { _camLeitor?.reset(); } catch (_) {}
+    _camLeitor = new ZX.BrowserMultiFormatReader(hints, 200);
+    const video = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+    if (deviceId) video.deviceId = { exact: deviceId }; else video.facingMode = 'environment';
+    try {
+      await _camLeitor.decodeFromConstraints({ video }, document.getElementById('camVideo'), (res) => {
+        if (!res || !_camLeitor) return;
+        const texto = res.getText();
+        if (navigator.vibrate) navigator.vibrate(80);
+        fechar();
+        aoLer(texto);
+      });
+      status('Segure a caixa parada, a uns 10–15 cm, com boa luz. Códigos pequenos (quadradinhos) são mais difíceis na câmera do notebook.');
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      const sel = document.getElementById('camSelect');
+      if (sel && cams.length > 1 && sel.options.length === 0) {
+        sel.innerHTML = cams.map((c, i) => `<option value="${c.deviceId}">${almoxEsc(c.label || 'Câmera ' + (i + 1))}</option>`).join('');
+        const atual = document.getElementById('camVideo').srcObject?.getVideoTracks?.()[0]?.getSettings?.().deviceId;
+        if (atual) sel.value = atual;
+        sel.style.display = '';
+        sel.onchange = () => iniciar(sel.value);
+      }
+    } catch (e) {
+      status(e?.name === 'NotAllowedError' ? 'A câmera foi bloqueada. Libere o acesso à câmera no cadeado da barra de endereço e tente de novo.'
+        : e?.name === 'NotFoundError' ? 'Nenhuma câmera encontrada neste aparelho.' : 'Não consegui abrir a câmera: ' + (e?.message || e));
+    }
+  };
+  iniciar(null);
 }
 
 /* =====================================================
