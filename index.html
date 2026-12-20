@@ -3114,16 +3114,6 @@ body { padding-bottom: 90px; }
       </div>
       <div id="exec-materiais-tipos"></div>
 
-      <!-- Brocas cirúrgicas -->
-      <div class="form-section-title" style="margin-top:20px;">Brocas Cirúrgicas</div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-        <button type="button" class="alergia-chip" data-broca="Zécria" onclick="toggleBrocaChip(this)">Zécria</button>
-        <button type="button" class="alergia-chip" data-broca="702" onclick="toggleBrocaChip(this)">702</button>
-        <button type="button" class="alergia-chip" data-broca="Maxicut" onclick="toggleBrocaChip(this)">Maxicut</button>
-        <button type="button" class="alergia-chip" data-broca="Levantar de Seio" onclick="toggleBrocaChip(this)">Levantar de Seio</button>
-        <button type="button" class="alergia-chip" data-broca="Esférica Peça Reta" onclick="toggleBrocaChip(this)">Esférica Peça Reta</button>
-        <button type="button" class="alergia-chip" data-broca="Outro" onclick="toggleBrocaChip(this)">Outro</button>
-      </div>
     </div>
 
     <!-- Retorno obrigatório -->
@@ -10976,11 +10966,11 @@ function almoxAbrirForm(id, pre = {}) {
       ${campo('localizacao', 'Onde fica')}
     </div>
     ${id ? '' : `<div class="almox-sub">Estoque inicial (opcional)</div>
-    <div class="form-row cols-3">
+    <div class="form-row cols-2">
       ${campo('qtdInicial', 'Quantas embalagens você tem', 'number', 'min="0" oninput="almoxCalcCusto()"')}
       ${campo('loteInicial', 'Lote')}
-      ${campo('validadeInicial', 'Validade', 'date')}
-    </div>`}
+    </div>
+    <input type="hidden" data-af="validadeInicial" value="${almoxEsc(it.validadeInicial || '')}">`}
     <div class="form-field"><label class="form-label" style="font-size:10px;">Observações</label><textarea class="form-textarea" data-af="obs" rows="2">${almoxEsc(it.obs || '')}</textarea></div>
     <div class="almox-modal-acoes">
       ${id ? `<button class="btn btn-ghost" style="color:var(--danger);margin-right:auto;" onclick="almoxExcluir('${id}')">Excluir</button>` : ''}
