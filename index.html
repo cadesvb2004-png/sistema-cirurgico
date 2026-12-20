@@ -11004,7 +11004,7 @@ function almoxAbrirForm(id, pre = {}) {
     <div class="form-row cols-3">
       ${campo('unidade', 'Unidade de uso', 'text', 'placeholder="un., caixa, tubete..."')}
       ${campo('estoqueMinimo', 'Estoque mínimo', 'number', 'min="0"')}
-      ${campo('custoUnit', 'Custo por unidade (R$)', 'number', 'min="0" step="0.01"')}
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Custo por unidade (R$)</label><input class="form-input campo-reais" data-af="custoUnit" type="text" inputmode="decimal" placeholder="0,00" value="${it.custoUnit ? orcValorInput(it.custoUnit) : ''}"></div>
     </div>
     <div class="form-row cols-2">
       ${campo('fornecedor', 'Fornecedor')}
@@ -11077,7 +11077,7 @@ async function almoxSalvarForm(id) {
   ['nome', 'marca', 'modelo', 'codigoFornecedor', 'linha', 'plataforma', 'unidade', 'fornecedor', 'localizacao', 'obs', 'numeroSerie', 'loteInicial'].forEach(k => { if (typeof f[k] === 'string') f[k] = toUpperNoAccent(f[k]); });
   const { qtdInicial, loteInicial, validadeInicial, ...campos } = f;
   const base = id ? almox.itens.find(x => x.id === id) : { id: uid(), criadoEm: Date.now(), lotes: [], movs: [] };
-  const item = { ...base, ...campos, estoqueMinimo: f.estoqueMinimo === '' ? '' : Number(f.estoqueMinimo), custoUnit: f.custoUnit === '' ? '' : Number(f.custoUnit) };
+  const item = { ...base, ...campos, estoqueMinimo: f.estoqueMinimo === '' ? '' : Number(f.estoqueMinimo), custoUnit: f.custoUnit === '' ? '' : orcParseValor(f.custoUnit) };
   if (!id && Number(qtdInicial) > 0) almoxAplicarMov(item, { tipo: 'entrada', qtd: Number(qtdInicial), lote: loteInicial, validade: validadeInicial, motivo: 'Estoque inicial' });
   try { await AlmoxDB.salvar(item); } catch (e) { toast('Erro ao salvar no banco', 'danger'); return; }
   toast(id ? 'Item atualizado ✓' : 'Item cadastrado ✓');
@@ -11144,7 +11144,7 @@ function almoxAbrirMov(id, tipo, lido = {}) {
     </div>
     ${tipo === 'entrada' ? `<div class="form-row cols-3">
       <div class="form-field"><label class="form-label" style="font-size:10px;">Data</label><input class="form-input" id="amData" type="date" value="${almoxHoje()}"></div>
-      <div class="form-field"><label class="form-label" style="font-size:10px;">Valor pago total (R$)</label><input class="form-input" id="amValor" type="number" step="0.01" min="0"></div>
+      <div class="form-field"><label class="form-label" style="font-size:10px;">Valor pago total (R$)</label><input class="form-input campo-reais" id="amValor" type="text" inputmode="decimal" placeholder="0,00"></div>
       <div class="form-field"><label class="form-label" style="font-size:10px;">Nota fiscal / pedido</label><input class="form-input" id="amNota"></div>
     </div>` : ''}
     <div class="almox-modal-acoes">
@@ -11163,7 +11163,7 @@ async function almoxSalvarMov(id, tipo) {
     mov.validade = document.getElementById('amVal').value;
     mov.data = document.getElementById('amData').value || almoxHoje();
     mov.nota = document.getElementById('amNota').value.trim();
-    const valor = Number(document.getElementById('amValor').value);
+    const valor = orcParseValor(document.getElementById('amValor').value);
     if (valor > 0) { mov.valor = valor; it.custoUnit = Math.round(valor / qtd * 100) / 100; }
     mov.motivo = 'Compra';
   } else mov.motivo = document.getElementById('amMotivo').value;
