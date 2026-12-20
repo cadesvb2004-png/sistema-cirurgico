@@ -14315,7 +14315,9 @@ function resumoPagamento(pg) {
 const DOCS_AVALISTA = { rg: 'RG', cpf: 'CPF', comprovante: 'Comprovante de residência' };
 
 function renderAbaOrcamentos(p) {
-  const lista = [...(p.orcamentos || [])].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  // Mais recente em cima: o último aprovado no topo (sem aprovação, vale a data em que foi gerado)
+  const chaveOrd = o => new Date(o.aprovadoEm || o.criadoEm || 0).getTime() || 0;
+  const lista = [...(p.orcamentos || [])].sort((a, b) => chaveOrd(b) - chaveOrd(a));
   if (!lista.length) {
     return `<div style="text-align:center;padding:60px 20px;">
       <div style="font-size:40px;opacity:0.2;margin-bottom:16px;">💰</div>
