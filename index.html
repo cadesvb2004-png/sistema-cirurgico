@@ -2856,13 +2856,6 @@ body { padding-bottom: 90px; }
       <button class="btn-add-implant" id="addImplantBtn">+ Adicionar Implante</button>
     </div>
 
-    <!-- FIO DE SUTURA -->
-    <div class="form-section">
-      <div class="form-section-title">Fio de Sutura</div>
-      <div id="sf-fios-list"></div>
-      <button type="button" class="btn btn-secondary" id="sfAddFioBtn" style="margin-top:8px;font-size:11px;">+ Adicionar Fio</button>
-    </div>
-
     <!-- RAIO-X PRÉ-CIRÚRGICO -->
     <div class="form-section">
       <div class="form-section-title">Raio-X Pré-Cirúrgico</div>
@@ -3151,35 +3144,10 @@ body { padding-bottom: 90px; }
         </div>
       </div>
 
-      <!-- Anestésico tópico -->
-      <div class="sim-nao-field" style="margin-top:16px;">
-        <div class="sim-nao-question">Anestésico tópico</div>
-        <div class="sim-nao-options">
-          <button class="exec-snbtn" id="execTopicoSim" onclick="execToggleSN('topico','SIM')">SIM</button>
-          <button class="exec-snbtn" id="execTopicoNao" onclick="execToggleSN('topico','NAO')">NÃO</button>
-        </div>
-      </div>
-
-      <!-- Assepsias -->
-      <div class="sim-nao-field">
-        <div class="sim-nao-question">Assepsia intra-bucal</div>
-        <div class="sim-nao-options">
-          <button class="exec-snbtn" id="execAssIntraSim" onclick="execToggleSN('assIntra','SIM')">SIM</button>
-          <button class="exec-snbtn" id="execAssIntraNao" onclick="execToggleSN('assIntra','NAO')">NÃO</button>
-        </div>
-      </div>
-      <div class="sim-nao-field">
-        <div class="sim-nao-question">Assepsia extra-oral</div>
-        <div class="sim-nao-options">
-          <button class="exec-snbtn" id="execAssExtraSim" onclick="execToggleSN('assExtra','SIM')">SIM</button>
-          <button class="exec-snbtn" id="execAssExtraNao" onclick="execToggleSN('assExtra','NAO')">NÃO</button>
-        </div>
-      </div>
-
       <!-- Agulha -->
       <div class="form-field" style="margin-top:16px;">
         <label class="form-label">Agulha Gengival</label>
-        <div class="form-row cols-2" style="margin-top:8px;">
+        <div class="form-row cols-3" style="margin-top:8px;">
           <div class="form-field">
             <label class="form-label" style="font-size:10px;">Marca</label>
             <select class="form-select" id="exec-agulha-marca">
@@ -3201,6 +3169,14 @@ body { padding-bottom: 90px; }
               <option value="Longa (40mm)">Longa (40mm)</option>
             </select>
           </div>
+          <div class="form-field">
+            <label class="form-label" style="font-size:10px;">Quantidade</label>
+            <select class="form-select" id="exec-agulha-qtd">
+              <option value="">—</option>
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+              <option value="4">4</option><option value="5">5</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -3212,7 +3188,19 @@ body { padding-bottom: 90px; }
       <!-- Lâmina de bisturi -->
       <div class="form-field" style="margin-top:20px;">
         <label class="form-label">Lâmina de Bisturi</label>
-        <div class="form-row cols-2" style="margin-top:8px;">
+        <div class="form-row cols-3" style="margin-top:8px;">
+          <div class="form-field">
+            <label class="form-label" style="font-size:10px;">Marca</label>
+            <select class="form-select" id="exec-lamina-marca">
+              <option value="">Selecione...</option>
+              <option value="Solidor">Solidor</option>
+              <option value="Swann-Morton">Swann-Morton</option>
+              <option value="Feather">Feather</option>
+              <option value="Lamedid">Lamedid</option>
+              <option value="Advantive">Advantive</option>
+              <option value="Outra">Outra</option>
+            </select>
+          </div>
           <div class="form-field">
             <label class="form-label" style="font-size:10px;">Quantidade</label>
             <select class="form-select" id="exec-lamina-qtd">
@@ -3229,15 +3217,6 @@ body { padding-bottom: 90px; }
               <option value="15">15</option><option value="15C">15C</option>
             </select>
           </div>
-        </div>
-      </div>
-
-      <!-- Gaze -->
-      <div class="sim-nao-field" style="margin-top:8px;">
-        <div class="sim-nao-question">Gaze estéril</div>
-        <div class="sim-nao-options">
-          <button class="exec-snbtn" id="execGazeSim" onclick="execToggleSN('gaze','SIM')">SIM</button>
-          <button class="exec-snbtn" id="execGazeNao" onclick="execToggleSN('gaze','NAO')">NÃO</button>
         </div>
       </div>
 
@@ -3263,7 +3242,7 @@ body { padding-bottom: 90px; }
       <div class="form-row cols-2">
         <div class="form-field">
           <label class="form-label">Data do Retorno</label>
-          <input type="date" class="form-input" id="exec-retorno-data">
+          <input type="date" class="form-input" id="exec-retorno-data" onchange="const o=document.getElementById('exec-retorno-obs'); if(this.value&&o&&!o.value.trim()) o.value='REMOÇÃO DE SUTURA / REVISÃO';">
         </div>
         <div class="form-field">
           <label class="form-label">Observação</label>
@@ -3855,6 +3834,7 @@ const DB = {
       conditions: row.conditions,
       documentos: row.conditions?._documentos || row.documentos || { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[], contratos:[] },
       retornos: row.conditions?._retornos || row.retornos || [],
+      agendamentos: row.conditions?._agendamentos || [],
       fotos: row.conditions?._fotos || {},
       documentosCadastrais: row.conditions?._docsCadastrais || {},
       photoKey: row.photo_data ? `photo:patient:${row.id}` : null,
@@ -3880,7 +3860,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -5984,7 +5964,7 @@ async function saveSurgery() {
     const planAtual = state.currentPatient?.planejamento;
     s.planejamentoId = planAtual?.id || planAtual?.createdDate || null;
     if (!s.createdAt) s.createdAt = Date.now();
-    s.fioSutura = sfFiosDraft.map(f=>f.tipo).filter(Boolean).join(', ') || null;
+    // Fio de sutura agora é registrado só na execução da cirurgia
 
     s.materiais = {
       ossos:        sfOssosDraft.filter(o => o.marca),
@@ -7665,6 +7645,10 @@ function preencherBloco2ComDados(b2) {
   const agulhaTipo = document.getElementById('exec-agulha-tipo');
   if (agulhaMarca && b2.agulhaMarca) agulhaMarca.value = b2.agulhaMarca;
   if (agulhaTipo && b2.agulhaTipo) agulhaTipo.value = b2.agulhaTipo;
+  const agulhaQtd = document.getElementById('exec-agulha-qtd');
+  if (agulhaQtd && b2.agulhaQtd) agulhaQtd.value = b2.agulhaQtd;
+  const laminaMarca = document.getElementById('exec-lamina-marca');
+  if (laminaMarca && b2.laminaMarca) laminaMarca.value = b2.laminaMarca;
   // Lâmina
   const laminaQtd = document.getElementById('exec-lamina-qtd');
   const laminaNum = document.getElementById('exec-lamina-num');
@@ -10329,8 +10313,8 @@ function gerarHtmlPlanejamentoCirurgia(paciente, s) {
     </div>`;
   });
 
-  // Seção única de fios de sutura
-  if (sfFiosDraft?.length) {
+  // Fio de sutura saiu do planejamento (registrado só na execução)
+  if (false) {
     html += `<div class="section"><div class="section-title">Fios de Sutura</div>`;
     sfFiosDraft.forEach((f, fi) => {
       if (f.tipo) html += `<div class="mat-item"><span class="mat-num">${fi+1}.</span><span>${escapeHtml(f.tipo)}${f.tamanho?' · '+f.tamanho:''}${f.qtd?' · '+f.qtd+' un.':''}</span></div>`;
@@ -10702,6 +10686,7 @@ function renderExecAnestesicos() {
 }
 
 /* ── Fios ── */
+const FIO_MARCAS = ['Ethicon', 'Shalon', 'Technofio', 'Procare', 'Bioline', 'Outra'];
 function renderExecFios() {
   const list = document.getElementById('exec-fios-list');
   if (!list) return;
@@ -10710,6 +10695,10 @@ function renderExecFios() {
   }
   list.innerHTML = execState.fios.map((f,i) => `
     <div style="background:var(--bg-input);border:1px solid var(--border);padding:10px;margin-bottom:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <select class="form-select" style="flex:2;" onchange="execState.fios[${i}].marca=this.value">
+        <option value="">Marca</option>
+        ${FIO_MARCAS.map(m=>`<option value="${m}" ${f.marca===m?'selected':''}>${m}</option>`).join('')}
+      </select>
       <select class="form-select" style="flex:2;" onchange="execState.fios[${i}].tipo=this.value">
         <option value="">Tipo</option>
         <option value="Seda" ${f.tipo==='Seda'?'selected':''}>Seda</option>
@@ -10751,10 +10740,16 @@ async function salvarExecucao(gerarRelatorio=false) {
 
   // Salvar retorno agendado
   const retornoData = document.getElementById('exec-retorno-data')?.value;
-  const retornoObs = document.getElementById('exec-retorno-obs')?.value || 'Retorno/Remoção de Sutura';
+  const retornoObs = document.getElementById('exec-retorno-obs')?.value || 'REMOÇÃO DE SUTURA / REVISÃO';
   if (retornoData) {
     if (!p.retornos) p.retornos = [];
-    p.retornos.push({ data: retornoData, obs: retornoObs, cirurgiaId: s.id });
+    if (!p.retornos.some(r => r.cirurgiaId === s.id && r.data === retornoData))
+      p.retornos.push({ data: retornoData, obs: retornoObs, cirurgiaId: s.id });
+    // Já entra na agenda do paciente (módulo de agendamento usará esta lista)
+    if (!p.agendamentos) p.agendamentos = [];
+    const ag = p.agendamentos.find(x => x.origem === 'retorno-cirurgia' && x.cirurgiaId === s.id);
+    if (ag) { ag.data = retornoData; ag.tipo = retornoObs; }
+    else p.agendamentos.push({ id: uid(), data: retornoData, hora: '', tipo: retornoObs, origem: 'retorno-cirurgia', cirurgiaId: s.id, status: 'agendado', criadoEm: Date.now() });
   }
 
   // Atualizar status dos procedimentos no planejamento geral
@@ -10781,8 +10776,10 @@ async function salvarExecucao(gerarRelatorio=false) {
     assExtra: execState.snState.assExtra||'',
     agulhaMarca: document.getElementById('exec-agulha-marca')?.value||'',
     agulhaTipo: document.getElementById('exec-agulha-tipo')?.value||'',
+    agulhaQtd: document.getElementById('exec-agulha-qtd')?.value||'',
     anestesicos: execState.anestesicos,
     laminaQtd: document.getElementById('exec-lamina-qtd')?.value||'',
+    laminaMarca: document.getElementById('exec-lamina-marca')?.value||'',
     laminaNum: document.getElementById('exec-lamina-num')?.value||'',
     gaze: execState.snState.gaze||'',
     fios: execState.fios,
@@ -11019,7 +11016,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   if (fiosUsados.length) {
     html += `<div class="section"><div class="section-title">Fio de Sutura</div>`;
     fiosUsados.forEach(f=>{
-      html += `<div class="item">${f.tipo||'—'} ${f.tamanho||''} ${f.qtd?'· '+f.qtd+' unidade(s)':''}<br><span style="font-size:13px;color:#555;">${fioRemocao(f.tipo)}</span></div>`;
+      html += `<div class="item">${f.marca?escapeHtml(f.marca)+' ':''}${f.tipo||'—'} ${f.tamanho||''} ${f.qtd?'· '+f.qtd+' unidade(s)':''}<br><span style="font-size:13px;color:#555;">${fioRemocao(f.tipo)}</span></div>`;
     });
     html += `</div>`;
   }
@@ -11036,7 +11033,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   }
   // Fios de sutura
   const fiosExecMat = b2.fios?.length ? b2.fios : (s.fios||[]);
-  fiosExecMat.forEach(f => { if (f.tipo) mats.push(`Fio de Sutura: ${escapeHtml(f.tipo)}${f.tamanho?' '+f.tamanho:''}${f.qtd?' · '+f.qtd+' un.':''}`); });
+  fiosExecMat.forEach(f => { if (f.tipo) mats.push(`Fio de Sutura: ${f.marca?escapeHtml(f.marca)+' ':''}${escapeHtml(f.tipo)}${f.tamanho?' '+f.tamanho:''}${f.qtd?' · '+f.qtd+' un.':''}`); });
   // Materiais cirúrgicos
   if (b2.campo==='SIM') mats.push('Campo Cirúrgico Estéril · 1 un.');
   if (b2.luvaCirQtd) mats.push(`Luva Cirúrgica Cirurgião nº${b2.luvaCirNum||'?'} · ${b2.luvaCirQtd} par(es)`);
@@ -11045,8 +11042,8 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   const luvaAuxNumExec = b2.luvaAuxNum || b2.luvaAuxProcNum || '';
   if (luvaAuxQtdExec) mats.push(`Luva Auxiliar nº${luvaAuxNumExec||'?'} · ${luvaAuxQtdExec} par(es)`);
   if (b2.topico==='SIM') mats.push('Anestésico Tópico · 1 un.');
-  if (b2.agulhaMarca) mats.push(`Agulha ${escapeHtml(b2.agulhaMarca)} ${b2.agulhaTipo||''}`);
-  if (b2.laminaQtd) mats.push(`Lâmina Bisturi nº${b2.laminaNum||'?'} · ${b2.laminaQtd} un.`);
+  if (b2.agulhaMarca) mats.push(`Agulha ${escapeHtml(b2.agulhaMarca)} ${b2.agulhaTipo||''}${b2.agulhaQtd?' · '+b2.agulhaQtd+' un.':''}`);
+  if (b2.laminaQtd) mats.push(`Lâmina Bisturi${b2.laminaMarca?' '+escapeHtml(b2.laminaMarca):''} nº${b2.laminaNum||'?'} · ${b2.laminaQtd} un.`);
   if (b2.gaze==='SIM') mats.push('Gaze Estéril');
   if (b2.brocas?.length) b2.brocas.forEach(br=>mats.push(`Broca ${escapeHtml(br)}`));
   if (mats.length) {
@@ -11748,6 +11745,7 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'financeiro') renderAbaFinanceiro(p, el);
   else if (aba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p);
   else if (aba === 'solicitacoes') el.innerHTML = renderAbaSolicitacoes(p);
+  else if (aba === 'agendamentos') el.innerHTML = renderAbaAgendamentos(p);
   else el.innerHTML = renderAbaEmDesenv(aba);
 }
 
@@ -11779,6 +11777,21 @@ function renderAbaCirurgiasPlanejadas(p, el) {
 function renderAbaCirurgiasExecutadas(p, el) {
   el.innerHTML = `<div id="pfCirurgiasExecList"></div>`;
   renderColunaCirurgiasExecutadas(p, document.getElementById('pfCirurgiasExecList'));
+}
+
+// Agenda do paciente (versão simples até o módulo de agendamento ficar pronto)
+function renderAbaAgendamentos(p) {
+  const ags = (p.agendamentos || []).slice().sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const hoje = new Date().toISOString().slice(0, 10);
+  if (!ags.length) return `<div style="padding:40px 20px;text-align:center;color:var(--text-faint);font-size:13px;">Nenhum agendamento ainda. O retorno marcado ao finalizar uma cirurgia aparece aqui automaticamente.</div>`;
+  return `<div>
+    <div class="form-hint" style="margin-bottom:12px;">Retornos marcados na execução das cirurgias. O módulo completo de agendamento (horários, confirmação) ainda está em desenvolvimento.</div>
+    ${ags.map(a => `<div style="display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--border);margin-bottom:8px;background:var(--bg-card);${a.data < hoje ? 'opacity:.6;' : ''}">
+      <div style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--champagne);min-width:96px;">${formatDate(a.data)}${a.hora ? ' · ' + escapeHtml(a.hora) : ''}</div>
+      <div style="flex:1;font-size:13px;color:var(--text);">${escapeHtml(a.tipo || 'Retorno')}</div>
+      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);">${a.data < hoje ? 'Passado' : 'Agendado'}</div>
+    </div>`).join('')}
+  </div>`;
 }
 
 function renderAbaEmDesenv(aba) {
@@ -16104,7 +16117,7 @@ document.getElementById('execB4Back')?.addEventListener('click', () => setView('
 document.getElementById('execB4SalvarBtn')?.addEventListener('click', () => salvarExecucao(false));
 document.getElementById('execB4SalvarGerarBtn')?.addEventListener('click', () => salvarExecucao(true));
 document.getElementById('addAnestesicoBtn')?.addEventListener('click', () => { execState.anestesicos.push({marca:'',produto:'',tubetes:''}); renderExecAnestesicos(); });
-document.getElementById('addFioBtn')?.addEventListener('click', () => { execState.fios.push({tipo:'',tamanho:'',qtd:''}); renderExecFios(); });
+document.getElementById('addFioBtn')?.addEventListener('click', () => { execState.fios.push({marca:'',tipo:'',tamanho:'',qtd:''}); renderExecFios(); });
 
 // Init
 (async () => {
