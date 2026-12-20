@@ -12205,10 +12205,9 @@ async function abrirFormOrcamento(orcId = null, planejamentoId = null, focarApro
   const av = existente?.avalista || null;
 
   window._orcForm = { id: existente?.id || null, planejamentoId, itens, partes: [], avDocs: { ...(av?.docs || {}) } };
-  const totaisIni = orcTotaisFaixa();
   window._orcForm.partes = existente?.pagamento?.partes
-    ? existente.pagamento.partes.map(x => ({ ...x, fracao: x.fracao ?? ((x.valor || 0) / (totaisIni[FAIXA_DA_FORMA[x.forma]] || 1)) }))
-    : [{ forma: 'pix', fracao: 0, valor: 0 }];
+    ? existente.pagamento.partes.map(x => ({ ...x, modo: 'valor' }))
+    : [{ forma: 'pix', fracao: 0, valor: 0, modo: 'pct' }];
 
   const overlay = document.createElement('div');
   overlay.id = 'orcOverlay';
@@ -12226,6 +12225,7 @@ async function abrirFormOrcamento(orcId = null, planejamentoId = null, focarApro
     <div id="orcItens"></div>
 
     <div style="${ORC_SEC}">Forma de pagamento</div>
+    <div id="orcBaseInfo" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;"></div>
     <div id="orcPartes"></div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;">
       <button onclick="orcAddParte()" style="${PF_BTN_SEC}">+ Pagar o restante com outra forma</button>
@@ -12358,10 +12358,34 @@ function orcTotaisFaixa() {
   document.head.appendChild(st);
 })();
 
-// Pagamento em partes. Cada parte paga uma fração (%) do tratamento, pelo preço da sua forma de pagamento.
-// Ex.: 30% no Pix (preço Pix) + 70% no cartão (preço cartão).
-function orcValorDaParte(pt, totais) {
-  return Math.round((pt.fracao || 0) * (totais[FAIXA_DA_FORMA[pt.forma]] || 0) * 100) / 100;
+// Pagamento em partes. O valor do tratamento depende das formas usadas:
+// - só Pix/dinheiro e/ou débito: preço Pix/dinheiro;
+// - com cartão de crédito e/ou boleto: preço do cartão ou do boleto (o maior, se houver os dois).
+// A entrada (Pix/débito) é abatida desse valor e o restante vai para o cartão/boleto.
+// Cada parte tem um modo: 'pct' (% digitado), 'valor' (R$ digitado) ou 'resto' (completa o que falta).
+function orcFaixaBase(partes) {
+  const fs = (partes || window._orcForm?.partes || []).map(pt => pt.forma);
+  const c = fs.includes('credito'), b = fs.includes('boleto');
+  if (!c && !b) return 'pix';
+  if (c && b) { const t = orcTotaisFaixa(); return t.boleto > t.cartao ? 'boleto' : 'cartao'; }
+  return c ? 'cartao' : 'boleto';
+}
+function orcTotalBase(partes) { return orcTotaisFaixa()[orcFaixaBase(partes)] || 0; }
+function orcR2(v) { return Math.round((v || 0) * 100) / 100; }
+
+// Recalcula valor e % de cada parte sobre o valor do tratamento atual
+function orcCalcularPartes(partes) {
+  const base = orcTotalBase(partes);
+  partes.forEach(pt => {
+    if (pt.modo === 'pct') pt.valor = orcR2((pt.fracao || 0) * base);
+    else if (pt.modo !== 'resto') pt.fracao = base > 0 ? (pt.valor || 0) / base : 0;
+  });
+  let resto = orcR2(base - partes.filter(pt => pt.modo !== 'resto').reduce((s, pt) => s + (pt.valor || 0), 0));
+  partes.filter(pt => pt.modo === 'resto').forEach(pt => {
+    pt.valor = Math.max(0, resto); resto = orcR2(resto - pt.valor);
+    pt.fracao = base > 0 ? pt.valor / base : 0;
+  });
+  return base;
 }
 function orcPctTexto(fr) {
   const v = Math.round((fr || 0) * 10000) / 100;
@@ -12410,24 +12434,18 @@ function orcLerPartes() {
 }
 
 function orcPctAlterado(i) {
-  const f = window._orcForm;
-  const pt = f.partes[i];
+  const pt = window._orcForm.partes[i];
   const pct = parseFloat(String(document.getElementById(`orcPtPct_${i}`).value).replace('%', '').replace(',', '.')) || 0;
   pt.fracao = Math.max(0, pct) / 100;
-  pt.valor = orcValorDaParte(pt, orcTotaisFaixa());
-  reaisDefinir(document.getElementById(`orcPtValor_${i}`), pt.valor);
-  orcAtualizarInfo();
+  pt.modo = 'pct';
+  orcRecalcularPartes();
 }
 
 function orcValorParteAlterado(i) {
-  const f = window._orcForm;
-  const pt = f.partes[i];
-  const tot = orcTotaisFaixa()[FAIXA_DA_FORMA[pt.forma]] || 0;
+  const pt = window._orcForm.partes[i];
   pt.valor = orcParseValor(document.getElementById(`orcPtValor_${i}`).value);
-  pt.fracao = tot > 0 ? pt.valor / tot : 0;
-  const pctEl = document.getElementById(`orcPtPct_${i}`);
-  if (pctEl) pctEl.value = orcPctTexto(pt.fracao);
-  orcAtualizarInfo();
+  pt.modo = 'valor';
+  orcRecalcularPartes();
 }
 
 function orcFormaAlterada(i) {
@@ -12438,14 +12456,18 @@ function orcFormaAlterada(i) {
   orcRenderPartes();
 }
 
-// Itens mudaram: cada parte mantém o seu % e o valor é recalculado
+// Recalcula todas as partes (itens, formas ou valores mudaram) sem mexer no campo que está sendo digitado
 function orcRecalcularPartes() {
   const f = window._orcForm;
   if (!f) return;
   const tot = orcTotaisFaixa();
+  orcCalcularPartes(f.partes);
+  const ativo = document.activeElement;
   f.partes.forEach((pt, i) => {
-    pt.valor = orcValorDaParte(pt, tot);
-    reaisDefinir(document.getElementById(`orcPtValor_${i}`), pt.valor);
+    const v = document.getElementById(`orcPtValor_${i}`);
+    if (v && v !== ativo) reaisDefinir(v, pt.valor);
+    const pc = document.getElementById(`orcPtPct_${i}`);
+    if (pc && pc !== ativo) pc.value = orcPctTexto(pt.fracao);
   });
   const elT = document.getElementById('orcTotaisFaixa');
   if (elT) elT.innerHTML = `<div></div><div style="font-weight:800;color:var(--text);">TOTAL</div><div></div><div></div>` +
@@ -12453,15 +12475,14 @@ function orcRecalcularPartes() {
   orcAtualizarInfo();
 }
 
-function orcFracaoRestante() {
-  const soma = (window._orcForm?.partes || []).reduce((s, pt) => s + (pt.fracao || 0), 0);
-  return 1 - soma;
+// Quanto falta pagar (R$) sobre o valor do tratamento
+function orcValorRestante() {
+  const partes = window._orcForm?.partes || [];
+  return orcR2(orcTotalBase(partes) - partes.reduce((s, pt) => s + (pt.valor || 0), 0));
 }
 // Considera fechado quando o que falta é menos de 1 centavo
 function orcPagamentoFechado() {
-  const tot = orcTotaisFaixa();
-  const maior = Math.max(tot.pix, tot.cartao, tot.boleto, 1);
-  return Math.abs(orcFracaoRestante()) * maior < 0.01;
+  return orcTotalBase() > 0 && Math.abs(orcValorRestante()) < 0.01;
 }
 
 function orcCalcBoleto(pt) {
@@ -12477,8 +12498,7 @@ function orcAtualizarInfo() {
   f.partes.forEach((pt, i) => {
     const info = document.getElementById(`orcPtInfo_${i}`);
     if (!info) return;
-    const faixa = FAIXA_DA_FORMA[pt.forma];
-    let txt = `Preço ${FAIXAS_PRECO[faixa].toLowerCase()}: ${orcFmtBRL(tot[faixa])} para 100% do tratamento.`;
+    let txt = '';
     if (pt.forma === 'credito' && pt.valor > 0 && pt.parcelas > 0) txt += ` <strong style="color:var(--text);">${pt.parcelas}x de ${orcFmtBRL(pt.valor / pt.parcelas)}</strong> no cartão de crédito.`;
     if (pt.forma === 'boleto' && pt.valor > 0 && pt.qtd > 0) {
       orcCalcBoleto(pt);
@@ -12486,27 +12506,36 @@ function orcAtualizarInfo() {
         ? ` <strong style="color:var(--text);">${pt.qtd - 1} boleto${pt.qtd > 2 ? 's' : ''} de ${orcFmtBRL(pt.valorParcela)} e o último de ${orcFmtBRL(pt.valorUltimo)}</strong>.`
         : ` <strong style="color:var(--text);">${pt.qtd} boleto${pt.qtd > 1 ? 's' : ''} de ${orcFmtBRL(pt.valorParcela)}</strong>.`;
     }
-    info.innerHTML = txt;
+    info.innerHTML = txt.trim();
+    info.style.display = txt ? '' : 'none';
   });
-  const rest = orcFracaoRestante();
+  const faixaBase = orcFaixaBase();
+  const base = tot[faixaBase] || 0;
+  const elB = document.getElementById('orcBaseInfo');
+  if (elB) elB.innerHTML = faixaBase === 'pix'
+    ? `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço Pix/dinheiro).`
+    : `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço ${faixaBase === 'cartao' ? 'no cartão' : 'no boleto'}, porque há pagamento ${f.partes.some(pt => pt.forma === 'credito') && f.partes.some(pt => pt.forma === 'boleto') ? 'no cartão e no boleto; vale o maior' : faixaBase === 'cartao' ? 'no cartão de crédito' : 'no boleto'}). A entrada no Pix/dinheiro é abatida desse valor.`;
+  const rest = orcValorRestante();
   const elR = document.getElementById('orcRestante');
   const elT = document.getElementById('orcTotal');
   const fechado = orcPagamentoFechado();
   if (elR) {
     if (fechado) elR.innerHTML = `<span style="color:var(--success);">✓ Pagamento fecha 100% do tratamento</span>`;
-    else if (rest > 0) elR.innerHTML = `<span style="color:#8a6d1a;">Restante: ${orcPctTexto(rest)}% do tratamento<br><span style="font-weight:500;font-size:11px;">${Object.keys(FAIXAS_PRECO).map(k => `${orcFmtBRL(Math.round(rest * tot[k] * 100) / 100)} ${k === 'pix' ? 'no Pix/dinheiro' : k === 'cartao' ? 'no cartão' : 'no boleto'}`).join(' · ')}</span></span>`;
-    else elR.innerHTML = `<span style="color:var(--danger);">O pagamento passou de 100% do tratamento (${orcPctTexto(-rest)}% a mais)</span>`;
+    else if (rest > 0) elR.innerHTML = `<span style="color:#8a6d1a;">Restante: ${orcFmtBRL(rest)}<br><span style="font-weight:500;font-size:11px;">${faixaBase === 'pix' ? `No cartão o tratamento sai ${orcFmtBRL(tot.cartao)} e no boleto ${orcFmtBRL(tot.boleto)}: o restante é recalculado.` : ''}</span></span>`;
+    else elR.innerHTML = `<span style="color:var(--danger);">O pagamento passou do valor do tratamento (${orcFmtBRL(-rest)} a mais)</span>`;
   }
-  if (elT) elT.textContent = fechado ? orcFmtBRL(f.partes.reduce((s, pt) => s + (pt.valor || 0), 0)) : '—';
+  if (elT) elT.textContent = fechado ? orcFmtBRL(base) : '—';
 }
 
 function orcAddParte() {
   orcLerPartes();
-  const rest = orcFracaoRestante();
-  if (orcPagamentoFechado() || rest <= 0) { toast('O pagamento já fecha 100% do tratamento', 'warning'); return; }
-  const usadas = window._orcForm.partes.map(p => p.forma);
+  const f = window._orcForm;
+  const usadas = f.partes.map(p => p.forma);
   const forma = ['credito', 'boleto', 'debito', 'pix'].find(x => !usadas.includes(x)) || 'credito';
-  window._orcForm.partes.push({ forma, fracao: rest, parcelas: forma === 'credito' ? 1 : undefined });
+  // O restante é calculado já com o valor do tratamento da nova forma (ex.: cartão)
+  const restNovo = orcR2(orcTotalBase([...f.partes, { forma }]) - f.partes.reduce((s, pt) => s + (pt.valor || 0), 0));
+  if (restNovo <= 0) { toast('O pagamento já fecha o valor do tratamento', 'warning'); return; }
+  f.partes.push({ forma, modo: 'resto', valor: 0, fracao: 0, parcelas: forma === 'credito' ? 1 : undefined });
   orcRenderPartes();
 }
 
@@ -12586,20 +12615,24 @@ function orcLerFormulario() {
   orcLerPartes();
   const f = window._orcForm;
   const tot = orcTotaisFaixa();
+  orcCalcularPartes(f.partes);
+  const fechado = orcPagamentoFechado();
+  const faixaBase = orcFaixaBase(f.partes);
+  const base = tot[faixaBase] || 0;
   const partes = f.partes.map(pt => ({ ...pt }));
-  // Ajuste de centavos: com o pagamento fechando 100%, a última parte completa o restante
-  if (orcPagamentoFechado() && partes.length) {
+  // Ajuste de centavos: com o pagamento fechado, a última parte completa o valor do tratamento
+  if (fechado && partes.length) {
     const ult = partes[partes.length - 1];
-    ult.fracao = Math.max(0, 1 - partes.slice(0, -1).reduce((s, pt) => s + (pt.fracao || 0), 0));
+    ult.valor = orcR2(base - partes.slice(0, -1).reduce((s, pt) => s + (pt.valor || 0), 0));
   }
   partes.forEach(pt => {
-    pt.valor = orcValorDaParte(pt, tot);
+    pt.fracao = base > 0 ? pt.valor / base : 0;
+    delete pt.modo;
     if (pt.forma === 'boleto') orcCalcBoleto(pt);
     if (pt.forma !== 'credito') delete pt.parcelas;
     if (pt.forma !== 'boleto') { delete pt.qtd; delete pt.primeiroVencimento; delete pt.valorParcela; delete pt.valorUltimo; }
     if (pt.forma !== 'pix' && pt.forma !== 'debito') delete pt.data;
   });
-  const fechado = orcPagamentoFechado();
   const avalista = document.getElementById('orcTemAvalista')?.checked ? {
     nome: orcVal('orcAvNome'), cpf: orcVal('orcAvCpf'), rg: orcVal('orcAvRg'), nascimento: orcVal('orcAvNasc'),
     telefone: orcVal('orcAvTel'), endereco: orcVal('orcAvEnd'), cep: orcVal('orcAvCep'), docs: { ...f.avDocs }
@@ -12608,9 +12641,9 @@ function orcLerFormulario() {
     planejamentoId: f.planejamentoId,
     itens: f.itens.map(i => ({ ...i, precos: { ...i.precos } })),
     totaisFaixa: tot,
-    valorTotal: fechado ? Math.round(partes.reduce((s, pt) => s + pt.valor, 0) * 100) / 100 : tot.pix,
+    valorTotal: fechado ? base : tot.pix,
     pagamentoFechado: fechado,
-    pagamento: { partes },
+    pagamento: { partes, faixaBase },
     paciente: {
       nome: orcVal('orcPacNome'), cpf: orcVal('orcPacCpf'), rg: orcVal('orcPacRg'), nascimento: orcVal('orcPacNasc'),
       telefone: orcVal('orcPacTel'), endereco: orcVal('orcPacEnd'), cep: orcVal('orcPacCep')
@@ -12634,8 +12667,6 @@ function orcValidar(d, paraContrato) {
   const partes = d.pagamento.partes;
   partes.forEach((pt, n) => {
     const nome = `Pagamento ${n + 1} (${FORMAS_PAGTO[pt.forma]})`;
-    const faixa = FAIXA_DA_FORMA[pt.forma];
-    if (!(d.totaisFaixa[faixa] > 0)) erros.push(`${nome}: o preço ${FAIXAS_PRECO[faixa].toLowerCase()} dos procedimentos está zerado.`);
     if (!(pt.valor > 0)) erros.push(`${nome}: informe o valor ou o %.`);
     if ((pt.forma === 'pix' || pt.forma === 'debito') && !pt.data) erros.push(`${nome}: informe a data do pagamento.`);
     if (pt.forma === 'credito' && !(pt.parcelas >= 1)) erros.push(`${nome}: informe as parcelas.`);
@@ -12644,7 +12675,11 @@ function orcValidar(d, paraContrato) {
       if (!pt.primeiroVencimento) erros.push(`${nome}: informe o 1º vencimento.`);
     }
   });
-  if (!d.pagamentoFechado) erros.push('As formas de pagamento precisam somar 100% do tratamento.');
+  const faixaBase = d.pagamento.faixaBase || 'pix';
+  if (!(d.totaisFaixa[faixaBase] > 0)) erros.push(`O preço ${FAIXAS_PRECO[faixaBase].toLowerCase()} dos procedimentos está zerado.`);
+  if (!d.pagamentoFechado) erros.push('As formas de pagamento precisam somar o valor do tratamento.');
+  if (partes.some(pt => pt.forma === 'credito') && !partes.some(pt => pt.forma === 'pix' || pt.forma === 'debito'))
+    erros.push('No cartão de crédito, o paciente sempre dá uma entrada no Pix/dinheiro: inclua a entrada.');
   if (partes.some(pt => pt.forma === 'boleto') && !partes.some(pt => pt.forma !== 'boleto'))
     erros.push('No boleto, a entrada é sempre paga no Pix ou no cartão: inclua a entrada.');
 
