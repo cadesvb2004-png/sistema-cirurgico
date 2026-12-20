@@ -13483,21 +13483,50 @@ function renderAbaDocumentosFicha(p) {
     return [...banco, ...doCache.filter(d => !ids.has(d.id))];
   };
   const ehPlan = d => /^Planejamento/i.test(d.descricao || '');
+  const diaLocal = v => { if (!v) return ''; const d = new Date(v); return isNaN(d) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  // Data do documento: a que está na descrição (data da cirurgia/pré-cirúrgica); senão, o dia em que foi gerado
+  const dataDaDescricao = d => { const m = (d.descricao || '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : ''; };
+  const descSemData = d => (d.descricao || '').replace(/\s*[—-]\s*\d{2}\/\d{2}\/\d{4}\s*$/, '').trim();
+  const agrupar = todos => {
+    // Um documento por descrição (a descrição já traz a data da cirurgia/pré-cirúrgica).
+    // Gerado de novo em outro dia = documento editado nessa data.
+    const grupos = new Map();
+    todos.sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach(d => {
+      const dataDoc = dataDaDescricao(d);
+      const chave = `${d.tipo || ''}|${d.descricao || ''}|${dataDoc ? '' : diaLocal(d.data)}`;
+      const g = grupos.get(chave);
+      if (!g) grupos.set(chave, { ...d, dataDoc: dataDoc || diaLocal(d.data), primeiraGeracao: diaLocal(d.data), ultimo: d });
+      else { g.ultimo = d; g.html = d.html; }
+    });
+    return [...grupos.values()].map(g => {
+      const ult = diaLocal(g.ultimo.data);
+      return { ...g, editadoEm: ult && ult !== g.dataDoc ? ult : '' };
+    });
+  };
   const secoes = cats.map(([k, titulo]) => {
-    let todos;
-    if (k === 'relatorios') todos = bruto('relatorios').filter(d => !ehPlan(d));
-    else if (k === 'planejamentos') todos = [...bruto('planejamentos'), ...bruto('relatorios').filter(ehPlan)];
-    else todos = bruto(k);
-    // Uma linha por documento: impressões repetidas (mesmo documento no mesmo dia) aparecem uma vez só
-    const porChave = new Map();
-    todos.sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach(d => porChave.set(chaveDocumento(d), d));
-    const lista = [...porChave.values()].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    let lista;
+    if (k === 'preCirurgicas') {
+      // As pré-cirúrgicas vêm direto da aba Pré-Cirúrgicas: uma linha por pré-cirúrgica criada
+      lista = [...(p.anamneses || [])].sort(ordemAnamnese).map(a => {
+        const criado = diaLocal(a.createdAt), alterado = diaLocal(a.updatedAt);
+        return { anamneseId: a.id, dataDoc: a.date, descricao: 'Pré-Cirúrgica', html: true, editadoEm: alterado && criado && alterado !== criado ? alterado : '' };
+      });
+    } else {
+      let todos;
+      if (k === 'relatorios') todos = bruto('relatorios').filter(d => !ehPlan(d));
+      else if (k === 'planejamentos') todos = [...bruto('planejamentos'), ...bruto('relatorios').filter(ehPlan)];
+      else todos = bruto(k);
+      lista = k === 'contratos'
+        ? todos.map(d => ({ ...d, dataDoc: diaLocal(d.data) }))
+        : agrupar(todos);
+      lista.sort((a, b) => (b.dataDoc || '').localeCompare(a.dataDoc || ''));
+    }
     const itens = lista.length ? lista.map(doc => {
       const idx = window._docsFicha.push(doc) - 1;
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
         <div>
-          <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate(doc.data?.slice(0, 10)) || '—'}</div>
-          <div style="font-family:var(--sans);font-size:11px;color:${doc.status === 'cancelado' ? 'var(--danger)' : 'var(--text-dim)'};margin-top:2px;">${escapeHtml(doc.descricao || doc.tipo || titulo)}</div>
+          <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate(doc.dataDoc) || '—'}${doc.editadoEm ? ` <span style="color:var(--danger);font-style:italic;font-size:11px;margin-left:8px;">Editado em ${formatDate(doc.editadoEm)}</span>` : ''}</div>
+          <div style="font-family:var(--sans);font-size:11px;color:${doc.status === 'cancelado' ? 'var(--danger)' : 'var(--text-dim)'};margin-top:2px;">${escapeHtml(k === 'contratos' ? (doc.descricao || '') : (descSemData(doc) || doc.tipo || titulo))}</div>
         </div>
         ${doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
       </div>`;
@@ -13512,6 +13541,11 @@ function renderAbaDocumentosFicha(p) {
 
 function reimprimirDocFicha(idx) {
   const doc = (window._docsFicha || [])[idx];
+  if (doc?.anamneseId) {
+    const a = (state.currentPatient?.anamneses || []).find(x => x.id === doc.anamneseId);
+    if (!a) { toast('Pré-cirúrgica não encontrada', 'danger'); return; }
+    return abrirPdfJanela(gerarHtmlPreCirurgica(state.currentPatient, a), 'Pré-Cirúrgica');
+  }
   if (!doc?.html) { toast('Documento não disponível', 'danger'); return; }
   if (doc.numero && doc.orcamentoId) return reimprimirContrato(doc.id);
   abrirPdfJanela(doc.html, doc.descricao || 'Documento');
