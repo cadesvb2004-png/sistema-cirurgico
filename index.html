@@ -1973,7 +1973,8 @@ body { padding-bottom: 90px; }
 
     <div class="form-section">
       <div class="form-section-title">Procedimentos Planejados</div>
-      <div class="form-hint" style="margin-bottom:16px;">Adicione todos os procedimentos que este paciente necessita, independente de data.</div>
+      <div class="form-hint" style="margin-bottom:12px;">Marque os procedimentos, clique nos dentes no odontograma e depois em "Adicionar".</div>
+      <div id="pfOdontoMontar" style="border:1px solid var(--border);background:var(--bg-input);padding:14px;margin-bottom:16px;"></div>
       <div id="pfProcList"></div>
       <button class="btn btn-secondary" id="addProcBtn" style="margin-top:12px; width:100%;">+ Adicionar Procedimento</button>
     </div>
@@ -8846,18 +8847,33 @@ function openPlanejamentoForm(modo = 'novo') {
 
   // Carregar procedimentos existentes só se for edição
   pfProcDraft = modo === 'editar' && plan ? JSON.parse(JSON.stringify(plan.procedimentos || [])) : [];
+  pfMontar = { tipos: [], dentes: [] };
   renderPfProcList();
   setView('planejamento-form');
 }
 
 function renderPfProcList() {
+  renderPfOdontoMontar();
   const container = document.getElementById('pfProcList');
   if (pfProcDraft.length === 0) {
     container.innerHTML = '<div style="font-size:13px; color:var(--text-faint); font-style:normal; padding:8px 0;">Nenhum procedimento adicionado.</div>';
     return;
   }
 
-  container.innerHTML = pfProcDraft.map((proc, idx) => {
+  // Procedimentos de um dente só: resumo por dente (Dente 16: Exodontia simples + Implante unitário)
+  const ehDente = pr => PROC_POR_DENTE.includes(pr.tipo) && (pr.dentes || []).length === 1;
+  const porDente = {};
+  pfProcDraft.forEach((pr, idx) => { if (ehDente(pr)) (porDente[pr.dentes[0]] = porDente[pr.dentes[0]] || []).push(idx); });
+  const ordemTipo = Object.keys(PROC_TIPOS);
+  const resumo = ordenarDentes(Object.keys(porDente)).map(d => {
+    const idxs = porDente[d].sort((a, b) => ordemTipo.indexOf(pfProcDraft[a].tipo) - ordemTipo.indexOf(pfProcDraft[b].tipo));
+    return `<div class="pf-dente-linha" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;border:1px solid var(--border);background:var(--bg-input);margin-bottom:6px;font-family:var(--sans);font-size:13px;">
+      <b style="min-width:72px;color:var(--champagne);">Dente ${d}</b>
+      ${idxs.map((i, k) => `${k ? '<span style="color:var(--text-faint);">+</span>' : ''}<span style="display:inline-flex;align-items:center;gap:4px;color:var(--text);">${escapeHtml(PROC_CURTO[pfProcDraft[i].tipo] || pfProcDraft[i].tipo)}<button onclick="removePfProc(${i})" title="Remover" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:15px;line-height:1;padding:0 2px;">×</button></span>`).join(' ')}
+    </div>`;
+  }).join('');
+  container.innerHTML = resumo + pfProcDraft.map((proc, idx) => {
+    if (ehDente(proc)) return '';
     const tipoLabel = PROC_TIPOS[proc.tipo] || proc.tipo || '—';
     const temDentes = ['exo_simples','exo_incluso','enxerto_preenchimento','implante_unitario'].includes(proc.tipo);
     const sisoOnly  = proc.tipo === 'exo_incluso';
@@ -8983,6 +8999,80 @@ function toggleArcadaDente(procIdx, dente, el) {
 }
 
 
+
+/* ── Montar planejamento pelo odontograma: procedimentos (caixas) × dentes clicados ── */
+const PROC_CURTO = { exo_simples: 'Exodontia simples', exo_incluso: 'Exodontia de incluso', enxerto_preenchimento: 'Enxerto de preenchimento', enxerto_seio: 'Levantamento de seio', implante_unitario: 'Implante unitário', protocolo_convencional: 'Protocolo convencional', protocolo_atrofica: 'Protocolo maxila atrófica' };
+const PROC_POR_DENTE = ['exo_simples', 'exo_incluso', 'enxerto_preenchimento', 'implante_unitario'];
+let pfMontar = { tipos: [], dentes: [] };
+async function renderPfOdontoMontar() {
+  const el = document.getElementById('pfOdontoMontar');
+  if (!el) return;
+  if (!el.dataset.pronto) {
+    el.dataset.pronto = '1';
+    el.innerHTML = `
+      <div class="form-label" style="margin-bottom:8px;">1. Procedimentos</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 14px;margin-bottom:12px;">
+        ${Object.entries(PROC_TIPOS).map(([k, l]) => `<label style="display:flex;align-items:center;gap:8px;padding:5px 0;font-family:var(--sans);font-size:13px;color:var(--text);cursor:pointer;"><input type="checkbox" class="pf-montar-tipo" value="${k}" onchange="pfMontarTipo(this)" style="width:16px;height:16px;accent-color:#c9a96e;">${escapeHtml(l)}</label>`).join('')}
+      </div>
+      <div class="form-label" style="margin-bottom:6px;">2. Dentes <span style="text-transform:none;letter-spacing:0;color:var(--text-faint);">(clique para marcar ou desmarcar)</span></div>
+      <div style="background:#fff;border:1px solid var(--border);padding:10px;">
+        <img id="pfOdontoImg" alt="Odontograma" onclick="pfMontarClique(event)" style="width:100%;max-width:760px;display:block;margin:0 auto;cursor:pointer;">
+      </div>
+      <div id="pfMontarInfo" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin:8px 0;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+        <button type="button" class="btn btn-ghost" style="font-size:11px;" onclick="pfMontarLimpar()">Limpar</button>
+        <button type="button" class="btn btn-primary" style="font-size:11px;" onclick="pfMontarAdicionar()">Adicionar ao planejamento</button>
+      </div>`;
+  }
+  document.querySelectorAll('.pf-montar-tipo').forEach(cb => { cb.checked = pfMontar.tipos.includes(cb.value); });
+  const img = document.getElementById('pfOdontoImg');
+  if (img) img.src = await odontogramaDataUrl(pfMontar.dentes);
+  const info = document.getElementById('pfMontarInfo');
+  if (info) info.textContent = (pfMontar.dentes.length ? 'Dentes marcados: ' + ordenarDentes(pfMontar.dentes).join(', ') : 'Nenhum dente marcado.') + (pfMontar.tipos.length ? ' · ' + pfMontar.tipos.map(t => PROC_CURTO[t] || t).join(' + ') : '');
+}
+function pfMontarTipo(cb) {
+  pfMontar.tipos = Array.from(document.querySelectorAll('.pf-montar-tipo')).filter(x => x.checked).map(x => x.value);
+  renderPfOdontoMontar();
+}
+function pfMontarClique(ev) {
+  const d = odontoDenteNoPonto(ev.currentTarget, ev);
+  if (!d) return;
+  pfMontar.dentes = pfMontar.dentes.includes(d) ? pfMontar.dentes.filter(x => x !== d) : pfMontar.dentes.concat(d);
+  renderPfOdontoMontar();
+}
+function pfMontarLimpar() { pfMontar = { tipos: [], dentes: [] }; renderPfOdontoMontar(); }
+function pfMontarAdicionar() {
+  const { tipos, dentes } = pfMontar;
+  if (!tipos.length) { toast('Marque pelo menos um procedimento', 'warning'); return; }
+  const porDente = tipos.filter(t => PROC_POR_DENTE.includes(t));
+  if (porDente.length && !dentes.length) { toast('Clique nos dentes no odontograma', 'warning'); return; }
+  const novo = (tipo, extra = {}) => pfProcDraft.push({ id: uid(), tipo, dentes: [], obs: '', status: 'pendente', ...extra });
+  const existe = (tipo, d) => pfProcDraft.some(pr => pr.tipo === tipo && (pr.dentes || []).includes(d));
+  const sisos = ['18', '28', '38', '48'];
+  let ignorados = [];
+  let n = 0;
+  porDente.forEach(tipo => {
+    ordenarDentes(dentes).forEach(d => {
+      if (tipo === 'exo_incluso' && !sisos.includes(d)) { ignorados.push(d); return; }
+      if (!existe(tipo, d)) { novo(tipo, { dentes: [d] }); n++; }
+    });
+  });
+  const sup = dentes.filter(d => /^[12]/.test(d)), inf = dentes.filter(d => /^[34]/.test(d));
+  if (tipos.includes('enxerto_seio')) {
+    const dir = sup.some(d => d[0] === '1'), esq = sup.some(d => d[0] === '2');
+    novo('enxerto_seio', dir && esq ? { lado: 'bilateral' } : dir ? { lado: 'direito' } : esq ? { lado: 'esquerdo' } : {}); n++;
+  }
+  if (tipos.includes('protocolo_convencional')) {
+    if (sup.length) { novo('protocolo_convencional', { arcada: 'superior' }); n++; }
+    if (inf.length) { novo('protocolo_convencional', { arcada: 'inferior' }); n++; }
+    if (!sup.length && !inf.length) { novo('protocolo_convencional'); n++; }
+  }
+  if (tipos.includes('protocolo_atrofica')) { novo('protocolo_atrofica'); n++; }
+  if (ignorados.length) toast(`Exodontia de incluso só vale para 18, 28, 38 e 48 (ignorado: ${[...new Set(ignorados)].join(', ')})`, 'warning');
+  else if (n) toast(`${n} procedimento${n > 1 ? 's' : ''} adicionado${n > 1 ? 's' : ''} ✓`);
+  pfMontar = { tipos: [], dentes: [] };
+  renderPfProcList();
+}
 
 function removePfProc(idx) {
   pfProcDraft.splice(idx, 1);
