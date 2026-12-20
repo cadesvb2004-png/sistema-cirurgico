@@ -12330,7 +12330,7 @@ function htmlAbaFinanceiro(p) {
       <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${tx ? '− ' + orcFmtBRL(tx) : '—'}</td>
       <td style="${FIN_TD}${FIN_NUM}font-weight:700;">${orcFmtBRL(c.valor - tx)}</td>
       <td style="${FIN_TD}">${finChip(c.situacao)}</td>
-      <td style="${FIN_TD}text-align:right;"><button onclick="abrirBaixaFinanceiro('${c.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Dar baixa</button></td>
+      <td style="${FIN_TD}text-align:right;white-space:nowrap;">${c.forma === 'boleto' || c.forma === 'boleto_vista' ? `<button onclick="abrirBoletoAvulso('${c.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Gerar boleto</button> ` : ''}<button onclick="abrirBaixaFinanceiro('${c.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Dar baixa</button></td>
     </tr>`;
   };
   const linhaPaga = x => `<tr>
@@ -12354,7 +12354,6 @@ function htmlAbaFinanceiro(p) {
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
       <button onclick="abrirTabelaTaxas()" style="${PF_BTN_SEC}">Taxas (cartão e boleto)</button>
       <button onclick="abrirAvulsoFinanceiro()" style="${PF_BTN_SEC}">+ Lançamento avulso</button>
-      ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}">Gerar boletos</button>` : ''}
     </div>
     ${semContrato ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;">Este paciente ainda não tem contrato. As parcelas aparecem aqui quando um orçamento é aprovado e o contrato é gerado.</div>` : ''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:24px;">
@@ -12369,7 +12368,10 @@ function htmlAbaFinanceiro(p) {
       ${finCard('Saldo do paciente', saldo, saldo < -0.004 ? 'var(--danger)' : saldo > 0.004 ? 'var(--success)' : 'var(--text-dim)',
         saldo < -0.004 ? 'executado mais do que o paciente pagou' : saldo > 0.004 ? 'paciente pagou mais do que foi executado' : 'pago e executado empatados')}
     </div>
-    <div style="${ORC_SEC}margin-top:0;">Parcelas em aberto</div>
+    <div style="${ORC_SEC}margin-top:0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+      <span>Parcelas em aberto</span>
+      ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}padding:8px 14px;">Gerar todos os boletos em aberto</button>` : ''}
+    </div>
     ${tabela([['Vencimento'], ['Contrato'], ['Forma'], ['Valor', 1], ['Taxa', 1], ['Líquido', 1], ['Situação'], ['']], abertas.map(linhaAberta), 'Nenhuma parcela em aberto.')}
     <div style="${ORC_SEC}">Pagamentos realizados</div>
     ${tabela([['Pago em'], ['Descrição'], ['Forma'], ['Valor pago', 1], ['Taxa', 1], ['Líquido', 1], ['Conferido na conta', 1], ['Diferença', 1], ['']], pagos.map(linhaPaga), 'Nenhum pagamento registrado ainda.')}
@@ -12604,6 +12606,63 @@ async function gerarCarneBoletos() {
   await mostrarPdf(janela, html, `Boletos - ${p.name || 'paciente'}`, { marca: 'SIMULAÇÃO' });
 }
 
+// Multa de 2% e juros de 1% ao mês (proporcional aos dias) quando o novo vencimento passa do original
+const BOLETO_MULTA = 0.02, BOLETO_JUROS_MES = 0.01;
+function boletoEncargos(valor, vencOriginal, novoVenc) {
+  const dias = Math.max(0, Math.round((new Date(novoVenc + 'T12:00:00') - new Date(vencOriginal + 'T12:00:00')) / 86400000));
+  const multa = dias > 0 ? orcR2(valor * BOLETO_MULTA) : 0;
+  const juros = orcR2(valor * BOLETO_JUROS_MES * dias / 30);
+  return { dias, multa, juros, total: orcR2(valor + multa + juros) };
+}
+
+async function abrirBoletoAvulso(cobId) {
+  const p = state.currentPatient;
+  const c = finBoletosAbertos(p).find(x => x.id === cobId);
+  if (!c) return;
+  const cfg = await SaveOverlay.durante('Carregando...', () => carregarConfigBoleto());
+  const hoje = orcHojeISO();
+  const sugestao = c.venc && c.venc >= hoje ? c.venc : finSomarDias(hoje, 3);
+  finOverlay('boletoAvulsoOverlay', 'Gerar boleto',
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">${escapeHtml(c.contrato)} · ${escapeHtml(finDescricao(c))} · vencimento original <b style="color:${c.situacao === 'atrasado' ? 'var(--danger)' : 'var(--text)'};">${orcDataBR(c.venc)}</b> · ${orcFmtBRL(c.valor)}</div>
+    <div style="${ORC_GRID}">${orcCampo('Novo vencimento', 'bolAvVenc', sugestao, { type: 'date', req: true, attrs: `min="${hoje}" oninput="boletoAvulsoCalcular('${cobId}')"` })}</div>
+    <div id="bolAvCalc" style="font-family:var(--sans);font-size:12px;color:var(--text);margin-top:14px;line-height:1.8;"></div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:10px;">Beneficiário: ${escapeHtml(cfg.nome)} · ${escapeHtml(cfg.banco)} · ag. ${escapeHtml(cfg.agencia)} · conta ${escapeHtml(cfg.conta)}. O boleto sai marcado como SIMULAÇÃO.</div>`,
+    `<button onclick="gerarBoletoAvulso('${cobId}')" style="${PF_BTN_PRI}">Gerar boleto (PDF)</button>`);
+  boletoAvulsoCalcular(cobId);
+}
+
+function finSomarDias(iso, n) {
+  const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function boletoAvulsoCalcular(cobId) {
+  const c = finBoletosAbertos(state.currentPatient).find(x => x.id === cobId);
+  const venc = document.getElementById('bolAvVenc')?.value;
+  const el = document.getElementById('bolAvCalc');
+  if (!c || !el) return;
+  if (!venc) { el.innerHTML = ''; return; }
+  const enc = boletoEncargos(c.valor, c.venc, venc);
+  el.innerHTML = enc.dias > 0
+    ? `Valor da parcela: ${orcFmtBRL(c.valor)}<br>Multa (2%): ${orcFmtBRL(enc.multa)}<br>Juros (1% ao mês, ${enc.dias} dia${enc.dias === 1 ? '' : 's'}): ${orcFmtBRL(enc.juros)}<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(enc.total)}</span></b>`
+    : `Sem atraso até essa data: sem multa e sem juros.<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(c.valor)}</span></b>`;
+}
+
+async function gerarBoletoAvulso(cobId) {
+  const p = state.currentPatient;
+  const c = finBoletosAbertos(p).find(x => x.id === cobId);
+  const venc = document.getElementById('bolAvVenc')?.value;
+  if (!c) return;
+  if (!venc) { toast('Escolha o novo vencimento', 'warning'); return; }
+  if (venc < orcHojeISO()) { toast('O vencimento não pode ser antes de hoje', 'warning'); return; }
+  const enc = boletoEncargos(c.valor, c.venc, venc);
+  const item = { ...c, vencBoleto: venc, valorBoleto: enc.total, encargos: enc.dias > 0 ? enc : null };
+  const janela = abrirJanelaPdf('Gerando o boleto...');
+  document.getElementById('boletoAvulsoOverlay')?.remove();
+  const cfg = await carregarConfigBoleto();
+  await mostrarPdf(janela, gerarHtmlCarne(p, [item], cfg), `Boleto ${c.parcela || ''} - ${p.name || 'paciente'}`.replace('/', ' de '), { marca: 'SIMULAÇÃO' });
+}
+
 // Código de barras ilustrativo (não é um código válido)
 function boletoBarrasFicticias(semente) {
   let h = 0; for (const ch of String(semente)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -12636,10 +12695,10 @@ function gerarHtmlCarne(p, lista, cfg) {
     return `<div class="boleto">
       <div class="bol-top"><div class="bol-banco">${e(cfg.banco)}</div><div class="bol-linha">00000.00000 00000.000000 00000.000000 0 00000000000000</div></div>
       <div class="bol-grid">
-        ${cel('Local de pagamento', 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(c.venc), 'r')}
+        ${cel('Local de pagamento', 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(c.vencBoleto || c.venc), 'r')}
         ${cel('Beneficiário', `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
         ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(nossoNumero), 'r')}
-        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} do contrato ${e(o.contratoNumero || '')}.<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valor), 'r')}
+        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} do contrato ${e(o.contratoNumero || '')}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
       </div>
       <div class="bol-c" style="border-left:1px solid #ccc;"><div class="bol-l">Pagador${o.avalista?.nome ? ' (avalista)' : ''}</div><div class="bol-v">${e(pagNome)}${pag.cpf ? ' · CPF ' + e(pag.cpf) : ''}${pag.endereco ? '<br>' + e(pag.endereco) : ''}${pag.cep ? ' · CEP ' + e(pag.cep) : ''}</div></div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
@@ -12648,10 +12707,10 @@ function gerarHtmlCarne(p, lista, cfg) {
       </div>
     </div>`;
   };
-  const total = orcR2(lista.reduce((s, c) => s + c.valor, 0));
+  const total = orcR2(lista.reduce((s, c) => s + (c.valorBoleto ?? c.valor), 0));
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Boletos — ${e(p.name || '')}</title><style>${DOC_A4_CSS}${css}</style></head><body><div class="doc-a4">
     ${cabecalhoDocA4(hoje)}
-    <div class="doc-title">Carnê de boletos</div>
+    <div class="doc-title">${lista.length === 1 ? 'Boleto' : 'Carnê de boletos'}</div>
     <div class="doc-num">${e(p.name || '')} · ${lista.length} boleto${lista.length === 1 ? '' : 's'} · ${orcFmtBRL(total)} · simulação</div>
     ${lista.map(slip).join('')}
   </div></body></html>`;
