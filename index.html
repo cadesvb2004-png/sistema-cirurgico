@@ -11790,7 +11790,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
     s.produtosUsados.slice().sort((a, b) => ordemTipo.indexOf(tipoPr(a)) - ordemTipo.indexOf(tipoPr(b))).forEach(pr => {
       const tp = tipoPr(pr), rot = tp === 'outro' ? '' : almoxTipoInfo(tp).nome.replace(/ \(.*\)$/, '') + ': ';
       const extra = [pr.lote ? 'Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') : '', tp === 'fio' ? fioRemocao(pr.nome + ' ' + (pr.descricao || '')) : ''].filter(Boolean).join(' · ');
-      html += `<div class="item">${escapeHtml(rot)}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:13px;color:#555;">' + extra + '</span>' : ''}</div>`;
+      html += `<div class="item">${rot ? `<span class="item-label" style="display:inline;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#c9a96e;font-weight:700;">${escapeHtml(rot.replace(/: $/, ''))}:</span> ` : ''}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:13px;color:#555;">' + extra + '</span>' : ''}</div>`;
     });
     html += `</div>`;
   }
