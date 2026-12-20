@@ -14411,8 +14411,7 @@ const EXAMES_SOLICITAVEIS = {
   'Fígado': ['TGO (AST)', 'TGP (ALT)', 'Gama-GT (GGT)', 'Fosfatase alcalina', 'Bilirrubinas totais e frações', 'Albumina'],
   'Tireoide, inflamação e metabolismo': ['TSH', 'T4 livre', 'Proteína C reativa (PCR)', 'VHS (velocidade de hemossedimentação)', 'Colesterol total e frações', 'Triglicerídeos'],
   'Sorologias e imunidade': ['HIV 1 e 2 (anticorpos e antígeno)', 'HBsAg (hepatite B)', 'Anti-HBs', 'Anti-HCV (hepatite C)', 'VDRL (sífilis)', 'Contagem de linfócitos T CD4+'],
-  'Outros': ['Beta-HCG (teste de gravidez)', 'Urina tipo 1 (EAS)', 'Eletrocardiograma (ECG) com laudo'],
-  'Exames de imagem': ['Radiografia panorâmica', 'Tomografia computadorizada de feixe cônico (TCFC) — maxila', 'Tomografia computadorizada de feixe cônico (TCFC) — mandíbula', 'Tomografia computadorizada de feixe cônico (TCFC) — maxila e mandíbula', 'Radiografia periapical']
+  'Outros': ['Beta-HCG (teste de gravidez)', 'Urina tipo 1 (EAS)', 'Eletrocardiograma (ECG) com laudo']
 };
 const EXAME_MOTIVO = {
   'Hemograma completo': 'Avaliação geral do sangue (anemia, defesas e plaquetas) para uma cirurgia segura.',
@@ -14486,6 +14485,7 @@ function renderAbaSolicitacoes(p) {
       <button onclick="abrirFormReceita()" style="${PF_BTN_PRI}">+ Receituário</button>
       <button onclick="gerarExamesPreCirurgica('ultima')" style="${PF_BTN_SEC}">🧪 Exames da pré-cirúrgica</button>
       <button onclick="abrirFormExames()" style="${PF_BTN_SEC}">+ Solicitar exames</button>
+      <button onclick="abrirFormImagem()" style="${PF_BTN_SEC}">+ Exames de imagem</button>
       <button onclick="abrirFormAtestado()" style="${PF_BTN_SEC}">+ Atestado</button>
     </div>
     <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-bottom:18px;font-family:var(--sans);font-size:12px;color:var(--text-dim);line-height:1.6;">
@@ -14881,6 +14881,149 @@ async function gerarExamesPreCirurgica(fonte) {
   const resumo = exames.join(', ');
   await registrarDocPaciente(p, 'solicitacao', { descricao: `Solicitação de exames (pré-cirúrgica) — ${resumo}`, resumo, html, origem: 'solicitacoes', exames });
   if (fonte === 'ultima') recarregarAba('solicitacoes');
+}
+
+// ── Exames de imagem (tomografia por região, dentes assinalados no odontograma, panorâmica) ──
+const ODONTO_SUP = ['18','17','16','15','14','13','12','11','21','22','23','24','25','26','27','28'];
+const ODONTO_INF = ['48','47','46','45','44','43','42','41','31','32','33','34','35','36','37','38'];
+const ODONTO_FORMAS = {
+  molar:   { coroa: 'M3,36 Q2,48 4,56 Q12,60 20,56 Q22,48 21,36 Z', raizes: ['M4,36 Q3,18 6,6 Q8,16 10,36 Z', 'M14,36 Q16,16 18,6 Q21,18 20,36 Z', 'M9,36 Q12,12 15,36 Z'] },
+  molarInf:{ coroa: 'M3,36 Q2,48 4,56 Q12,60 20,56 Q22,48 21,36 Z', raizes: ['M4,36 Q3,18 6,8 Q9,16 10,36 Z', 'M14,36 Q15,16 18,8 Q21,18 20,36 Z'] },
+  premolar:{ coroa: 'M5,36 Q4,48 6,56 Q12,59 18,56 Q20,48 19,36 Z', raizes: ['M7,36 Q9,14 12,4 Q15,14 17,36 Z'] },
+  canino:  { coroa: 'M6,36 Q5,48 8,54 L12,59 L16,54 Q19,48 18,36 Z', raizes: ['M8,36 Q10,10 12,0 Q14,10 16,36 Z'] },
+  incisivo:{ coroa: 'M6,36 Q5,48 6,58 L18,58 Q19,48 18,36 Z', raizes: ['M8,36 Q10,14 12,6 Q14,14 16,36 Z'] }
+};
+function odontoForma(d) {
+  const n = +String(d)[1];
+  if (n >= 6) return +String(d)[0] >= 3 ? 'molarInf' : 'molar';
+  if (n >= 4) return 'premolar';
+  if (n === 3) return 'canino';
+  return 'incisivo';
+}
+// Odontograma em SVG: dentes marcados ficam preenchidos. clicavel = usa onclick para marcar/desmarcar.
+function odontogramaSvg(marcados, clicavel, tamanhoFixo) {
+  const sel = new Set(marcados || []);
+  const W = 26, GAP = 8, X0 = 34, LARG = X0 * 2 + 16 * W + GAP, ALT = 176;
+  const xDe = i => X0 + i * W + (i >= 8 ? GAP : 0);
+  const dente = (d, i, sup) => {
+    const f = ODONTO_FORMAS[odontoForma(d)];
+    const on = sel.has(d);
+    const fill = on ? '#c9a96e' : '#ffffff', stroke = on ? '#7a5a1e' : '#555';
+    const x = xDe(i) + 1, y = sup ? 22 : ALT - 22;
+    const t = sup ? `translate(${x},${y})` : `translate(${x},${y}) scale(1,-1)`;
+    const formas = f.raizes.concat(f.coroa).map(pth => `<path d="${pth}" fill="${fill}" stroke="${stroke}" stroke-width="1.1"/>`).join('');
+    const clique = clicavel ? ` onclick="solImgDente('${d}')" style="cursor:pointer"` : '';
+    const num = `<text x="${xDe(i) + 13}" y="${sup ? 14 : ALT - 6}" font-size="10" font-family="Montserrat,Arial,sans-serif" text-anchor="middle" fill="${on ? '#7a5a1e' : '#333'}" font-weight="${on ? 700 : 400}">${d}</text>`;
+    return `<g${clique}><rect x="${xDe(i)}" y="${sup ? 0 : ALT / 2}" width="${W}" height="${ALT / 2}" fill="transparent"/>${num}<g transform="${t}">${formas}</g></g>`;
+  };
+  const meio = X0 + 8 * W + GAP / 2;
+  const dim = tamanhoFixo ? `width="${LARG * 2}" height="${ALT * 2}"` : `width="100%" style="max-width:${LARG * 1.3}px;display:block;"`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${LARG} ${ALT}" ${dim}>
+    <rect x="${X0 - 6}" y="18" width="${16 * W + GAP + 12}" height="${ALT - 36}" rx="10" fill="none" stroke="#333" stroke-width="1.2"/>
+    <line x1="${meio}" y1="20" x2="${meio}" y2="${ALT - 20}" stroke="#999" stroke-width="0.8"/>
+    <line x1="${X0 - 6}" y1="${ALT / 2}" x2="${X0 + 16 * W + GAP + 6}" y2="${ALT / 2}" stroke="#ddd" stroke-width="0.8"/>
+    <rect x="4" y="${ALT / 2 - 9}" width="18" height="18" fill="#2c4a7a"/><text x="13" y="${ALT / 2 + 4}" font-size="11" font-family="Arial" fill="#fff" text-anchor="middle" font-weight="700">D</text>
+    <rect x="${LARG - 22}" y="${ALT / 2 - 9}" width="18" height="18" fill="#2c4a7a"/><text x="${LARG - 13}" y="${ALT / 2 + 4}" font-size="11" font-family="Arial" fill="#fff" text-anchor="middle" font-weight="700">E</text>
+    ${ODONTO_SUP.map((d, i) => dente(d, i, true)).join('')}
+    ${ODONTO_INF.map((d, i) => dente(d, i, false)).join('')}
+  </svg>`;
+}
+function odontogramaImg(marcados) {
+  // Tamanho fixo (proporção 516 x 176) para o html2canvas desenhar o odontograma inteiro no PDF
+  return `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(odontogramaSvg(marcados, false, true))}" width="430" height="147" style="width:430px;height:147px;display:block;margin:6px auto 0;">`;
+}
+
+const IMG_OBS_PADRAO = '1. Enviar arquivo em formato DentalSlice.\n2. Não é necessário o envio dos exames impressos, apenas online.';
+
+function abrirFormImagem() {
+  window._solImg = { dentes: [] };
+  const opc = (id, txt, extra = '') => `<label style="display:flex;align-items:center;gap:8px;padding:6px 0;font-family:var(--sans);font-size:13px;color:var(--text);cursor:pointer;"><input type="checkbox" id="${id}" onchange="solImgMudou(this)"${extra}> ${txt}</label>`;
+  solModal('Exames de imagem', `
+    <div class="form-label" style="margin-bottom:6px;">Tomografia computadorizada de feixe cônico (TCFC)</div>
+    ${opc('solImgMax', 'Tomografia da maxila total')}
+    ${opc('solImgMand', 'Tomografia da mandíbula total')}
+    ${opc('solImgAmbas', 'Tomografia da maxila e mandíbula total')}
+    ${opc('solImgDentes', 'Tomografia de dentes / regiões assinalados')}
+    <div id="solImgOdonto" style="display:none;margin:6px 0 10px;padding:10px;background:#fff;border:1px solid var(--border);">
+      <div style="font-family:var(--sans);font-size:11px;color:#666;margin-bottom:6px;">Clique nos dentes para marcar ou desmarcar.</div>
+      <div id="solImgSvg"></div>
+      <div id="solImgLista" style="font-family:var(--sans);font-size:12px;color:#333;margin-top:6px;"></div>
+    </div>
+    <div class="form-label" style="margin:12px 0 6px;">Radiografia</div>
+    ${opc('solImgPano', 'Radiografia panorâmica')}
+    <label class="form-label" for="solImgFinal" style="margin-top:12px;">Finalidade</label>
+    <input class="form-input" id="solImgFinal" value="Cirurgia de implantes dentários.">
+    <label class="form-label" for="solImgObs" style="margin-top:10px;">Observações</label>
+    <textarea class="form-textarea" id="solImgObs" rows="3">${IMG_OBS_PADRAO}</textarea>`,
+    `<button onclick="gerarSolicitacaoImagem()" style="${PF_BTN_PRI}">Gerar solicitação (PDF)</button>`);
+  solImgRender();
+}
+
+function solImgMudou(cb) {
+  const g = id => document.getElementById(id);
+  // Maxila e mandíbula total já inclui as duas: desmarca as outras (e vice-versa)
+  if (cb.id === 'solImgAmbas' && cb.checked) { g('solImgMax').checked = false; g('solImgMand').checked = false; }
+  if ((cb.id === 'solImgMax' || cb.id === 'solImgMand') && cb.checked) g('solImgAmbas').checked = false;
+  if (cb.id === 'solImgMax' && cb.checked && g('solImgMand').checked) { g('solImgMax').checked = false; g('solImgMand').checked = false; g('solImgAmbas').checked = true; }
+  if (cb.id === 'solImgMand' && cb.checked && g('solImgMax').checked) { g('solImgMax').checked = false; g('solImgMand').checked = false; g('solImgAmbas').checked = true; }
+  g('solImgOdonto').style.display = g('solImgDentes').checked ? 'block' : 'none';
+}
+
+function solImgDente(d) {
+  const r = window._solImg;
+  r.dentes = r.dentes.includes(d) ? r.dentes.filter(x => x !== d) : r.dentes.concat(d);
+  const cb = document.getElementById('solImgDentes');
+  if (cb && r.dentes.length) cb.checked = true;
+  solImgRender();
+}
+
+function solImgRender() {
+  const r = window._solImg;
+  const el = document.getElementById('solImgSvg');
+  if (el) el.innerHTML = odontogramaSvg(r.dentes, true);
+  const l = document.getElementById('solImgLista');
+  if (l) l.textContent = r.dentes.length ? 'Dentes marcados: ' + ordenarDentes(r.dentes).join(', ') : 'Nenhum dente marcado.';
+}
+
+function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs) {
+  const dataBR = new Date().toLocaleDateString('pt-BR');
+  return solDocHtml('Solicitação de Exames de Imagem', `${solCabecalho(dataBR)}
+    <div class="doc-title">Solicitação de Exames de Imagem</div>
+    ${solDadosPaciente(p)}
+    <p>Solicito a realização dos seguintes exames:</p>
+    ${itens.map((it, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(it.titulo)}</b></span></div>
+      ${it.detalhe ? `<div class="item-pos">${escapeHtml(it.detalhe)}</div>` : ''}
+      ${it.dentes ? odontogramaImg(it.dentes) : ''}</div>`).join('')}
+    ${finalidade ? `<p style="margin-top:14px;"><b>Finalidade:</b> ${escapeHtml(finalidade)}</p>` : ''}
+    ${obs ? `<p style="margin-top:6px;"><b>Observações:</b><br>${escapeHtml(obs).replace(/\n/g, '<br>')}</p>` : ''}
+    <p style="margin-top:10px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
+    ${solAssinatura()}`);
+}
+
+async function gerarSolicitacaoImagem() {
+  const g = id => document.getElementById(id);
+  const r = window._solImg;
+  const TC = 'Tomografia computadorizada de feixe cônico (TCFC)';
+  const itens = [];
+  if (g('solImgAmbas').checked) itens.push({ titulo: `${TC} — Maxila e mandíbula total`, detalhe: 'Região: maxila total e mandíbula total.', dentes: ODONTO_SUP.concat(ODONTO_INF) });
+  if (g('solImgMax').checked) itens.push({ titulo: `${TC} — Maxila total`, detalhe: 'Região: maxila total (arcada superior).', dentes: ODONTO_SUP });
+  if (g('solImgMand').checked) itens.push({ titulo: `${TC} — Mandíbula total`, detalhe: 'Região: mandíbula total (arcada inferior).', dentes: ODONTO_INF });
+  if (g('solImgDentes').checked) {
+    if (!r.dentes.length) { toast('Marque os dentes no odontograma', 'danger'); return; }
+    const ds = ordenarDentes(r.dentes);
+    itens.push({ titulo: `${TC} — Dentes / regiões assinalados`, detalhe: `${ds.length === 1 ? 'Dente' : 'Dentes'}: ${ds.join(', ')}.`, dentes: ds });
+  }
+  if (g('solImgPano').checked) itens.push({ titulo: 'Radiografia panorâmica', detalhe: '' });
+  if (!itens.length) { toast('Escolha pelo menos um exame', 'danger'); return; }
+  const p = state.currentPatient;
+  const html = gerarHtmlSolicitacaoImagem(p, itens, g('solImgFinal').value.trim(), g('solImgObs').value.trim());
+  const janela = abrirJanelaPdf('Gerando a solicitação...');
+  document.getElementById('solOverlay')?.remove();
+  await mostrarPdf(janela, html, `Exames de imagem - ${p.name || ''}`);
+  const exames = itens.map(it => it.titulo.replace(`${TC} — `, 'Tomografia — ') + (it.titulo.includes('assinalados') ? ` (${ordenarDentes(r.dentes).join(', ')})` : ''));
+  const resumo = exames.join(', ');
+  await registrarDocPaciente(p, 'solicitacao', { descricao: `Exames de imagem — ${resumo}`, resumo, html, origem: 'solicitacoes', exames });
+  recarregarAba('solicitacoes');
 }
 
 // ── Atestado ─────────────────────────────────────────
