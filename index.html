@@ -14311,16 +14311,17 @@ function solModal(titulo, corpo, botoes) {
 function abrirFormReceita() {
   window._solReceita = { itens: [], controleManual: null };
   solModal('Novo receituário', `
-    <div style="position:relative;">
-      <label class="form-label" for="solMedBusca">Medicamento</label>
+    <div id="solItens"></div>
+    <button id="solAddBtn" type="button" onclick="solMostrarBusca()" style="display:none;width:100%;padding:12px;background:transparent;border:1px dashed var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer;">+ Adicionar outro remédio</button>
+    <div id="solBuscaBox" style="position:relative;">
+      <label class="form-label" for="solMedBusca" id="solMedBuscaLabel">Medicamento</label>
       <input class="form-input" id="solMedBusca" autocomplete="off" placeholder="Digite o nome (ex.: amoxicilina, nimesulida, dipirona...)" oninput="solBuscarMed()">
       <div id="solMedSug" style="position:absolute;left:0;right:0;z-index:5;background:var(--bg-card);border:1px solid var(--border);max-height:280px;overflow-y:auto;display:none;"></div>
     </div>
-    <div id="solItens" style="margin-top:16px;"></div>
     <label style="display:flex;align-items:center;gap:8px;margin-top:14px;font-family:var(--sans);font-size:12px;color:var(--text);cursor:pointer;">
       <input type="checkbox" id="solControle" onchange="window._solReceita.controleManual = this.checked"> Receita em 2 vias com identificação do comprador (controle especial / antibiótico)
     </label>`,
-    `<button onclick="gerarReceitaAvulsa()" style="${PF_BTN_PRI}">Gerar receituário (PDF)</button>`);
+    `<button id="solGerarBtn" onclick="gerarReceitaAvulsa()" style="${PF_BTN_PRI}">Gerar receituário (PDF)</button>`);
   solRenderItens();
   setTimeout(() => document.getElementById('solMedBusca')?.focus(), 50);
 }
@@ -14337,7 +14338,18 @@ function solBuscarMed() {
   box.style.display = 'block';
 }
 
+function solMostrarBusca() {
+  document.getElementById('solAddBtn').style.display = 'none';
+  const box = document.getElementById('solBuscaBox');
+  box.style.display = 'block';
+  document.getElementById('solMedBuscaLabel').textContent = 'Adicionar outro remédio';
+  const inp = document.getElementById('solMedBusca');
+  inp.focus();
+  box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
 function solEscolherMed(i) {
+  solLerItens();
   const r = window._solReceita;
   const m = i >= 0 ? MED_DB[i] : { nome: document.getElementById('solMedBusca').value.trim(), conc: '', forma: '', via: 'Uso oral', qtd: '', pos: '' };
   r.itens.push({ ...m });
@@ -14372,6 +14384,13 @@ function solRenderItens() {
     </div>`).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);">Nenhum medicamento adicionado.</div>`;
   const cb = document.getElementById('solControle');
   if (cb) cb.checked = r.controleManual ?? r.itens.some(x => x.atb || x.controle);
+  // Com remédio na lista, a busca fica escondida atrás do botão "+ Adicionar outro remédio"
+  const temItens = r.itens.length > 0;
+  const add = document.getElementById('solAddBtn'), busca = document.getElementById('solBuscaBox');
+  if (add) add.style.display = temItens ? 'block' : 'none';
+  if (busca) busca.style.display = temItens ? 'none' : 'block';
+  const ger = document.getElementById('solGerarBtn');
+  if (ger) ger.textContent = temItens ? `Gerar receituário com ${r.itens.length} ${r.itens.length === 1 ? 'remédio' : 'remédios'} (PDF)` : 'Gerar receituário (PDF)';
 }
 
 // Estilo do receituário da pré-cirúrgica, em formato A4 (PDF)
