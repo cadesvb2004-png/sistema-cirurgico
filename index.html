@@ -12961,13 +12961,12 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   const validadeTxt = `<p style="margin-top:26px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${orcDataBR(validade.toISOString().slice(0, 10))}).</p>`;
   let procsHtml;
   if (modo === 'total') {
-    const qtd = {};
-    inc.forEach(i => qtd[i.tipo] = (qtd[i.tipo] || 0) + 1);
+    // Texto genérico de propósito: o orçamento não revela quantidade nem regiões
     const precosTxt = tot.cartao === tot.boleto
       ? [['Pix / dinheiro', tot.pix], ['Cartão ou boleto', tot.cartao]]
       : [['Pix / dinheiro', tot.pix], ['Cartão', tot.cartao], ['Boleto', tot.boleto]];
     procsHtml = `<h2>Procedimentos</h2>
-    ${Object.entries(qtd).map(([t, n]) => `<p class="opcao"><b>${e(procQtdTexto(t, n))}</b></p>`).join('')}
+    <p class="opcao"><b>Tratamento com implantes dentários</b></p>
     <h2>Total</h2>
     <table><tbody>${precosTxt.map(([l, v]) => `<tr><td>${l}</td><td class="r"><b>${orcFmtBRL(v)}</b></td></tr>`).join('')}</tbody></table>`;
   } else {
