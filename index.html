@@ -12013,8 +12013,13 @@ async function salvarPlanejamentoProposta(gerarOrcamento = false) {
   }
   try { await DB.savePatient(p); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   toast(state.planejamentoModo === 'proposta-editar' ? 'Planejamento alterado' : 'Planejamento criado');
-  await voltarDoPlanejamentoForm();
-  if (gerarOrcamento) abrirFormOrcamento(null, plId);
+  try {
+    await voltarDoPlanejamentoForm();
+    if (gerarOrcamento) await abrirFormOrcamento(null, plId);
+  } catch (e) {
+    console.error('Salvar e gerar orçamento:', e);
+    toast('O planejamento foi salvo, mas houve um erro ao abrir o orçamento: ' + (e.message || e), 'danger');
+  }
 }
 
 async function excluirPlanejamentoProposta(id) {
