@@ -15342,10 +15342,28 @@ async function excluirOrcamento(orcId) {
   recarregarAbaOrcamentos();
 }
 
+// Procedimentos do contrato que já foram executados (planejamento ativo e proposta de origem)
+function orcProcedimentosExecutados(p, orc) {
+  const ids = new Set((orc.itens || []).filter(i => i.incluir !== false).map(i => i.procId).filter(Boolean));
+  const plAtivo = p.planejamento;
+  const procs = [
+    ...((plAtivo?.procedimentos || []).filter(pr => (pr.origemPropostaId || plAtivo.origemPropostaId) === orc.planejamentoId || ids.has(pr.id) || ids.has(pr.origemProcId))),
+    ...(((p.planejamentos || []).find(x => x.id === orc.planejamentoId)?.procedimentos) || [])
+  ];
+  const vistos = new Set();
+  return procs.filter(pr => pr.status === 'executado').map(pr => `• ${PROC_TIPOS[pr.tipo] || pr.tipo} — ${regiaoProcedimento(pr)}`).filter(t => !vistos.has(t) && vistos.add(t));
+}
+
 async function cancelarContratoOrcamento(orcId) {
   const p = state.currentPatient;
   const orc = (p?.orcamentos || []).find(o => o.id === orcId);
   if (!orc) return;
+  // Trava: contrato com algum procedimento já executado não pode ser cancelado
+  const exec = orcProcedimentosExecutados(p, orc);
+  if (exec.length) {
+    alert(`O contrato ${orc.contratoNumero} não pode ser cancelado porque existem procedimentos já executados e finalizados:\n\n${exec.join('\n')}`);
+    return;
+  }
   if (!confirm(`Cancelar o contrato ${orc.contratoNumero}? Ele continua guardado no histórico, marcado como cancelado.`)) return;
   orc.status = 'cancelado';
   orc.canceladoEm = new Date().toISOString();
