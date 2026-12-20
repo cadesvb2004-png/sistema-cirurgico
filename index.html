@@ -15059,9 +15059,9 @@ function abrirFormAtestado() {
       <div class="solAtComp" style="display:none;"><label class="form-label" for="solAtIni">Das</label><input type="time" class="form-input" id="solAtIni" value="08:00"></div>
       <div class="solAtComp" style="display:none;"><label class="form-label" for="solAtFim">Às</label><input type="time" class="form-input" id="solAtFim" value="10:00"></div>
       <div style="grid-column:1/-1;position:relative;"><label class="form-label" for="solAtCid">CID (opcional — só com autorização do paciente)</label>
-        <input class="form-input" id="solAtCid" autocomplete="off" placeholder="Digite o código (K08.1) ou o nome (convalescença)" oninput="solCidBuscar()" onfocus="solCidBuscar()">
+        <input class="form-input" id="solAtCid" autocomplete="off" value="Z54.0" placeholder="Digite o código (K08.1) ou o nome (convalescença)" oninput="solCidBuscar()" onfocus="this.select()">
         <div id="solCidSug" style="position:absolute;left:0;right:0;z-index:6;background:var(--bg-card);border:1px solid var(--border);max-height:260px;overflow-y:auto;display:none;"></div>
-        <div id="solCidDesc" style="font-family:var(--sans);font-size:11px;color:var(--text-faint);margin-top:4px;"></div></div>
+        <div id="solCidDesc" style="font-family:var(--sans);font-size:11px;color:var(--text-faint);margin-top:4px;">Convalescença após cirurgia (não sai no atestado)</div></div>
     </div>`,
     `<button onclick="gerarAtestado()" style="${PF_BTN_PRI}">Gerar atestado (PDF)</button>`);
 }
@@ -15136,7 +15136,7 @@ async function gerarAtestado() {
   const html = solDocHtml(titulo, `${solCabecalho(dataBR)}
     <div class="doc-title">${titulo}</div>
     <p style="margin-top:26px;font-size:14px;line-height:2;">${texto}</p>
-    ${cid ? `<p><b>CID:</b> ${escapeHtml(cid)} (informado com autorização do paciente).</p>` : ''}
+    ${cid ? `<p><b>CID:</b> ${escapeHtml(cid)}</p>` : ''}
     <p style="margin-top:22px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
     ${solAssinatura()}
     <div class="footer">Sistema Cirúrgico — Dr. Cádes Viana · ${dataBR}</div>`);
