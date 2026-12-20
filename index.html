@@ -3759,8 +3759,8 @@ const DB = {
       particular: row.particular,
       terceiros: row.terceiros,
       conditions: row.conditions,
-      documentos: row.conditions?._documentos || { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[] },
-      retornos: row.conditions?._retornos || [],
+      documentos: row.conditions?._documentos || row.documentos || { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[], contratos:[] },
+      retornos: row.conditions?._retornos || row.retornos || [],
       fotos: row.conditions?._fotos || {},
       documentosCadastrais: row.conditions?._docsCadastrais || {},
       photoKey: row.photo_data ? `photo:patient:${row.id}` : null,
@@ -3769,8 +3769,8 @@ const DB = {
       anamneses: row.anamneses || [],
       surgeries: row.surgeries || [],
       planejamento: row.planejamento || null,
-      documentos: row.documentos || { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[] },
-      retornos: row.retornos || [],
+      orcamentos: row.conditions?._orcamentos || [],
+      planejamentos: row.conditions?._planejamentos || [],
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };
@@ -3785,7 +3785,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -3850,6 +3850,20 @@ const DB = {
       console.error('Erro prontuário:', e);
       return `${year}-${Date.now().toString().slice(-3)}`;
     }
+  },
+
+  async getNextContrato() {
+    const year = new Date().getFullYear();
+    const key = `contrato_${year}`;
+    const rows = await supaFetch(`/counters?key=eq.${key}`, { prefer: 'return=representation' });
+    let atual = 0;
+    if (rows && rows.length > 0) {
+      atual = rows[0].value;
+      await supaFetch(`/counters?key=eq.${key}`, { method: 'PATCH', body: JSON.stringify({ value: atual + 1 }), prefer: 'return=minimal' });
+    } else {
+      await supaFetch('/counters', { method: 'POST', body: JSON.stringify({ key, value: 1 }), prefer: 'return=minimal' });
+    }
+    return `${year}-${String(CONTRATO_NUMERO_BASE + atual + 1).padStart(3, '0')}`;
   },
 
   async getPatient(id) {
@@ -5000,7 +5014,9 @@ async function savePatient() {
     pendingPhotoData = null;
     toast(isNew ? 'Paciente cadastrado' : 'Paciente atualizado');
     state.currentPatient = patient;
-    abrirFichaPaciente(patient.id);
+    if (isNew) state.fichaAba = 'diagnostico';
+    await abrirFichaPaciente(patient.id);
+    if (isNew) novoPlanejamentoProposta();
 
   } catch(err) {
     console.error('Erro ao salvar paciente:', err);
@@ -8461,6 +8477,7 @@ function confirmarAddProc(tipo, modal) {
 }
 
 async function savePlanejamento() {
+  if (String(state.planejamentoModo || '').startsWith('proposta')) return salvarPlanejamentoProposta();
   const p = state.currentPatient;
   const modo = state.planejamentoModo || 'novo';
   const isEdit = modo === 'editar';
@@ -9105,8 +9122,8 @@ document.getElementById('excluirPlanejamentoBtn')?.addEventListener('click', asy
   abrirFichaPaciente(p.id);
 });
 document.getElementById('planejarCirurgiaBtn')?.addEventListener('click', () => openSurgeryForm(null));
-document.getElementById('pfBack2')?.addEventListener('click', () => openPlanejamento());
-document.getElementById('pfCancel2')?.addEventListener('click', () => openPlanejamento());
+document.getElementById('pfBack2')?.addEventListener('click', () => voltarDoPlanejamentoForm());
+document.getElementById('pfCancel2')?.addEventListener('click', () => voltarDoPlanejamentoForm());
 document.getElementById('addProcBtn')?.addEventListener('click', () => addPfProc());
 document.getElementById('savePlanejamentoBtn')?.addEventListener('click', savePlanejamento);
 
@@ -11013,6 +11030,7 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'pre-cirurgicas') el.innerHTML = renderAbaPreCirurgicas(p);
   else if (aba === 'diagnostico') el.innerHTML = renderAbaDiagnostico(p);
   else if (aba === 'orcamentos') el.innerHTML = renderAbaOrcamentos(p);
+  else if (aba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p);
   else el.innerHTML = renderAbaEmDesenv(aba);
 }
 
@@ -11601,65 +11619,7 @@ const HONORARIOS = {
   'enxerto_preenchimento':150,'enxerto_seio':700
 };
 
-function renderAbaDiagnostico(p) {
-  const plan = p.planejamento;
-  if (!plan || !plan.procedimentos?.length) {
-    return `<div style="text-align:center;padding:60px;">
-      <div style="font-size:40px;opacity:0.2;margin-bottom:16px;">🦷</div>
-      <div style="font-family:var(--sans);font-size:16px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Nenhum diagnóstico registrado</div>
-      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-faint);margin-bottom:20px;">Crie o Planejamento Geral deste paciente</div>
-      <button onclick="openPlanejamento()" style="${PF_BTN_PRI}">+ Novo Planejamento</button>
-    </div>`;
-  }
-  const total = plan.procedimentos.reduce((s,proc)=>s+(HONORARIOS[proc.tipo]||0),0);
-  const fmt = v => v ? v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : '—';
-
-  // Tabela de procedimentos (gerada uma vez, toggled por JS)
-  const tabelaHtml = `
-    <div id="diagTabela" style="display:none;border:1px solid var(--border);border-top:none;background:var(--bg-card);">
-      <div style="display:grid;grid-template-columns:36px 1fr 140px 110px 100px 100px;background:var(--bg-input);border-bottom:2px solid var(--border);padding:10px 16px;gap:8px;">
-        ${['#','Procedimento','Profissional','Dente/Região','Status','Valor'].map(h=>`<div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">${h}</div>`).join('')}
-      </div>
-      ${plan.procedimentos.map((proc,i)=>{
-        const cor = proc.status==='executado'?'var(--success)':proc.status==='cancelado'?'var(--danger)':'var(--champagne)';
-        const stLabel = proc.status==='executado'?'✓ Executado':proc.status==='cancelado'?'✗ Cancelado':'Aprovado';
-        const tipo = PROC_TIPOS[proc.tipo]||proc.tipo||'—';
-        const dentes = proc.dentes?.length?proc.dentes.join(', '):(proc.arcada||'—');
-        return `<div style="display:grid;grid-template-columns:36px 1fr 140px 110px 100px 100px;padding:12px 16px;border-bottom:1px solid var(--border);align-items:center;gap:8px;" onmouseover="this.style.background='var(--bg-input)'" onmouseout="this.style.background='transparent'">
-          <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);font-weight:600;">${i+1}</div>
-          <div style="font-family:var(--sans);font-size:12px;color:var(--text);font-weight:500;">${escapeHtml(tipo)}</div>
-          <div style="font-family:var(--sans);font-size:11px;color:var(--champagne);font-weight:600;">Dr. Cádes Viana</div>
-          <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${dentes}</div>
-          <div style="font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;color:${cor};">${stLabel}</div>
-          <div style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--success);text-align:right;">${fmt(HONORARIOS[proc.tipo])}</div>
-        </div>`;
-      }).join('')}
-      <div style="display:grid;grid-template-columns:36px 1fr 140px 110px 100px 100px;padding:12px 16px;background:var(--bg-input);gap:8px;">
-        <div></div><div></div><div></div><div></div>
-        <div style="font-family:var(--sans);font-size:11px;font-weight:800;color:var(--text);">TOTAL</div>
-        <div style="font-family:var(--sans);font-size:13px;font-weight:800;color:var(--champagne);text-align:right;">${fmt(total)}</div>
-      </div>
-    </div>`;
-
-  return `<div>
-    <!-- Cabeçalho colapsável com botões -->
-    <div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-      <div onclick="toggleDiagTabela()" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;cursor:pointer;flex:1;">
-        <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${formatDate(plan.createdDate)||'—'}</div>
-        <div style="font-family:var(--sans);font-size:12px;color:var(--champagne);font-weight:700;">Dr. Cádes Viana</div>
-        <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">Valor Total: <strong style="color:var(--champagne);">${fmt(total)}</strong></div>
-        <div style="font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8a6d1a;background:#f9f0d8;border:1px solid #d4b878;padding:4px 12px;">Em aberto</div>
-        <div id="diagChevron" style="font-size:14px;color:var(--champagne);transition:transform 0.2s;">▼</div>
-      </div>
-      <div style="display:flex;gap:6px;">
-        <button onclick="abrirEdicaoDiagnostico()" style="background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--sans);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;padding:6px 12px;cursor:pointer;">✏ Editar</button>
-        <button onclick="confirmarExcluirDiagnostico()" style="background:transparent;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.08em;padding:6px 12px;cursor:pointer;">✕ Excluir</button>
-        <button onclick="gerarOrcamentoDialog()" style="background:var(--champagne);color:#fff;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:6px 12px;border:none;cursor:pointer;">💰 Gerar Orçamento</button>
-      </div>
-    </div>
-    ${tabelaHtml}
-  </div>`;
-}
+// renderAbaDiagnostico: ver módulo de planejamentos/orçamentos
 
 function toggleDiagTabela() {
   const tabela = document.getElementById('diagTabela');
@@ -11686,64 +11646,1072 @@ function abrirEdicaoDiagnostico() {
   openPlanejamento();
 }
 
-function gerarOrcamentoDialog() {
-  const p = state.currentPatient;
-  const plan = p?.planejamento;
-  if (!plan?.procedimentos?.length) { toast('Nenhum procedimento no diagnóstico','warning'); return; }
-  const fmt = v => v ? v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : '—';
+// ═══════════════════════════════════════════════════════
+// ORÇAMENTOS DE IMPLANTE + CONTRATO DE PRESTAÇÃO DE SERVIÇOS
+// ═══════════════════════════════════════════════════════
+
+const DENTISTA_CONTRATO = {
+  nome: 'Dr. Cádes Viana Barros',
+  cro: 'CRO-DF 9547',
+  croNumero: '9547',
+  cpf: '002.907.051-18',
+  whatsapp: '(61) 98157-1575',
+  localPadrao: 'Brasília - DF'
+};
+const MARCAS_IMPLANTE = ['SIN', 'NEODENT', 'INTRAOSS'];
+// O 1º contrato de cada ano recebe o nº (CONTRATO_NUMERO_BASE + 1), ex.: 2027-101
+const CONTRATO_NUMERO_BASE = 100;
+
+const FORMAS_PAGTO = { pix: 'Pix', debito: 'Cartão de débito', credito: 'Cartão de crédito', boleto: 'Boleto' };
+
+// ── Utilidades ───────────────────────────────────────
+function orcFmtBRL(v) {
+  return (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+function orcParseValor(s) {
+  if (typeof s === 'number') return s;
+  if (!s) return 0;
+  const limpo = String(s).replace(/[^\d,.-]/g, '');
+  // "1.234,56" -> 1234.56 ; "1234.56" -> 1234.56
+  const n = limpo.includes(',') ? parseFloat(limpo.replace(/\./g, '').replace(',', '.')) : parseFloat(limpo);
+  return isNaN(n) ? 0 : Math.round(n * 100) / 100;
+}
+function orcValorInput(v) {
+  return v ? Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+}
+function orcDataBR(iso) {
+  if (!iso) return '___/___/______';
+  const [y, m, d] = iso.slice(0, 10).split('-');
+  return `${d}/${m}/${y}`;
+}
+const MESES_EXTENSO = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function orcDataExtenso(iso) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  return `${d} de ${MESES_EXTENSO[m - 1]} de ${y}`;
+}
+function orcHojeISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Número por extenso (inteiros)
+function numeroExtenso(n) {
+  n = Math.floor(Math.abs(n));
+  if (n === 0) return 'zero';
+  const un = ['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const dez = ['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const cen = ['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const ate999 = x => {
+    if (x === 100) return 'cem';
+    const c = Math.floor(x / 100), r = x % 100, partes = [];
+    if (c) partes.push(cen[c]);
+    if (r) partes.push(r < 20 ? un[r] : dez[Math.floor(r / 10)] + (r % 10 ? ' e ' + un[r % 10] : ''));
+    return partes.join(' e ');
+  };
+  const grupos = [];
+  let resto = n;
+  while (resto > 0) { grupos.push(resto % 1000); resto = Math.floor(resto / 1000); }
+  const nomes = [['', ''], ['mil', 'mil'], ['milhão', 'milhões'], ['bilhão', 'bilhões']];
+  const partes = [];
+  for (let i = grupos.length - 1; i >= 0; i--) {
+    const g = grupos[i];
+    if (!g) continue;
+    let txt = (i === 1 && g === 1) ? '' : ate999(g);
+    if (i > 0) txt = (txt ? txt + ' ' : '') + (g === 1 ? nomes[i][0] : nomes[i][1]);
+    partes.push({ txt, g, i });
+  }
+  // Conector "e": usado antes do último grupo quando ele é < 100 ou múltiplo de 100
+  let out = '';
+  partes.forEach((p, idx) => {
+    if (idx === 0) { out = p.txt; return; }
+    const ultimo = idx === partes.length - 1;
+    const usaE = ultimo && p.i === 0 && (p.g < 100 || p.g % 100 === 0);
+    out += (usaE ? ' e ' : ', ') + p.txt;
+  });
+  return out.replace(/^, /, '');
+}
+// Valor em reais por extenso
+function valorExtenso(v) {
+  v = Math.round((Number(v) || 0) * 100) / 100;
+  const reais = Math.floor(v), cent = Math.round((v - reais) * 100);
+  const partes = [];
+  if (reais) {
+    const ext = numeroExtenso(reais);
+    const de = (reais % 1000000 === 0) ? ' de' : '';
+    partes.push(ext + de + (reais === 1 ? ' real' : ' reais'));
+  }
+  if (cent) partes.push(numeroExtenso(cent) + (cent === 1 ? ' centavo' : ' centavos'));
+  return partes.length ? partes.join(' e ') : 'zero real';
+}
+
+// Nome do dente pela numeração FDI
+function nomeDenteExtenso(num) {
+  const s = String(num || '');
+  const q = s[0], d = s[1];
+  const dentes = { '1':'incisivo central','2':'incisivo lateral','3':'canino','4':'primeiro pré-molar','5':'segundo pré-molar','6':'primeiro molar','7':'segundo molar','8':'terceiro molar' };
+  const quad = { '1':'superior direito','2':'superior esquerdo','3':'inferior esquerdo','4':'inferior direito' };
+  if (!dentes[d] || !quad[q]) return s;
+  return `${s} — ${dentes[d]} ${quad[q]}`;
+}
+
+function orcEnderecoPaciente(p) {
+  const a = p?.particular?.address || {};
+  const linha = [a.logradouro, a.numero, a.complemento, a.bairro, a.cidade && a.uf ? `${a.cidade}/${a.uf}` : (a.cidade || a.uf)].filter(Boolean).join(', ');
+  return linha || p?.particular?.endereco || p?.address || '';
+}
+
+function orcContratos(p) {
+  const banco = p?.documentos?.contratos || [];
+  return banco;
+}
+
+// ── Tabela de valores (guardada na tabela "counters", em centavos) ──
+async function carregarPrecos(forcar = false) {
+  if (window._precos && !forcar) return window._precos;
+  const precos = {};
+  try {
+    const rows = await supaFetch('/counters?key=like.preco_%25');
+    (rows || []).forEach(r => { precos[r.key.replace(/^preco_/, '')] = (Number(r.value) || 0) / 100; });
+  } catch (e) { console.error('carregarPrecos:', e); }
+  window._precos = precos;
+  return precos;
+}
+
+async function salvarPrecoProcedimento(tipo, valor) {
+  const key = 'preco_' + tipo;
+  const cent = Math.round((Number(valor) || 0) * 100);
+  const rows = await supaFetch(`/counters?key=eq.${key}`);
+  if (rows && rows.length) await supaFetch(`/counters?key=eq.${key}`, { method: 'PATCH', body: JSON.stringify({ value: cent }), prefer: 'return=minimal' });
+  else await supaFetch('/counters', { method: 'POST', body: JSON.stringify({ key, value: cent }), prefer: 'return=minimal' });
+}
+
+// Quantas unidades de preço um procedimento representa (seio bilateral = 2)
+function precoUnidades(proc) {
+  if (proc.tipo === 'enxerto_seio' && proc.lado === 'bilateral') return 2;
+  return 1;
+}
+function precoProcedimento(proc, precos) {
+  return Math.round(((precos || {})[proc.tipo] || 0) * precoUnidades(proc) * 100) / 100;
+}
+function regiaoProcedimento(proc) {
+  if (proc.dentes?.length) return proc.dentes.join(', ');
+  if (proc.lado) return 'Lado ' + proc.lado;
+  if (proc.arcada) return 'Arcada ' + proc.arcada;
+  return '—';
+}
+
+async function abrirTabelaValores() {
+  const precos = await SaveOverlay.durante('Carregando...', () => carregarPrecos(true));
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
-  const honorariosData = plan.procedimentos.map((proc,i) => ({
-    tipo: PROC_TIPOS[proc.tipo]||proc.tipo||'—',
-    dentes: proc.dentes?.length?proc.dentes.join(', '):(proc.arcada||'—'),
-    valor: HONORARIOS[proc.tipo]||0
-  }));
-  const procsHtml = honorariosData.map((h,i) =>
-    `<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
-      <input type="checkbox" id="orc_${i}" checked onchange="atualizarTotalOrcamento()" style="width:16px;height:16px;accent-color:var(--champagne);">
-      <label for="orc_${i}" style="flex:1;font-family:var(--sans);font-size:13px;color:var(--text);cursor:pointer;">${escapeHtml(h.tipo)} · ${h.dentes}</label>
-      <span data-valor="${h.valor}" style="font-family:var(--sans);font-size:13px;font-weight:700;color:var(--success);">${fmt(h.valor)}</span>
-    </div>`
-  ).join('');
-  window._orcHonorarios = honorariosData;
-  overlay.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:560px;width:100%;max-height:80vh;overflow-y:auto;">
-    <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:6px;">Gerar Orçamento</div>
-    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:20px;">Selecione os procedimentos para incluir no orçamento</div>
-    <div>${procsHtml}</div>
-    <div style="background:var(--bg-input);border:1px solid var(--border);padding:14px 16px;margin-top:16px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-family:var(--sans);font-size:12px;font-weight:700;color:var(--text);text-transform:uppercase;letter-spacing:0.1em;">Total Selecionado</span>
-      <span id="orcTotalValor" style="font-family:var(--sans);font-size:18px;font-weight:800;color:var(--champagne);">${fmt(honorariosData.reduce((s,h)=>s+h.valor,0))}</span>
-    </div>
-    <div style="display:flex;gap:10px;margin-top:16px;">
-      <button onclick="this.closest('[style*=fixed]').remove()" style="flex:1;background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--sans);font-size:11px;font-weight:600;text-transform:uppercase;padding:10px;cursor:pointer;">Cancelar</button>
-      <button onclick="confirmarOrcamento()" style="flex:1;background:var(--champagne);color:#fff;border:none;font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;padding:10px;cursor:pointer;">Gerar Orçamento</button>
+  overlay.id = 'precosOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  overlay.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
+    <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">Tabela de valores</div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin:4px 0 18px;">Valor cobrado do paciente por procedimento. Implante e exodontia: por dente. Protocolo: por arcada. Seio: por lado.</div>
+    ${Object.entries(PROC_TIPOS).map(([k, l]) => `<div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:1;font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(l)}</div>
+      <input class="form-input" id="preco_${k}" value="${orcValorInput(precos[k])}" inputmode="decimal" placeholder="0,00" style="width:140px;padding:10px;text-align:right;">
+    </div>`).join('')}
+    <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+      <button onclick="document.getElementById('precosOverlay').remove()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Cancelar</button>
+      <button onclick="salvarTabelaValores()" style="${PF_BTN_PRI}">Salvar valores</button>
     </div>
   </div>`;
   document.body.appendChild(overlay);
 }
 
-function atualizarTotalOrcamento() {
-  const honorarios = window._orcHonorarios || [];
-  const total = honorarios.reduce((sum, h, i) => {
-    const cb = document.getElementById('orc_' + i);
-    return sum + (cb?.checked ? h.valor : 0);
-  }, 0);
-  const el = document.getElementById('orcTotalValor');
-  if (el) el.textContent = total.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+async function salvarTabelaValores() {
+  const atuais = window._precos || {};
+  const mudou = Object.keys(PROC_TIPOS).map(k => [k, orcParseValor(document.getElementById('preco_' + k)?.value)])
+    .filter(([k, v]) => Math.round(v * 100) !== Math.round((atuais[k] || 0) * 100));
+  try {
+    await SaveOverlay.durante('Salvando...', async () => { for (const [k, v] of mudou) await salvarPrecoProcedimento(k, v); });
+    await carregarPrecos(true);
+    document.getElementById('precosOverlay')?.remove();
+    toast('Tabela de valores salva');
+    if (state.fichaAba === 'diagnostico') recarregarAba('diagnostico');
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
 }
 
-function confirmarOrcamento() {
-  toast('Módulo de orçamentos em desenvolvimento — em breve!', 'warning');
-  document.querySelector('[style*="position:fixed;inset:0;background:rgba(0,0,0,0.5)"]')?.remove();
+function recarregarAba(aba) {
+  const btn = document.querySelector(`#pfTabsBar .pf-tab[onclick*="'${aba}'"]`);
+  abrirAbaPaciente(aba, btn);
+}
+function recarregarAbaOrcamentos() { recarregarAba('orcamentos'); }
+
+// ── Planejamentos (vários por paciente) ──────────────
+// p.planejamentos: propostas de planejamento. p.planejamento: o planejamento em tratamento (usado nas cirurgias).
+function listaPlanejamentos(p) {
+  const lista = [...(p.planejamentos || [])];
+  const ativo = p.planejamento;
+  // Planejamento antigo (de antes desta versão) aparece como "em tratamento"
+  if (ativo?.procedimentos?.length && !lista.some(x => x.id === ativo.origemPropostaId)) {
+    lista.unshift({ ...ativo, _ativoLegado: true, status: 'tratamento' });
+  }
+  return lista;
+}
+
+function renderAbaDiagnostico(p) {
+  const precos = window._precos;
+  if (!precos) carregarPrecos().then(() => { if (state.fichaAba === 'diagnostico' && state.currentPatient === p) recarregarAba('diagnostico'); });
+  const lista = listaPlanejamentos(p);
+  const topo = `<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+    <button onclick="abrirTabelaValores()" style="${PF_BTN_SEC}">Tabela de valores</button>
+    <button onclick="novoPlanejamentoProposta()" style="${PF_BTN_PRI}">+ Novo Planejamento</button>
+  </div>`;
+  if (!lista.length) {
+    return `<div style="text-align:center;padding:60px;">
+      <div style="font-size:40px;opacity:0.2;margin-bottom:16px;">🦷</div>
+      <div style="font-family:var(--sans);font-size:16px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Nenhum planejamento registrado</div>
+      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-faint);margin-bottom:20px;">Escolha os procedimentos e a região de cada um</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button onclick="abrirTabelaValores()" style="${PF_BTN_SEC}">Tabela de valores</button>
+        <button onclick="novoPlanejamentoProposta()" style="${PF_BTN_PRI}">+ Novo Planejamento</button>
+      </div>
+    </div>`;
+  }
+  const orcs = p.orcamentos || [];
+  const numerados = (p.planejamentos || []).slice().sort((a, b) => (a.criadoEm || '').localeCompare(b.criadoEm || ''));
+  const cards = lista.map(pl => {
+    const procs = pl.procedimentos || [];
+    const total = procs.reduce((s, pr) => s + precoProcedimento(pr, precos), 0);
+    const orcsPl = orcs.filter(o => o.planejamentoId === pl.id);
+    const contrato = orcsPl.find(o => o.status === 'aprovado');
+    const n = numerados.findIndex(x => x.id === pl.id) + 1;
+    const titulo = pl._ativoLegado ? 'Planejamento em tratamento' : `Planejamento ${n}`;
+    let chip;
+    if (pl._ativoLegado) chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Em tratamento</span>`;
+    else if (contrato) chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Aprovado · contrato ${escapeHtml(contrato.contratoNumero)}</span>`;
+    else chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8a6d1a;background:#f9f0d8;border:1px solid #d4b878;padding:4px 10px;">Proposta</span>`;
+
+    const linhas = procs.map(pr => `<div style="display:grid;grid-template-columns:1fr 160px 110px;gap:8px;padding:7px 0;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12px;">
+      <div style="color:var(--text);">${escapeHtml(PROC_TIPOS[pr.tipo] || pr.tipo)}${pr.status === 'executado' ? ' <span style="color:var(--success);font-size:10px;">✓ executado</span>' : ''}</div>
+      <div style="color:var(--text-dim);">${escapeHtml(regiaoProcedimento(pr))}</div>
+      <div style="text-align:right;font-weight:600;color:${precoProcedimento(pr, precos) ? 'var(--text)' : 'var(--text-faint)'};">${precoProcedimento(pr, precos) ? orcFmtBRL(precoProcedimento(pr, precos)) : 'sem valor'}</div>
+    </div>`).join('');
+
+    const ativoDeste = p.planejamento && (pl._ativoLegado || p.planejamento.origemPropostaId === pl.id);
+    const btns = [];
+    if (!pl._ativoLegado && !contrato) {
+      btns.push(`<button onclick="editarPlanejamentoProposta('${pl.id}')" style="${PF_BTN_SEC}">Editar</button>`);
+      btns.push(`<button onclick="excluirPlanejamentoProposta('${pl.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Excluir</button>`);
+    }
+    if (ativoDeste) btns.push(`<button onclick="openPlanejamento()" style="${PF_BTN_SEC}">Abrir planejamento cirúrgico</button>`);
+    if (!contrato) btns.push(`<button onclick="abrirFormOrcamento(null, '${pl.id}')" style="${PF_BTN_PRI}">Gerar orçamento</button>`);
+    const orcInfo = orcsPl.length ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:8px;">${orcsPl.length} orçamento${orcsPl.length > 1 ? 's' : ''} · <a href="#" onclick="recarregarAbaOrcamentos();return false;" style="color:var(--champagne);">ver na aba Orçamentos</a></div>` : '';
+
+    return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:16px 20px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--text-dim);">
+          <span style="font-size:14px;font-weight:700;color:var(--text);">${titulo}</span>
+          <span>${formatDate(pl.createdDate)}</span>
+          <span>Total: <strong style="color:var(--champagne);">${orcFmtBRL(total)}</strong></span>
+        </div>
+        ${chip}
+      </div>
+      ${linhas}
+      ${pl.observacoes ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:8px;">Obs.: ${escapeHtml(pl.observacoes)}</div>` : ''}
+      ${orcInfo}
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;">${btns.join('')}</div>
+    </div>`;
+  }).join('');
+  const aviso = precos && !Object.values(precos).some(v => v > 0)
+    ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:12px;">Os valores dos procedimentos ainda não foram definidos. Clique em <b>Tabela de valores</b> para cadastrar.</div>` : '';
+  return `<div>${topo}${aviso}${cards}</div>`;
+}
+
+function novoPlanejamentoProposta() {
+  openPlanejamentoForm('novo');
+  state.planejamentoModo = 'proposta-nova';
+  state.propostaId = null;
+  document.getElementById('pfTitle2').textContent = 'Novo Planejamento';
+}
+
+function editarPlanejamentoProposta(id) {
+  const p = state.currentPatient;
+  const pl = (p.planejamentos || []).find(x => x.id === id);
+  if (!pl) return;
+  openPlanejamentoForm('novo');
+  state.planejamentoModo = 'proposta-editar';
+  state.propostaId = id;
+  document.getElementById('pfTitle2').textContent = 'Editar Planejamento';
+  document.getElementById('pfObservacoes').value = pl.observacoes || '';
+  pfProcDraft = JSON.parse(JSON.stringify(pl.procedimentos || []));
+  renderPfProcList();
+}
+
+function voltarDoPlanejamentoForm() {
+  const p = state.currentPatient;
+  if (String(state.planejamentoModo || '').startsWith('proposta')) {
+    state.planejamentoModo = null;
+    document.querySelectorAll('section.view').forEach(el => el.style.display = 'none');
+    state.fichaAba = 'diagnostico';
+    abrirFichaPaciente(p.id);
+  } else openPlanejamento();
+}
+
+async function salvarPlanejamentoProposta() {
+  const p = state.currentPatient;
+  if (!pfProcDraft.length) { toast('Adicione pelo menos um procedimento', 'danger'); return; }
+  const semRegiao = pfProcDraft.find(pr => ['exo_simples','exo_incluso','enxerto_preenchimento','implante_unitario'].includes(pr.tipo) && !pr.dentes?.length);
+  if (semRegiao) { toast(`Escolha o(s) dente(s) de: ${PROC_TIPOS[semRegiao.tipo]}`, 'danger'); return; }
+  const comDentes = ['exo_simples','exo_incluso','enxerto_preenchimento','enxerto_seio','implante_unitario'];
+  const expandidos = [];
+  pfProcDraft.forEach(pr => {
+    if (comDentes.includes(pr.tipo) && pr.dentes?.length > 1) pr.dentes.forEach(d => expandidos.push({ ...pr, id: uid(), dentes: [d], status: 'pendente' }));
+    else expandidos.push({ ...pr, id: pr.id || uid(), status: 'pendente' });
+  });
+  if (!p.planejamentos) p.planejamentos = [];
+  const obs = document.getElementById('pfObservacoes').value.trim();
+  if (state.planejamentoModo === 'proposta-editar') {
+    const pl = p.planejamentos.find(x => x.id === state.propostaId);
+    if (!pl) return;
+    pl.procedimentos = expandidos; pl.observacoes = obs; pl.atualizadoEm = new Date().toISOString();
+  } else {
+    p.planejamentos.push({ id: uid(), createdDate: orcHojeISO(), criadoEm: new Date().toISOString(), procedimentos: expandidos, observacoes: obs, status: 'proposta' });
+  }
+  await DB.savePatient(p);
+  toast(state.planejamentoModo === 'proposta-editar' ? 'Planejamento alterado' : 'Planejamento criado');
+  voltarDoPlanejamentoForm();
+}
+
+async function excluirPlanejamentoProposta(id) {
+  const p = state.currentPatient;
+  if (!confirm('Excluir este planejamento? Os orçamentos em aberto dele também serão excluídos.')) return;
+  p.planejamentos = (p.planejamentos || []).filter(x => x.id !== id);
+  p.orcamentos = (p.orcamentos || []).filter(o => !(o.planejamentoId === id && o.status === 'aberto'));
+  try { await DB.savePatient(p); toast('Planejamento excluído'); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); }
+  recarregarAba('diagnostico');
+}
+
+// Ao gerar o contrato, o planejamento aprovado passa a ser o planejamento em tratamento (usado nas cirurgias)
+function ativarPlanejamentoAprovado(p, planejamentoId) {
+  const pl = (p.planejamentos || []).find(x => x.id === planejamentoId);
+  if (!pl) return; // orçamento feito sobre o planejamento em tratamento: nada a fazer
+  pl.status = 'aprovado';
+  if (pl.ativadoEm) return; // já foi para o planejamento em tratamento (ex.: contrato cancelado e refeito)
+  pl.ativadoEm = new Date().toISOString();
+  const novos = JSON.parse(JSON.stringify(pl.procedimentos)).map(pr => ({ ...pr, id: uid(), status: 'pendente' }));
+  if (!p.planejamento || !p.planejamento.procedimentos?.length) {
+    p.planejamento = { id: uid(), origemPropostaId: pl.id, createdDate: orcHojeISO(), procedimentos: novos, observacoes: pl.observacoes || '', historico: [] };
+  } else {
+    // Já existe um planejamento em tratamento: os procedimentos aprovados são acrescentados ao final
+    if (!p.planejamento.historico) p.planejamento.historico = [];
+    p.planejamento.historico.push({ id: uid(), data: orcHojeISO(), hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      justificativa: 'Procedimentos acrescentados pelo contrato aprovado', procedimentosAntes: JSON.parse(JSON.stringify(p.planejamento.procedimentos)) });
+    p.planejamento.procedimentos.push(...novos);
+  }
+}
+
+// ── Aba Orçamentos ───────────────────────────────────
+function resumoPagamento(pg) {
+  if (!pg) return '—';
+  if (Array.isArray(pg.partes)) return pg.partes.map(pt => {
+    if (pt.forma === 'credito') return `Crédito ${pt.parcelas || 1}x ${orcFmtBRL(pt.valor / (pt.parcelas || 1))}`;
+    if (pt.forma === 'boleto') return `Boleto ${pt.qtd}x ${orcFmtBRL(pt.valorParcela)}`;
+    return `${FORMAS_PAGTO[pt.forma]} ${orcFmtBRL(pt.valor)}`;
+  }).join(' + ');
+  return '—';
 }
 
 function renderAbaOrcamentos(p) {
-  return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 20px;text-align:center;">
-    <div style="font-size:48px;opacity:0.3;margin-bottom:20px;">💰</div>
-    <div style="font-family:var(--serif);font-size:22px;font-style:normal;color:var(--text-dim);margin-bottom:10px;">Orçamentos</div>
-    <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.16em;color:var(--champagne);opacity:0.6;">Módulo em desenvolvimento</div>
+  const lista = [...(p.orcamentos || [])].sort((a, b) => (b.criadoEm || '').localeCompare(a.criadoEm || ''));
+  if (!lista.length) {
+    return `<div style="text-align:center;padding:60px 20px;">
+      <div style="font-size:40px;opacity:0.2;margin-bottom:16px;">💰</div>
+      <div style="font-family:var(--sans);font-size:16px;font-weight:600;color:var(--text-dim);margin-bottom:8px;">Nenhum orçamento registrado</div>
+      <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-faint);margin-bottom:20px;">Os orçamentos são gerados a partir de um planejamento</div>
+      <button onclick="recarregarAba('diagnostico')" style="${PF_BTN_PRI}">Ir para os planejamentos</button>
+    </div>`;
+  }
+  const contratos = orcContratos(p);
+  const cards = lista.map(o => {
+    const itens = o.itens || [];
+    const contrato = o.contratoId ? contratos.find(c => c.id === o.contratoId) : null;
+    let chip, acoes;
+    if (o.status === 'aprovado') {
+      chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Contrato ${escapeHtml(o.contratoNumero || '')}</span>`;
+      acoes = `${contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_PRI}">🖨 Imprimir contrato</button>` : ''}
+        <button onclick="cancelarContratoOrcamento('${o.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Cancelar contrato</button>`;
+    } else if (o.status === 'cancelado') {
+      chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--danger);border:1px solid var(--danger);padding:4px 10px;">Cancelado${o.contratoNumero ? ' · ' + escapeHtml(o.contratoNumero) : ''}</span>`;
+      acoes = contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_SEC}">Ver contrato cancelado</button>` : '';
+    } else {
+      chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#8a6d1a;background:#f9f0d8;border:1px solid #d4b878;padding:4px 10px;">Em aberto</span>`;
+      acoes = `<button onclick="abrirFormOrcamento('${o.id}')" style="${PF_BTN_SEC}">Editar</button>
+        <button onclick="excluirOrcamento('${o.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Excluir</button>
+        <button onclick="abrirFormOrcamento('${o.id}', null, true)" style="${PF_BTN_PRI}">Aprovar e gerar contrato</button>`;
+    }
+    const resumoItens = itens.map(i => `${PROC_TIPOS[i.tipo] || i.tipo} (${i.regiao})`).join(' · ');
+    return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:16px 20px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--text-dim);">
+          <span>${formatDate((o.criadoEm || '').slice(0, 10))}</span>
+          <span>Total: <strong style="color:var(--champagne);">${orcFmtBRL(o.valorTotal)}</strong></span>
+          <span>${escapeHtml(resumoPagamento(o.pagamento))}</span>
+          ${o.avalista ? `<span>Avalista: ${escapeHtml(o.avalista.nome || '')}</span>` : ''}
+        </div>
+        ${chip}
+      </div>
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:10px;">${escapeHtml(resumoItens)}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">${acoes}</div>
+    </div>`;
+  }).join('');
+  return `<div>${cards}</div>`;
+}
+
+// Botão antigo do Diagnóstico (mantido por compatibilidade)
+function gerarOrcamentoDialog() { recarregarAba('diagnostico'); }
+
+// ── Formulário de orçamento ──────────────────────────
+function orcCampo(label, id, valor, opts = {}) {
+  const req = opts.req ? ' <span class="required">*</span>' : '';
+  const tipo = opts.type || 'text';
+  return `<div style="${opts.style || ''}">
+    <label class="form-label" for="${id}">${label}${req}</label>
+    <input class="form-input" id="${id}" type="${tipo}" value="${escapeHtml(valor || '')}" ${opts.attrs || ''}>
   </div>`;
 }
+const ORC_SEC = 'font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.16em;color:var(--champagne);margin:22px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border);';
+const ORC_GRID = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;';
+
+async function abrirFormOrcamento(orcId = null, planejamentoId = null, focarAprovacao = false) {
+  const p = state.currentPatient;
+  if (!p) return;
+  const existente = orcId ? (p.orcamentos || []).find(o => o.id === orcId) : null;
+  if (existente && existente.status !== 'aberto') { toast('Este orçamento já virou contrato e não pode ser editado', 'warning'); return; }
+  const precos = await carregarPrecos();
+
+  let itens;
+  if (existente) {
+    itens = (existente.itens || []).map(i => ({ ...i }));
+    planejamentoId = existente.planejamentoId;
+  } else {
+    const pl = listaPlanejamentos(p).find(x => x.id === planejamentoId);
+    if (!pl) { toast('Planejamento não encontrado', 'danger'); return; }
+    itens = (pl.procedimentos || []).filter(pr => pr.status !== 'cancelado' && pr.status !== 'executado').map(pr => ({
+      procId: pr.id, tipo: pr.tipo, dentes: pr.dentes || [], regiao: regiaoProcedimento(pr),
+      valor: precoProcedimento(pr, precos), incluir: true, marca: '', modelo: ''
+    }));
+    if (!itens.length) { toast('Esse planejamento não tem procedimentos pendentes', 'warning'); return; }
+  }
+
+  const pac = existente?.paciente || {};
+  const pa = p.particular || {};
+  const dadosPac = {
+    nome: pac.nome || p.name || '', cpf: pac.cpf || pa.cpf || '', rg: pac.rg || pa.rg || '',
+    nascimento: pac.nascimento || p.birthDate || '', endereco: pac.endereco || orcEnderecoPaciente(p),
+    cep: pac.cep || pa.address?.cep || '', telefone: pac.telefone || pa.whatsapp || ''
+  };
+  const partes = existente?.pagamento?.partes ? existente.pagamento.partes.map(x => ({ ...x })) : [{ forma: 'pix', valor: 0 }];
+  const av = existente?.avalista || null;
+
+  window._orcForm = { id: existente?.id || null, planejamentoId, itens, partes };
+
+  const overlay = document.createElement('div');
+  overlay.id = 'orcOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:24px;overflow-y:auto;';
+  overlay.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:880px;width:100%;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">${existente ? 'Editar orçamento' : 'Gerar orçamento'}</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:4px;">${escapeHtml(p.name || '')}</div>
+      </div>
+      <button onclick="fecharFormOrcamento()" style="background:transparent;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;">×</button>
+    </div>
+
+    <div style="${ORC_SEC}">Procedimentos</div>
+    <div id="orcItens"></div>
+    <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text);">Valor total</span>
+      <span id="orcTotal" style="font-family:var(--sans);font-size:18px;font-weight:800;color:var(--champagne);">R$ 0,00</span>
+    </div>
+
+    <div style="${ORC_SEC}">Forma de pagamento</div>
+    <div id="orcPartes"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;">
+      <button onclick="orcAddParte()" style="${PF_BTN_SEC}">+ Pagar o restante com outra forma</button>
+      <div id="orcRestante" style="font-family:var(--sans);font-size:13px;font-weight:700;"></div>
+    </div>
+
+    <div style="${ORC_SEC}">Dados do paciente no contrato</div>
+    <div style="${ORC_GRID}">
+      ${orcCampo('Nome completo', 'orcPacNome', dadosPac.nome, { req: true, style: 'grid-column:1/-1;' })}
+      ${orcCampo('CPF', 'orcPacCpf', dadosPac.cpf, { req: true })}
+      ${orcCampo('RG', 'orcPacRg', dadosPac.rg, { req: true })}
+      ${orcCampo('Data de nascimento', 'orcPacNasc', dadosPac.nascimento, { type: 'date', req: true })}
+      ${orcCampo('Telefone / WhatsApp', 'orcPacTel', dadosPac.telefone, { req: true })}
+      ${orcCampo('Endereço completo', 'orcPacEnd', dadosPac.endereco, { req: true, style: 'grid-column:1/-1;' })}
+      ${orcCampo('CEP', 'orcPacCep', dadosPac.cep, { req: true })}
+    </div>
+
+    <div style="${ORC_SEC}">Avalista</div>
+    <label style="display:flex;gap:8px;align-items:center;font-family:var(--sans);font-size:13px;cursor:pointer;">
+      <input type="checkbox" id="orcTemAvalista" ${av ? 'checked' : ''} onchange="orcAtualizarAvalista()" style="width:16px;height:16px;accent-color:var(--champagne);">
+      Pagamento em nome de avalista (paciente com restrição no CPF)
+    </label>
+    <div id="orcAvalistaCampos" style="${ORC_GRID}margin-top:12px;">
+      ${orcCampo('Nome completo', 'orcAvNome', av?.nome, { req: true, style: 'grid-column:1/-1;' })}
+      ${orcCampo('CPF', 'orcAvCpf', av?.cpf, { req: true })}
+      ${orcCampo('RG', 'orcAvRg', av?.rg, { req: true })}
+      ${orcCampo('Data de nascimento', 'orcAvNasc', av?.nascimento, { type: 'date', req: true })}
+      ${orcCampo('Telefone / WhatsApp', 'orcAvTel', av?.telefone, { req: true })}
+      ${orcCampo('Endereço completo', 'orcAvEnd', av?.endereco, { req: true, style: 'grid-column:1/-1;' })}
+      ${orcCampo('CEP', 'orcAvCep', av?.cep, { req: true })}
+    </div>
+
+    <div style="${ORC_SEC}">Assinatura</div>
+    <div style="${ORC_GRID}">
+      ${orcCampo('Local de assinatura', 'orcLocal', existente?.local || DENTISTA_CONTRATO.localPadrao, { req: true })}
+    </div>
+
+    <div id="orcErro" style="display:none;margin-top:18px;padding:10px 14px;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:12px;"></div>
+
+    <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap;justify-content:flex-end;">
+      <button onclick="fecharFormOrcamento()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Cancelar</button>
+      <button onclick="salvarOrcamento(false)" style="${PF_BTN_SEC}">Salvar orçamento</button>
+      <button id="orcBtnContrato" onclick="salvarOrcamento(true)" style="${PF_BTN_PRI}">Salvar e gerar contrato</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  orcRenderItens();
+  orcRenderPartes();
+  orcAtualizarAvalista();
+  if (focarAprovacao) document.getElementById('orcBtnContrato')?.scrollIntoView({ block: 'center' });
+}
+
+function fecharFormOrcamento() {
+  document.getElementById('orcOverlay')?.remove();
+  window._orcForm = null;
+}
+
+function orcRenderItens() {
+  const f = window._orcForm;
+  const el = document.getElementById('orcItens');
+  if (!f || !el) return;
+  const optsMarca = sel => `<option value="">Marca…</option>` + MARCAS_IMPLANTE.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${m}</option>`).join('');
+  const COLS = '28px 1.5fr 1fr 1.4fr 130px';
+  el.innerHTML = `<div style="display:grid;grid-template-columns:${COLS};gap:8px;font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);padding:0 0 6px;">
+      <div></div><div>Procedimento</div><div>Região</div><div>Marca / modelo do implante</div><div style="text-align:right;">Valor (R$)</div></div>` +
+    f.itens.map((it, i) => {
+      const impl = it.tipo === 'implante_unitario';
+      return `<div style="display:grid;grid-template-columns:${COLS};gap:8px;align-items:center;margin-bottom:8px;opacity:${it.incluir ? 1 : 0.45};">
+      <input type="checkbox" id="orcInc_${i}" ${it.incluir ? 'checked' : ''} onchange="orcLerItens();orcRenderItens();" title="Incluir no orçamento" style="width:16px;height:16px;accent-color:var(--champagne);">
+      <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(PROC_TIPOS[it.tipo] || it.tipo)}</div>
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${escapeHtml(impl && it.dentes?.[0] ? nomeDenteExtenso(it.dentes[0]) : it.regiao)}</div>
+      <div style="display:flex;gap:6px;">${impl ? `
+        <select class="form-select" id="orcMarca_${i}" style="padding:9px;flex:1;" onchange="orcLerItens()">${optsMarca(it.marca)}</select>
+        <input class="form-input" id="orcModelo_${i}" value="${escapeHtml(it.modelo || '')}" placeholder="Modelo" style="padding:9px;flex:1;" oninput="orcLerItens()">` : '<span style="font-size:11px;color:var(--text-faint);">—</span>'}</div>
+      <input class="form-input" id="orcValor_${i}" value="${orcValorInput(it.valor)}" inputmode="decimal" placeholder="0,00" oninput="orcLerItens();orcAtualizarTotais()" style="padding:9px;text-align:right;">
+    </div>`;
+    }).join('');
+  orcAtualizarTotais();
+}
+
+function orcLerItens() {
+  const f = window._orcForm;
+  if (!f) return;
+  f.itens.forEach((it, i) => {
+    const inc = document.getElementById(`orcInc_${i}`);
+    if (inc) it.incluir = inc.checked;
+    const m = document.getElementById(`orcMarca_${i}`); if (m) it.marca = m.value;
+    const mo = document.getElementById(`orcModelo_${i}`); if (mo) it.modelo = mo.value.trim();
+    const v = document.getElementById(`orcValor_${i}`); if (v) it.valor = orcParseValor(v.value);
+  });
+}
+
+function orcTotalTela() {
+  orcLerItens();
+  return Math.round((window._orcForm?.itens || []).filter(i => i.incluir).reduce((s, i) => s + (i.valor || 0), 0) * 100) / 100;
+}
+
+// Pagamento em partes: ex. Pix R$ 2.000 + restante no crédito em 10x
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '.orc-pt-row > div { flex: 1 1 150px; min-width: 140px; }';
+  document.head.appendChild(st);
+})();
+
+function orcRenderPartes() {
+  const f = window._orcForm;
+  const el = document.getElementById('orcPartes');
+  if (!f || !el) return;
+  el.innerHTML = f.partes.map((pt, i) => {
+    const extra = {
+      pix: orcCampo('Data do pagamento', `orcPtData_${i}`, pt.data, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' }),
+      debito: orcCampo('Data do pagamento', `orcPtData_${i}`, pt.data, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' }),
+      credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: 'min="1" max="24" oninput="orcLerPartes();orcAtualizarTotais()"' }),
+      boleto: orcCampo('Qtd. de boletos', `orcPtQtd_${i}`, pt.qtd || '', { type: 'number', req: true, attrs: 'min="1" max="48" oninput="orcLerPartes();orcAtualizarTotais()"' }) +
+              orcCampo('1º vencimento', `orcPtVenc_${i}`, pt.primeiroVencimento, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' })
+    }[pt.forma] || '';
+    return `<div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 14px;margin-bottom:10px;">
+      <div class="orc-pt-row" style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+        <div><label class="form-label" for="orcPtForma_${i}">Forma</label>
+          <select class="form-select" id="orcPtForma_${i}" onchange="orcLerPartes();orcRenderPartes();">
+            ${Object.entries(FORMAS_PAGTO).map(([k, l]) => `<option value="${k}" ${pt.forma === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select></div>
+        ${orcCampo('Valor (R$)', `orcPtValor_${i}`, orcValorInput(pt.valor), { req: true, attrs: 'inputmode="decimal" oninput="orcLerPartes();orcAtualizarTotais()"' })}
+        ${extra}
+        <button onclick="orcRemoverParte(${i})" title="Remover" style="flex:0 0 40px;background:transparent;border:1px solid var(--border);color:var(--danger);cursor:pointer;height:44px;${f.partes.length <= 1 ? 'visibility:hidden;' : ''}">×</button>
+      </div>
+      <div id="orcPtInfo_${i}" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-top:8px;"></div>
+    </div>`;
+  }).join('');
+  orcAtualizarTotais();
+}
+
+function orcLerPartes() {
+  const f = window._orcForm;
+  if (!f) return;
+  f.partes.forEach((pt, i) => {
+    const forma = document.getElementById(`orcPtForma_${i}`)?.value;
+    if (forma) pt.forma = forma;
+    const v = document.getElementById(`orcPtValor_${i}`); if (v) pt.valor = orcParseValor(v.value);
+    const d = document.getElementById(`orcPtData_${i}`); if (d) pt.data = d.value;
+    const pc = document.getElementById(`orcPtParc_${i}`); if (pc) pt.parcelas = parseInt(pc.value) || 0;
+    const q = document.getElementById(`orcPtQtd_${i}`); if (q) pt.qtd = parseInt(q.value) || 0;
+    const ve = document.getElementById(`orcPtVenc_${i}`); if (ve) pt.primeiroVencimento = ve.value;
+    if (pt.forma === 'boleto') pt.valorParcela = pt.qtd > 0 ? Math.round((pt.valor / pt.qtd) * 100) / 100 : 0;
+  });
+}
+
+function orcRestante() {
+  const total = orcTotalTela();
+  orcLerPartes();
+  const pago = (window._orcForm?.partes || []).reduce((s, pt) => s + (pt.valor || 0), 0);
+  return Math.round((total - pago) * 100) / 100;
+}
+
+function orcAddParte() {
+  orcLerPartes();
+  const rest = orcRestante();
+  if (rest <= 0) { toast('Não há valor restante para pagar', 'warning'); return; }
+  const usadas = window._orcForm.partes.map(p => p.forma);
+  const forma = ['credito', 'boleto', 'debito', 'pix'].find(x => !usadas.includes(x)) || 'credito';
+  window._orcForm.partes.push({ forma, valor: rest, parcelas: forma === 'credito' ? 1 : undefined });
+  orcRenderPartes();
+}
+
+function orcRemoverParte(i) {
+  orcLerPartes();
+  window._orcForm.partes.splice(i, 1);
+  orcRenderPartes();
+}
+
+function orcAtualizarTotais() {
+  const total = orcTotalTela();
+  const elT = document.getElementById('orcTotal');
+  if (elT) elT.textContent = orcFmtBRL(total);
+  orcLerPartes();
+  (window._orcForm?.partes || []).forEach((pt, i) => {
+    const info = document.getElementById(`orcPtInfo_${i}`);
+    if (!info) return;
+    if (pt.forma === 'credito' && pt.valor > 0 && pt.parcelas > 0) info.innerHTML = `${pt.parcelas}x de <strong style="color:var(--text);">${orcFmtBRL(pt.valor / pt.parcelas)}</strong> no cartão de crédito`;
+    else if (pt.forma === 'boleto' && pt.valor > 0 && pt.qtd > 0) {
+      const exato = Math.round(pt.valorParcela * pt.qtd * 100) === Math.round(pt.valor * 100);
+      info.innerHTML = `${pt.qtd} boleto${pt.qtd > 1 ? 's' : ''} de <strong style="color:var(--text);">${orcFmtBRL(pt.valorParcela)}</strong>` + (exato ? '' : ` · <span style="color:var(--danger);">o valor não divide igualmente: ajuste o valor ou a quantidade</span>`);
+    } else info.textContent = '';
+  });
+  const rest = orcRestante();
+  const elR = document.getElementById('orcRestante');
+  if (elR) {
+    if (rest > 0) elR.innerHTML = `<span style="color:#8a6d1a;">Restante a definir: ${orcFmtBRL(rest)}</span>`;
+    else if (rest < 0) elR.innerHTML = `<span style="color:var(--danger);">Pagamento passou do total em ${orcFmtBRL(-rest)}</span>`;
+    else elR.innerHTML = `<span style="color:var(--success);">✓ Pagamento fecha o valor total</span>`;
+  }
+}
+
+function orcAtualizarAvalista() {
+  const on = document.getElementById('orcTemAvalista')?.checked;
+  const el = document.getElementById('orcAvalistaCampos');
+  if (el) el.style.display = on ? 'grid' : 'none';
+}
+
+function orcVal(id) { return (document.getElementById(id)?.value || '').trim(); }
+
+function orcLerFormulario() {
+  const total = orcTotalTela();
+  orcLerPartes();
+  const f = window._orcForm;
+  const avalista = document.getElementById('orcTemAvalista')?.checked ? {
+    nome: orcVal('orcAvNome'), cpf: orcVal('orcAvCpf'), rg: orcVal('orcAvRg'), nascimento: orcVal('orcAvNasc'),
+    telefone: orcVal('orcAvTel'), endereco: orcVal('orcAvEnd'), cep: orcVal('orcAvCep')
+  } : null;
+  return {
+    planejamentoId: f.planejamentoId,
+    itens: f.itens.map(i => ({ ...i })),
+    valorTotal: total,
+    pagamento: { partes: f.partes.map(pt => ({ ...pt })) },
+    paciente: {
+      nome: orcVal('orcPacNome'), cpf: orcVal('orcPacCpf'), rg: orcVal('orcPacRg'), nascimento: orcVal('orcPacNasc'),
+      telefone: orcVal('orcPacTel'), endereco: orcVal('orcPacEnd'), cep: orcVal('orcPacCep')
+    },
+    avalista,
+    local: orcVal('orcLocal')
+  };
+}
+
+// Validação: para salvar basta ter procedimentos com valor; para gerar contrato, tudo preenchido
+function orcValidar(d, paraContrato) {
+  const erros = [];
+  const inc = d.itens.filter(i => i.incluir);
+  if (!inc.length) erros.push('Marque pelo menos um procedimento.');
+  inc.forEach(i => { if (!(i.valor > 0)) erros.push(`${PROC_TIPOS[i.tipo]} (${i.regiao}): informe o valor.`); });
+  if (!paraContrato) return erros;
+
+  const naoImpl = inc.filter(i => i.tipo !== 'implante_unitario');
+  if (naoImpl.length) erros.push(`O contrato cobre só implantes unitários. Desmarque: ${[...new Set(naoImpl.map(i => PROC_TIPOS[i.tipo]))].join(', ')}.`);
+  inc.filter(i => i.tipo === 'implante_unitario').forEach(i => { if (!i.marca) erros.push(`Implante ${i.regiao}: escolha a marca.`); });
+
+  const partes = d.pagamento.partes;
+  partes.forEach((pt, n) => {
+    const nome = `Pagamento ${n + 1} (${FORMAS_PAGTO[pt.forma]})`;
+    if (!(pt.valor > 0)) erros.push(`${nome}: informe o valor.`);
+    if ((pt.forma === 'pix' || pt.forma === 'debito') && !pt.data) erros.push(`${nome}: informe a data do pagamento.`);
+    if (pt.forma === 'credito' && !(pt.parcelas >= 1)) erros.push(`${nome}: informe as parcelas.`);
+    if (pt.forma === 'boleto') {
+      if (!(pt.qtd >= 1)) erros.push(`${nome}: informe a quantidade de boletos.`);
+      if (!pt.primeiroVencimento) erros.push(`${nome}: informe o 1º vencimento.`);
+      if (pt.qtd >= 1 && Math.round(pt.valorParcela * pt.qtd * 100) !== Math.round(pt.valor * 100)) erros.push(`${nome}: o valor não divide igualmente pelos boletos.`);
+    }
+  });
+  const soma = Math.round(partes.reduce((s, pt) => s + (pt.valor || 0), 0) * 100);
+  if (soma !== Math.round(d.valorTotal * 100)) erros.push(`A soma dos pagamentos (${orcFmtBRL(soma / 100)}) precisa ser igual ao total (${orcFmtBRL(d.valorTotal)}).`);
+  if (partes.some(pt => pt.forma === 'boleto') && !partes.some(pt => pt.forma !== 'boleto'))
+    erros.push('No boleto, a entrada é sempre paga no Pix ou no cartão: inclua a entrada.');
+
+  const pac = d.paciente;
+  const nomesPac = { nome: 'nome', cpf: 'CPF', rg: 'RG', nascimento: 'data de nascimento', telefone: 'telefone', endereco: 'endereço', cep: 'CEP' };
+  Object.entries(nomesPac).forEach(([k, l]) => { if (!pac[k]) erros.push(`Paciente: informe ${l}.`); });
+  if (d.avalista) Object.entries(nomesPac).forEach(([k, l]) => { if (!d.avalista[k]) erros.push(`Avalista: informe ${l}.`); });
+  if (!d.local) erros.push('Informe o local de assinatura.');
+  return erros;
+}
+
+async function salvarOrcamento(gerarContrato) {
+  const p = state.currentPatient;
+  const f = window._orcForm;
+  if (!p || !f) return;
+  const d = orcLerFormulario();
+  const erros = orcValidar(d, gerarContrato);
+  const elErro = document.getElementById('orcErro');
+  if (erros.length) {
+    elErro.innerHTML = erros.map(e => escapeHtml(e)).join('<br>');
+    elErro.style.display = 'block';
+    elErro.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+  elErro.style.display = 'none';
+  if (gerarContrato && !confirm('Gerar o contrato agora? Depois de gerado, o orçamento não pode mais ser editado.')) return;
+
+  if (!p.orcamentos) p.orcamentos = [];
+  let orc = f.id ? p.orcamentos.find(o => o.id === f.id) : null;
+  if (!orc) {
+    orc = { id: 'orc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), criadoEm: new Date().toISOString(), status: 'aberto' };
+    p.orcamentos.push(orc);
+  }
+  Object.assign(orc, d, { atualizadoEm: new Date().toISOString() });
+
+  if (!p.particular) p.particular = {};
+  if (!p.particular.rg && d.paciente.rg) p.particular.rg = d.paciente.rg;
+  if (!p.particular.cpf && d.paciente.cpf) p.particular.cpf = d.paciente.cpf;
+
+  try {
+    if (gerarContrato) {
+      const numero = await SaveOverlay.durante('Gerando contrato...', () => DB.getNextContrato());
+      const dataContrato = orcHojeISO();
+      orc.implantes = orc.itens.filter(i => i.incluir && i.tipo === 'implante_unitario').map(i => ({ dente: i.dentes?.[0] || i.regiao, marca: i.marca, modelo: i.modelo, valor: i.valor }));
+      const html = gerarHtmlContrato(orc, numero, dataContrato);
+      const contratoId = 'ctr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      if (!p.documentos) p.documentos = { receituarios: [], encaminhamentos: [], relatorios: [], preCirurgicas: [] };
+      if (!p.documentos.contratos) p.documentos.contratos = [];
+      const qtd = orc.implantes.length;
+      p.documentos.contratos.push({
+        id: contratoId, data: new Date().toISOString(), numero, orcamentoId: orc.id,
+        descricao: `Contrato ${numero} · ${qtd} implante${qtd === 1 ? '' : 's'} · ${orcFmtBRL(orc.valorTotal)}`,
+        valorTotal: orc.valorTotal, avalista: orc.avalista || null, html, status: 'ativo'
+      });
+      orc.status = 'aprovado';
+      orc.contratoId = contratoId;
+      orc.contratoNumero = numero;
+      orc.aprovadoEm = new Date().toISOString();
+      ativarPlanejamentoAprovado(p, orc.planejamentoId);
+      await DB.savePatient(p);
+      fecharFormOrcamento();
+      toast(`Contrato ${numero} gerado e salvo na ficha`);
+      recarregarAbaOrcamentos();
+      abrirPdfJanela(html, `Contrato ${numero}`);
+    } else {
+      await DB.savePatient(p);
+      fecharFormOrcamento();
+      toast('Orçamento salvo');
+      recarregarAbaOrcamentos();
+    }
+  } catch (e) {
+    console.error('salvarOrcamento:', e);
+    toast('Erro ao salvar: ' + e.message, 'danger');
+  }
+}
+
+
+async function excluirOrcamento(orcId) {
+  const p = state.currentPatient;
+  if (!p || !confirm('Excluir este orçamento?')) return;
+  p.orcamentos = (p.orcamentos || []).filter(o => o.id !== orcId);
+  try { await DB.savePatient(p); toast('Orçamento excluído'); }
+  catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); }
+  recarregarAbaOrcamentos();
+}
+
+async function cancelarContratoOrcamento(orcId) {
+  const p = state.currentPatient;
+  const orc = (p?.orcamentos || []).find(o => o.id === orcId);
+  if (!orc) return;
+  if (!confirm(`Cancelar o contrato ${orc.contratoNumero}? Ele continua guardado no histórico, marcado como cancelado.`)) return;
+  orc.status = 'cancelado';
+  orc.canceladoEm = new Date().toISOString();
+  const ctr = (p.documentos?.contratos || []).find(c => c.id === orc.contratoId);
+  if (ctr) { ctr.status = 'cancelado'; ctr.descricao = ctr.descricao.replace(/ · CANCELADO$/, '') + ' · CANCELADO'; }
+  try { await DB.savePatient(p); toast('Contrato cancelado'); }
+  catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+  recarregarAbaOrcamentos();
+}
+
+function reimprimirContrato(contratoId) {
+  const p = state.currentPatient;
+  const ctr = (p?.documentos?.contratos || []).find(c => c.id === contratoId);
+  if (!ctr?.html) { toast('Contrato não encontrado', 'danger'); return; }
+  let html = ctr.html;
+  if (ctr.status === 'cancelado') html = html.replace('<body>', '<body><div class="cancelado">CONTRATO CANCELADO</div>');
+  abrirPdfJanela(html, `Contrato ${ctr.numero}`);
+}
+
+// ── HTML do contrato (A4) ────────────────────────────
+function gerarHtmlContrato(orc, numero, dataISO) {
+  const e = s => escapeHtml(s == null ? '' : String(s));
+  const D = DENTISTA_CONTRATO;
+  const pac = orc.paciente || {};
+  const av = orc.avalista;
+  const pg = orc.pagamento || {};
+  const qtd = orc.implantes.length;
+  const total = orc.valorTotal;
+
+  const blocoPessoa = (x) => `
+    <p class="campo">Nome completo: <b>${e(x.nome)}</b></p>
+    <p class="campo">RG: <b>${e(x.rg)}</b> &nbsp; CPF: <b>${e(x.cpf)}</b> &nbsp; Data de nascimento: <b>${orcDataBR(x.nascimento)}</b></p>
+    <p class="campo">Endereço completo: <b>${e(x.endereco)}</b> &nbsp; CEP: <b>${e(x.cep)}</b></p>
+    <p class="campo">Telefone/WhatsApp: <b>${e(x.telefone)}</b></p>`;
+
+  const ordemForma = { pix: 0, debito: 1, credito: 2, boleto: 3 };
+  const partes = [...(pg.partes || [])].sort((a, b) => (ordemForma[a.forma] ?? 9) - (ordemForma[b.forma] ?? 9));
+  let pagtoHtml = partes.map(pt => {
+    const v = `<b>${orcFmtBRL(pt.valor)} (${valorExtenso(pt.valor)})</b>`;
+    if (pt.forma === 'pix') return `<p class="opcao">☒ Pix: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.</p>`;
+    if (pt.forma === 'debito') return `<p class="opcao">☒ Cartão de débito: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.</p>`;
+    if (pt.forma === 'credito') {
+      const n = pt.parcelas || 1;
+      return `<p class="opcao">☒ Cartão de crédito: ${v}, em <b>${n} (${numeroExtenso(n)}) parcela${n === 1 ? '' : 's'}</b>${n > 1 ? ` de <b>${orcFmtBRL(pt.valor / n)}</b>` : ''}.</p>`;
+    }
+    if (pt.forma === 'boleto') {
+      const n = pt.qtd;
+      return `<p class="opcao">☒ Boleto: ${v}, em <b>${n} (${numeroExtenso(n)})</b> boleto${n === 1 ? '' : 's'} mens${n === 1 ? 'al' : 'ais'} de <b>${orcFmtBRL(pt.valorParcela)} (${valorExtenso(pt.valorParcela)})</b>, com o primeiro vencimento em <b>${orcDataBR(pt.primeiroVencimento)}</b>.</p>`;
+    }
+    return '';
+  }).join('');
+  if (partes.some(pt => pt.forma === 'boleto')) pagtoHtml += `<p>No pagamento por boleto, a entrada é sempre paga no Pix ou no cartão, antes da cirurgia.</p>`;
+  if (av) pagtoHtml += `<p>Quando o PACIENTE tiver restrição no CPF, os boletos serão emitidos em nome do AVALISTA identificado na cláusula 1, que assume o pagamento junto com o PACIENTE.</p>`;
+
+  const linhasImpl = orc.implantes.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(nomeDenteExtenso(i.dente))}</td><td>${e(i.marca)}${i.modelo ? ' — ' + e(i.modelo) : ''}</td></tr>`).join('');
+
+  const assinatura = (papel, nome, doc) => `<div class="sig"><div class="sig-line"></div><div class="sig-nome"><b>${papel}</b> — ${nome}</div>${doc ? `<div class="sig-doc">${doc}</div>` : ''}</div>`;
+
+  const css = `
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap');
+    @page { size: A4; margin: 16mm 18mm 16mm 18mm; }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:'Montserrat',sans-serif;color:#1a1a1a;background:#fff;padding:24px 32px;max-width:800px;margin:0 auto;font-size:12.5px;line-height:1.6;}
+    .header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;padding-bottom:10px;border-bottom:2px solid #1a1a1a;}
+    .logo-box{width:42px;height:42px;border:2px solid #c9a96e;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#c9a96e;flex-shrink:0;}
+    .doc-title{font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:#1a1a1a;margin:6px 0 4px;line-height:1.4;}
+    .doc-num{font-size:10px;text-transform:uppercase;letter-spacing:0.16em;color:#c9a96e;font-weight:700;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid #ddd;}
+    h2{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.18em;color:#c9a96e;margin:14px 0 6px;padding-bottom:3px;border-bottom:1px solid #f0e8d8;page-break-after:avoid;}
+    p{margin-bottom:6px;text-align:justify;}
+    p.campo{margin-bottom:2px;text-align:left;}
+    .parte{background:#f9f8f6;border-left:2px solid #c9a96e;padding:8px 12px;margin:6px 0 8px;page-break-inside:avoid;}
+    .parte-titulo{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:#888;margin-bottom:4px;}
+    ul{margin:4px 0 8px 20px;} li{margin-bottom:2px;}
+    table{width:100%;border-collapse:collapse;margin:6px 0 8px;font-size:12px;}
+    th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#888;text-align:left;border-bottom:1.5px solid #1a1a1a;padding:5px 6px;}
+    td{border-bottom:1px solid #e5e5e5;padding:5px 6px;} td.c{text-align:center;width:36px;}
+    .opcao{background:#f9f8f6;padding:6px 10px;}
+    .local{margin-top:14px;}
+    .assinaturas{margin-top:8px;page-break-inside:avoid;}
+    .sig{margin-top:34px;page-break-inside:avoid;}
+    .sig-line{border-top:1px solid #333;width:75%;margin-bottom:5px;}
+    .sig-nome{font-size:11.5px;} .sig-doc{font-size:10px;color:#666;letter-spacing:0.04em;margin-top:1px;}
+    .footer{margin-top:24px;text-align:center;font-size:9px;color:#aaa;border-top:1px solid #eee;padding-top:10px;}
+    .btn-print{position:fixed;top:16px;right:16px;background:#c9a96e;color:#fff;border:none;padding:10px 18px;font-family:'Montserrat',sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;cursor:pointer;}
+    .cancelado{position:fixed;top:40%;left:0;right:0;text-align:center;font-size:56px;font-weight:700;color:rgba(199,84,80,0.25);transform:rotate(-24deg);pointer-events:none;z-index:5;}
+    @media print{ body{padding:0;max-width:none;} .btn-print{display:none;} }`;
+
+  return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Contrato ${e(numero)} — ${e(pac.nome)}</title><style>${css}</style></head><body>
+  <button class="btn-print" onclick="window.print()">Imprimir</button>
+  <div class="header">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <div class="logo-box">CV</div>
+      <div>
+        <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;">${e(D.nome)}</div>
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:#c9a96e;margin-top:3px;">Implantodontista · ${e(D.cro)}</div>
+      </div>
+    </div>
+    <div style="text-align:right;font-size:11px;color:#888;">Data: ${orcDataBR(dataISO)}</div>
+  </div>
+
+  <div class="doc-title">Contrato de prestação de serviço odontológico — cirurgia de instalação de implante dentário</div>
+  <div class="doc-num">Contrato nº ${e(numero)}</div>
+
+  <h2>1. Das partes</h2>
+  <p><b>CONTRATADO:</b> ${e(D.nome)}, cirurgião-dentista, inscrito no CRO-DF sob o nº ${e(D.croNumero)} e no CPF nº ${e(D.cpf)}, telefone/WhatsApp ${e(D.whatsapp)}, doravante chamado <b>DENTISTA</b>.</p>
+  <div class="parte">
+    <div class="parte-titulo">Contratante (paciente)</div>
+    ${blocoPessoa(pac)}
+  </div>
+  <p>doravante chamado <b>PACIENTE</b> (ou seu responsável legal).</p>
+  ${av ? `<div class="parte">
+    <div class="parte-titulo">Avalista (pagamento feito em nome de terceiro)</div>
+    ${blocoPessoa(av)}
+  </div>
+  <p>doravante chamado <b>AVALISTA</b>, que responde junto com o PACIENTE (solidariamente) por todos os pagamentos deste contrato.</p>` : ''}
+  <p>As partes acima assinam este contrato nas condições a seguir.</p>
+
+  <h2>2. Do objeto</h2>
+  <p>Este contrato tem como objeto <b>apenas e exclusivamente a cirurgia de instalação de implante(s) dentário(s) unitário(s)</b>, na quantidade e nas regiões descritas na cláusula 3.</p>
+  <p>O valor pago pelo PACIENTE corresponde somente a essa cirurgia: o implante (parafuso de titânio), o parafuso de cobertura, o material cirúrgico e o serviço do DENTISTA no dia da cirurgia e nas consultas de pós-operatório.</p>
+  <p><b>Este contrato não inclui coroa, dente provisório, prótese, protocolo nem enxerto.</b> Esses tratamentos, se forem necessários, terão orçamento e contrato próprios.</p>
+
+  <h2>3. Dos implantes contratados</h2>
+  <p>Quantidade total de implantes unitários: <b>${qtd} (${numeroExtenso(qtd)})</b>.</p>
+  <table><thead><tr><th class="c">Nº</th><th>Região (dente)</th><th>Marca e modelo do implante</th></tr></thead><tbody>${linhasImpl}</tbody></table>
+  <p>A região é indicada pelo número do dente que o implante vai substituir (exemplo: 36 = primeiro molar inferior esquerdo).</p>
+  <p>Se, durante o planejamento ou a cirurgia, o DENTISTA verificar que é preciso mais implantes do que os listados acima, isso será explicado ao PACIENTE e cobrado à parte, com novo orçamento.</p>
+
+  <h2>4. O que NÃO está incluído neste contrato</h2>
+  <p>O PACIENTE declara que entendeu que o valor deste contrato <b>não cobre</b>:</p>
+  <ul>
+    <li>Coroa ou dente definitivo sobre o implante (de porcelana, zircônia, resina ou outro material).</li>
+    <li>Dente provisório, fixo ou móvel.</li>
+    <li>Componentes protéticos, como pilar (abutment), cicatrizador e transferente.</li>
+    <li>Reabertura do implante para a fase de prótese.</li>
+    <li>Prótese protocolo, prótese total ou prótese móvel.</li>
+    <li>Enxerto ósseo, membrana, levantamento de seio maxilar ou qualquer outra cirurgia complementar.</li>
+    <li>Exames, como radiografias e tomografias.</li>
+    <li>Remédios antes e depois da cirurgia.</li>
+  </ul>
+  <p>Se algum desses itens for necessário, ele será orçado e contratado separadamente.</p>
+
+  <h2>5. Do valor e da forma de pagamento</h2>
+  <p>O valor total da cirurgia de instalação dos implantes descritos na cláusula 3 é de <b>${orcFmtBRL(total)} (${valorExtenso(total)})</b>.</p>
+  <p>Forma de pagamento:</p>
+  ${pagtoHtml}
+
+  <h2>6. Do atraso no pagamento</h2>
+  <p>O pagamento feito depois do vencimento terá multa de 2% e juros de 1% ao mês sobre o valor em atraso.</p>
+  <p>Com mais de 30 dias de atraso, o PACIENTE autoriza o DENTISTA a cobrar a dívida, incluindo o envio do nome e do CPF do PACIENTE${av ? ' e do AVALISTA' : ''} aos órgãos de proteção ao crédito (SPC/Serasa) e o protesto do título. Este contrato, assinado pelas partes e por duas testemunhas, é título executivo extrajudicial (art. 784, inciso III, do Código de Processo Civil). As despesas de cobrança e de advogado ficam a cargo do PACIENTE.</p>
+
+  <h2>7. Do prazo e da osseointegração</h2>
+  <p>Depois da cirurgia, o osso precisa crescer em volta do implante (osseointegração). O prazo previsto para a osseointegração é de 6 (seis) meses.</p>
+  <p>O PACIENTE está ciente de que só depois da osseointegração é possível fazer a coroa sobre o implante, que não faz parte deste contrato.</p>
+
+  <h2>8. Dos riscos da cirurgia</h2>
+  <p>O PACIENTE foi informado e entendeu que toda cirurgia tem riscos, como dor, inchaço, manchas roxas, sangramento e infecção.</p>
+  <p>O PACIENTE também foi informado dos riscos de exposição do seio maxilar e de lesão do nervo alveolar inferior, com dormência (parestesia) temporária ou permanente, quando a cirurgia é feita perto dessas estruturas.</p>
+  <p>O resultado também depende dos cuidados do PACIENTE: seguir as orientações pós-operatórias, tomar os remédios receitados, manter a higiene e informar doenças, uso de medicamentos e o hábito de fumar.</p>
+
+  <h2>9. Da perda do implante</h2>
+  <p>O implante pode não osseointegrar ou ser perdido, porque o resultado depende também da resposta do organismo do PACIENTE. A Odontologia não é uma ciência exata, e o DENTISTA garante a técnica correta e materiais adequados, não o resultado.</p>
+  <p>Se o implante não osseointegrar, ele será removido e uma nova cirurgia poderá ser feita, com novo prazo e novo orçamento.</p>
+
+  <h2>10. Das alternativas ao implante</h2>
+  <p>O PACIENTE foi informado das alternativas ao implante: prótese móvel, prótese fixa sobre os dentes vizinhos (ponte) ou não fazer nenhum tratamento. Mesmo assim, escolheu a cirurgia de implante descrita neste contrato.</p>
+
+  <h2>11. Das faltas</h2>
+  <p>O PACIENTE deve desmarcar a consulta ou a cirurgia com pelo menos 24 horas de antecedência, pelo WhatsApp ${e(D.whatsapp)}.</p>
+  <p>Se faltar sem avisar no prazo, poderá ser cobrada uma taxa de R$ 200,00 (duzentos reais), que não é descontada do valor deste contrato.</p>
+
+  <h2>12. Da desistência</h2>
+  <p>O PACIENTE pode desistir deste contrato a qualquer momento.</p>
+  <ul>
+    <li><b>Antes da cirurgia:</b> o DENTISTA devolve o valor pago, descontados os gastos já feitos com o implante e o material comprados para o PACIENTE e uma multa de 20% sobre o valor total do contrato. A devolução é feita por transferência para a conta do PACIENTE em até 30 (trinta) dias corridos, ou por estorno no mesmo cartão utilizado, no prazo determinado pela operadora do cartão.</li>
+    <li><b>Depois da cirurgia:</b> o valor total do contrato é devido, porque o serviço já foi feito.</li>
+  </ul>
+  <p>O tratamento é considerado abandonado, o que vale como desistência, quando o PACIENTE falta a 3 consultas seguidas ou fica mais de 60 dias sem comparecer sem acordo com o DENTISTA.</p>
+
+  <h2>13. Do uso de imagem</h2>
+  <p>O PACIENTE autoriza o uso de fotos e imagens do seu tratamento, sem mostrar o rosto, para fins acadêmicos e de divulgação.</p>
+
+  <h2>14. Da autorização e da declaração do paciente</h2>
+  <p>O PACIENTE autoriza o DENTISTA a comprar os implantes e o material da cirurgia, reservar a data na agenda e fazer radiografias, tomografias e fotografias necessárias.</p>
+  <p>O PACIENTE declara que leu e entendeu este contrato, que recebeu explicações sobre ele, que suas dúvidas foram respondidas e que sabe ler e escrever em português.</p>
+
+  <h2>15. Do foro</h2>
+  <p>Divergências sobre este contrato serão levadas primeiro ao Conselho Regional de Odontologia do Distrito Federal (CRO-DF). Fica eleito o foro da comarca de Brasília - DF para resolver qualquer questão.</p>
+  <p>Por estarem de acordo, as partes assinam este contrato em duas vias iguais, na presença de duas testemunhas.</p>
+
+  <p class="local">${e(orc.local)}, ${orcDataExtenso(dataISO)}.</p>
+
+  <div class="assinaturas">
+    ${assinatura('DENTISTA', e(D.nome), `${e(D.cro)}`)}
+    ${assinatura('PACIENTE', e(pac.nome), `CPF: ${e(pac.cpf)}`)}
+    ${av ? assinatura('AVALISTA', e(av.nome), `CPF: ${e(av.cpf)}`) : ''}
+    ${assinatura('TESTEMUNHA 1', 'Nome: ______________________________', 'CPF: ____________________')}
+    ${assinatura('TESTEMUNHA 2', 'Nome: ______________________________', 'CPF: ____________________')}
+  </div>
+  <div class="footer">Contrato nº ${e(numero)} · emitido em ${orcDataBR(dataISO)} — Sistema Dr. Cádes Viana</div>
+</body></html>`;
+}
+
+// ── Aba Documentos da ficha ──────────────────────────
+function renderAbaDocumentosFicha(p) {
+  const cats = [
+    ['contratos', 'Contratos'],
+    ['relatorios', 'Relatórios Cirúrgicos'],
+    ['preCirurgicas', 'Pré-Cirúrgicas'],
+    ['receituarios', 'Receituários'],
+    ['encaminhamentos', 'Laudos / Encaminhamentos']
+  ];
+  const cache = window._docsCache?.[p.id] || {};
+  window._docsFicha = [];
+  const secoes = cats.map(([k, titulo]) => {
+    const banco = (p.documentos || {})[k] || [];
+    const doCache = cache[k] || [];
+    const ids = new Set(banco.map(d => d.id));
+    const lista = [...banco, ...doCache.filter(d => !ids.has(d.id))].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
+    const itens = lista.length ? lista.map(doc => {
+      const idx = window._docsFicha.push(doc) - 1;
+      return `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
+        <div>
+          <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate(doc.data?.slice(0, 10)) || '—'}</div>
+          <div style="font-family:var(--sans);font-size:11px;color:${doc.status === 'cancelado' ? 'var(--danger)' : 'var(--text-dim)'};margin-top:2px;">${escapeHtml(doc.descricao || doc.tipo || titulo)}</div>
+        </div>
+        ${doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
+      </div>`;
+    }).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhum documento</div>`;
+    return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 20px;margin-bottom:12px;">
+      <div style="font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:6px;">${titulo} (${lista.length})</div>
+      ${itens}
+    </div>`;
+  }).join('');
+  return `<div>${secoes}</div>`;
+}
+
+function reimprimirDocFicha(idx) {
+  const doc = (window._docsFicha || [])[idx];
+  if (!doc?.html) { toast('Documento não disponível', 'danger'); return; }
+  if (doc.numero && doc.orcamentoId) return reimprimirContrato(doc.id);
+  abrirPdfJanela(doc.html, doc.descricao || 'Documento');
+}
+
+
 
 // ── Bindings ──────────────────────────────────────────
 // ═══════════════════════════════════════════════════════
