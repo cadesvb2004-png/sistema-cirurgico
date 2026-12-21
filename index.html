@@ -16029,7 +16029,8 @@ function renderAbaSolicitacoes(p) {
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${escapeHtml(d.resumo || d.descricao || '')}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button onclick="solReimprimir(${i})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>
+        <button class="sol-ver" onclick="solReimprimir(${i})" title="Abrir para ver ou imprimir" style="${PF_BTN_SEC}padding:6px 12px;">👁 Ver</button>
+        <button class="sol-pdf" onclick="solPdfAssinar(${i})" title="Salva o PDF e abre o Assinador gov.br" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>
         <button class="sol-excluir" onclick="solExcluir(${i})" title="Excluir" style="${PF_BTN_SEC}padding:6px 12px;color:var(--danger);border-color:var(--danger);">✕ Excluir</button>
       </div>
     </div>`).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhuma solicitação ainda</div>`;
@@ -16042,7 +16043,7 @@ function renderAbaSolicitacoes(p) {
       <button onclick="abrirFormAtestado()" style="${PF_BTN_SEC}">+ Atestado</button>
     </div>
     <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-bottom:18px;font-family:var(--sans);font-size:12px;color:var(--text-dim);line-height:1.6;">
-      <b style="color:var(--text);">Assinatura digital:</b> baixe o PDF gerado e assine no Assinador gov.br (conta prata ou ouro). A farmácia confere em validar.iti.gov.br.
+      <b style="color:var(--text);">Assinatura digital:</b> o botão <b>PDF</b> salva o arquivo (na pasta Downloads) e já abre o Assinador gov.br em outra aba: é só arrastar o arquivo para lá (conta prata ou ouro). A farmácia confere em validar.iti.gov.br.
       Receitas de controle especial (ex.: tramadol, codeína) só valem com certificado ICP-Brasil.
       <div style="margin-top:8px;"><a href="https://assinador.iti.br/" target="_blank" rel="noopener" style="${PF_BTN_SEC}display:inline-block;text-decoration:none;padding:6px 12px;">Abrir Assinador gov.br ↗</a></div>
     </div>
@@ -16066,6 +16067,26 @@ async function solExcluir(i) {
   try { await DB.savePatient(p); toast('Documento excluído'); }
   catch (e) { p.documentos[d.k] = antes; toast('Erro ao excluir: ' + (e.message || e), 'danger'); }
   recarregarAba('solicitacoes');
+}
+// PDF para assinar: salva o arquivo com o nome certo e abre o Assinador gov.br ao mesmo tempo.
+// A integração direta com a assinatura gov.br é exclusiva de órgãos públicos, por isso o arquivo precisa ser enviado lá.
+async function solPdfAssinar(i) {
+  const d = (window._solDocs || [])[i];
+  if (!d?.html) { toast('Documento não disponível', 'danger'); return; }
+  window.open('https://assinador.iti.br/', '_blank', 'noopener'); // abre já no clique, para o navegador não bloquear
+  try {
+    const blob = await SaveOverlay.durante('Gerando PDF...', () => gerarPdfDocA4(d.html));
+    const nome = `${d.cat} - ${state.currentPatient?.name || ''} - ${(d.data || '').slice(0, 10).split('-').reverse().join('-')}`.replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    toast(`PDF salvo: ${nome} — arraste para o Assinador gov.br`);
+  } catch (e) {
+    console.error('solPdfAssinar:', e);
+    toast('Erro ao gerar PDF: ' + (e.message || e), 'danger');
+  }
 }
 function solReimprimir(i) {
   const d = (window._solDocs || [])[i];
