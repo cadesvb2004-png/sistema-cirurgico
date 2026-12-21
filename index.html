@@ -12857,7 +12857,7 @@ function assinTextoPedido(p, tipo, alvo) {
     const periodo = alvo.horaInicio ? `, das ${hora(alvo.horaInicio)}${alvo.horaTermino ? ' às ' + hora(alvo.horaTermino) : ''}` : '';
     return { titulo: 'Confirmação de cirurgia', texto: `Eu, ${nome}${cpf}, confirmo que fui atendido(a) pelo Dr. Cádes Viana Barros (CRO-DF 9547) no dia ${formatDate(alvo.date) || ''}${periodo}, quando foi realizado:\n${resumo.length ? resumo.map(r => '• ' + r).join('\n') : '• Cirurgia'}\n\nConfirmo que as informações acima são verdadeiras.` };
   }
-  const desc = [alvo.motivo ? `Motivo: ${alvo.motivo}` : '', alvo.descricao ? `Realizado: ${alvo.descricao}` : ''].filter(Boolean).join('\n');
+  const desc = [alvo.motivo, alvo.descricao].filter(Boolean).join(' — ');
   return { titulo: 'Confirmação de atendimento', texto: `Eu, ${nome}${cpf}, confirmo que fui atendido(a) pelo Dr. Cádes Viana Barros (CRO-DF 9547) no dia ${formatDate(alvo.data) || ''}${alvo.hora ? ', às ' + alvo.hora : ''}.\n${desc}\n\nConfirmo que as informações acima são verdadeiras.` };
 }
 
@@ -13033,11 +13033,11 @@ function atendLinhas(p) {
   const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   const cir = (p.surgeries || []).filter(s => s.executada).map(s => {
     const durSec = s.duracaoSegundos || (s.horaInicio && s.horaTermino ? Math.round((new Date(s.horaTermino) - new Date(s.horaInicio)) / 1000) : 0);
-    return { tipo: 'cirurgia', id: s.id, data: s.date, hora: hora(s.horaInicio), duracaoMin: durSec / 60, motivo: 'CIRURGIA',
-      descricao: resumoCirurgiaRealizada(p, s).join('; ') || 'Cirurgia', obs1: s.observations || '', obs2: '', assinatura: s.assinaturaPaciente,
+    return { tipo: 'cirurgia', id: s.id, data: s.date, hora: hora(s.horaInicio), duracaoMin: durSec / 60, 
+      descricao: 'CIRURGIA: ' + (resumoCirurgiaRealizada(p, s).join('; ') || '—'), obs1: s.observations || '', assinatura: s.assinaturaPaciente,
       ordem: s.horaInicio || (s.date ? s.date + 'T12:00' : '') };
   });
-  const av = (p.atendimentos || []).map(a => ({ tipo: 'atendimento', id: a.id, data: a.data, hora: a.hora, duracaoMin: a.duracaoMin, motivo: a.motivo, descricao: a.descricao, obs1: a.obs1, obs2: a.obs2, assinatura: a.assinaturaPaciente,
+  const av = (p.atendimentos || []).map(a => ({ tipo: 'atendimento', id: a.id, data: a.data, hora: a.hora, duracaoMin: a.duracaoMin, descricao: [a.motivo, a.descricao].filter(Boolean).join(' — '), obs1: [a.obs1, a.obs2].filter(Boolean).join(' — '), assinatura: a.assinaturaPaciente,
     ordem: a.data ? `${a.data}T${a.hora || '00:00'}` : '' }));
   const ts = x => new Date(x.ordem).getTime() || 0;
   return [...cir, ...av].sort((a, b) => ts(b) - ts(a));
@@ -13050,10 +13050,8 @@ function renderAbaAtendimentos(p) {
       <td style="${TD}white-space:nowrap;">${formatDate(l.data) || '—'}</td>
       <td style="${TD}white-space:nowrap;">${escapeHtml(l.hora || '—')}</td>
       <td style="${TD}white-space:nowrap;">${atendDuracaoTxt(l.duracaoMin)}</td>
-      <td style="${TD}">${escapeHtml(l.motivo || '—')}</td>
-      <td style="${TD}min-width:180px;">${escapeHtml(l.descricao || '—')}</td>
-      <td style="${TD}color:var(--text-dim);">${escapeHtml(l.obs1 || '')}</td>
-      <td style="${TD}color:var(--text-dim);">${escapeHtml(l.obs2 || '')}</td>
+      <td style="${TD}min-width:220px;">${escapeHtml(l.descricao || '—')}</td>
+      <td style="${TD}color:var(--text-dim);min-width:140px;">${escapeHtml(l.obs1 || '')}</td>
       <td style="${TD}">${assinStatusHtml(l.tipo, l.id, l.assinatura, true)}</td>
       <td style="${TD}">${l.tipo === 'cirurgia'
         ? `<button onclick="atendVerCirurgia('${l.id}')" style="${PF_BTN_SEC}padding:5px 8px;font-size:9px;">Ver cirurgia</button>`
@@ -13063,7 +13061,7 @@ function renderAbaAtendimentos(p) {
     <div style="display:flex;justify-content:flex-end;margin-bottom:14px;"><button onclick="atendAbrirForm()" style="${PF_BTN_PRI}">+ Novo atendimento</button></div>
     ${linhas.length ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);">
       <table style="width:100%;border-collapse:collapse;">
-        <thead><tr><th style="${TH}">Data</th><th style="${TH}">Hora</th><th style="${TH}">Duração</th><th style="${TH}">Motivo</th><th style="${TH}">Descrição do realizado</th><th style="${TH}">Observação</th><th style="${TH}">Outra observação</th><th style="${TH}">Assinatura</th><th style="${TH}">Detalhes</th></tr></thead>
+        <thead><tr><th style="${TH}">Data</th><th style="${TH}">Hora</th><th style="${TH}">Duração</th><th style="${TH}">Descrição</th><th style="${TH}">Observação</th><th style="${TH}">Assinatura</th><th style="${TH}">Detalhes</th></tr></thead>
         <tbody>${corpo}</tbody>
       </table></div>`
     : `<div style="text-align:center;padding:50px 20px;font-family:var(--sans);font-size:13px;color:var(--text-faint);">Nenhum atendimento registrado.</div>`}
@@ -13084,10 +13082,8 @@ function atendAbrirForm(id) {
       ${orcCampo('Hora', 'atHora', a?.hora || `${z(agora.getHours())}:${z(agora.getMinutes())}`, { type: 'time', req: true })}
       ${orcCampo('Duração (min)', 'atDur', a?.duracaoMin || '', { type: 'number', attrs: 'min="0" step="5" placeholder="30"' })}
     </div>
-    <div style="margin-top:12px;">${orcCampo('Motivo do atendimento', 'atMotivo', a?.motivo || '', { req: true, attrs: 'placeholder="Ex.: rosto inchado, dúvida, revisão"' })}</div>
-    ${txt('Descrição do que foi realizado', 'atDesc', a?.descricao, 'Ex.: avaliação e orientações')}
-    ${txt('Observação', 'atObs1', a?.obs1)}
-    ${txt('Outra observação', 'atObs2', a?.obs2)}
+    ${txt('Descrição', 'atDesc', [a?.motivo, a?.descricao].filter(Boolean).join(' — '), 'Ex.: rosto inchado; avaliação e orientações')}
+    ${txt('Observação', 'atObs1', [a?.obs1, a?.obs2].filter(Boolean).join(' — '))}
     ${a?.assinaturaPaciente?.status === 'assinado' ? '<div style="margin-top:10px;font-family:var(--sans);font-size:11px;color:var(--danger);">Este atendimento já foi assinado pelo paciente. Se mudar o texto, a assinatura continua valendo só para o texto que ele aceitou.</div>' : ''}`,
     `${a ? `<button onclick="atendExcluir('${a.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);margin-right:auto;">Excluir</button>` : ''}
      <button onclick="atendSalvar(${a ? `'${a.id}'` : 'null'}, false)" style="${PF_BTN_SEC}">Salvar</button>
@@ -13096,9 +13092,9 @@ function atendAbrirForm(id) {
 async function atendSalvar(id, pedirAssinatura) {
   const p = state.currentPatient;
   const v = k => document.getElementById(k)?.value?.trim() || '';
-  const dados = { data: v('atData'), hora: v('atHora'), duracaoMin: Number(v('atDur')) || 0, motivo: v('atMotivo'), descricao: v('atDesc'), obs1: v('atObs1'), obs2: v('atObs2') };
+  const dados = { data: v('atData'), hora: v('atHora'), duracaoMin: Number(v('atDur')) || 0, motivo: '', descricao: v('atDesc'), obs1: v('atObs1'), obs2: '' };
   if (!dados.data || !dados.hora) { toast('Informe a data e a hora', 'warning'); return; }
-  if (!dados.motivo) { toast('Informe o motivo do atendimento', 'warning'); return; }
+  if (!dados.descricao) { toast('Preencha a descrição do atendimento', 'warning'); return; }
   if (!Array.isArray(p.atendimentos)) p.atendimentos = [];
   const antes = JSON.stringify(p.atendimentos);
   let a = id ? p.atendimentos.find(x => x.id === id) : null;
