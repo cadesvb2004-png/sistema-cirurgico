@@ -14545,7 +14545,9 @@ function renderAbaDiagnostico(p) {
   }
   const orcs = p.orcamentos || [];
   const numerados = (p.planejamentos || []).slice().sort((a, b) => (a.criadoEm || '').localeCompare(b.criadoEm || ''));
-  const cards = lista.map(pl => {
+  // Mais recente no topo, mais antigo no fim (regra do usuário)
+  const quando = pl => pl.criadoEm || pl.createdDate || '';
+  const cards = lista.slice().sort((a, b) => quando(b).localeCompare(quando(a))).map(pl => {
     const procs = ordenarPorDente(pl.procedimentos || []);
     const orcsPl = orcs.filter(o => o.planejamentoId === pl.id);
     const contrato = orcsPl.find(o => o.status === 'aprovado');
@@ -14580,7 +14582,7 @@ function renderAbaDiagnostico(p) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px;">
         <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--text-dim);">
           <span style="font-size:14px;font-weight:700;color:var(--text);">${titulo}</span>
-          <span>${formatDate(pl.createdDate)}</span>
+          <span>${pl.criadoEm && pl.criadoEm.length > 10 ? orcDataHora(pl.criadoEm) : formatDate(pl.createdDate)}</span>
         </div>
         ${chip}
       </div>
