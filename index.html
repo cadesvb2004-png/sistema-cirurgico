@@ -13738,6 +13738,34 @@ function orcMapearProcs(p, o) {
   });
 }
 
+// Situação financeira de um contrato (mesmos dados da aba Financeiro):
+// pago = baixas das cobranças deste contrato; em aberto = o que falta pagar (inclui o atrasado);
+// saldo = pago − valor dos procedimentos deste contrato já executados.
+function orcSituacaoFinanceira(p, o) {
+  const faixa = o.pagamento?.faixaBase || 'pix';
+  const cobr = finCobrancas(p).filter(c => c.id.startsWith(o.id + ':'));
+  const soma = arr => orcR2(arr.reduce((t, x) => t + (Number(x) || 0), 0));
+  const pago = soma(cobr.filter(c => c.baixa).map(c => c.baixa.valor));
+  const aberto = soma(cobr.filter(c => !c.baixa).map(c => c.valor));
+  const atraso = soma(cobr.filter(c => c.situacao === 'atrasado').map(c => c.valor));
+  const mapa = orcMapearProcs(p, o);
+  const procs = p.planejamento?.procedimentos || [];
+  const valorItem = k => Number(o.itens?.[k]?.precos?.[faixa] ?? o.itens?.[k]?.valor) || 0;
+  const executado = soma((o.itens || []).map((it, k) => mapa[k] >= 0 && procs[mapa[k]]?.status === 'executado' ? valorItem(k) : 0));
+  return { pago, aberto, atraso, executado, saldo: orcR2(pago - executado), valorItem };
+}
+function orcHtmlSituacaoFinanceira(p, o) {
+  if (o.status !== 'aprovado' || !o.contratoId) return '';
+  const f = orcSituacaoFinanceira(p, o);
+  const neg = v => v < -0.004 ? '− ' + orcFmtBRL(-v) : orcFmtBRL(v);
+  return `<div class="orc-situacao" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:8px;">
+    <span>Valor pago: <strong style="color:var(--text);">${orcFmtBRL(f.pago)}</strong></span>
+    <span>Valor em aberto: <strong style="color:var(--text);">${orcFmtBRL(f.aberto)}</strong></span>
+    <span>Valor em atraso: <strong style="color:${f.atraso > 0.004 ? 'var(--danger)' : 'var(--text)'};">${orcFmtBRL(f.atraso)}</strong></span>
+    <span>Saldo: <strong class="orc-saldo" style="color:${f.saldo < -0.004 ? 'var(--danger)' : 'var(--text)'};">${neg(f.saldo)}</strong></span>
+  </div>`;
+}
+
 // Botão Executar do orçamento: abre direto a tela de início da cirurgia com os procedimentos escolhidos
 function orcExecutar(orcId, itemIdxs) {
   const p = state.currentPatient;
@@ -13748,6 +13776,16 @@ function orcExecutar(orcId, itemIdxs) {
   const procs = p.planejamento.procedimentos || [];
   const idxs = [...new Set(itemIdxs.map(k => mapa[k]).filter(i => i >= 0 && procs[i]?.status !== 'executado'))];
   if (!idxs.length) { toast('Esses procedimentos já foram executados', 'warning'); return; }
+  // Saldo: só libera direto se o que o paciente pagou cobre os procedimentos escolhidos
+  const fin = orcSituacaoFinanceira(p, o);
+  const escolhidos = [...new Set(itemIdxs)].filter(k => mapa[k] >= 0 && procs[mapa[k]]?.status !== 'executado');
+  const custo = orcR2(escolhidos.reduce((t, k) => t + fin.valorItem(k), 0));
+  const falta = orcR2(custo - fin.saldo);
+  if (falta > 0.004) {
+    const r = prompt(`O paciente não tem saldo suficiente para executar ${escolhidos.length === 1 ? 'este procedimento' : 'estes ' + escolhidos.length + ' procedimentos'}.\n\nValor dos procedimentos: ${orcFmtBRL(custo)}\nSaldo do paciente: ${orcFmtBRL(fin.saldo)}\nFalta: ${orcFmtBRL(falta)}\n\nPara executar mesmo assim, digite CONFIRMO:`);
+    if (r == null) return;
+    if (r.trim().toUpperCase() !== 'CONFIRMO') { toast('Execução não liberada (confirmação diferente de CONFIRMO)', 'warning'); return; }
+  }
   const plan = p.planejamento;
   const s = { id: uid(), procedimentos: idxs, implants: [], beforeXrayKey: null, materiais: {}, fios: [],
     date: orcHojeISO(), planejamentoId: plan.id || plan.createdDate || null, createdAt: Date.now(), origemOrcamentoId: o.id };
@@ -14658,6 +14696,7 @@ function renderAbaOrcamentos(p) {
         <span>${escapeHtml(resumoPagamento(o.pagamento))}</span>
         ${o.avalista ? `<span>Avalista: ${escapeHtml(o.avalista.nome || '')}</span>` : ''}
       </div>
+      ${orcHtmlSituacaoFinanceira(p, o)}
       <div style="font-family:var(--sans);font-size:12px;margin:12px 0 12px;padding-top:10px;border-top:1px solid var(--border);">
         <div style="display:flex;justify-content:space-between;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--champagne);"><span>Procedimentos</span><span>Valores · ${escapeHtml(FAIXAS_PRECO[o.pagamento?.faixaBase || 'pix'] || '')}</span></div>
         ${procsHtml}
