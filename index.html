@@ -997,6 +997,57 @@ body:not(.logado) #rail { display:none; }
 .fx-msg-ok { font-size:11px; color:var(--success); font-weight:600; }
 .fx-aviso { font-family:var(--sans); font-size:12px; color:var(--text); background:rgba(212,164,86,.15); padding:8px 10px; margin-bottom:6px; }
 .fx-aviso a { color:var(--champagne); font-weight:700; }
+/* Módulo Marketing */
+.mkt-topo { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.mkt-abas { display:flex; gap:6px; flex-wrap:wrap; }
+.mkt-aba { font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; padding:9px 14px; background:transparent; border:1px solid var(--border); color:var(--text-dim); cursor:pointer; }
+.mkt-aba.ativa { border-color:var(--champagne); color:var(--champagne); }
+.mkt-badge { display:inline-block; background:var(--champagne); color:#070707; border-radius:99px; padding:0 6px; margin-left:4px; font-size:10px; }
+.mkt-board { display:flex; gap:10px; overflow-x:auto; padding-bottom:10px; align-items:flex-start; min-height:calc(100vh - 210px); }
+.mkt-col { flex:0 0 230px; background:var(--bg-card); border:1px solid var(--border); display:flex; flex-direction:column; max-height:calc(100vh - 210px); }
+.mkt-col.alvo { border-color:var(--champagne); }
+.mkt-col-cab { display:flex; justify-content:space-between; gap:6px; padding:10px 10px 2px; font-family:var(--sans); font-size:12px; font-weight:700; color:var(--text); border-top:3px solid var(--c); }
+.mkt-col-cab b { color:var(--c); }
+.mkt-col-temp { font-family:var(--sans); font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:var(--c); padding:0 10px 8px; }
+.mkt-col-corpo { overflow-y:auto; padding:0 8px 8px; display:flex; flex-direction:column; gap:6px; }
+.mkt-col-vazia { font-family:var(--sans); font-size:11px; color:var(--text-faint); text-align:center; padding:8px 0; }
+.mkt-card { background:var(--bg-input); border:1px solid var(--border); border-left:3px solid var(--c); border-radius:8px; padding:8px 9px; cursor:pointer; font-family:var(--sans); }
+.mkt-card:hover { border-color:var(--champagne); border-left-color:var(--c); }
+.mkt-card-nome { font-size:12px; font-weight:700; color:var(--text); }
+.mkt-card-sub { display:flex; justify-content:space-between; gap:6px; font-size:10px; color:var(--text-dim); margin-top:3px; }
+.mkt-orig { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mkt-card-reg { font-size:10px; color:var(--text-dim); margin-top:4px; }
+.mkt-card-reg.vence { color:var(--champagne); font-weight:700; }
+.mkt-card-reg.fim { color:var(--danger); }
+.mkt-vazio { font-family:var(--sans); font-size:13px; color:var(--text-dim); padding:30px; border:1px dashed var(--border); text-align:center; line-height:1.7; }
+.mkt-motivos { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-family:var(--sans); font-size:13px; }
+.mkt-ag { margin-top:12px; padding:8px 10px; border:1px solid var(--border); font-family:var(--sans); font-size:12px; cursor:pointer; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.mkt-ag:hover { border-color:var(--champagne); }
+.mkt-pass { font-size:11px; color:var(--text-dim); }
+.mkt-pass.ok { color:var(--success); }
+.mkt-pass.vence { color:var(--champagne); font-weight:700; }
+.mkt-pass.pulado { color:var(--text-faint); }
+.mkt-bloco { background:var(--bg-card); border:1px solid var(--border); padding:14px 16px; margin-bottom:12px; }
+.mkt-links { display:flex; flex-direction:column; gap:8px; }
+.mkt-link { display:grid; grid-template-columns:minmax(160px,1fr) minmax(220px,2fr) 230px; gap:8px; align-items:center; }
+.mkt-link-acoes { display:flex; gap:6px; }
+.mkt-passo { border-top:1px solid var(--border); padding:10px 0; }
+.mkt-passo-cab { display:flex; gap:8px; align-items:center; margin-bottom:6px; }
+.mkt-passo-cab > input { flex:1; }
+.mkt-horas { display:flex; align-items:center; gap:6px; font-family:var(--sans); font-size:11px; color:var(--text-dim); white-space:nowrap; }
+.mkt-horas input { width:80px; }
+.mkt-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; margin-bottom:14px; }
+.mkt-kpis > div { background:var(--bg-card); border:1px solid var(--border); padding:12px 14px; font-family:var(--sans); display:flex; flex-direction:column; gap:2px; }
+.mkt-kpis span { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.12em; color:var(--text-dim); }
+.mkt-kpis b { font-size:24px; color:var(--text); }
+.mkt-kpis small { font-size:11px; color:var(--text-dim); }
+.mkt-tab { width:100%; border-collapse:collapse; font-family:var(--sans); font-size:13px; }
+.mkt-tab th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.1em; color:var(--text-dim); padding:8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.mkt-tab td { padding:8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.mkt-tab td small { color:var(--text-dim); margin-left:4px; }
+.mkt-tab tr.mkt-tot td { font-weight:700; }
+.mkt-gasto { width:120px; padding:6px 8px; }
+@media (max-width: 700px) { .mkt-link { grid-template-columns:1fr; } .mkt-motivos { grid-template-columns:1fr; } }
 /* Barra lateral da fila */
 .fx-fila { position:fixed; top:0; right:0; bottom:0; width:260px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:12px 10px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
 .fx-fila.visivel { display:block; }
@@ -1715,6 +1766,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Fluxo na clínica</div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Agenda, confirmações pelo WhatsApp e fila de espera.</div>
+      </div>
+      <div onclick="abrirMarketing()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Marketing</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Leads do WhatsApp, funil, régua de mensagens e resultado por canal.</div>
       </div>
       <div onclick="abrirModuloPacientes()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 7-7h0"/><circle cx="17" cy="11" r="3"/><path d="M21 21v-1a3 3 0 0 0-3-3h-1"/></svg></div>
@@ -3607,6 +3663,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   <!-- FLUXO NA CLÍNICA -->
   <section class="view" id="view-fluxo">
     <div id="fluxoContent"></div>
+  </section>
+
+  <!-- MARKETING -->
+  <section class="view" id="view-marketing">
+    <div id="mktContent"></div>
   </section>
 
   <!-- ALMOXARIFADO -->
@@ -13718,6 +13779,7 @@ async function fluxoSalvarForm() {
           }
         }
         await FluxoDB.salvar(a);
+        if (window._mktLeadAgendar) await mktVincularAgendamento(a);
       }
     });
   } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
@@ -14000,7 +14062,8 @@ function fluxoHtmlMensagens() {
   const hoje = fluxoHoje();
   const aguardando = fluxo.itens.filter(a => FLUXO_ATIVOS.includes(a.status) && ['m1', 'm2'].some(q => a.msgs?.[q] && !a.msgs[q].resposta && fluxoISO(new Date(a.msgs[q].enviadaEm)) === hoje))
     .map(a => ({ a, q: a.msgs.m2 && !a.msgs.m2.resposta ? 'm2' : 'm1' }));
-  if (!pend.length && !aguardando.length) return '';
+  const mktLinha = typeof mktResumoFluxo === 'function' ? mktResumoFluxo() : '';
+  if (!pend.length && !aguardando.length) return mktLinha ? `<div class="fx-msgs"><div class="fx-sub">WhatsApp para enviar agora</div>${mktLinha}</div>` : '';
   const semEndereco = !fluxo.cfg.endereco && !fluxo.cfg.mapa && pend.some(x => x.q === 'm2');
   const linha = ({ a, q }, enviada) => `<div class="fx-msg">
       <div style="flex:1;min-width:180px;"><b>${escapeHtml(a.nome)}</b> · ${fluxoDiaSemana(a.data)} ${fluxoDDMM(a.data)}${a.hora ? ' ' + a.hora : ''} · ${fluxoTipo(a.tipo).nome}
@@ -14017,6 +14080,7 @@ function fluxoHtmlMensagens() {
     ${semEndereco ? `<div class="fx-aviso">O endereço da clínica ainda não foi cadastrado, então a mensagem da véspera vai sem localização. <a href="#" onclick="fluxoAbrirConfig();return false;">Cadastrar endereço</a></div>` : ''}
     ${pend.map(x => linha(x, false)).join('')}
     ${aguardando.map(x => linha(x, true)).join('')}
+    ${mktLinha}
   </div>`;
 }
 function fluxoAbrirConfig() {
@@ -14100,6 +14164,7 @@ function fluxoTick() { if (new Date().getSeconds() === 0) fluxoLinhaAgora(); doc
 function fluxoAtualizarTelas() {
   renderFilaLateral();
   renderFluxo();
+  if (typeof mktAgendaMudou === 'function') mktAgendaMudou();
   if (state.fichaAba === 'agendamentos' && state.currentPatient && document.getElementById('view-patient-ficha')?.style.display === 'block') {
     const el = document.getElementById('pfContent');
     if (el) el.innerHTML = renderAbaAgendamentos(state.currentPatient);
@@ -14122,6 +14187,7 @@ async function fluxoAoEntrar() {
   await fluxoGarantirCarregado(true);
   fluxoIniciarAtualizacao();
   renderFilaLateral();
+  mktAoEntrar();
 }
 
 /* ---------- Aba Agendamentos do paciente ---------- */
@@ -19414,6 +19480,798 @@ document.getElementById('addFioBtn')?.addEventListener('click', () => { execStat
   await backfillProntuarios();
   await renderPatientList();
 })();
+
+// ═══════════════════════════════════════════════════════
+// MÓDULO MARKETING — Fase 1 (grátis): CRM de leads, funil, régua pelo wa.me,
+// links/QR por canal e relatório por origem.
+// Cada lead fica numa linha da tabela images (key lead:<id>); a configuração
+// (régua, origens, número, gastos com anúncio) fica em config:marketing.
+// O lead NÃO vira cadastro de paciente: o cadastro nasce na chegada (agenda).
+// ═══════════════════════════════════════════════════════
+const MKT_ETAPAS = [
+  { id: 'novo', nome: 'Novo contato', temp: 'frio' },
+  { id: 'sem_resposta', nome: 'Não respondeu', temp: 'frio' },
+  { id: 'conversa', nome: 'Em conversa / pediu preço', temp: 'morno' },
+  { id: 'agendado', nome: 'Avaliação agendada', temp: 'quente' },
+  { id: 'confirmado', nome: 'Confirmado', temp: 'quente' },
+  { id: 'faltou', nome: 'Faltou', temp: 'morno' },
+  { id: 'pensando', nome: 'Avaliado, pensando', temp: 'quente' },
+  { id: 'fechou', nome: 'Fechou / em tratamento', temp: 'paciente' },
+  { id: 'perdido', nome: 'Perdido', temp: 'arquivo' }
+];
+const MKT_TEMP = {
+  frio: { nome: 'Frio', cor: '#1a73e8' },
+  morno: { nome: 'Morno', cor: '#e37400' },
+  quente: { nome: 'Quente', cor: '#d93025' },
+  paciente: { nome: 'Paciente', cor: '#1e8e3e' },
+  arquivo: { nome: 'Arquivo', cor: '#6b6560' }
+};
+const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
+const MKT_ORIGENS_PADRAO = [
+  { id: 'meta', nome: 'Anúncio Meta (Instagram/Facebook)', frase: 'Olá! Vi o anúncio de implantes e quero saber mais.' },
+  { id: 'instagram', nome: 'Instagram (orgânico)', frase: 'Olá! Vim pelo Instagram e quero saber mais sobre implantes.' },
+  { id: 'facebook', nome: 'Facebook (orgânico)', frase: 'Olá! Vim pelo Facebook e quero saber mais sobre implantes.' },
+  { id: 'tiktok', nome: 'TikTok', frase: 'Olá! Vim pelo TikTok e quero saber mais sobre implantes.' },
+  { id: 'google', nome: 'Google', frase: 'Olá! Vim pelo Google e quero saber mais sobre implantes.' },
+  { id: 'indicacao', nome: 'Indicação', frase: 'Olá! Fui indicado(a) e quero saber mais sobre implantes.' },
+  { id: 'outdoor', nome: 'Outdoor / panfleto', frase: 'Olá! Vi o outdoor e quero saber mais sobre implantes.' },
+  { id: 'parceria', nome: 'Parceria', frase: 'Olá! Vim pela parceria e quero saber mais sobre implantes.' },
+  { id: 'outros', nome: 'Outros / não sei', frase: '' }
+];
+// Régua padrão: passos por etapa, "apos" = horas depois de entrar na etapa.
+// Variáveis: {nome} {doutor} {endereco} {mapa} {data} {hora} {preco}
+const MKT_REGUA_PADRAO = {
+  novo: [
+    { id: 'n1', apos: 0, titulo: 'Boas-vindas', texto: 'Olá, {nome}! Aqui é do consultório do {doutor}, especialista em implantes dentários. 😊 Que bom ter você aqui!\n\nPara eu te ajudar melhor: é para repor um dente ou mais de um?' }
+  ],
+  sem_resposta: [
+    { id: 's1', apos: 2, titulo: 'Lembrete 1', texto: 'Oi, {nome}! Conseguiu ver minha mensagem? Estou por aqui para tirar qualquer dúvida sobre implantes.' },
+    { id: 's2', apos: 24, titulo: 'Lembrete 2 (dúvida comum)', texto: '{nome}, uma dúvida que muita gente tem: implante dói? A cirurgia é feita com anestesia local e a maioria dos pacientes volta à rotina no dia seguinte. Quer que eu te explique como funciona?' },
+    { id: 's3', apos: 72, titulo: 'Lembrete 3 (vídeo)', texto: '{nome}, separei um vídeo curto explicando o passo a passo do implante. Se quiser, posso te mostrar os horários para uma avaliação.' },
+    { id: 's4', apos: 168, titulo: 'Lembrete 4', texto: 'Oi, {nome}! Ainda posso te ajudar com o seu sorriso? É só me responder aqui. 🙂' },
+    { id: 's5', apos: 720, titulo: 'Último contato', texto: '{nome}, passando para deixar o convite: quando quiser conversar sobre implantes, é só chamar aqui. Um abraço do {doutor}!' }
+  ],
+  conversa: [
+    { id: 'c1', apos: 0, titulo: 'Preço e convite', texto: '{nome}, o valor depende de quantos dentes e de como está o osso na região, por isso o primeiro passo é uma avaliação com o {doutor}.{preco}\n\nAceitamos Pix, cartão de crédito em parcelas e boleto. Quer que eu veja um horário para você?' },
+    { id: 'c2', apos: 24, titulo: 'Depoimento', texto: '{nome}, olha o que um paciente nosso contou depois do tratamento. Se tiver alguma dúvida, me pergunte!' },
+    { id: 'c3', apos: 72, titulo: 'Passo a passo', texto: '{nome}, o tratamento com implante tem 3 etapas: avaliação, cirurgia (rápida e com anestesia) e a prótese final. Posso te mostrar os horários de avaliação desta semana?' },
+    { id: 'c4', apos: 168, titulo: 'Pagamento', texto: '{nome}, lembrando que dá para parcelar o tratamento no cartão ou no boleto. Quer agendar sua avaliação?' },
+    { id: 'c5', apos: 360, titulo: 'Último convite', texto: 'Oi, {nome}! Ainda tenho horários de avaliação disponíveis. Quer que eu reserve um para você?' }
+  ],
+  agendado: [
+    { id: 'a1', apos: 0, titulo: 'Confirmação do agendamento', texto: 'Perfeito, {nome}! Sua avaliação com o {doutor} ficou para {data}, às {hora}.{endereco}{mapa}\n\nTraga um documento com foto e, se tiver, exames ou radiografias recentes e a lista dos remédios que usa. Qualquer dúvida, estou aqui!' }
+  ],
+  confirmado: [],
+  faltou: [
+    { id: 'f1', apos: 1, titulo: 'Sentimos sua falta', texto: 'Oi, {nome}! Sentimos sua falta hoje. Aconteceu alguma coisa? Se quiser, posso remarcar sua avaliação.' },
+    { id: 'f2', apos: 48, titulo: 'Remarcar', texto: '{nome}, ainda quer fazer sua avaliação? Tenho horários nesta semana. Qual período fica melhor para você?' },
+    { id: 'f3', apos: 168, titulo: 'Último convite', texto: 'Oi, {nome}! Quando quiser remarcar sua avaliação, é só me chamar aqui. 🙂' }
+  ],
+  pensando: [
+    { id: 'p1', apos: 24, titulo: 'Agradecimento', texto: '{nome}, obrigado pela visita! Ficou alguma dúvida sobre o seu plano de tratamento? Estou à disposição.' },
+    { id: 'p2', apos: 144, titulo: 'Orçamento vence amanhã', texto: '{nome}, passando para lembrar que o seu orçamento vale até amanhã. Quer que eu reserve a data da sua cirurgia?' },
+    { id: 'p3', apos: 240, titulo: 'Depoimento', texto: '{nome}, separei o relato de um paciente que estava na mesma situação que você. Se quiser conversar, é só me chamar.' },
+    { id: 'p4', apos: 480, titulo: 'Condição de pagamento', texto: 'Oi, {nome}! Se o valor for a dúvida, podemos ver juntos uma forma de pagamento que caiba no seu bolso.' },
+    { id: 'p5', apos: 720, titulo: 'Último contato', texto: '{nome}, quando decidir cuidar do seu sorriso, conte com a gente. Um abraço do {doutor}!' }
+  ],
+  fechou: [
+    { id: 'b1', apos: 0, titulo: 'Boas-vindas ao tratamento', texto: 'Seja muito bem-vindo(a), {nome}! 🎉 A partir de agora o {doutor} e a equipe vão cuidar de cada etapa do seu tratamento. Vou te mandar por aqui as orientações antes da cirurgia. Qualquer dúvida, é só chamar.' },
+    { id: 'b2', apos: 2160, titulo: 'Avaliação no Google e indicação', texto: '{nome}, ficamos muito felizes em fazer parte do seu tratamento! Se puder, deixe sua avaliação no Google, ajuda muito. E se conhecer alguém que precise de implante, pode indicar: será um prazer atender.' }
+  ],
+  perdido: []
+};
+const MKT_CFG_KEY = 'config:marketing';
+const MKT_HORA_INI = 8, MKT_HORA_FIM = 21; // não envia antes das 8h nem depois das 21h
+const mkt = { leads: [], carregado: false, cfg: null, aba: 'funil', busca: '', periodo: 'mes', _orcCache: {} };
+
+const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || MKT_ETAPAS[0];
+const mktTemp = l => MKT_TEMP[mktEtapa(l.etapa).temp];
+const mktDig = f => String(f || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
+function mktCfg() {
+  const c = mkt.cfg || {};
+  return {
+    numero: c.numero || '', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
+    origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
+    regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}) }, gastos: c.gastos || {}
+  };
+}
+const mktOrigem = id => mktCfg().origens.find(o => o.id === id) || { id: id || 'outros', nome: id ? id : 'Outros / não sei', frase: '' };
+
+const MktDB = {
+  async carregar() {
+    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('lead:')}%25&limit=10000`);
+    mkt.leads = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean);
+    mkt.carregado = true;
+    return mkt.leads;
+  },
+  async salvar(l) {
+    l.atualizadoEm = Date.now();
+    await supaFetch('/images', {
+      method: 'POST',
+      body: JSON.stringify({ key: 'lead:' + l.id, data: JSON.stringify(l), created_at: l.criadoEmMs || Date.now() }),
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    const i = mkt.leads.findIndex(x => x.id === l.id);
+    if (i >= 0) mkt.leads[i] = l; else mkt.leads.push(l);
+  },
+  async excluir(id) {
+    await supaFetch(`/images?key=eq.${encodeURIComponent('lead:' + id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+    mkt.leads = mkt.leads.filter(x => x.id !== id);
+  },
+  async carregarCfg() {
+    try { const raw = await DB.getXray(MKT_CFG_KEY); mkt.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { mkt.cfg = {}; }
+    return mkt.cfg;
+  },
+  async salvarCfg(c) { await DB.saveXray(MKT_CFG_KEY, JSON.stringify(c)); mkt.cfg = c; }
+};
+async function mktGarantirCarregado(forcar) {
+  if (mkt.carregado && mkt.cfg && !forcar) return;
+  await Promise.all([MktDB.carregar(), MktDB.carregarCfg()]);
+}
+function mktHist(l, txt) { (l.hist = l.hist || []).push({ em: new Date().toISOString(), txt }); }
+// Muda a etapa e registra os marcos usados no relatório
+function mktSetEtapa(l, etapa, txt, quando) {
+  if (l.etapa === etapa) return false;
+  l.etapa = etapa; l.etapaEm = quando || Date.now();
+  l.regua = { etapa, enviados: {} };
+  l.marcos = l.marcos || {};
+  const m = l.marcos, t = new Date(l.etapaEm).toISOString();
+  if (['conversa', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa) && !m.respondeu) m.respondeu = t;
+  if (['agendado', 'confirmado', 'pensando', 'fechou'].includes(etapa) && !m.agendou) m.agendou = t;
+  if (['pensando', 'fechou'].includes(etapa) && !m.compareceu) m.compareceu = t;
+  if (etapa === 'fechou' && !m.fechou) m.fechou = t;
+  if (etapa === 'faltou' && !m.faltou) m.faltou = t;
+  mktHist(l, txt || `Etapa: ${mktEtapa(etapa).nome}`);
+  return true;
+}
+
+/* ---------- Ligação com a agenda e com o contrato (anda sozinho) ---------- */
+// Agendamento mais recente do lead: pelo vínculo direto, pelo paciente ou pelo WhatsApp
+function mktAgendamentoDoLead(l) {
+  const cand = (fluxo.itens || []).filter(a => a.id === l.agendaId || (l.pid && a.pid === l.pid) ||
+    (mktMesmoFone(a.fone, l.fone) && (a.criadoEmMs || 0) >= (l.criadoEmMs || 0) - 86400000));
+  if (!cand.length) return null;
+  return cand.sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0))[0];
+}
+async function mktCarregarOrcamentos(pids) {
+  const falta = pids.filter(p => !(p in mkt._orcCache));
+  if (!falta.length) return;
+  const rows = await supaFetch(`/patients?select=id,orc:conditions->_orcamentos&id=in.(${falta.map(encodeURIComponent).join(',')})`).catch(() => null);
+  for (const p of falta) mkt._orcCache[p] = [];
+  for (const r of rows || []) mkt._orcCache[r.id] = Array.isArray(r.orc) ? r.orc : [];
+}
+async function mktSincronizar() {
+  if (!mkt.carregado) return;
+  const mudou = [];
+  for (const l of mkt.leads) {
+    if (l.etapa === 'fechou') continue;
+    const a = mktAgendamentoDoLead(l);
+    if (!a) continue;
+    let alt = false;
+    if (l.agendaId !== a.id) { l.agendaId = a.id; alt = true; }
+    if (a.pid && l.pid !== a.pid) { l.pid = a.pid; alt = true; mktHist(l, 'Cadastro de paciente feito na chegada'); }
+    const ev = a.atualizadoEm || a.criadoEmMs || Date.now();
+    const st = a.status;
+    let alvo = st === 'nao_confirmado' ? 'agendado' : (st === 'confirmado1' || st === 'confirmado2') ? 'confirmado'
+      : st === 'faltou' ? 'faltou' : st === 'desmarcou' ? 'conversa' : ['aguardando', 'em_atendimento', 'atendido'].includes(st) ? 'pensando' : null;
+    // Depois da avaliação, outros agendamentos (cirurgia, retorno) não mudam a etapa: fica em "pensando" até o contrato
+    if (l.marcos?.compareceu && alvo !== 'pensando') alvo = null;
+    // Só segue a agenda se ela mudou depois da última mudança feita no lead (não desfaz o que foi movido à mão)
+    if (alvo && ev > (l.etapaEm || 0) && mktSetEtapa(l, alvo, `Agenda (${FLUXO_STATUS[st]?.nome || st}): etapa ${mktEtapa(alvo).nome}`, ev)) alt = true;
+    if (alt) mudou.push(l);
+  }
+  // Contrato aprovado -> Fechou
+  const comPac = mkt.leads.filter(l => l.pid && l.etapa !== 'fechou');
+  if (comPac.length) {
+    await mktCarregarOrcamentos(comPac.map(l => l.pid));
+    for (const l of comPac) {
+      const aprov = (mkt._orcCache[l.pid] || []).filter(o => o.status === 'aprovado' && o.aprovadoEm).sort((a, b) => a.aprovadoEm.localeCompare(b.aprovadoEm))[0];
+      if (aprov && mktSetEtapa(l, 'fechou', `Contrato ${aprov.contratoNumero || ''} aprovado → Fechou`, new Date(aprov.aprovadoEm).getTime())) {
+        if (!mudou.includes(l)) mudou.push(l);
+      }
+    }
+  }
+  for (const l of mudou) { try { await MktDB.salvar(l); } catch (e) { console.error('mkt sinc', e); } }
+  return mudou.length;
+}
+// Chamado por fluxoSalvarForm ao criar um agendamento a partir do lead
+async function mktVincularAgendamento(a) {
+  const x = window._mktLeadAgendar;
+  window._mktLeadAgendar = null;
+  const l = x && mkt.leads.find(i => i.id === x.id);
+  if (!l || !a || !(mktMesmoFone(a.fone, l.fone) || (a.pid && a.pid === l.pid))) return;
+  l.agendaId = a.id;
+  if (a.pid) l.pid = a.pid;
+  mktSetEtapa(l, 'agendado', `Avaliação agendada para ${formatDate(a.data)}${a.hora ? ' ' + a.hora : ''}`);
+  try { await MktDB.salvar(l); } catch (e) { toast('O lead não foi atualizado: ' + e.message, 'warning'); }
+}
+
+/* ---------- Régua ---------- */
+function mktPassos(l) { return (mktCfg().regua[l.etapa] || []).filter(p => p && p.texto); }
+function mktJanelaAberta(d = new Date()) { const h = d.getHours(); return h >= MKT_HORA_INI && h < MKT_HORA_FIM; }
+// Passo para enviar agora (o mais recente que já venceu; os anteriores atrasados são pulados) e o próximo
+function mktPassoAtual(l, agora = Date.now()) {
+  const passos = mktPassos(l);
+  const env = (l.regua && l.regua.etapa === l.etapa ? l.regua.enviados : null) || {};
+  const base = l.etapaEm || l.criadoEmMs || agora;
+  let vencido = null, proximo = null;
+  for (const p of passos) {
+    if (env[p.id]) continue;
+    const quando = base + p.apos * 3600000;
+    if (quando <= agora) vencido = { ...p, quando };
+    else if (!proximo) proximo = { ...p, quando };
+  }
+  const ultimo = passos[passos.length - 1];
+  const terminou = passos.length > 0 && !vencido && !proximo && ['sem_resposta', 'faltou', 'pensando', 'conversa'].includes(l.etapa) &&
+    agora > base + (ultimo?.apos || 0) * 3600000 + 7 * 86400000;
+  return { vencido, proximo, terminou };
+}
+function mktTexto(l, passo) {
+  const c = mktCfg();
+  const a = l.agendaId ? (fluxo.itens || []).find(x => x.id === l.agendaId) : null;
+  const end = (fluxo.cfg?.endereco || '').trim(), mapa = (fluxo.cfg?.mapa || '').trim();
+  const v = {
+    nome: fluxoPrimeiroNome(l.nome), doutor: c.doutor,
+    endereco: end ? `\n\n📍 Endereço: ${end}` : '', mapa: mapa ? `\nLocalização: ${mapa}` : '',
+    data: a?.data ? `${fluxoDiaSemana(a.data)}, ${fluxoDDMM(a.data)}` : '(data)', hora: a?.hora || '(hora)',
+    preco: c.preco ? ` ${c.preco}` : ''
+  };
+  let t = String(passo.texto || '').replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m);
+  if (passo.link) t += `\n\n${passo.link}`;
+  return t;
+}
+function mktNumeroWa(f) { let d = String(f || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d; return d; }
+async function mktEnviarPasso(id, passoId) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  const p = mktPassos(l).find(x => x.id === passoId);
+  const num = mktNumeroWa(l.fone);
+  if (!p || !num) { toast(num ? 'Mensagem não encontrada' : 'Lead sem WhatsApp', 'warning'); return; }
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(mktTexto(l, p))}`, '_blank');
+  if (!l.regua || l.regua.etapa !== l.etapa) l.regua = { etapa: l.etapa, enviados: {} };
+  // Passos anteriores que ficaram para trás são pulados (não manda tudo de uma vez)
+  const passos = mktPassos(l);
+  for (const q of passos) { if (q.id === p.id) break; if (!l.regua.enviados[q.id]) l.regua.enviados[q.id] = 'pulado'; }
+  l.regua.enviados[p.id] = new Date().toISOString();
+  mktHist(l, `WhatsApp enviado: ${p.titulo}`);
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+  mktRender();
+}
+async function mktPularPasso(id, passoId) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  if (!l.regua || l.regua.etapa !== l.etapa) l.regua = { etapa: l.etapa, enviados: {} };
+  l.regua.enviados[passoId] = 'pulado';
+  mktHist(l, 'Mensagem da régua pulada');
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+  mktRender();
+}
+function mktPendentes() {
+  const agora = Date.now();
+  return mkt.leads.map(l => ({ l, s: mktPassoAtual(l, agora) })).filter(x => x.s.vencido && x.l.fone)
+    .sort((a, b) => a.s.vencido.quando - b.s.vencido.quando);
+}
+// Linha no painel "WhatsApp para enviar agora" da agenda
+function mktResumoFluxo() {
+  if (!mkt.carregado) return '';
+  const n = mktPendentes().length;
+  if (!n) return '';
+  return `<div class="fx-msg"><div style="flex:1;min-width:180px;"><b>Marketing</b> · ${n} mensage${n === 1 ? 'm' : 'ns'} da régua de leads para enviar hoje</div>
+    <button onclick="abrirMarketing('enviar')" style="${PF_BTN_PRI}padding:7px 12px;">Abrir</button></div>`;
+}
+
+/* ---------- Tela ---------- */
+async function abrirMarketing(aba) {
+  setView('marketing');
+  if (aba) mkt.aba = aba;
+  const el = document.getElementById('mktContent');
+  if (el && !mkt.carregado) el.innerHTML = '<div class="loading">Carregando leads...</div>';
+  try { await Promise.all([mktGarantirCarregado(true), fluxoGarantirCarregado()]); }
+  catch (e) { if (el) el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
+  mkt._orcCache = {};
+  await mktSincronizar();
+  mktRender();
+}
+function mktAtivo() { return document.getElementById('view-marketing')?.classList.contains('active'); }
+function mktRender() {
+  const el = document.getElementById('mktContent');
+  if (!el || !mktAtivo()) return;
+  const n = mktPendentes().length;
+  const abas = [['funil', 'Funil'], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
+  const corpo = { funil: mktHtmlFunil, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
+  const scroll = el.querySelector('.mkt-board')?.scrollLeft || 0;
+  el.innerHTML = `<div class="mkt-topo">
+      <div class="mkt-abas">${abas.map(([id, t]) => `<button class="mkt-aba ${mkt.aba === id ? 'ativa' : ''}" onclick="mkt.aba='${id}';mktRender()">${t}</button>`).join('')}</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        ${mkt.aba === 'funil' ? `<input class="form-input" id="mktBusca" placeholder="Buscar lead (nome ou telefone)" value="${escapeHtml(mkt.busca)}" oninput="mkt.busca=this.value;mktRenderBoard()" style="width:240px;padding:8px 10px;">` : ''}
+        <button onclick="mktAbrirNovo()" style="${PF_BTN_PRI}">+ Lead</button>
+      </div>
+    </div>
+    <div id="mktCorpo">${corpo()}</div>`;
+  const b = el.querySelector('.mkt-board'); if (b) b.scrollLeft = scroll;
+  if (mkt.aba === 'funil' && mkt.busca) { const i = document.getElementById('mktBusca'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }
+}
+function mktRenderBoard() { const c = document.getElementById('mktCorpo'); if (c && mkt.aba === 'funil') { const s = c.querySelector('.mkt-board')?.scrollLeft || 0; c.innerHTML = mktHtmlFunil(); const b = c.querySelector('.mkt-board'); if (b) b.scrollLeft = s; } }
+const mktDiasTxt = ms => { const d = Math.floor((Date.now() - ms) / 86400000); return d <= 0 ? 'hoje' : d === 1 ? '1 dia' : `${d} dias`; };
+function mktQuandoTxt(ms) {
+  const dif = ms - Date.now();
+  if (dif <= 0) return 'agora';
+  const h = Math.round(dif / 3600000);
+  if (h < 1) return 'em menos de 1 h';
+  if (h < 24) return `em ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'amanhã' : `em ${d} dias`;
+}
+function mktFiltrados() {
+  const q = solNorm(mkt.busca || ''), dig = (mkt.busca || '').replace(/\D/g, '');
+  return mkt.leads.filter(l => !q || solNorm(l.nome || '').includes(q) || (dig.length >= 3 && mktDig(l.fone).includes(dig)));
+}
+function mktHtmlFunil() {
+  const lista = mktFiltrados();
+  const agora = Date.now();
+  if (!mkt.leads.length) return `<div class="mkt-vazio">Nenhum lead ainda. Quando alguém chamar no WhatsApp, clique em <b>+ Lead</b> e cole a primeira mensagem: o sistema reconhece de qual canal ele veio.</div>`;
+  return `<div class="mkt-board">${MKT_ETAPAS.map(e => {
+    const t = MKT_TEMP[e.temp];
+    let doEt = lista.filter(l => l.etapa === e.id).sort((a, b) => (b.etapaEm || 0) - (a.etapaEm || 0));
+    const total = doEt.length;
+    if ((e.id === 'perdido' || e.id === 'fechou') && !mkt.busca) doEt = doEt.slice(0, 30);
+    return `<div class="mkt-col" data-etapa="${e.id}" ondragover="event.preventDefault();this.classList.add('alvo')" ondragleave="this.classList.remove('alvo')" ondrop="mktSoltar(event,'${e.id}')">
+      <div class="mkt-col-cab" style="--c:${t.cor}"><span>${e.nome}</span><b>${total}</b></div>
+      <div class="mkt-col-temp" style="--c:${t.cor}">${t.nome}</div>
+      <div class="mkt-col-corpo">${doEt.map(l => {
+        const s = mktPassoAtual(l, agora);
+        const o = mktOrigem(l.origem);
+        const reg = s.vencido ? `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
+          : s.proximo ? `<div class="mkt-card-reg">Próxima: ${escapeHtml(s.proximo.titulo)} ${mktQuandoTxt(s.proximo.quando)}</div>`
+          : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
+        return `<div class="mkt-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${l.id}')" onclick="mktAbrirLead('${l.id}')" style="--c:${t.cor}">
+          <div class="mkt-card-nome">${escapeHtml(fluxoNomeCurto(l.nome) || l.fone || 'Sem nome')}</div>
+          <div class="mkt-card-sub"><span class="mkt-orig">${escapeHtml(o.nome)}</span><span>${mktDiasTxt(l.etapaEm || l.criadoEmMs)}</span></div>
+          ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : reg}
+        </div>`;
+      }).join('') || '<div class="mkt-col-vazia">—</div>'}
+      ${total > doEt.length ? `<div class="mkt-col-vazia">+${total - doEt.length} mais antigos (use a busca)</div>` : ''}</div>
+    </div>`;
+  }).join('')}</div>
+  <div class="form-hint" style="margin-top:8px;">Arraste o cartão para mudar de etapa. Agendou, confirmou, faltou, chegou e contrato aprovado mudam a etapa sozinhos pela agenda e pelos orçamentos.</div>`;
+}
+async function mktSoltar(ev, etapa) {
+  ev.preventDefault();
+  document.querySelectorAll('.mkt-col.alvo').forEach(c => c.classList.remove('alvo'));
+  const id = ev.dataTransfer.getData('text/plain');
+  await mktMover(id, etapa);
+}
+async function mktMover(id, etapa) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || l.etapa === etapa) return;
+  if (etapa === 'perdido') return mktPerder(id);
+  mktSetEtapa(l, etapa, `Movido para ${mktEtapa(etapa).nome}`);
+  l.motivoPerda = null;
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+  document.getElementById('mktLead')?.remove();
+  mktRender();
+}
+function mktPerder(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  finOverlay('mktPerda', 'Por que não seguiu?', `
+    <div style="font-size:13px;margin-bottom:10px;">${escapeHtml(l.nome || '')} vai para <b>Perdido</b>. O motivo entra no relatório.</div>
+    <div class="mkt-motivos">${MKT_MOTIVOS_PERDA.map((m, i) => `<label><input type="radio" name="mktMotivo" value="${escapeHtml(m)}" ${i === 0 ? '' : ''}> ${m}</label>`).join('')}</div>
+    <div style="margin-top:10px;" data-keep-case><label class="form-label" for="mktMotivoObs">Detalhe (opcional)</label><input class="form-input" id="mktMotivoObs"></div>`,
+    `<button onclick="mktConfirmarPerda('${l.id}')" style="${PF_BTN_PRI}">Mover para Perdido</button>`);
+}
+async function mktConfirmarPerda(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  const m = document.querySelector('input[name="mktMotivo"]:checked')?.value;
+  if (!l) return;
+  if (!m) { toast('Escolha o motivo', 'warning'); return; }
+  const obs = document.getElementById('mktMotivoObs')?.value.trim();
+  l.motivoPerda = m + (obs ? ' · ' + obs : '');
+  mktSetEtapa(l, 'perdido', `Perdido: ${l.motivoPerda}`);
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('mktPerda')?.remove();
+  document.getElementById('mktLead')?.remove();
+  mktRender();
+}
+
+/* ---------- + Lead ---------- */
+// Reconhece a origem pela frase pronta do link (ou por palavras soltas)
+function mktDetectarOrigem(txt) {
+  const n = solNorm(txt || '');
+  if (!n) return '';
+  const c = mktCfg();
+  const exata = c.origens.find(o => o.frase && n.includes(solNorm(o.frase).slice(0, 40)));
+  if (exata) return exata.id;
+  const pal = [['anuncio', 'meta'], ['instagram', 'instagram'], ['insta', 'instagram'], ['facebook', 'facebook'], ['tiktok', 'tiktok'], ['tik tok', 'tiktok'],
+    ['google', 'google'], ['indica', 'indicacao'], ['outdoor', 'outdoor'], ['panfleto', 'outdoor'], ['parceria', 'parceria']];
+  const p = pal.find(([k]) => n.includes(k));
+  return p && c.origens.some(o => o.id === p[1]) ? p[1] : '';
+}
+function mktAbrirNovo() {
+  const c = mktCfg();
+  finOverlay('mktNovo', 'Novo lead', `
+    <div data-keep-case><label class="form-label" for="mktNovoMsg">Primeira mensagem (cole aqui)</label>
+      <textarea class="form-input" id="mktNovoMsg" rows="2" placeholder="Ex.: Olá! Vi o anúncio de implantes e quero saber mais." oninput="mktNovoDetectar()"></textarea>
+      <div class="form-hint" id="mktNovoDet">O canal é reconhecido pela frase dos links do sistema.</div></div>
+    <div style="display:grid;grid-template-columns:2fr 1.3fr;gap:12px;margin-top:12px;">
+      ${orcCampo('Nome', 'mktNovoNome', '', { attrs: 'placeholder="Como aparece no WhatsApp"' })}
+      ${orcCampo('WhatsApp', 'mktNovoFone', '', { req: true, attrs: 'inputmode="tel" placeholder="(61) 99999-9999"' })}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+      <div><label class="form-label" for="mktNovoOrig">Origem <span class="required">*</span></label>
+        <select class="form-select" id="mktNovoOrig" onchange="document.getElementById('mktNovoIndBox').style.display=this.value==='indicacao'?'':'none'"><option value="">Escolha...</option>${c.origens.map(o => `<option value="${o.id}">${escapeHtml(o.nome)}</option>`).join('')}</select></div>
+      <div><label class="form-label" for="mktNovoEt">Etapa</label>
+        <select class="form-select" id="mktNovoEt">${['novo', 'conversa'].map(e => `<option value="${e}">${mktEtapa(e).nome}</option>`).join('')}</select></div>
+    </div>
+    <div id="mktNovoIndBox" style="display:none;margin-top:12px;">${orcCampo('Indicado por', 'mktNovoInd', '')}</div>`,
+    `<button onclick="mktSalvarNovo()" style="${PF_BTN_PRI}">Adicionar</button>`);
+  setTimeout(() => document.getElementById('mktNovoMsg')?.focus(), 50);
+}
+function mktNovoDetectar() {
+  const txt = document.getElementById('mktNovoMsg')?.value || '';
+  const o = mktDetectarOrigem(txt);
+  const sel = document.getElementById('mktNovoOrig'), info = document.getElementById('mktNovoDet');
+  if (o && sel) { sel.value = o; sel.onchange(); }
+  if (info) info.innerHTML = o ? `Canal reconhecido: <b>${escapeHtml(mktOrigem(o).nome)}</b>` : 'O canal é reconhecido pela frase dos links do sistema.';
+  const et = document.getElementById('mktNovoEt');
+  if (et && /pre[cç]o|valor|quanto custa|quanto [eé]/i.test(txt)) et.value = 'conversa';
+}
+async function mktSalvarNovo() {
+  const v = id => document.getElementById(id)?.value?.trim() || '';
+  const fone = v('mktNovoFone'), origem = v('mktNovoOrig');
+  if (mktDig(fone).length < 10) { toast('Informe o WhatsApp com DDD', 'warning'); return; }
+  if (!origem) { toast('Escolha a origem', 'warning'); return; }
+  const dup = mkt.leads.find(l => mktMesmoFone(l.fone, fone));
+  if (dup) {
+    if (!confirm(`Já existe um lead com esse WhatsApp: ${dup.nome || dup.fone} (${mktEtapa(dup.etapa).nome}). Abrir esse lead em vez de criar outro?`)) return;
+    document.getElementById('mktNovo')?.remove();
+    if (dup.etapa === 'perdido') { mktSetEtapa(dup, 'novo', 'Voltou a chamar no WhatsApp'); await MktDB.salvar(dup).catch(() => {}); }
+    return mktAbrirLead(dup.id);
+  }
+  const agora = Date.now();
+  const l = { id: 'ld_' + uid(), nome: toUpperNoAccent(v('mktNovoNome')), fone, origem, indicadoPor: origem === 'indicacao' ? toUpperNoAccent(v('mktNovoInd')) : '',
+    primeiraMsg: v('mktNovoMsg'), etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
+  mktHist(l, `Lead criado · ${mktOrigem(origem).nome}`);
+  mktSetEtapa(l, v('mktNovoEt') || 'novo', null, agora);
+  try { await SaveOverlay.durante('Salvando...', () => MktDB.salvar(l)); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('mktNovo')?.remove();
+  toast('Lead adicionado');
+  mktRender();
+  mktAbrirLead(l.id);
+}
+
+/* ---------- Ficha do lead ---------- */
+function mktAbrirLead(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  const c = mktCfg(), t = mktTemp(l), s = mktPassoAtual(l);
+  const a = l.agendaId ? (fluxo.itens || []).find(x => x.id === l.agendaId) : null;
+  const passos = mktPassos(l);
+  const env = (l.regua && l.regua.etapa === l.etapa ? l.regua.enviados : null) || {};
+  const base = l.etapaEm || l.criadoEmMs;
+  const B = (txt, fn, pri, extra = '') => `<button onclick="${fn}" style="${pri ? PF_BTN_PRI : PF_BTN_SEC}${extra}">${txt}</button>`;
+  const ov = finOverlay('mktLead', escapeHtml(l.nome || l.fone || 'Lead'), `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+      <span class="fx-st" style="--c:${t.cor}">${t.nome}</span><span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(mktOrigem(l.origem).nome)}</span>
+      ${l.indicadoPor ? `<span style="font-size:12px;color:var(--text-dim);">indicado por ${escapeHtml(l.indicadoPor)}</span>` : ''}
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+      ${orcCampo('Nome', 'mktLdNome', l.nome || '')}
+      ${orcCampo('WhatsApp', 'mktLdFone', l.fone || '', { attrs: 'inputmode="tel"' })}
+      <div><label class="form-label" for="mktLdOrig">Origem</label><select class="form-select" id="mktLdOrig">${c.origens.map(o => `<option value="${o.id}" ${o.id === l.origem ? 'selected' : ''}>${escapeHtml(o.nome)}</option>`).join('')}${c.origens.some(o => o.id === l.origem) ? '' : `<option value="${escapeHtml(l.origem || '')}" selected>${escapeHtml(mktOrigem(l.origem).nome)}</option>`}</select></div>
+      <div><label class="form-label" for="mktLdEt">Etapa</label><select class="form-select" id="mktLdEt" onchange="if(this.value==='perdido'){mktPerder('${l.id}');this.value='${l.etapa}';}else mktMover('${l.id}',this.value).then(()=>mktAbrirLead('${l.id}'))">${MKT_ETAPAS.map(e => `<option value="${e.id}" ${e.id === l.etapa ? 'selected' : ''}>${e.nome}</option>`).join('')}</select></div>
+    </div>
+    ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
+    ${a ? `<div class="mkt-ag" onclick="document.getElementById('mktLead').remove();abrirFluxo().then(()=>fluxoAbrirDetalhe('${a.id}'))">Agenda: <b>${a.data ? `${fluxoDiaSemana(a.data)}, ${formatDate(a.data)}` : 'sem data'}${a.hora ? ' · ' + a.hora : ''}</b> · ${fluxoChipStatus(a)}</div>` : ''}
+    <div style="margin-top:12px;" data-keep-case><label class="form-label" for="mktLdNotas">Anotações</label><textarea class="form-input" id="mktLdNotas" rows="3" placeholder="Quantos dentes, há quanto tempo perdeu, objeções, preferência de horário...">${escapeHtml(l.notas || '')}</textarea></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+      ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
+      ${['novo', 'sem_resposta', 'conversa', 'faltou', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
+      ${l.pid ? B('Abrir ficha', `document.getElementById('mktLead').remove();abrirFichaPaciente('${l.pid}')`) : ''}
+      ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
+    </div>
+    <div style="${ORC_SEC}">Régua · ${mktEtapa(l.etapa).nome}</div>
+    ${passos.length ? passos.map(p => {
+      const e = env[p.id], quando = base + p.apos * 3600000;
+      const st = e === 'pulado' ? '<span class="mkt-pass pulado">pulada</span>' : e ? `<span class="mkt-pass ok">enviada ${new Date(e).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>`
+        : quando <= Date.now() ? '<span class="mkt-pass vence">enviar hoje</span>' : `<span class="mkt-pass">${mktQuandoTxt(quando)}</span>`;
+      return `<div class="fx-msgline"><span>${escapeHtml(p.titulo)}</span>${st}
+        <button onclick="mktEnviarPasso('${l.id}','${p.id}');setTimeout(()=>mktAbrirLead('${l.id}'),300)" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;" title="${escapeHtml(mktTexto(l, p))}">${e && e !== 'pulado' ? 'Enviar de novo' : 'Enviar agora'}</button></div>`;
+    }).join('') : `<div class="form-hint">${l.etapa === 'confirmado' ? 'As confirmações saem pela agenda (2 dias antes e véspera).' : 'Esta etapa não tem mensagens automáticas.'}</div>`}
+    ${s.terminou ? `<div class="fx-aviso" style="margin-top:8px;">A régua terminou sem resposta. <a href="#" onclick="mktPerder('${l.id}');return false;">Mover para Perdido</a></div>` : ''}
+    <div style="${ORC_SEC}">Histórico</div>
+    <div class="fx-hist">${(l.hist || []).slice().reverse().map(h => `<div><span>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${escapeHtml(h.txt)}</div>`).join('')}</div>
+    ${l.primeiraMsg ? `<div class="form-hint" style="margin-top:8px;">Primeira mensagem: “${escapeHtml(l.primeiraMsg)}”</div>` : ''}`,
+    `${B('Excluir', `mktExcluir('${l.id}')`, false, 'margin-right:auto;border-color:var(--border);color:var(--text-faint);')}
+     <button onclick="mktSalvarLead('${l.id}')" style="${PF_BTN_PRI}">Salvar</button>`);
+  ov.querySelector('div').style.maxWidth = '640px';
+}
+async function mktSalvarLead(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  const v = i => document.getElementById(i)?.value?.trim() ?? '';
+  if (mktDig(v('mktLdFone')).length < 10) { toast('Informe o WhatsApp com DDD', 'warning'); return; }
+  const novaOrig = v('mktLdOrig');
+  if (novaOrig && novaOrig !== l.origem) mktHist(l, `Origem: ${mktOrigem(novaOrig).nome}`);
+  Object.assign(l, { nome: toUpperNoAccent(v('mktLdNome')), fone: v('mktLdFone'), origem: novaOrig || l.origem, notas: v('mktLdNotas') });
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('mktLead')?.remove();
+  toast('Lead salvo');
+  mktRender();
+}
+async function mktExcluir(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || !confirm(`Excluir o lead ${l.nome || l.fone}? Para quem desistiu use "Perdido", que conta no relatório.`)) return;
+  try { await MktDB.excluir(id); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); return; }
+  document.getElementById('mktLead')?.remove();
+  toast('Lead excluído');
+  mktRender();
+}
+function mktAbrirConversa(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  const num = l && mktNumeroWa(l.fone);
+  if (!num) { toast('Lead sem WhatsApp', 'warning'); return; }
+  window.open(`https://wa.me/${num}`, '_blank');
+}
+// Abre o agendamento da agenda já com o lead (paciente novo, sem cadastro) e motivo Avaliação
+async function mktAgendar(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  document.getElementById('mktLead')?.remove();
+  await fluxoGarantirCarregado();
+  window._mktLeadAgendar = { id: l.id };
+  if (l.pid) { await fluxoAbrirForm({ tipo: 'avaliacao' }); await fluxoEscolherPac(l.pid); return; }
+  await fluxoAbrirForm({ tipo: 'avaliacao' });
+  Object.assign(fluxo._form, { novo: true, nome: l.nome || '', fone: l.fone || '' });
+  document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
+  setTimeout(() => document.getElementById(l.nome && l.nome.split(/\s+/).length >= 2 ? 'fxNovoNasc' : 'fxNovoNome')?.focus(), 50);
+}
+
+/* ---------- Enviar hoje ---------- */
+function mktHtmlEnviar() {
+  const pend = mktPendentes();
+  const janela = mktJanelaAberta();
+  return `<div class="fx-msgs" style="border-color:var(--border);">
+    <div class="fx-sub">Mensagens da régua para enviar hoje${pend.length ? ` (${pend.length})` : ''}</div>
+    ${!janela && pend.length ? `<div class="fx-aviso">Fora do horário de envio (${MKT_HORA_INI}h às ${MKT_HORA_FIM}h). Elas continuam aqui para amanhã cedo.</div>` : ''}
+    ${pend.map(({ l, s }) => `<div class="fx-msg">
+      <div style="flex:1;min-width:200px;"><b onclick="mktAbrirLead('${l.id}')" style="cursor:pointer;">${escapeHtml(l.nome || l.fone)}</b> · ${mktEtapa(l.etapa).nome} · ${escapeHtml(mktOrigem(l.origem).nome)}
+        <div class="fx-msg-q">${escapeHtml(s.vencido.titulo)} — <span style="color:var(--text-dim);">${escapeHtml(mktTexto(l, s.vencido).slice(0, 110))}${mktTexto(l, s.vencido).length > 110 ? '…' : ''}</span></div></div>
+      <button onclick="mktPularPasso('${l.id}','${s.vencido.id}')" style="${PF_BTN_SEC}padding:7px 10px;border-color:var(--border);color:var(--text-dim);">Pular</button>
+      <button onclick="mktEnviarPasso('${l.id}','${s.vencido.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Enviar no WhatsApp</button>
+    </div>`).join('') || '<div class="fx-vazio" style="padding:10px 0;">Nada para enviar agora.</div>'}
+  </div>
+  <div class="form-hint">O botão abre a conversa no WhatsApp com o texto pronto: confira e toque em enviar. Se o lead responder, mova o cartão de etapa no Funil e a régua daquela etapa para sozinha.
+  Fotos e vídeos: o link (YouTube, Instagram, Drive) vai no fim do texto; na Fase 2 o vídeo vai como arquivo.</div>`;
+}
+
+/* ---------- Links e QR por canal ---------- */
+function mktHtmlLinks() {
+  const c = mktCfg();
+  const num = mktNumeroWa(c.numero);
+  return `<div class="mkt-bloco">
+    <div class="fx-sub">WhatsApp da clínica</div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+      <div style="min-width:220px;">${orcCampo('Número do chip novo (com DDD)', 'mktNumero', c.numero, { attrs: 'inputmode="tel" placeholder="(61) 99999-9999"' })}</div>
+      <div style="min-width:220px;" data-keep-case>${orcCampo('Nome do doutor nas mensagens', 'mktDoutor', c.doutor)}</div>
+      <button onclick="mktSalvarNumero()" style="${PF_BTN_PRI}">Salvar</button>
+    </div>
+  </div>
+  <div class="mkt-bloco">
+    <div class="fx-sub">Um link por canal</div>
+    <div class="form-hint" style="margin-bottom:10px;">Use cada link só no seu canal (bio do Instagram, botão do anúncio, Google, QR do outdoor). A frase chega pronta na primeira mensagem e, ao colar no <b>+ Lead</b>, o sistema sabe de onde veio.</div>
+    ${!num ? '<div class="fx-aviso">Cadastre o número do WhatsApp da clínica acima para gerar os links.</div>' : ''}
+    <div class="mkt-links" data-keep-case>${c.origens.map((o, i) => {
+      const link = num && o.frase ? `https://wa.me/${num}?text=${encodeURIComponent(o.frase)}` : '';
+      return `<div class="mkt-link">
+        <input class="form-input" value="${escapeHtml(o.nome)}" onchange="mktOrigemCampo(${i},'nome',this.value)" style="font-weight:600;">
+        <input class="form-input" value="${escapeHtml(o.frase)}" placeholder="Frase pronta (vazia = sem link)" onchange="mktOrigemCampo(${i},'frase',this.value)">
+        <div class="mkt-link-acoes">${link ? `<button onclick="mktCopiar('${escapeHtml(link)}')" style="${PF_BTN_SEC}padding:6px 10px;">Copiar link</button>
+          <button onclick="mktQr(${i})" style="${PF_BTN_SEC}padding:6px 10px;">QR code</button>` : '<span class="form-hint">sem link</span>'}
+          ${MKT_ORIGENS_PADRAO.some(x => x.id === o.id) ? '' : `<button onclick="mktOrigemExcluir(${i})" style="${PF_BTN_SEC}padding:6px 10px;border-color:var(--border);color:var(--text-faint);" title="Excluir canal">×</button>`}</div>
+      </div>`;
+    }).join('')}</div>
+    <button onclick="mktOrigemNova()" style="${PF_BTN_SEC}margin-top:10px;">+ Canal (ex.: outdoor EPTG, parceria academia)</button>
+  </div>`;
+}
+async function mktSalvarCfgParcial(mudar) {
+  const c = { ...(mkt.cfg || {}) };
+  mudar(c);
+  try { await MktDB.salvarCfg(c); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
+  return true;
+}
+async function mktSalvarNumero() {
+  const numero = document.getElementById('mktNumero')?.value.trim() || '', doutor = document.getElementById('mktDoutor')?.value.trim() || '';
+  if (numero && mktDig(numero).length < 10) { toast('Informe o número com DDD', 'warning'); return; }
+  if (await mktSalvarCfgParcial(c => { c.numero = numero; c.doutor = doutor || 'Dr. Cádes Viana'; })) { toast('Salvo'); mktRender(); }
+}
+async function mktOrigemCampo(i, campo, valor) {
+  const lista = mktCfg().origens.map(o => ({ ...o }));
+  if (!lista[i]) return;
+  lista[i][campo] = valor.trim();
+  if (await mktSalvarCfgParcial(c => { c.origens = lista; })) mktRender();
+}
+async function mktOrigemNova() {
+  const nome = prompt('Nome do canal (ex.: Outdoor EPTG, Parceria Academia X):');
+  if (!nome || !nome.trim()) return;
+  const lista = mktCfg().origens.map(o => ({ ...o }));
+  lista.push({ id: 'o_' + uid(), nome: nome.trim(), frase: `Olá! Vi ${nome.trim()} e quero saber mais sobre implantes.` });
+  if (await mktSalvarCfgParcial(c => { c.origens = lista; })) mktRender();
+}
+async function mktOrigemExcluir(i) {
+  const lista = mktCfg().origens.map(o => ({ ...o }));
+  if (!lista[i] || !confirm(`Excluir o canal "${lista[i].nome}"? Os leads que vieram dele continuam no relatório.`)) return;
+  lista.splice(i, 1);
+  if (await mktSalvarCfgParcial(c => { c.origens = lista; })) mktRender();
+}
+function mktCopiar(txt) {
+  navigator.clipboard?.writeText(txt).then(() => toast('Link copiado')).catch(() => prompt('Copie o link:', txt));
+}
+function mktCarregarQrLib() {
+  if (window.QRCode) return Promise.resolve();
+  return new Promise((ok, erro) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    s.onload = ok; s.onerror = () => erro(new Error('não foi possível carregar o gerador de QR'));
+    document.head.appendChild(s);
+  });
+}
+async function mktQr(i) {
+  const o = mktCfg().origens[i], num = mktNumeroWa(mktCfg().numero);
+  if (!o || !num || !o.frase) return;
+  const link = `https://wa.me/${num}?text=${encodeURIComponent(o.frase)}`;
+  try { await mktCarregarQrLib(); } catch (e) { toast(e.message, 'danger'); return; }
+  finOverlay('mktQrOv', 'QR code · ' + escapeHtml(o.nome), `
+    <div style="display:flex;justify-content:center;"><div id="mktQrBox" style="background:#fff;padding:16px;"></div></div>
+    <div class="form-hint" style="margin-top:10px;text-align:center;word-break:break-all;">${escapeHtml(link)}</div>`,
+    `<button onclick="mktQrBaixar('${escapeHtml(o.nome).replace(/'/g, '')}')" style="${PF_BTN_PRI}">Baixar PNG</button>`);
+  new QRCode(document.getElementById('mktQrBox'), { text: link, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M });
+  document.querySelectorAll('#mktQrBox img, #mktQrBox canvas').forEach(e => { e.style.width = '240px'; e.style.height = '240px'; });
+}
+function mktQrBaixar(nome) {
+  const cv = document.querySelector('#mktQrBox canvas');
+  if (!cv) return;
+  const a = document.createElement('a');
+  a.href = cv.toDataURL('image/png'); a.download = `QR WhatsApp - ${nome}.png`; a.click();
+}
+
+/* ---------- Régua (textos editáveis) ---------- */
+function mktHtmlRegua() {
+  const c = mktCfg();
+  return `<div class="mkt-bloco" data-keep-case>
+    <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
+      Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
+    <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — deixe vazio para não falar valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário começa em R$ X, com a avaliação incluída."' })}
+      <button onclick="mktSalvarPreco()" style="${PF_BTN_SEC}margin-top:8px;">Salvar frase de preço</button></div>
+  </div>
+  ${MKT_ETAPAS.filter(e => e.id !== 'perdido').map(e => {
+    const passos = c.regua[e.id] || [];
+    return `<div class="mkt-bloco" data-keep-case>
+      <div class="fx-sub" style="color:${MKT_TEMP[e.temp].cor};">${e.nome}</div>
+      ${e.id === 'confirmado' ? '<div class="form-hint">As confirmações (2 dias antes às 9h e véspera com localização) já saem pela agenda.</div>' : ''}
+      ${passos.map((p, i) => `<div class="mkt-passo">
+        <div class="mkt-passo-cab">
+          <input class="form-input" value="${escapeHtml(p.titulo)}" onchange="mktPassoCampo('${e.id}',${i},'titulo',this.value)" style="font-weight:600;">
+          <label class="mkt-horas">depois de <input class="form-input" type="number" min="0" value="${p.apos}" onchange="mktPassoCampo('${e.id}',${i},'apos',this.value)"> h</label>
+          <button onclick="mktPassoExcluir('${e.id}',${i})" style="${PF_BTN_SEC}padding:6px 10px;border-color:var(--border);color:var(--text-faint);" title="Excluir mensagem">×</button>
+        </div>
+        <textarea class="form-input" rows="3" onchange="mktPassoCampo('${e.id}',${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea>
+        <input class="form-input" value="${escapeHtml(p.link || '')}" placeholder="Link de foto ou vídeo (opcional, vai no fim da mensagem)" onchange="mktPassoCampo('${e.id}',${i},'link',this.value)" style="margin-top:6px;">
+      </div>`).join('')}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button onclick="mktPassoNovo('${e.id}')" style="${PF_BTN_SEC}padding:7px 12px;">+ Mensagem</button>
+        ${mkt.cfg?.regua?.[e.id] ? `<button onclick="mktReguaPadrao('${e.id}')" style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--border);color:var(--text-dim);">Voltar ao texto padrão</button>` : ''}
+      </div>
+    </div>`;
+  }).join('')}
+  <div class="mkt-bloco">
+    <div class="fx-sub">No WhatsApp Business do celular</div>
+    <div class="form-hint" style="line-height:1.8;">Etiquetas (Ferramentas → Etiquetas): crie uma por etapa com os mesmos nomes do funil.<br>
+      Respostas rápidas (Ferramentas → Respostas rápidas): <b>/endereco</b>, <b>/preco</b>, <b>/avaliacao</b>, <b>/pagamento</b> com os textos acima.<br>
+      Mensagem de ausência: “Olá! Recebemos sua mensagem e respondemos das 8h às 21h. Já já falamos com você. 😊”</div>
+  </div>`;
+}
+async function mktSalvarPreco() {
+  const preco = document.getElementById('mktPreco')?.value.trim() || '';
+  if (await mktSalvarCfgParcial(c => { c.preco = preco; })) toast('Frase de preço salva');
+}
+async function mktPassoCampo(et, i, campo, valor) {
+  const lista = (mktCfg().regua[et] || []).map(p => ({ ...p }));
+  if (!lista[i]) return;
+  if (campo === 'apos') valor = Math.max(0, Number(valor) || 0);
+  else valor = String(valor).trim();
+  if (campo === 'link' && valor && !/^https:\/\//i.test(valor)) { toast('O link deve começar com https://', 'warning'); mktRender(); return; }
+  lista[i][campo] = valor;
+  if (campo === 'apos') lista.sort((a, b) => a.apos - b.apos);
+  if (await mktSalvarCfgParcial(c => { c.regua = { ...(c.regua || {}), [et]: lista }; })) mktRender();
+}
+async function mktPassoNovo(et) {
+  const lista = (mktCfg().regua[et] || []).map(p => ({ ...p }));
+  const ult = lista[lista.length - 1];
+  lista.push({ id: 'r_' + uid(), apos: ult ? ult.apos + 24 : 0, titulo: 'Nova mensagem', texto: 'Olá, {nome}! ' });
+  if (await mktSalvarCfgParcial(c => { c.regua = { ...(c.regua || {}), [et]: lista }; })) mktRender();
+}
+async function mktPassoExcluir(et, i) {
+  const lista = (mktCfg().regua[et] || []).map(p => ({ ...p }));
+  if (!lista[i] || !confirm(`Excluir a mensagem "${lista[i].titulo}"?`)) return;
+  lista.splice(i, 1);
+  if (await mktSalvarCfgParcial(c => { c.regua = { ...(c.regua || {}), [et]: lista }; })) mktRender();
+}
+async function mktReguaPadrao(et) {
+  if (!confirm('Voltar os textos desta etapa para o padrão?')) return;
+  if (await mktSalvarCfgParcial(c => { const r = { ...(c.regua || {}) }; delete r[et]; c.regua = r; })) mktRender();
+}
+
+/* ---------- Relatório ---------- */
+function mktPeriodo() {
+  const hoje = new Date(), y = hoje.getFullYear(), m = hoje.getMonth();
+  const z = fluxoZ;
+  if (mkt.periodo === 'mes') return { ini: `${y}-${z(m + 1)}-01`, fim: '9999', nome: 'Este mês', mes: `${y}-${z(m + 1)}` };
+  if (mkt.periodo === 'passado') { const d = new Date(y, m - 1, 1); return { ini: fluxoISO(d), fim: `${y}-${z(m + 1)}-01`, nome: 'Mês passado', mes: `${d.getFullYear()}-${z(d.getMonth() + 1)}` }; }
+  if (mkt.periodo === '90') return { ini: fluxoISO(new Date(Date.now() - 90 * 86400000)), fim: '9999', nome: 'Últimos 90 dias' };
+  return { ini: '0000', fim: '9999', nome: 'Tudo' };
+}
+function mktHtmlRelatorio() {
+  const c = mktCfg(), per = mktPeriodo();
+  const leads = mkt.leads.filter(l => { const d = (l.criadoEm || '').slice(0, 10); return d >= per.ini && d < per.fim; });
+  const gastos = per.mes ? (c.gastos[per.mes] || {}) : null;
+  const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '—';
+  const brl = v => v == null || !isFinite(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const ids = [...new Set([...c.origens.map(o => o.id), ...leads.map(l => l.origem)])];
+  const linhas = ids.map(id => {
+    const ls = leads.filter(l => l.origem === id);
+    const r = { id, nome: mktOrigem(id).nome, leads: ls.length, resp: ls.filter(l => l.marcos?.respondeu).length, ag: ls.filter(l => l.marcos?.agendou).length,
+      comp: ls.filter(l => l.marcos?.compareceu).length, fech: ls.filter(l => l.marcos?.fechou).length, gasto: gastos ? Number(gastos[id]) || 0 : null };
+    return r;
+  }).filter(r => r.leads || (r.gasto));
+  const tot = linhas.reduce((t, r) => { ['leads', 'resp', 'ag', 'comp', 'fech'].forEach(k => t[k] += r[k]); t.gasto += r.gasto || 0; return t; }, { leads: 0, resp: 0, ag: 0, comp: 0, fech: 0, gasto: 0 });
+  const motivos = {};
+  leads.filter(l => l.etapa === 'perdido' && l.motivoPerda).forEach(l => { const m = l.motivoPerda.split(' · ')[0]; motivos[m] = (motivos[m] || 0) + 1; });
+  const linha = (r, total) => `<tr${total ? ' class="mkt-tot"' : ''}><td>${total ? 'Total' : escapeHtml(r.nome)}</td><td>${r.leads}</td><td>${r.ag} <small>${pct(r.ag, r.leads)}</small></td><td>${r.comp} <small>${pct(r.comp, r.ag)}</small></td><td>${r.fech} <small>${pct(r.fech, r.comp)}</small></td>
+    ${gastos ? `<td>${total ? brl(r.gasto) : `<input class="form-input campo-reais mkt-gasto" data-orig="${escapeHtml(r.id)}" value="${r.gasto ? r.gasto.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" placeholder="0,00" onchange="mktSalvarGasto(this)">`}</td>
+      <td>${r.gasto && r.leads ? brl(r.gasto / r.leads) : '—'}</td><td>${r.gasto && r.ag ? brl(r.gasto / r.ag) : '—'}</td><td>${r.gasto && r.fech ? brl(r.gasto / r.fech) : '—'}</td>` : ''}</tr>`;
+  // Mostra também as origens sem lead quando há gasto a digitar no mês
+  const linhasTabela = gastos ? c.origens.map(o => linhas.find(r => r.id === o.id) || { id: o.id, nome: o.nome, leads: 0, resp: 0, ag: 0, comp: 0, fech: 0, gasto: 0 })
+    .concat(linhas.filter(r => !c.origens.some(o => o.id === r.id))) : linhas;
+  return `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">${[['mes', 'Este mês'], ['passado', 'Mês passado'], ['90', 'Últimos 90 dias'], ['tudo', 'Tudo']].map(([k, n]) =>
+      `<button class="mkt-aba ${mkt.periodo === k ? 'ativa' : ''}" onclick="mkt.periodo='${k}';mktRender()">${n}</button>`).join('')}</div>
+    <div class="mkt-kpis">
+      <div><span>Leads</span><b>${tot.leads}</b></div>
+      <div><span>Agendaram</span><b>${tot.ag}</b><small>${pct(tot.ag, tot.leads)} dos leads</small></div>
+      <div><span>Compareceram</span><b>${tot.comp}</b><small>${pct(tot.comp, tot.ag)} dos agendados</small></div>
+      <div><span>Fecharam</span><b>${tot.fech}</b><small>${pct(tot.fech, tot.comp)} dos avaliados</small></div>
+      ${gastos ? `<div><span>Custo por implante vendido*</span><b>${tot.gasto && tot.fech ? brl(tot.gasto / tot.fech) : '—'}</b><small>investido ${brl(tot.gasto)}</small></div>` : ''}
+    </div>
+    <div style="overflow-x:auto;"><table class="mkt-tab">
+      <thead><tr><th>Origem</th><th>Leads</th><th>Agendaram</th><th>Compareceram</th><th>Fecharam</th>${gastos ? '<th>Investido no mês</th><th>Custo por lead</th><th>Custo por avaliação</th><th>Custo por contrato</th>' : ''}</tr></thead>
+      <tbody>${linhasTabela.map(r => linha(r)).join('')}${linha(tot, true)}</tbody></table></div>
+    <div class="form-hint" style="margin-top:6px;">Percentuais: agendaram sobre leads, compareceram sobre agendados, fecharam sobre quem compareceu. ${gastos ? '* Custo por contrato fechado; digite quanto foi gasto em cada canal no mês.' : 'Escolha "Este mês" ou "Mês passado" para digitar o investimento e ver o custo por lead e por contrato.'}</div>
+    <div class="fx-sub" style="margin-top:20px;">Motivos de perda (${per.nome.toLowerCase()})</div>
+    ${Object.keys(motivos).length ? `<table class="mkt-tab" style="max-width:520px;"><tbody>${Object.entries(motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<tr><td>${escapeHtml(m)}</td><td>${n}</td></tr>`).join('')}</tbody></table>` : '<div class="form-hint">Nenhum lead perdido no período.</div>'}`;
+}
+async function mktSalvarGasto(inp) {
+  const per = mktPeriodo();
+  if (!per.mes) return;
+  const v = Number(String(inp.value).replace(/\./g, '').replace(',', '.')) || 0;
+  if (await mktSalvarCfgParcial(c => { const g = { ...(c.gastos || {}) }; g[per.mes] = { ...(g[per.mes] || {}), [inp.dataset.orig]: v }; c.gastos = g; })) mktRender();
+}
+
+// Ao entrar no sistema e quando a agenda muda: carrega os leads e segue a agenda
+async function mktAoEntrar() {
+  try { await mktGarantirCarregado(true); await mktSincronizar(); } catch (e) { console.error('mkt entrar', e); }
+}
+let _mktSincT = null;
+function mktAgendaMudou() {
+  clearTimeout(_mktSincT);
+  _mktSincT = setTimeout(async () => {
+    if (!mkt.carregado) return;
+    const n = await mktSincronizar().catch(() => 0);
+    if (mktAtivo() && (n || mkt.aba === 'enviar')) mktRender();
+  }, 400);
+}
+
 </script>
 </body>
 </html>
