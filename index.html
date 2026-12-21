@@ -12837,6 +12837,7 @@ function renderAbaCadastro(p) {
     </div>
     <div style="margin-top:40px;padding-top:16px;border-top:1px solid var(--border);text-align:right;">
       <button onclick="limparHistoricoPaciente()" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Limpar histórico clínico</button>
+      <button class="zerar-paciente" onclick="zerarPacienteTeste()" style="${PF_BTN_SEC}border-color:var(--danger);color:#fff;background:var(--danger);margin-left:8px;">Zerar tudo (paciente de teste)</button>
     </div>
   </div>`;
 }
@@ -12844,6 +12845,36 @@ function renderAbaCadastro(p) {
 // Apaga cirurgias, retornos, o planejamento antigo e as propostas/orçamentos não aprovados.
 // Mantém cadastro, fotos, pré-cirúrgicas, documentos e os contratos aprovados (o planejamento em
 // tratamento é refeito só com os procedimentos dos contratos aprovados). Baixa uma cópia antes.
+// Deixa o paciente "virgem": apaga tudo menos o cadastro (dados pessoais, foto de perfil, documentos do cadastro).
+// Pedido do usuário para pacientes de teste. Sem cópia de segurança; exige digitar APAGAR.
+async function zerarPacienteTeste() {
+  const p = state.currentPatient;
+  if (!p) return;
+  const n = {
+    pre: (p.anamneses || []).length, cir: (p.surgeries || []).length, orc: (p.orcamentos || []).length,
+    pl: (p.planejamentos || []).length + (p.planejamento ? 1 : 0),
+    doc: Object.values(p.documentos || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0),
+    fin: Object.keys(p.financeiro?.baixas || {}).length + (p.financeiro?.avulsos || []).length
+  };
+  const txt = prompt(`ZERAR TUDO de ${p.name}?\n\nApaga para sempre, sem cópia: ${n.pre} pré-cirúrgica(s), ${n.pl} planejamento(s), ${n.orc} orçamento(s)/contrato(s), ${n.fin} recebimento(s) do financeiro, ${n.cir} cirurgia(s), ${n.doc} documento(s) e solicitações, retornos, agendamentos e fotos clínicas.\n\nFica só o cadastro (dados pessoais e foto de perfil).\n\nPara confirmar, digite APAGAR:`);
+  if (txt == null) return;
+  if (txt.trim().toUpperCase() !== 'APAGAR') { toast('Nada foi apagado (confirmação diferente de APAGAR)', 'warning'); return; }
+  const antes = JSON.parse(JSON.stringify({ a: p.anamneses, s: p.surgeries, pl: p.planejamento, pls: p.planejamentos, o: p.orcamentos, f: p.financeiro, d: p.documentos, r: p.retornos, ag: p.agendamentos, fo: p.fotos }));
+  p.anamneses = []; p.surgeries = []; p.planejamento = null; p.planejamentos = []; p.orcamentos = [];
+  p.financeiro = { baixas: {}, avulsos: [] }; p.documentos = {}; p.retornos = []; p.agendamentos = []; p.fotos = {};
+  if (p.conditions) ['_documentos', '_orcamentos', '_planejamentos', '_financeiro', '_retornos', '_agendamentos', '_fotos'].forEach(k => delete p.conditions[k]);
+  try {
+    await SaveOverlay.durante('Zerando o paciente...', () => DB.savePatient(p));
+    if (window._docsCache) delete window._docsCache[p.id];
+    try { Object.keys(localStorage).filter(k => k.startsWith('precir_rascunho:' + p.id + ':')).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+    toast('Paciente zerado ✓ Ficou só o cadastro.');
+    abrirFichaPaciente(p.id);
+  } catch (e) {
+    Object.assign(p, { anamneses: antes.a, surgeries: antes.s, planejamento: antes.pl, planejamentos: antes.pls, orcamentos: antes.o, financeiro: antes.f, documentos: antes.d, retornos: antes.r, agendamentos: antes.ag, fotos: antes.fo });
+    toast('Erro ao zerar, nada foi apagado: ' + (e.message || e), 'danger');
+  }
+}
+
 async function limparHistoricoPaciente(manterCancelados = false) {
   const p = state.currentPatient;
   if (!p) return;
