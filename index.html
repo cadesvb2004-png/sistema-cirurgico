@@ -19532,14 +19532,14 @@ const MKT_REGUA_PADRAO = {
     { id: 's5', apos: 720, titulo: 'Último contato', texto: '{nome}, passando para deixar o convite: quando quiser conversar sobre implantes, é só chamar aqui. Um abraço do {doutor}!' }
   ],
   conversa: [
-    { id: 'c1', apos: 0, titulo: 'Preço e convite', texto: '{nome}, o valor depende de quantos dentes e de como está o osso na região, por isso o primeiro passo é uma avaliação com o {doutor}.{preco}\n\nAceitamos Pix, cartão de crédito em parcelas e boleto. Quer que eu veja um horário para você?' },
+    { id: 'c1', apos: 0, titulo: 'Preço e convite', texto: '{nome}, o valor depende de quantos dentes e de como está o osso na região, por isso o primeiro passo é uma avaliação *gratuita* com o {doutor}, que dura de 20 a 30 minutos.{preco}\n\nAceitamos Pix, cartão de crédito em parcelas e boleto. Quer que eu veja um horário para você?' },
     { id: 'c2', apos: 24, titulo: 'Depoimento', texto: '{nome}, olha o que um paciente nosso contou depois do tratamento. Se tiver alguma dúvida, me pergunte!' },
     { id: 'c3', apos: 72, titulo: 'Passo a passo', texto: '{nome}, o tratamento com implante tem 3 etapas: avaliação, cirurgia (rápida e com anestesia) e a prótese final. Posso te mostrar os horários de avaliação desta semana?' },
     { id: 'c4', apos: 168, titulo: 'Pagamento', texto: '{nome}, lembrando que dá para parcelar o tratamento no cartão ou no boleto. Quer agendar sua avaliação?' },
     { id: 'c5', apos: 360, titulo: 'Último convite', texto: 'Oi, {nome}! Ainda tenho horários de avaliação disponíveis. Quer que eu reserve um para você?' }
   ],
   agendado: [
-    { id: 'a1', apos: 0, titulo: 'Confirmação do agendamento', texto: 'Perfeito, {nome}! Sua avaliação com o {doutor} ficou para {data}, às {hora}.{endereco}{mapa}\n\nTraga um documento com foto e, se tiver, exames ou radiografias recentes e a lista dos remédios que usa. Qualquer dúvida, estou aqui!' }
+    { id: 'a1', apos: 0, titulo: 'Confirmação do agendamento', texto: 'Perfeito, {nome}! Sua avaliação gratuita com o {doutor} ficou para {data}, às {hora}.{endereco}{mapa}\n\nTraga um documento com foto e, se tiver, exames ou radiografias recentes e a lista dos remédios que usa. Qualquer dúvida, estou aqui!' }
   ],
   confirmado: [],
   faltou: [
@@ -20022,8 +20022,9 @@ async function mktAgendar(id) {
   document.getElementById('mktLead')?.remove();
   await fluxoGarantirCarregado();
   window._mktLeadAgendar = { id: l.id };
-  if (l.pid) { await fluxoAbrirForm({ tipo: 'avaliacao' }); await fluxoEscolherPac(l.pid); return; }
-  await fluxoAbrirForm({ tipo: 'avaliacao' });
+  const dur30 = () => { const d = document.getElementById('fxDur'); if (d) d.value = '30'; }; // avaliação: 20 a 30 min
+  if (l.pid) { await fluxoAbrirForm({ tipo: 'avaliacao' }); dur30(); await fluxoEscolherPac(l.pid); return; }
+  await fluxoAbrirForm({ tipo: 'avaliacao' }); dur30();
   Object.assign(fluxo._form, { novo: true, nome: l.nome || '', fone: l.fone || '' });
   document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
   setTimeout(() => document.getElementById(l.nome && l.nome.split(/\s+/).length >= 2 ? 'fxNovoNasc' : 'fxNovoNome')?.focus(), 50);
@@ -20143,7 +20144,7 @@ function mktHtmlRegua() {
   return `<div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
       Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
-    <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — deixe vazio para não falar valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário começa em R$ X, com a avaliação incluída."' })}
+    <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — entra na mensagem de quem pergunta valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário sai por R$ X no Pix ou em até 12x no cartão."' })}
       <button onclick="mktSalvarPreco()" style="${PF_BTN_SEC}margin-top:8px;">Salvar frase de preço</button></div>
   </div>
   ${MKT_ETAPAS.filter(e => e.id !== 'perdido').map(e => {
