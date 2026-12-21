@@ -3387,6 +3387,17 @@ body { padding-bottom: 90px; }
     </div>
 
     <div class="form-section">
+      <div class="form-section-title">Assinatura do paciente pelo celular</div>
+      <p style="font-size: 13px; color: var(--text-dim); margin-bottom: 18px;">
+        Para o link de assinatura funcionar, copie os dois dados abaixo (um de cada vez) e cole na Vercel. O sistema copia sem mostrar a chave na tela.
+      </p>
+      <div class="utility-bar" style="margin-bottom: 0;">
+        <button class="btn btn-secondary" onclick="copiarDadoVercel('url')">1 · Copiar SUPABASE_URL</button>
+        <button class="btn btn-secondary" onclick="copiarDadoVercel('key')">2 · Copiar SUPABASE_SERVICE_KEY</button>
+      </div>
+    </div>
+
+    <div class="form-section">
       <div class="form-section-title">Conexão com Banco de Dados</div>
       <p style="font-size: 13px; color: var(--text-dim); margin-bottom: 18px;">
         Para usar o sistema em um novo dispositivo, você precisará informar as chaves do Supabase novamente.
@@ -12810,6 +12821,14 @@ function renderAbaCirurgiasExecutadas(p, el) {
 // ═══════════════════════════════════════════════════════
 window._assinCache = window._assinCache || {};
 
+// Copia a URL ou a chave do Supabase (já guardadas neste navegador) para colar na Vercel, sem mostrar na tela
+function copiarDadoVercel(qual) {
+  const cfg = getSupaConfig();
+  const v = qual === 'url' ? cfg?.url : cfg?.service;
+  if (!v) { toast('Banco não configurado neste navegador', 'danger'); return; }
+  navigator.clipboard.writeText(v).then(() => toast(qual === 'url' ? 'SUPABASE_URL copiada. Cole no campo Value da Vercel.' : 'Chave copiada. Cole no campo Value da Vercel.'))
+    .catch(() => toast('Não consegui copiar. Tente de novo.', 'danger'));
+}
 function assinToken() {
   const a = new Uint8Array(20);
   crypto.getRandomValues(a);
