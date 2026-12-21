@@ -7481,19 +7481,15 @@ function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurg
   el.innerHTML = cronologica.slice().reverse().map(s => {
     const plan = p.planejamento;
     const procs = (s.procedimentos||[]).map(i=>plan?.procedimentos?.[i]).filter(Boolean);
-    const procLines = procs.map(proc => {
-      const planIdx = s.procedimentos?.[procs.indexOf(proc)];
-      const st = s.procedimentosConfirmados?.[planIdx] || 'ok';
-      const cor = st === 'ok' ? 'var(--success)' : 'var(--danger)';
-      const tipoLabel = PROC_TIPOS[proc.tipo] || proc.tipo || '';
-      const dentesLabel = proc.dentes?.length ? ' · ' + proc.dentes.join(', ') : (proc.arcada ? ' · ' + proc.arcada : '');
-      return `<div style="font-size:12px;font-weight:600;color:${cor};letter-spacing:0.03em;">${escapeHtml(tipoLabel)}${dentesLabel}</div>`;
-    }).join('');
-    // Implantes resumidos
-    const impLines = (s.implants||[]).map(imp => {
-      const conf = s.implantesConf?.[s.implants.indexOf(imp)] || {};
-      const torq = conf.torque || imp.torque;
-      return `<div style="font-size:11px;color:var(--success);padding-left:10px;">↳ ${escapeHtml(imp.brand||'')} ${imp.diameter||''}×${imp.height||''}mm · Torque: ${torq ? torqueRotulo(torq) : '—'} Ncm</div>`;
+    // Resumo igual ao da tela da cirurgia: "2 implantes unitários: 16 (32n), 26 (+45n)" — torque ao lado de cada dente
+    const resumo = resumoCirurgiaRealizada(p, s);
+    const naoFeitos = (s.procedimentos || []).filter(i => s.procedimentosConfirmados?.[i] === 'nao').map(i => plan?.procedimentos?.[i]).filter(Boolean);
+    const procLines = resumo.map(t => `<div style="font-size:12px;font-weight:600;color:var(--success);letter-spacing:0.03em;">${escapeHtml(t)}</div>`).join('')
+      + naoFeitos.map(proc => `<div style="font-size:12px;font-weight:600;color:var(--danger);letter-spacing:0.03em;">Não realizado: ${escapeHtml(PROC_TIPOS[proc.tipo] || proc.tipo || '')}${proc.dentes?.length ? ' · ' + ordenarDentes(proc.dentes).join(', ') : ''}</div>`).join('');
+    // Cirurgias antigas sem procedimentos do planejamento: mostra os implantes com o torque ao lado
+    const impLines = resumo.length ? '' : (s.implants || []).map((imp, k) => {
+      const torq = s.implantesConf?.[k]?.torque || imp.torque;
+      return `<div style="font-size:12px;font-weight:600;color:var(--success);">Implante ${escapeHtml(String(imp.position || ''))}${torq ? ` (${String(torq).trim().replace(/\s*n(cm)?$/i, '')}n)` : ''}${imp.brand ? ' · ' + escapeHtml(imp.brand) : ''}</div>`;
     }).join('');
     // Contrato(s) dos procedimentos desta cirurgia
     const contratos = [];
@@ -14016,8 +14012,8 @@ function htmlAbaFinanceiro(p) {
   const difConf = soma(conferidos, x => x.conferido - ((x.valor || 0) - (x.taxa || 0)));
   const temDif = Math.abs(difConf) >= 0.005;
   const subTaxas = temDif ? `<div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);margin-top:6px;">Diferença</div>
-      <div style="font-size:16px;font-weight:700;color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '+' : '−'} ${orcFmtBRL(Math.abs(difConf))}</div>
-      <div>${difConf < 0 ? 'descontado a mais' : 'descontado a menos'} na conferência</div>` : '';
+      <div style="font-size:16px;font-weight:700;color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '−' : '+'} ${orcFmtBRL(Math.abs(difConf))}</div>
+      <div>${difConf < 0 ? 'caiu a menos na conta (descontaram a mais)' : 'caiu a mais na conta (descontaram a menos)'}</div>` : '';
   const liqRecebido = orcR2(recebido - taxas + difConf);
   // Saldo: o que o paciente já pagou dos contratos menos o que já foi executado
   const exec = finExecucao(p);
@@ -14046,7 +14042,9 @@ function htmlAbaFinanceiro(p) {
       <td style="${FIN_TD}${FIN_NUM}font-weight:700;color:var(--success);">${orcFmtBRL((x.valor || 0) - (x.taxa || 0))}</td>
       <td style="${FIN_TD}${FIN_NUM}">${x.conferido == null ? '<span style="color:var(--text-faint);">não conferido</span>' : orcFmtBRL(x.conferido)}</td>
       <td style="${FIN_TD}${FIN_NUM}">${x.conferido == null ? '—' : finDiferencaHtml(x.conferido - ((x.valor || 0) - (x.taxa || 0)))}</td>
-      <td style="${FIN_TD}text-align:right;white-space:nowrap;"><button onclick="abrirConferenciaFinanceiro('${x.tipo}','${x.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Conferir</button>
+      <td style="${FIN_TD}text-align:right;white-space:nowrap;">${x.conferido == null
+        ? `<button onclick="abrirConferenciaFinanceiro('${x.tipo}','${x.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Conferir</button>`
+        : `<button onclick="abrirConferenciaFinanceiro('${x.tipo}','${x.id}')" title="Já conferido. Clique para alterar." style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--success);color:var(--success);background:rgba(46,125,50,0.08);">✓ Conferido</button>`}
         <button onclick="desfazerBaixaFinanceiro('${x.tipo}','${x.id}')" title="Desfazer" style="${PF_BTN_SEC}padding:7px 12px;border-color:var(--border);color:var(--text-dim);">Desfazer</button></td>
     </tr>`;
   const tabela = (cab, linhas, vazio) => linhas.length
