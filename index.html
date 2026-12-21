@@ -7360,7 +7360,7 @@ function resumoCirurgiaRealizada(p, s) {
     const torqueDe = d => {
       const k = (s.implants || []).findIndex(im => String(im.position) === String(d));
       const t = k >= 0 ? (s.implantesConf?.[k]?.torque || s.implants[k].torque) : '';
-      return g.tipo === 'implante_unitario' && t ? ` (${String(t).trim().replace(/\s*n(cm)?$/i, '')}N)` : ''; // padrão do usuário: 17 (-20N), 16 (32N), 11 (+45N)
+      return g.tipo === 'implante_unitario' && t ? ` (${String(t).trim().replace(/\s*n(cm)?$/i, '')}n)` : ''; // padrão do usuário: 17 (-20n), 16 (32n), 11 (+45n)
     };
     const onde = g.dentes.length ? ordenarDentes([...new Set(g.dentes)]).map(d => d + torqueDe(d)).join(', ') : [g.arcada, g.lado].filter(Boolean).join(' ').toUpperCase();
     return nome.charAt(0).toUpperCase() + nome.slice(1) + (onde ? ': ' + onde : '');
@@ -10466,9 +10466,9 @@ function renderExecImplantes() {
         </div>
         <div class="exec-imp-torque" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">Torque</span>
-          ${['-20', '32', '+45'].map(v => `<button type="button" class="exec-snbtn exec-torque-op ${String(torqueVal) === v ? 'exec-sim-ativo' : ''}" style="padding:6px 10px;flex:0 0 auto;" onclick="setImpTorque(${i},'${v}');renderExecImplantes()">${v}N</button>`).join('')}
+          ${['-20', '32', '+45'].map(v => `<button type="button" class="exec-snbtn exec-torque-op ${String(torqueVal) === v ? 'exec-sim-ativo' : ''}" style="padding:6px 10px;flex:0 0 auto;" onclick="setImpTorque(${i},'${v}');renderExecImplantes()">${v}n</button>`).join('')}
           <input type="text" inputmode="numeric" class="form-input exec-torque-input" data-keep-case style="width:80px;padding:6px 8px;" placeholder="Outro"
-            value="${torqueVal}" oninput="setImpTorque(${i},this.value.replace(/[^0-9.,+-]/g,'').replace(',','.'));this.closest('.exec-imp-torque').querySelectorAll('.exec-torque-op').forEach(b=>b.classList.toggle('exec-sim-ativo', b.textContent===this.value+'N'))" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
+            value="${torqueVal}" oninput="setImpTorque(${i},this.value.replace(/[^0-9.,+-]/g,'').replace(',','.'));this.closest('.exec-imp-torque').querySelectorAll('.exec-torque-op').forEach(b=>b.classList.toggle('exec-sim-ativo', b.textContent===this.value+'n'))" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
           <span style="font-size:11px;color:var(--text-dim);">Ncm</span>
           <div id="execTorqueResult${i}" style="font-size:12px;flex-basis:100%;text-align:right;${torqueVal ? torqueColor(torqueVal) : ''}">${torqueVal ? classificarTorqueTexto(torqueVal) : ''}</div>
         </div>
