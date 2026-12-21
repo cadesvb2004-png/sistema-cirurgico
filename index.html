@@ -2931,6 +2931,7 @@ body { padding-bottom: 90px; }
     <div class="detail-meta" id="sdMeta"></div>
     <div class="utility-bar" style="margin-top: 20px;">
       <button class="btn btn-secondary" id="sdGerarRelatorioBtn">🖨️ Imprimir relatório</button>
+      <button class="btn btn-secondary" id="sdRelatorioAssinarBtn" title="Salva o PDF e abre o Assinador gov.br">✍ PDF para assinar (gov.br)</button>
       <button class="btn btn-secondary" id="editSurgeryBtn">✏ Editar</button>
       <button class="btn btn-danger" id="deleteSurgeryBtn">✕ Excluir</button>
     </div>
@@ -9423,6 +9424,13 @@ document.getElementById('sdGerarRelatorioBtn')?.addEventListener('click', () => 
   imprimirRelatorioCirurgia(p, html);
   registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
 });
+document.getElementById('sdRelatorioAssinarBtn')?.addEventListener('click', () => {
+  const p = state.currentPatient, s = state.currentSurgery;
+  if (!p || !s) return;
+  const html = gerarHtmlRelatorioCirurgia(p, s);
+  pdfSalvarEAssinar(html, `Relatório Cirúrgico - ${p.name || ''} - ${(s.date || '').split('-').reverse().join('-')}`);
+  registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
+});
 document.getElementById('sdBack')?.addEventListener('click', () => openPatient(state.currentPatient.id));
 
 // Lightbox
@@ -11696,6 +11704,7 @@ async function salvarExecucao(gerarRelatorio=false) {
   const pendImp = execImpPendencias();
   if (pendImp.length) { alert('Não dá para salvar. Faltam informações dos implantes:\n\n' + pendImp.join('\n') + '\n\nVolte à tela Confirmar Implantes.'); return; }
 
+  const jaRegistrada = !!s.executada && !!s.registradoEm;
   s.executada = true;
   s.duracaoSegundos = execState.duracao;
 
@@ -11755,6 +11764,11 @@ async function salvarExecucao(gerarRelatorio=false) {
   // Produtos lidos/escolhidos: baixa automática no almoxarifado + rastreabilidade
   s.produtosUsados = JSON.parse(JSON.stringify([...(execState.produtos || []).filter(p => p.origem !== 'implante'), ...execProdutosDosImplantes(s)]));
   await almoxBaixarCirurgia(p, s);
+  // Registro para comprovação: hora em que a cirurgia foi salva no sistema, hora de edição e código de verificação
+  const agoraISO = new Date().toISOString();
+  if (!s.registradoEm) s.registradoEm = agoraISO;
+  if (jaRegistrada) s.editadoEm = agoraISO;
+  s.codigoVerificacao = await codigoVerificacaoCirurgia(s);
 
   await DB.savePatient(p);
   toast('Cirurgia salva ✓');
@@ -11764,6 +11778,19 @@ async function salvarExecucao(gerarRelatorio=false) {
     await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html: htmlRel });
   }
   await openPatient(p.id);
+}
+
+// Código de verificação do registro da cirurgia: SHA-256 dos dados clínicos no momento em que foi salva.
+// Qualquer mudança nos dados gera outro código, então dá para mostrar que o relatório corresponde ao registro.
+async function codigoVerificacaoCirurgia(s) {
+  const dados = JSON.stringify({ id: s.id, date: s.date, horaInicio: s.horaInicio, horaTermino: s.horaTermino, registradoEm: s.registradoEm, editadoEm: s.editadoEm || null,
+    procedimentos: s.procedimentos, procedimentosConfirmados: s.procedimentosConfirmados, implants: s.implants, implantesConf: s.implantesConf,
+    produtosUsados: s.produtosUsados, bloco1: s.bloco1, bloco2: s.bloco2, bloco3: s.bloco3, bloco4: s.bloco4 });
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(dados));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    return hex.slice(0, 16).match(/.{4}/g).join('-');
+  } catch (e) { return ''; }
 }
 
 /* ── Relatório completo ── */
@@ -12075,7 +12102,11 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
       <div class="sig-sub">CPF: ${paciente?.particular?.cpf||'—'}</div>
     </div>
   </div>
-  <div class="footer">Relatório Cirúrgico · Sistema Dr. Cádes Viana · ${hoje}</div>
+  <div class="footer" style="line-height:1.6;">
+    Documento gerado eletronicamente pelo Sistema Cirúrgico — Dr. Cádes Viana.<br>
+    Cirurgia registrada no sistema em ${s.registradoEm ? orcDataHora(s.registradoEm) : '—'}${s.horaInicio ? ` (início ${new Date(s.horaInicio).toLocaleTimeString('pt-BR')}${s.horaTermino ? ', término ' + new Date(s.horaTermino).toLocaleTimeString('pt-BR') : ''})` : ''}${s.editadoEm ? ` · <span style="color:#c62828;font-style:italic;">Editado em ${orcDataHora(s.editadoEm)}</span>` : ''}.<br>
+    Impresso em ${orcDataHora(new Date().toISOString())}${s.codigoVerificacao ? ` · Código de verificação: <b>${s.codigoVerificacao}</b>` : ''}
+  </div>
 </div></body></html>`;
 
   return html;
@@ -16169,6 +16200,20 @@ async function solExcluir(i) {
 }
 // PDF para assinar: salva o arquivo com o nome certo e abre o Assinador gov.br ao mesmo tempo.
 // A integração direta com a assinatura gov.br é exclusiva de órgãos públicos, por isso o arquivo precisa ser enviado lá.
+// Salva o PDF com nome e abre o Assinador gov.br no mesmo clique (a janela abre antes, para não ser bloqueada)
+async function pdfSalvarEAssinar(html, nomeBase) {
+  window.open('https://assinador.iti.br/', '_blank', 'noopener');
+  try {
+    const blob = await SaveOverlay.durante('Gerando PDF...', () => gerarPdfDocA4(html));
+    const nome = String(nomeBase || 'documento').replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf';
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 120000);
+    toast(`PDF salvo: ${nome} — arraste para o Assinador gov.br`);
+  } catch (e) { console.error('pdfSalvarEAssinar:', e); toast('Erro ao gerar PDF: ' + (e.message || e), 'danger'); }
+}
 async function solPdfAssinar(i) {
   const d = (window._solDocs || [])[i];
   if (!d?.html) { toast('Documento não disponível', 'danger'); return; }
