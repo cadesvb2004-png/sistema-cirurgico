@@ -19879,7 +19879,8 @@ async function abrirMarketing(aba) {
   catch (e) { if (el) el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
   mkt._orcCache = {};
   await mktSincronizar();
-  if (mktWaChave()) { await mktWaVerStatus(); if (mktWa.status?.ok) { await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); } }
+  if (!mktWaChave()) await mktWaChaveDoBanco();
+  if (mktWaChave()) { await mktWaVerStatus(); if (mktWa.status?.ok) { if (!localStorage.getItem('mkt_wa_chave_banco')) { DB.saveXray(MKT_WA_CHAVE_KEY, mktWaChave()).then(() => localStorage.setItem('mkt_wa_chave_banco', '1')).catch(() => {}); } await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); } }
   mktRender();
 }
 function mktAtivo() { return document.getElementById('view-marketing')?.classList.contains('active'); }
@@ -20398,6 +20399,11 @@ async function mktSalvarGasto(inp) {
 const MKT_WA_API = '/api/whatsapp';
 const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0 };
 const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
+// A chave fica também no banco (quem lê o banco já tem acesso total), para não ser pedida em cada aparelho
+const MKT_WA_CHAVE_KEY = 'config:wa_sistema';
+async function mktWaChaveDoBanco() {
+  try { const v = await DB.getXray(MKT_WA_CHAVE_KEY); if (v) { localStorage.setItem('mkt_wa_chave', String(v)); backupConexao(); } } catch (_) {}
+}
 const mktWaAtiva = () => !!mktWaChave() && !!mktWa.status?.ok;
 const mktWaLida = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
 const mktWaNaoLidas = c => (c.msgs || []).filter(m => m.de === 'paciente' && m.em > mktWaLida(c.wa)).length;
@@ -20575,7 +20581,7 @@ async function mktWaSalvarChave() {
   const v = document.getElementById('mktWaChave')?.value.trim() || '';
   if (v) localStorage.setItem('mkt_wa_chave', v); else localStorage.removeItem('mkt_wa_chave');
   await SaveOverlay.durante('Testando...', () => mktWaVerStatus(true));
-  if (mktWa.status?.ok) { toast('WhatsApp oficial ligado'); await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); }
+  if (mktWa.status?.ok) { DB.saveXray(MKT_WA_CHAVE_KEY, v).catch(() => {}); backupConexao(); toast('WhatsApp oficial ligado'); await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); }
   mktRender();
 }
 async function mktIrConversa(leadId) {
