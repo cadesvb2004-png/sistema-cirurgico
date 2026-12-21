@@ -998,19 +998,19 @@ body.fx-com-fila .bottom-nav { right:260px; }
 .fx-fila-cab button { background:transparent; border:0; font-size:22px; color:var(--text-dim); cursor:pointer; min-width:36px; min-height:36px; }
 .fx-fila-cab b { font-size:16px; }
 .fx-card { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; margin-bottom:6px; display:flex; flex-direction:column; gap:3px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
-.fx-card.em { border-color:var(--champagne); background:color-mix(in srgb, var(--champagne) 8%, var(--bg-card)); }
+.fx-card.em { border-color:#1a73e8; background:color-mix(in srgb, #1a73e8 7%, var(--bg-card)); }
 .fx-card-l { display:flex; align-items:center; gap:8px; min-width:0; }
 .fx-card-l > :first-child { flex:1; min-width:0; }
 .fx-card-nome { font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; }
-.fx-pos { flex:none; width:18px; height:18px; border-radius:50%; background:#c2571a; color:#fff; font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
-.fx-card.em .fx-pos { background:var(--champagne); color:#070707; }
+.fx-pos { flex:none; width:18px; height:18px; border-radius:50%; background:#e37400; color:#fff; font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+.fx-card.em .fx-pos { background:#1a73e8; color:#fff; }
 .fx-card-sub { font-size:11px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-card-cheg { font-size:10.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-mini.ico { width:22px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
 .fx-mini.ico svg { width:13px; height:13px; }
 .fx-card-cheg.antes { color:var(--success); } .fx-card-cheg.depois { color:var(--danger); } .fx-card-cheg.hora { color:var(--text-dim); }
-.fx-crono { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; color:#c2571a; text-align:right; line-height:1.1; }
-.fx-card.em .fx-crono { color:#9a7b3c; }
+.fx-crono { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; color:#e37400; text-align:right; line-height:1.1; }
+.fx-card.em .fx-crono { color:#1a73e8; }
 .fx-crono-lab { font-size:9.5px; color:var(--text-faint); text-align:right; text-transform:uppercase; letter-spacing:.05em; }
 .fx-card-acoes { display:flex; gap:4px; justify-content:flex-end; }
 .fx-mini { height:22px; padding:0 9px; border-radius:99px; background:transparent; border:1px solid var(--champagne); color:#9a7b3c; font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; cursor:pointer; }
@@ -13127,28 +13127,28 @@ const FLUXO_TIPOS = [
   { id: 'outros', nome: 'Outros', cor: '#6b6560' }
 ];
 const FLUXO_STATUS = {
-  nao_confirmado: { nome: 'Agendado, não confirmado', cor: 'var(--text-faint)' },
-  confirmado1: { nome: 'Confirmado 1x', cor: 'var(--success)' },
-  confirmado2: { nome: 'Confirmado 2x', cor: 'var(--success)' },
-  aguardando: { nome: 'Aguardando', cor: '#c2571a' },
-  em_atendimento: { nome: 'Em atendimento', cor: 'var(--champagne)' },
-  atendido: { nome: 'Atendido', cor: 'var(--text-dim)' },
-  desmarcou: { nome: 'Desmarcou', cor: 'var(--danger)' },
-  remarcado: { nome: 'Remarcado', cor: 'var(--text-faint)' },
+  nao_confirmado: { nome: 'Agendado, não confirmado', cor: '#8a8f96' },
+  confirmado1: { nome: 'Confirmado 1x', cor: 'var(--champagne)' },
+  confirmado2: { nome: 'Confirmado 2x', cor: 'var(--champagne)' },
+  aguardando: { nome: 'Aguardando', cor: '#e37400' },
+  em_atendimento: { nome: 'Em atendimento', cor: '#1a73e8' },
+  atendido: { nome: 'Atendido', cor: '#1e8e3e' },
+  desmarcou: { nome: 'Desmarcou', cor: '#000000' },
+  remarcado: { nome: 'Remarcado', cor: '#8430ce' },
   faltou: { nome: 'Faltou', cor: 'var(--danger)' }
 };
 // Cor do bloco na agenda (fundo/fonte) conforme o status — regra do usuário:
-// agendado = preto/branco; confirmado = verde; faltou = vermelho; remarcado (faltou e a secretária reagendou) = roxo
+// esquema aprovado pelo usuário (21/12/2026)
 const FLUXO_COR_BLOCO = {
-  nao_confirmado: ['#000000', '#ffffff'],
-  confirmado1: ['#1e8e3e', '#ffffff'],
-  confirmado2: ['#1e8e3e', '#ffffff'],
-  aguardando: ['#e37400', '#ffffff'],
-  em_atendimento: ['#1a73e8', '#ffffff'],
-  atendido: ['#5f6368', '#ffffff'],
-  faltou: ['#d93025', '#ffffff'],
-  remarcado: ['#8430ce', '#ffffff'],
-  desmarcou: ['#bdc1c6', '#3c4043']
+  nao_confirmado: ['#8a8f96', '#ffffff'],   // agendado, sem confirmação: cinza
+  confirmado1: ['#b8924a', '#070707'],      // confirmado: dourado do sistema
+  confirmado2: ['#b8924a', '#070707'],
+  aguardando: ['#e37400', '#ffffff'],       // chegou, na fila: laranja
+  em_atendimento: ['#1a73e8', '#ffffff'],   // em atendimento: azul
+  atendido: ['#1e8e3e', '#ffffff'],         // atendido: verde
+  faltou: ['#d93025', '#ffffff'],           // faltou: vermelho
+  remarcado: ['#8430ce', '#ffffff'],        // faltou e foi remarcado: roxo
+  desmarcou: ['#000000', '#ffffff']         // desmarcou: preto
 };
 const fluxoCorBloco = a => { const c = FLUXO_COR_BLOCO[a.status] || FLUXO_COR_BLOCO.nao_confirmado; return `--ev-bg:${c[0]};--ev-fg:${c[1]};`; };
 const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
