@@ -16025,10 +16025,13 @@ function renderAbaSolicitacoes(p) {
   window._solDocs = lista;
   const itens = lista.length ? lista.map((d, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
       <div>
-        <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate((d.data || '').slice(0, 10))} · <span style="color:var(--champagne);font-weight:600;">${d.cat}</span></div>
+        <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${orcDataHora(d.data)} · <span style="color:var(--champagne);font-weight:600;">${d.cat}</span></div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${escapeHtml(d.resumo || d.descricao || '')}</div>
       </div>
-      <button onclick="solReimprimir(${i})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button onclick="solReimprimir(${i})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>
+        <button class="sol-excluir" onclick="solExcluir(${i})" title="Excluir" style="${PF_BTN_SEC}padding:6px 12px;color:var(--danger);border-color:var(--danger);">✕ Excluir</button>
+      </div>
     </div>`).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhuma solicitação ainda</div>`;
   return `<div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;">
@@ -16050,6 +16053,20 @@ function renderAbaSolicitacoes(p) {
   </div>`;
 }
 
+async function solExcluir(i) {
+  const p = state.currentPatient;
+  const d = (window._solDocs || [])[i];
+  if (!p || !d) return;
+  if (!confirm(`Excluir este documento (${d.cat} de ${orcDataHora(d.data)})? Ele também sai da aba Documentos.`)) return;
+  const tira = arr => Array.isArray(arr) ? arr.filter(x => !(x.id === d.id && (x.data || '') === (d.data || ''))) : arr;
+  const antes = p.documentos[d.k];
+  p.documentos[d.k] = tira(antes);
+  const cache = window._docsCache?.[p.id];
+  if (cache?.[d.k]) cache[d.k] = tira(cache[d.k]);
+  try { await DB.savePatient(p); toast('Documento excluído'); }
+  catch (e) { p.documentos[d.k] = antes; toast('Erro ao excluir: ' + (e.message || e), 'danger'); }
+  recarregarAba('solicitacoes');
+}
 function solReimprimir(i) {
   const d = (window._solDocs || [])[i];
   if (!d?.html) { toast('Documento não disponível', 'danger'); return; }
