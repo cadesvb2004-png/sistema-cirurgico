@@ -1069,7 +1069,24 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-envio { display:flex; gap:8px; align-items:flex-end; padding:10px; border-top:1px solid var(--border); }
 .mkt-wa-envio textarea { flex:1; }
 .mkt-wa-envio select { width:200px; }
-@media (max-width: 800px) { .mkt-wa { grid-template-columns:1fr; height:auto; } .mkt-wa-lista { max-height:240px; } .mkt-wa-msgs { min-height:300px; } }
+.mkt-wa-voltar { display:none; background:none; border:0; font-size:30px; line-height:1; color:var(--champagne); cursor:pointer; padding:0 8px 0 0; }
+@media (max-width: 800px) {
+  .mkt-wa { grid-template-columns:1fr; height:auto; min-height:0; }
+  .mkt-wa-lista { border-right:0; }
+  .mkt-wa-item { padding:14px 14px; }
+  .mkt-wa-l1 { font-size:15px; } .mkt-wa-l1 span, .mkt-wa-l2 span { font-size:13px; }
+  .mkt-wa:not(.com-chat) .mkt-wa-chat { display:none; }
+  /* Conversa aberta no celular: tela cheia, como no WhatsApp */
+  .mkt-wa.com-chat { position:fixed; inset:0; z-index:8500; height:100dvh; border:0; }
+  .mkt-wa.com-chat .mkt-wa-lista { display:none; }
+  .mkt-wa-voltar { display:inline-block; }
+  .mkt-wa-cab { padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
+  .mkt-wa-msg { max-width:85%; font-size:15px; }
+  .mkt-wa-envio { flex-wrap:wrap; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .mkt-wa-envio textarea { flex:1 1 100%; font-size:16px; }
+  .mkt-wa-envio select { flex:1; width:auto; min-width:0; font-size:14px; }
+  .mkt-wa-img { max-width:220px; }
+}
 /* Barra lateral da fila */
 .fx-fila { position:fixed; top:0; right:0; bottom:0; width:260px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:12px 10px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
 .fx-fila.visivel { display:block; }
@@ -20336,7 +20353,7 @@ function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   const convs = mktWa.convs;
   const ab = mktWa.aberta && convs.find(c => c.wa === mktWa.aberta);
-  return `<div class="mkt-wa">
+  return `<div class="mkt-wa ${ab ? 'com-chat' : ''}">
     <div class="mkt-wa-lista">${convs.map(c => {
       const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
       const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
@@ -20362,7 +20379,7 @@ function mktHtmlWaChat(c) {
   };
   const st = m => m.de !== 'clinica' ? '' : m.status === 'failed' ? `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não entregue</span>` : `<span class="mkt-wa-st">${{ read: '✓✓ lida', delivered: '✓✓', sent: '✓' }[m.status] || '🕓'}</span>`;
   return `<div class="mkt-wa-cab">
-      <div><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.fone || c.wa)}${c.nome && l?.nome !== c.nome ? ' · perfil: ' + escapeHtml(c.nome) : ''}</div></div>
+      <div style="display:flex;align-items:center;min-width:0;"><button class="mkt-wa-voltar" onclick="mktWaFechar()" title="Voltar">‹</button><div style="min-width:0;"><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.fone || c.wa)}${c.nome && l?.nome !== c.nome ? ' · perfil: ' + escapeHtml(c.nome) : ''}</div></div></div>
       ${l ? `<button onclick="mktAbrirLead('${l.id}')" style="${PF_BTN_SEC}padding:6px 10px;">Ficha do lead</button>` : ''}
     </div>
     <div class="mkt-wa-msgs" id="mktWaMsgs">${(c.msgs || []).map(m => `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''}">
@@ -20371,8 +20388,8 @@ function mktHtmlWaChat(c) {
         <div class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${mktWaHora(m.em)} ${st(m)}</div></div>`).join('')}</div>
     ${aberta ? '' : `<div class="fx-aviso" style="margin:0;">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado (os modelos entram no próximo passo).</div>`}
     <div class="mkt-wa-envio" data-keep-case>
-      <textarea class="form-input" id="mktWaTexto" rows="2" placeholder="${aberta ? 'Escreva a mensagem (Enter envia, Shift+Enter quebra linha)' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
-        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();mktWaEnviarTexto();}"></textarea>
+      <textarea class="form-input" id="mktWaTexto" rows="2" placeholder="${aberta ? (matchMedia('(pointer:coarse)').matches ? 'Mensagem' : 'Escreva a mensagem (Enter envia, Shift+Enter quebra linha)') : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea>
       ${l ? `<select class="form-select" onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'} title="Usar um texto da régua">
         <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select>` : ''}
       <button onclick="mktWaEnviarTexto()" style="${PF_BTN_PRI}" ${aberta ? '' : 'disabled'}>Enviar</button>
@@ -20391,8 +20408,10 @@ function mktWaAbrir(wa) {
   if (c) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
   mktRender();
   const box = document.getElementById('mktWaMsgs'); if (box) box.scrollTop = box.scrollHeight;
-  setTimeout(() => document.getElementById('mktWaTexto')?.focus(), 30);
+  if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => document.getElementById('mktWaTexto')?.focus(), 30);
 }
+// Celular: volta da conversa para a lista
+function mktWaFechar() { mktWa.aberta = null; mktRender(); }
 async function mktWaEnviarTexto() {
   const c = mktWa.convs.find(x => x.wa === mktWa.aberta);
   const t = document.getElementById('mktWaTexto');
