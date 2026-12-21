@@ -8,7 +8,7 @@
 <title>Sistema Cirúrgico — Dr. Cádes Viana</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@300;400;500;600;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #f8f6f2;
@@ -1041,7 +1041,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-gdiainteiro { border-left:1px solid var(--border); padding:2px 3px; display:flex; flex-direction:column; gap:2px; }
 .fx-gferiado { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--success); padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-gferiado.facultativo { background:color-mix(in srgb, var(--success) 15%, transparent); color:var(--success); }
-.fx-gev-mini { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--c); border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.fx-gev-mini { font-family:Roboto, Arial, sans-serif; font-size:12px; font-weight:500; color:var(--ev-fg,#fff); background:var(--ev-bg,#000); border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
 .fx-grade-corpo { max-height:max(360px, calc(100vh - 250px)); overflow-y:auto; }
 .fx-grade-in { display:grid; grid-template-columns:56px minmax(0,1fr); position:relative; }
 .fx-ghoras div { position:relative; }
@@ -1050,15 +1050,10 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-gcols { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); position:relative;
   background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% 48px; }
 .fx-gcol { position:relative; border-left:1px solid var(--border); cursor:cell; user-select:none; }
-.fx-gev { position:absolute; z-index:1; background:var(--c); color:#fff; border-radius:5px; padding:2px 6px; overflow:hidden; cursor:pointer; font-family:var(--sans); box-shadow:0 0 0 1px var(--bg-card); }
-.fx-gev:hover { filter:brightness(1.08); z-index:2; }
-.fx-gev.nc { background:var(--bg-card); color:var(--c); border:1px solid var(--c); box-shadow:none; }
-.fx-gev.apagado { opacity:.45; }
-.fx-gev.apagado .fx-gev-nome { text-decoration:line-through; }
-.fx-gev-nome { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-gev { position:absolute; z-index:1; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); border-radius:4px; padding:3px 6px; overflow:hidden; cursor:pointer; font-family:Roboto, Arial, sans-serif; box-shadow:0 0 0 1px var(--bg-card); }
+.fx-gev:hover { filter:brightness(1.15); z-index:2; }
+.fx-gev-nome { font-size:12px; font-weight:500; line-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-gev-nome span { font-weight:400; }
-.fx-gev-info, .fx-gev-st { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.92; }
-.fx-gev-st { font-weight:700; }
 .fx-agora { position:absolute; height:2px; background:var(--danger); z-index:3; pointer-events:none; }
 .fx-agora::before { content:''; position:absolute; left:-6px; top:-5px; width:12px; height:12px; border-radius:50%; background:var(--danger); }
 .fx-mes { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); background:var(--bg-card); border:1px solid var(--border); overflow:hidden; }
@@ -1069,10 +1064,9 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-mnum { align-self:center; min-width:26px; height:26px; padding:0 6px; border:0; background:transparent; font-family:var(--sans); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
 .fx-mnum:hover { background:var(--bg-input); }
 .fx-mnum.hoje { background:var(--champagne); color:#070707; font-weight:700; }
-.fx-mev { font-size:11.5px; padding:1px 4px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:var(--text); }
-.fx-mev:hover { background:var(--bg-input); }
-.fx-mev i { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:4px; }
-.fx-mev.apagado { opacity:.45; text-decoration:line-through; }
+.fx-mev { font-family:Roboto, Arial, sans-serif; font-size:12px; font-weight:500; padding:1px 6px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); }
+.fx-mev span { font-weight:400; }
+.fx-mev:hover { filter:brightness(1.15); }
 .fx-mmais { align-self:flex-start; border:0; background:transparent; font-family:var(--sans); font-size:11px; font-weight:700; color:var(--text-dim); cursor:pointer; padding:1px 4px; }
 @media (max-width: 600px) { .fx-mcel { min-height:80px; } .fx-mev { font-size:10px; } .fx-gtitulo { font-size:17px; } }
 
@@ -13058,6 +13052,20 @@ const FLUXO_STATUS = {
   remarcado: { nome: 'Remarcado', cor: 'var(--text-faint)' },
   faltou: { nome: 'Faltou', cor: 'var(--danger)' }
 };
+// Cor do bloco na agenda (fundo/fonte) conforme o status — regra do usuário:
+// agendado = preto/branco; confirmado = verde; faltou = vermelho; remarcado (faltou e a secretária reagendou) = roxo
+const FLUXO_COR_BLOCO = {
+  nao_confirmado: ['#000000', '#ffffff'],
+  confirmado1: ['#1e8e3e', '#ffffff'],
+  confirmado2: ['#1e8e3e', '#ffffff'],
+  aguardando: ['#e37400', '#ffffff'],
+  em_atendimento: ['#1a73e8', '#ffffff'],
+  atendido: ['#5f6368', '#ffffff'],
+  faltou: ['#d93025', '#ffffff'],
+  remarcado: ['#8430ce', '#ffffff'],
+  desmarcou: ['#bdc1c6', '#3c4043']
+};
+const fluxoCorBloco = a => { const c = FLUXO_COR_BLOCO[a.status] || FLUXO_COR_BLOCO.nao_confirmado; return `--ev-bg:${c[0]};--ev-fg:${c[1]};`; };
 const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
 const FLUXO_HORA_INI = 8, FLUXO_HORA_FIM = 22;   // agenda das 08:00 às 22:00, todos os dias
 const FLUXO_CFG_KEY = 'config:fluxo';
@@ -13671,7 +13679,7 @@ function fluxoHtmlGrade(dias) {
   // Linha "dia inteiro": feriados e agendamentos sem horário
   const diaInteiro = dias.map(iso => `<div class="fx-gdiainteiro">
       ${fluxoFeriados(iso).map(f => `<div class="fx-gferiado ${f.tipo}" title="${f.tipo === 'facultativo' ? 'Ponto facultativo' : 'Feriado'}">${f.nome}</div>`).join('')}
-      ${fluxoDoDia(iso).filter(a => !a.hora).map(a => `<div class="fx-gev-mini ${fluxoCancelado(a) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">${escapeHtml(a.nome)} · sem horário</div>`).join('')}
+      ${fluxoDoDia(iso).filter(a => !a.hora).map(a => `<div class="fx-gev-mini" style="${fluxoCorBloco(a)}" onclick="fluxoAbrirDetalhe('${a.id}')">${escapeHtml(a.nome)} · sem horário</div>`).join('')}
     </div>`).join('');
   const colunas = dias.map(iso => {
     const evs = fluxoDoDia(iso).filter(a => a.hora).map(a => {
@@ -13688,12 +13696,11 @@ function fluxoHtmlGrade(dias) {
     const blocos = evs.map(({ a, ini, fim, col, ncol }) => {
       const top = (ini - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX, h = Math.max((fim - ini) / 60 * FLUXO_HORA_PX - 2, 18);
       const st = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
-      const curto = h < 34;
-      return `<div class="fx-gev ${fluxoCancelado(a) ? 'apagado' : ''} ${a.status === 'nao_confirmado' ? 'nc' : ''}" style="--c:${fluxoTipo(a.tipo).cor};top:${top}px;height:${h}px;left:calc(${col / ncol * 100}% + 1px);width:calc(${100 / ncol}% - 3px);"
+      // Só nome + horário ao lado; a cor do fundo/fonte mostra o status. Os blocos ocupam 88% da coluna,
+      // deixando um espaço vazio à direita para clicar duas vezes e agendar outro no mesmo horário.
+      return `<div class="fx-gev" style="${fluxoCorBloco(a)}top:${top}px;height:${h}px;left:calc(${col / ncol * 88}%);width:calc(${88 / ncol}% - 2px);"
           onclick="event.stopPropagation();fluxoAbrirDetalhe('${a.id}')" ondblclick="event.stopPropagation()" title="${escapeHtml(a.nome)} · ${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''} · ${fluxoTipo(a.tipo).nome} · ${st.nome}">
-        <div class="fx-gev-nome">${escapeHtml(a.nome)}${curto ? `, <span>${a.hora}</span>` : ''}</div>
-        ${curto ? '' : `<div class="fx-gev-info">${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''} · ${fluxoTipo(a.tipo).nome}</div>
-        <div class="fx-gev-st">${st.nome}${a.pid ? '' : ' · sem cadastro'}${fluxoSemResposta(a) ? ' · sem resposta' : ''}</div>`}
+        <div class="fx-gev-nome">${escapeHtml(a.nome)}, <span>${a.hora}</span></div>
       </div>`;
     }).join('');
     return `<div class="fx-gcol ${iso === hoje ? 'hoje' : ''}" data-dia="${iso}" ondblclick="fluxoGradeDuplo(event,'${iso}')" title="Clique duas vezes para agendar">${blocos}</div>`;
@@ -13741,7 +13748,7 @@ function fluxoHtmlMes(dia) {
       ${i < 7 ? `<div class="fx-msem">${FLUXO_SEM_ABREV[i]}</div>` : ''}
       <button class="fx-mnum ${iso === hoje ? 'hoje' : ''}" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">${dt.getDate() === 1 ? `${dt.getDate()} ${FLUXO_MESES[dt.getMonth()].slice(0, 3)}.` : dt.getDate()}</button>
       ${fer.map(f => `<div class="fx-gferiado ${f.tipo}">${f.nome}</div>`).join('')}
-      ${itens.slice(0, max).map(a => `<div class="fx-mev ${fluxoCancelado(a) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')"><i></i>${a.hora || ''} ${escapeHtml(a.nome)}</div>`).join('')}
+      ${itens.slice(0, max).map(a => `<div class="fx-mev" style="${fluxoCorBloco(a)}" onclick="fluxoAbrirDetalhe('${a.id}')">${escapeHtml(a.nome)}${a.hora ? `, <span>${a.hora}</span>` : ''}</div>`).join('')}
       ${itens.length > max ? `<button class="fx-mmais" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">Mais ${itens.length - max}</button>` : ''}
     </div>`);
   }
