@@ -7356,7 +7356,13 @@ function resumoCirurgiaRealizada(p, s) {
   return Object.values(grupos).map(g => {
     const n = g.dentes.length || g.n;
     const nome = PROC_QTD_NOMES[g.tipo] ? procQtdTexto(g.tipo, n) : `${n} × ${PROC_TIPOS[g.tipo] || g.tipo}`;
-    const onde = g.dentes.length ? ordenarDentes([...new Set(g.dentes)]).join(', ') : [g.arcada, g.lado].filter(Boolean).join(' ').toUpperCase();
+    // implantes: torque obtido ao lado de cada dente, ex.: 16 (torque 45 Ncm)
+    const torqueDe = d => {
+      const k = (s.implants || []).findIndex(im => String(im.position) === String(d));
+      const t = k >= 0 ? (s.implantesConf?.[k]?.torque || s.implants[k].torque) : '';
+      return g.tipo === 'implante_unitario' && t ? ` (torque ${torqueRotulo(t)} Ncm)` : '';
+    };
+    const onde = g.dentes.length ? ordenarDentes([...new Set(g.dentes)]).map(d => d + torqueDe(d)).join(', ') : [g.arcada, g.lado].filter(Boolean).join(' ').toUpperCase();
     return nome.charAt(0).toUpperCase() + nome.slice(1) + (onde ? ': ' + onde : '');
   });
 }
