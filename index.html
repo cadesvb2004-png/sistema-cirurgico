@@ -896,6 +896,105 @@ body { padding-bottom: 90px; }
 .nav-item.active::before { content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 24px; height: 1px; background: var(--champagne); }
 .nav-icon { font-family: var(--serif); font-size: 16px; line-height: 1; }
 
+/* FLUXO NA CLÍNICA */
+.fx-barra { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin:6px 0 14px; }
+.fx-nav { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.fx-nav button:not([style]) { min-height:38px; min-width:38px; padding:0 12px; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:12px; font-weight:600; cursor:pointer; }
+.fx-nav button.on { background:var(--champagne); border-color:var(--champagne); color:#070707; }
+.fx-nav input[type=date] { min-height:38px; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:13px; padding:0 8px; }
+.fx-titulo { font-family:var(--sans); font-size:17px; font-weight:700; color:var(--text); }
+.fx-sub { font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.14em; color:var(--champagne); margin:4px 0 8px; }
+.fx-dia { background:var(--bg-card); border:1px solid var(--border); }
+.fx-slot { display:grid; grid-template-columns:64px minmax(0,1fr); border-bottom:1px solid var(--border); min-height:40px; }
+.fx-slot:last-child { border-bottom:0; }
+.fx-slot:nth-child(even) .fx-hora { color:var(--text-faint); font-weight:500; }
+.fx-hora { font-family:var(--sans); font-size:13px; font-weight:700; color:var(--text-dim); padding:10px 0 0 12px; cursor:pointer; border-right:1px solid var(--border); }
+.fx-hora:hover { color:var(--champagne); }
+.fx-slot-itens { padding:4px 8px; display:flex; flex-direction:column; gap:4px; justify-content:center; }
+.fx-livre { opacity:0; background:transparent; border:1px dashed var(--border); color:var(--text-faint); font-family:var(--sans); font-size:11px; padding:6px 10px; cursor:pointer; align-self:flex-start; }
+.fx-slot:hover .fx-livre, .fx-col .fx-livre, .fx-livre:focus { opacity:1; }
+@media (hover:none) { .fx-livre { opacity:.7; } }
+.fx-ag { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; padding:8px 10px; background:var(--bg-card); border:1px solid var(--border); cursor:pointer; margin-bottom:4px; }
+.fx-slot .fx-ag { margin:0; }
+.fx-ag:hover { border-color:var(--champagne); }
+.fx-ag.apagado { opacity:.5; }
+.fx-ag.apagado .fx-ag-nome { text-decoration:line-through; }
+.fx-ag-nome { font-family:var(--sans); font-size:14px; font-weight:600; color:var(--text); }
+.fx-ag-info { flex:1; display:flex; flex-wrap:wrap; gap:6px; align-items:center; min-width:120px; }
+.fx-ag-st { display:flex; gap:4px; flex-wrap:wrap; }
+.fx-chip { font-family:var(--sans); font-size:11px; font-weight:600; padding:2px 8px; color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); white-space:nowrap; }
+.fx-st { font-family:var(--sans); font-size:11px; font-weight:700; padding:3px 9px; border:1px solid var(--c); color:var(--c); border-radius:99px; white-space:nowrap; }
+.fx-amarelo { --c:#a8781f; background:rgba(212,164,86,.18); }
+.fx-dur, .fx-obs { font-family:var(--sans); font-size:11px; color:var(--text-dim); }
+.fx-obs { max-width:280px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-atraso { font-size:10px; font-weight:700; color:var(--danger); text-transform:uppercase; letter-spacing:.06em; }
+.fx-semhora-dia, .fx-semhora { margin:14px 0; }
+.fx-semana { display:grid; grid-template-columns:repeat(7, minmax(130px,1fr)); gap:6px; overflow-x:auto; }
+.fx-col { background:var(--bg-card); border:1px solid var(--border); padding:6px; display:flex; flex-direction:column; gap:4px; min-height:200px; }
+.fx-col.hoje { border-color:var(--champagne); }
+.fx-col-cab { font-family:var(--sans); font-size:11px; text-transform:uppercase; color:var(--text-dim); padding:4px 2px 8px; cursor:pointer; border-bottom:1px solid var(--border); margin-bottom:2px; }
+.fx-col-cab b { color:var(--text); font-size:13px; }
+.fx-mini { font-family:var(--sans); font-size:12px; color:var(--text); border-left:3px solid var(--c); padding:5px 6px; background:var(--bg-input); cursor:pointer; }
+.fx-mini.apagado { opacity:.45; text-decoration:line-through; }
+.fx-mini-st { font-size:10px; color:var(--c); font-weight:700; margin-top:2px; }
+.fx-vazio { font-family:var(--sans); font-size:12px; color:var(--text-faint); padding:6px 2px; }
+.fx-tipos { display:flex; flex-wrap:wrap; gap:6px; }
+.fx-tipo { cursor:pointer; }
+.fx-tipo input { position:absolute; opacity:0; pointer-events:none; }
+.fx-tipo span { display:inline-block; font-family:var(--sans); font-size:12px; font-weight:600; padding:8px 12px; border:1px solid var(--border); color:var(--text-dim); }
+.fx-tipo input:checked + span { background:var(--c); border-color:var(--c); color:#fff; }
+.fx-tipo input:focus-visible + span { outline:2px solid var(--champagne); outline-offset:2px; }
+.fx-sug { position:absolute; left:0; right:0; top:100%; z-index:5; background:var(--bg-card); border:1px solid var(--border); max-height:240px; overflow-y:auto; box-shadow:0 8px 24px rgba(0,0,0,.12); }
+.fx-sug-item { display:flex; justify-content:space-between; gap:10px; padding:9px 12px; cursor:pointer; font-family:var(--sans); font-size:13px; border-bottom:1px solid var(--border); }
+.fx-sug-item:hover { background:var(--bg-input); }
+.fx-sug-item small { color:var(--champagne); font-weight:600; }
+.fx-tempos { display:grid; grid-template-columns:repeat(auto-fit,minmax(110px,1fr)); gap:8px; margin-top:12px; }
+.fx-tempos div { background:var(--bg-input); padding:8px 10px; font-family:var(--sans); }
+.fx-tempos span { display:block; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--text-dim); }
+.fx-tempos b { font-size:15px; }
+.fx-msgline { display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-family:var(--sans); font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); }
+.fx-msgline span:first-child { font-weight:600; min-width:170px; }
+.fx-msgline span:nth-child(2) { flex:1; color:var(--text-dim); }
+.fx-hist div { font-family:var(--sans); font-size:12px; padding:4px 0; border-bottom:1px solid var(--border); }
+.fx-hist span { color:var(--text-dim); margin-right:10px; }
+.fx-msgs { background:var(--bg-card); border:1px solid var(--champagne); padding:12px 14px; margin-bottom:16px; }
+.fx-msg { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 0; border-top:1px solid var(--border); font-family:var(--sans); font-size:13px; }
+.fx-msg-q { font-size:11px; color:var(--text-dim); margin-top:2px; }
+.fx-msg-ok { font-size:11px; color:var(--success); font-weight:600; }
+.fx-aviso { font-family:var(--sans); font-size:12px; color:var(--text); background:rgba(212,164,86,.15); padding:8px 10px; margin-bottom:6px; }
+.fx-aviso a { color:var(--champagne); font-weight:700; }
+/* Barra lateral da fila */
+.fx-fila { position:fixed; top:0; right:0; bottom:0; width:290px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:14px 14px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
+.fx-fila.visivel { display:block; }
+body.fx-com-fila { padding-right:290px; }
+body.fx-com-fila .bottom-nav { right:290px; }
+.fx-fila-cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.fx-fila-cab b { font-family:var(--serif); font-size:18px; }
+.fx-fila-cab button { background:transparent; border:0; font-size:22px; color:var(--text-dim); cursor:pointer; min-width:36px; min-height:36px; }
+.fx-card { background:var(--bg-card); border:1px solid var(--border); padding:12px; margin-bottom:10px; }
+.fx-card.em { border-color:var(--champagne); }
+.fx-card-nome { font-size:14px; font-weight:700; margin-bottom:4px; cursor:pointer; }
+.fx-pos { display:inline-block; min-width:24px; color:#c2571a; margin-right:4px; }
+.fx-card-lab { font-size:11px; color:var(--text-dim); margin-top:6px; }
+.fx-crono { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; color:#c2571a; line-height:1.1; }
+.fx-card.em .fx-crono { color:var(--champagne); }
+.fx-card-btn { width:100%; min-height:42px; margin-top:8px; background:transparent; border:1px solid var(--champagne); color:var(--champagne); font-family:var(--sans); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; }
+.fx-card-btn.pri { background:var(--champagne); color:#070707; }
+.fx-prox { display:flex; align-items:center; gap:8px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); cursor:pointer; }
+.fx-prox b { color:var(--text-dim); }
+.fx-prox button { margin-left:auto; background:transparent; border:1px solid var(--border); font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; padding:5px 8px; cursor:pointer; color:var(--text); }
+.fx-fila-btn { position:fixed; right:14px; bottom:76px; z-index:8001; display:none; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:12px; font-weight:600; padding:10px 14px; border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.15); cursor:pointer; }
+.fx-fila-btn.tem { border-color:#c2571a; color:#c2571a; }
+.fx-fila-btn b { margin-left:4px; }
+body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
+@media (max-width: 1100px) {
+  body.fx-com-fila { padding-right:0; }
+  body.fx-com-fila .bottom-nav { right:0; }
+  .fx-fila.visivel { display:none; }
+  .fx-fila.aberta-cel { display:block; width:min(320px, 88vw); }
+  .fx-fila-btn { display:block; }
+}
+
 /* ALMOXARIFADO */
 .almox-scan { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
 .almox-scan input { flex:1; }
@@ -1484,11 +1583,10 @@ body { padding-bottom: 90px; }
       Olá, <span style="color:var(--champagne);" id="homeGreetingName">Dr. Cádes</span>. <span id="homeGreetingPeriod">Boa tarde!</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:0 48px 48px;">
-      <div onclick="toastEmDesenv('Agenda')" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+      <div onclick="abrirFluxo()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
-        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Agenda</div>
-        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Agende, remarque e gerencie retornos dos pacientes.</div>
-        <div style="position:absolute;top:12px;right:12px;font-family:var(--sans);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--champagne);border:1px solid var(--champagne);padding:2px 6px;opacity:0.5;">Em breve</div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Fluxo na clínica</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Agenda, confirmações pelo WhatsApp e fila de espera.</div>
       </div>
       <div onclick="abrirModuloPacientes()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 7-7h0"/><circle cx="17" cy="11" r="3"/><path d="M21 21v-1a3 3 0 0 0-3-3h-1"/></svg></div>
@@ -3367,6 +3465,16 @@ body { padding-bottom: 90px; }
     <div id="statsContent"></div>
   </section>
 
+  <!-- FLUXO NA CLÍNICA -->
+  <section class="view" id="view-fluxo">
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
+      <div><h1 class="page-title">Fluxo na clínica</h1>
+      <p class="page-sub">Agenda, confirmações e fila de espera</p></div>
+      <button class="btn btn-secondary" onclick="fluxoAbrirConfig()" style="margin-bottom:12px;">Endereço para o WhatsApp</button>
+    </div>
+    <div id="fluxoContent"></div>
+  </section>
+
   <!-- ALMOXARIFADO -->
   <section class="view" id="view-almox">
     <h1 class="page-title">Almoxarifado</h1>
@@ -3435,6 +3543,10 @@ body { padding-bottom: 90px; }
 </main>
 
 <nav class="bottom-nav">
+  <button class="nav-item" data-view="fluxo">
+    <span class="nav-icon">◷</span>
+    <span>Fluxo</span>
+  </button>
   <button class="nav-item active" data-view="list">
     <span class="nav-icon">●</span>
     <span>Pacientes</span>
@@ -4708,6 +4820,7 @@ function marcarNav(name) {
     const active = (name === 'list' && n.dataset.view === 'list') ||
                    (name === 'stats' && n.dataset.view === 'stats') ||
                    (name === 'almox' && n.dataset.view === 'almox') ||
+                   (name === 'fluxo' && n.dataset.view === 'fluxo') ||
                    ((name === 'settings' || name === 'clinics' || name === 'clinic-form' || name === 'clinic-detail') && n.dataset.view === 'settings');
     n.classList.toggle('active', active);
   });
@@ -9239,6 +9352,7 @@ document.querySelectorAll('.nav-item').forEach(btn => {
     else if (v === 'stats') { await renderStats(); setView('stats'); }
     else if (v === 'settings') { setView('settings'); }
     else if (v === 'almox') { await abrirAlmoxarifado(); }
+    else if (v === 'fluxo') { await abrirFluxo(); }
   });
 });
 
@@ -11750,6 +11864,7 @@ async function salvarExecucao(gerarRelatorio=false) {
     const ag = p.agendamentos.find(x => x.origem === 'retorno-cirurgia' && x.cirurgiaId === s.id);
     if (ag) { ag.data = retornoData; ag.tipo = retornoObs; }
     else p.agendamentos.push({ id: uid(), data: retornoData, hora: '', tipo: retornoObs, origem: 'retorno-cirurgia', cirurgiaId: s.id, status: 'agendado', criadoEm: Date.now() });
+    fluxoRetornoCirurgia(p, s, retornoData, retornoObs); // entra na agenda (Fluxo na clínica), sem horário
   }
 
   // Atualizar status dos procedimentos no planejamento geral
@@ -12562,10 +12677,12 @@ function entrarNoSistema(user) {
   if (un) un.textContent = user.nome;
 
   authCurrentUser = user;
+  fluxoAoEntrar();
 }
 
 function fazerLogout() {
   authCurrentUser = null;
+  renderFilaLateral();
   const homeView = document.getElementById('view-home');
   if (homeView) homeView.style.display = 'none';
   const patList = document.getElementById('view-patient-list');
@@ -12812,7 +12929,718 @@ function renderAbaCirurgiasExecutadas(p, el) {
   renderColunaCirurgiasExecutadas(p, document.getElementById('pfCirurgiasExecList'));
 }
 
-// Agenda do paciente (versão simples até o módulo de agendamento ficar pronto)
+// ═══════════════════════════════════════════════════════
+// FLUXO NA CLÍNICA — agenda, confirmações pelo WhatsApp (modo grátis, wa.me),
+// fila de espera com cronômetros, chamar / finalizar atendimento.
+// Cada agendamento fica numa linha da tabela images (key agenda:<id>), num lugar só
+// para todos os pacientes, e é relido a cada 20 s para a recepção e o consultório
+// verem a mesma fila em aparelhos diferentes.
+// ═══════════════════════════════════════════════════════
+const FLUXO_TIPOS = [
+  { id: 'avaliacao', nome: 'Avaliação', cor: '#2f5f9e' },
+  { id: 'cirurgia', nome: 'Cirurgia', cor: '#b8924a' },
+  { id: 'sutura', nome: 'Remoção de sutura', cor: '#7a5ea8' },
+  { id: 'revisao', nome: 'Revisão', cor: '#2d7a4f' },
+  { id: 'protese', nome: 'Prótese', cor: '#b5563a' },
+  { id: 'financeiro', nome: 'Financeiro', cor: '#8a6d1f' },
+  { id: 'outros', nome: 'Outros', cor: '#6b6560' }
+];
+const FLUXO_STATUS = {
+  nao_confirmado: { nome: 'Agendado, não confirmado', cor: 'var(--text-faint)' },
+  confirmado1: { nome: 'Confirmado 1x', cor: '#2f5f9e' },
+  confirmado2: { nome: 'Confirmado 2x', cor: 'var(--success)' },
+  aguardando: { nome: 'Aguardando', cor: '#c2571a' },
+  em_atendimento: { nome: 'Em atendimento', cor: 'var(--champagne)' },
+  atendido: { nome: 'Atendido', cor: 'var(--text-dim)' },
+  desmarcou: { nome: 'Desmarcou', cor: 'var(--danger)' },
+  remarcado: { nome: 'Remarcado', cor: 'var(--text-faint)' },
+  faltou: { nome: 'Faltou', cor: 'var(--danger)' }
+};
+const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
+const FLUXO_HORA_INI = 8, FLUXO_HORA_FIM = 22;   // agenda das 08:00 às 22:00, todos os dias
+const FLUXO_CFG_KEY = 'config:fluxo';
+const fluxo = { itens: [], carregado: false, dia: null, modo: 'dia', cfg: {}, filaAberta: true, _poll: null, _tick: null, _migrado: false };
+
+const fluxoTipo = id => FLUXO_TIPOS.find(t => t.id === id) || FLUXO_TIPOS[FLUXO_TIPOS.length - 1];
+const fluxoZ = n => String(n).padStart(2, '0');
+const fluxoISO = d => `${d.getFullYear()}-${fluxoZ(d.getMonth() + 1)}-${fluxoZ(d.getDate())}`;
+const fluxoHoje = () => fluxoISO(new Date());
+const fluxoData = iso => new Date(iso + 'T12:00:00');
+const fluxoSomaDias = (iso, n) => { const d = fluxoData(iso); d.setDate(d.getDate() + n); return fluxoISO(d); };
+const fluxoDiasAte = iso => Math.round((fluxoData(iso) - fluxoData(fluxoHoje())) / 86400000);
+const FLUXO_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const fluxoDiaSemana = iso => FLUXO_SEMANA[fluxoData(iso).getDay()];
+const fluxoDDMM = iso => iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '';
+const fluxoHoraDe = ms => { const d = new Date(ms); return `${fluxoZ(d.getHours())}:${fluxoZ(d.getMinutes())}`; };
+function fluxoCrono(seg) {
+  seg = Math.max(0, Math.floor(seg));
+  const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
+  return h ? `${h}:${fluxoZ(m)}:${fluxoZ(s)}` : `${m}:${fluxoZ(s)}`;
+}
+function fluxoDurTxt(seg) {
+  seg = Math.max(0, Math.round(seg));
+  const h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
+  return h ? `${h}h ${fluxoZ(m)}min` : m ? `${m}min ${fluxoZ(s)}s` : `${s}s`;
+}
+function fluxoHoraFim(a) {
+  if (!a.hora || !a.duracaoMin) return '';
+  const [h, m] = a.hora.split(':').map(Number);
+  const t = h * 60 + m + Number(a.duracaoMin);
+  return `${fluxoZ(Math.floor(t / 60) % 24)}:${fluxoZ(t % 60)}`;
+}
+// Nome do paciente vem em maiúsculas: "MARIA DE SOUZA" -> "Maria"
+const fluxoPrimeiroNome = n => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); };
+
+const FluxoDB = {
+  async carregar() {
+    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('agenda:')}%25&limit=10000`);
+    fluxo.itens = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean);
+    fluxo.carregado = true;
+    return fluxo.itens;
+  },
+  async salvar(a) {
+    a.atualizadoEm = Date.now();
+    await supaFetch('/images', {
+      method: 'POST',
+      body: JSON.stringify({ key: 'agenda:' + a.id, data: JSON.stringify(a), created_at: a.criadoEmMs || Date.now() }),
+      headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
+      prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    const i = fluxo.itens.findIndex(x => x.id === a.id);
+    if (i >= 0) fluxo.itens[i] = a; else fluxo.itens.push(a);
+  },
+  async excluir(id) {
+    await supaFetch(`/images?key=eq.${encodeURIComponent('agenda:' + id)}`, { method: 'DELETE', prefer: 'return=minimal' });
+    fluxo.itens = fluxo.itens.filter(x => x.id !== id);
+  },
+  async carregarCfg() {
+    try { const raw = await DB.getXray(FLUXO_CFG_KEY); fluxo.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { fluxo.cfg = {}; }
+    return fluxo.cfg;
+  }
+};
+
+async function fluxoGarantirCarregado(forcar) {
+  if (fluxo.carregado && !forcar) return;
+  try {
+    await Promise.all([FluxoDB.carregar(), FluxoDB.carregarCfg()]);
+    if (!fluxo._migrado) { fluxo._migrado = true; fluxoMigrarAntigos().catch(e => console.error('fluxo migrar', e)); }
+  } catch (e) { console.error('fluxo carregar', e); }
+}
+
+// Agendamentos antigos (retornos marcados na cirurgia, guardados dentro do paciente) passam para a agenda
+async function fluxoMigrarAntigos() {
+  const rows = await supaFetch('/patients?select=id,name,particular,ag:conditions->_agendamentos&limit=5000');
+  const hoje = fluxoHoje();
+  for (const r of rows || []) {
+    for (const ag of (Array.isArray(r.ag) ? r.ag : [])) {
+      if (!ag?.data || ag.data < hoje) continue;
+      const ja = fluxo.itens.some(x => x.legadoId === ag.id || (ag.cirurgiaId && x.origem === 'retorno-cirurgia' && x.cirurgiaId === ag.cirurgiaId && x.pid === r.id));
+      if (ja) continue;
+      await FluxoDB.salvar(fluxoNovoItem({ pid: r.id, nome: r.name || '', fone: r.particular?.whatsapp || '', data: ag.data, hora: ag.hora || '', tipo: 'sutura',
+        obs: ag.tipo || 'REMOÇÃO DE SUTURA / REVISÃO', origem: ag.origem || 'antigo', cirurgiaId: ag.cirurgiaId || null, legadoId: ag.id, criadoEmMs: Number(ag.criadoEm) || null }));
+    }
+  }
+  fluxoAtualizarTelas();
+}
+
+function fluxoNovoItem(d) {
+  return { id: 'ag_' + uid(), pid: d.pid, nome: d.nome || '', fone: d.fone || '', data: d.data || '', hora: d.hora || '', duracaoMin: d.duracaoMin || null,
+    tipo: d.tipo || 'outros', obs: d.obs || '', status: 'nao_confirmado', origem: d.origem || 'agenda', cirurgiaId: d.cirurgiaId || null, legadoId: d.legadoId || null,
+    criadoEm: new Date(d.criadoEmMs || Date.now()).toISOString(), criadoEmMs: d.criadoEmMs || Date.now(), msgs: {}, hist: [{ em: new Date().toISOString(), txt: 'Agendado' }] };
+}
+
+// Retorno marcado ao finalizar a cirurgia -> agendamento na agenda (sem horário até a recepção encaixar)
+async function fluxoRetornoCirurgia(p, s, data, obs) {
+  if (!p || !s || !data) return;
+  try {
+    await fluxoGarantirCarregado();
+    let a = fluxo.itens.find(x => x.origem === 'retorno-cirurgia' && x.cirurgiaId === s.id && x.pid === p.id && FLUXO_ATIVOS.includes(x.status));
+    if (a) { a.data = data; a.obs = obs || a.obs; }
+    else a = fluxoNovoItem({ pid: p.id, nome: p.name, fone: p.particular?.whatsapp || '', data, hora: '', tipo: 'sutura', obs: obs || 'REMOÇÃO DE SUTURA / REVISÃO', origem: 'retorno-cirurgia', cirurgiaId: s.id });
+    await FluxoDB.salvar(a);
+    fluxoAtualizarTelas();
+  } catch (e) { console.error('fluxoRetornoCirurgia', e); toast('O retorno não entrou na agenda: ' + e.message, 'warning'); }
+}
+
+/* ---------- Mensagens do WhatsApp (modo grátis: o sistema prepara, a recepção envia) ---------- */
+// msg1: 2 dias antes, a partir das 9:00, só se o agendamento já existia às 9:00 desse dia (nunca logo ao agendar).
+// msg2: véspera, a partir das 9:00; se foi agendado depois das 9:00 da véspera, sai à noite (a partir das 19:00);
+//       se foi agendado depois das 19:00 da véspera, não sai sozinha (dá para enviar pelo agendamento).
+function fluxoMsgPendente(a, agora = new Date()) {
+  if (!a.data || !FLUXO_ATIVOS.includes(a.status)) return null;
+  const msgs = a.msgs || {};
+  const dias = fluxoDiasAte(a.data);
+  const criado = a.criadoEmMs || new Date(a.criadoEm).getTime() || 0;
+  const as = h => { const d = new Date(agora); d.setHours(h, 0, 0, 0); return d.getTime(); };
+  if (dias === 2 && a.status === 'nao_confirmado' && !msgs.m1 && criado < as(9) && agora.getTime() >= as(9)) return 'm1';
+  if (dias === 1 && !msgs.m2) {
+    if (criado < as(9)) return agora.getTime() >= as(9) ? 'm2' : null;
+    if (criado < as(19)) return agora.getTime() >= as(19) ? 'm2' : null;
+  }
+  return null;
+}
+function fluxoTextoMsg(a, qual) {
+  const nome = fluxoPrimeiroNome(a.nome);
+  const tipo = fluxoTipo(a.tipo).nome.toLowerCase();
+  const quando = `${fluxoDiaSemana(a.data)}, ${fluxoDDMM(a.data)}${a.hora ? ', às ' + a.hora : ''}`;
+  const pedeConf = 'Você confirma? Responda *SIM* para confirmar ou *NÃO* se precisar desmarcar.';
+  if (qual === 'm1') return `Olá, ${nome}! Aqui é do consultório do Dr. Cádes Viana. Sua consulta de ${tipo} está marcada para ${quando}. ${pedeConf}`;
+  const end = (fluxo.cfg.endereco || '').trim(), mapa = (fluxo.cfg.mapa || '').trim();
+  const local = end || mapa ? `\n\n${end ? '📍 Endereço: ' + end : ''}${end && mapa ? '\n' : ''}${mapa ? 'Localização no Google Maps: ' + mapa : ''}` : '';
+  if (qual === 'm2' && a.status === 'nao_confirmado')
+    return `Olá, ${nome}! Aqui é do consultório do Dr. Cádes Viana. Sua consulta de ${tipo} é amanhã, ${quando}.${local}\n\n${pedeConf} Se tiver alguma dúvida sobre o endereço ou o horário, é só perguntar.`;
+  return `Olá, ${nome}! Passando para lembrar da sua consulta amanhã, ${quando}, com o Dr. Cádes Viana.${local}\n\nFicou alguma dúvida sobre a localização ou o horário? Se estiver tudo certo, é só responder *OK*.`;
+}
+function fluxoNumero(a) {
+  let d = String(a.fone || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length <= 11) d = '55' + d;
+  return d;
+}
+async function fluxoEnviarMsg(id, qual) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a) return;
+  if (!a.fone) {
+    // Cadastro pode ter ganho o WhatsApp depois do agendamento
+    const pac = (await supaFetch(`/patients?select=particular&id=eq.${encodeURIComponent(a.pid)}`).catch(() => []))?.[0];
+    a.fone = pac?.particular?.whatsapp || '';
+  }
+  const num = fluxoNumero(a);
+  if (!num) { toast('Este paciente não tem WhatsApp no cadastro', 'warning'); return; }
+  window.open(`https://wa.me/${num}?text=${encodeURIComponent(fluxoTextoMsg(a, qual))}`, '_blank');
+  a.msgs = a.msgs || {};
+  a.msgs[qual] = { ...(a.msgs[qual] || {}), enviadaEm: new Date().toISOString() };
+  fluxoHist(a, qual === 'm1' ? 'Mensagem de confirmação enviada (2 dias antes)' : 'Mensagem da véspera enviada (localização)');
+  await fluxoSalvarComAviso(a);
+}
+// Resposta do paciente, marcada pela recepção
+async function fluxoResposta(id, qual, resp) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a) return;
+  fluxoGuardarAntes(a);
+  const agora = new Date().toISOString();
+  if (resp === 'confirmou') {
+    if (qual === 'm2' && a.status === 'confirmado1') { a.status = 'confirmado2'; a.conf2Em = agora; fluxoHist(a, 'Confirmou pela 2ª vez'); }
+    else if (a.status === 'nao_confirmado') { a.status = 'confirmado1'; a.conf1Em = agora; fluxoHist(a, 'Confirmou'); }
+    a.duvida = false;
+  } else if (resp === 'duvida') { a.duvida = true; fluxoHist(a, 'Tem dúvida (respondeu a mensagem da véspera)'); }
+  else if (resp === 'desmarcou') { a.status = 'desmarcou'; a.desmarcouEm = agora; fluxoHist(a, 'Desmarcou'); }
+  a.msgs = a.msgs || {};
+  if (a.msgs[qual]) a.msgs[qual].resposta = resp;
+  await fluxoSalvarComAviso(a);
+}
+// Já mandou e ainda não respondeu
+function fluxoSemResposta(a) {
+  const m = a.msgs || {};
+  if (!FLUXO_ATIVOS.includes(a.status) || a.status === 'confirmado2') return false;
+  if (m.m2 && !m.m2.resposta) return true;
+  return a.status === 'nao_confirmado' && m.m1 && !m.m1.resposta;
+}
+
+/* ---------- Ações do fluxo ---------- */
+function fluxoHist(a, txt) { (a.hist = a.hist || []).push({ em: new Date().toISOString(), txt }); }
+const FLUXO_CAMPOS_ESTADO = ['status', 'conf1Em', 'conf2Em', 'duvida', 'desmarcouEm', 'faltouEm', 'chegadaEm', 'chamadoEm', 'finalizadoEm', 'remarcadoPara', 'msgs'];
+function fluxoGuardarAntes(a) { a._antes = JSON.parse(JSON.stringify(FLUXO_CAMPOS_ESTADO.reduce((o, k) => (o[k] = a[k] ?? null, o), {}))); }
+async function fluxoSalvarComAviso(a) {
+  try { await FluxoDB.salvar(a); }
+  catch (e) { toast('Erro ao salvar na agenda: ' + e.message, 'danger'); await fluxoGarantirCarregado(true); }
+  fluxoAtualizarTelas();
+}
+async function fluxoDesfazer(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a?._antes) return;
+  Object.assign(a, a._antes);
+  delete a._antes;
+  fluxoHist(a, 'Desfez a última ação');
+  await fluxoSalvarComAviso(a);
+  fluxoAbrirDetalhe(id);
+}
+async function fluxoChegou(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || !FLUXO_ATIVOS.includes(a.status)) return;
+  if (a.data !== fluxoHoje() && !confirm(`Este agendamento é do dia ${formatDate(a.data)}. Marcar a chegada hoje mesmo assim?`)) return;
+  fluxoGuardarAntes(a);
+  a.status = 'aguardando'; a.chegadaEm = Date.now();
+  fluxoHist(a, 'Chegou na recepção');
+  document.getElementById('fluxoDetalhe')?.remove();
+  await fluxoSalvarComAviso(a);
+}
+async function fluxoChamar(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || a.status !== 'aguardando') return;
+  const outro = fluxo.itens.find(x => x.status === 'em_atendimento' && x.id !== id);
+  if (outro && !confirm(`${outro.nome} ainda está em atendimento. Chamar ${a.nome} mesmo assim?`)) return;
+  fluxoGuardarAntes(a);
+  a.status = 'em_atendimento'; a.chamadoEm = Date.now();
+  fluxoHist(a, `Chamado para o consultório (esperou ${fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)})`);
+  document.getElementById('fluxoDetalhe')?.remove();
+  await fluxoSalvarComAviso(a);
+}
+async function fluxoFinalizar(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || a.status !== 'em_atendimento') return;
+  fluxoGuardarAntes(a);
+  a.status = 'atendido'; a.finalizadoEm = Date.now();
+  fluxoHist(a, `Atendimento finalizado (durou ${fluxoDurTxt((a.finalizadoEm - a.chamadoEm) / 1000)})`);
+  document.getElementById('fluxoDetalhe')?.remove();
+  await fluxoSalvarComAviso(a);
+  await fluxoRegistrarAtendimento(id);
+}
+// Abre o Prontuário do paciente com o novo atendimento já preenchido (horas e duração automáticas)
+async function fluxoRegistrarAtendimento(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a?.pid) return;
+  document.getElementById('fluxoDetalhe')?.remove();
+  fluxoFecharFilaCelular();
+  await abrirFichaPaciente(a.pid);
+  const btn = document.querySelector(`#pfTabsBar .pf-tab[onclick*="'atendimentos'"]`);
+  abrirAbaPaciente('atendimentos', btn);
+  const ini = a.chamadoEm || a.chegadaEm || Date.now(), fim = a.finalizadoEm || Date.now();
+  atendAbrirForm(null, {
+    agendaId: a.id, data: fluxoISO(new Date(ini)), hora: fluxoHoraDe(ini),
+    duracaoSeg: Math.round((fim - ini) / 1000), duracaoMin: Math.max(1, Math.round((fim - ini) / 60000)),
+    chegadaEm: a.chegadaEm ? new Date(a.chegadaEm).toISOString() : null, inicioEm: new Date(ini).toISOString(), fimEm: new Date(fim).toISOString(),
+    esperaSeg: a.chegadaEm && a.chamadoEm ? Math.round((a.chamadoEm - a.chegadaEm) / 1000) : null,
+    descricao: fluxoTipo(a.tipo).nome.toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') + ': '
+  });
+}
+// Chamado por atendSalvar quando o atendimento veio do fluxo
+async function fluxoVincularAtendimento(agendaId, atendId) {
+  const a = fluxo.itens.find(x => x.id === agendaId);
+  if (!a) return;
+  a.atendimentoId = atendId;
+  if (a.status !== 'atendido') { a.status = 'atendido'; a.finalizadoEm = a.finalizadoEm || Date.now(); }
+  await fluxoSalvarComAviso(a);
+}
+async function fluxoMudarStatus(id, st) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a) return;
+  const nomes = { desmarcou: 'Desmarcou', faltou: 'Faltou', nao_confirmado: 'Voltou para não confirmado', confirmado1: 'Confirmou', confirmado2: 'Confirmou pela 2ª vez' };
+  if ((st === 'desmarcou' || st === 'faltou') && !confirm(`Marcar ${a.nome} como "${FLUXO_STATUS[st].nome}"?`)) return;
+  fluxoGuardarAntes(a);
+  a.status = st;
+  if (st === 'desmarcou') a.desmarcouEm = new Date().toISOString();
+  if (st === 'faltou') a.faltouEm = new Date().toISOString();
+  if (st === 'confirmado1') a.conf1Em = new Date().toISOString();
+  if (st === 'confirmado2') { a.conf2Em = new Date().toISOString(); a.conf1Em = a.conf1Em || a.conf2Em; }
+  fluxoHist(a, nomes[st] || st);
+  await fluxoSalvarComAviso(a);
+  fluxoAbrirDetalhe(id);
+}
+async function fluxoExcluir(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || !confirm(`Excluir o agendamento de ${a.nome}? (Para desmarcação use "Desmarcou", que guarda o histórico.)`)) return;
+  try { await FluxoDB.excluir(id); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); return; }
+  document.getElementById('fluxoDetalhe')?.remove();
+  toast('Agendamento excluído');
+  fluxoAtualizarTelas();
+}
+
+/* ---------- Formulário de agendamento ---------- */
+function fluxoOpcoesHora(sel) {
+  const out = [];
+  for (let h = FLUXO_HORA_INI; h < FLUXO_HORA_FIM; h++) for (const m of [0, 15, 30, 45]) out.push(`${fluxoZ(h)}:${fluxoZ(m)}`);
+  if (sel && !out.includes(sel)) out.push(sel);
+  return `<option value="">Sem horário</option>` + out.map(h => `<option value="${h}" ${h === sel ? 'selected' : ''}>${h}</option>`).join('');
+}
+// opts: { id (editar), data, hora, pid, nome, fone, remarcarDe }
+async function fluxoAbrirForm(opts = {}) {
+  const a = opts.id ? fluxo.itens.find(x => x.id === opts.id) : null;
+  const base = opts.remarcarDe ? fluxo.itens.find(x => x.id === opts.remarcarDe) : null;
+  const v = a || base || {};
+  fluxo._form = { pid: v.pid || opts.pid || null, nome: v.nome || opts.nome || '', fone: v.fone || opts.fone || '', id: a?.id || null, remarcarDe: base?.id || null, novo: false };
+  document.getElementById('fluxoDetalhe')?.remove();
+  const titulo = a ? 'Editar agendamento' : base ? 'Remarcar consulta' : 'Novo agendamento';
+  const ov = finOverlay('fluxoForm', titulo, `
+    <div id="fxPacBox">${fluxoFormPacHtml()}</div>
+    <div style="margin-top:14px;">
+      <label class="form-label">Motivo da consulta <span class="required">*</span></label>
+      <div class="fx-tipos">${FLUXO_TIPOS.map(t => `<label class="fx-tipo" style="--c:${t.cor}"><input type="radio" name="fxTipo" value="${t.id}" ${(v.tipo || opts.tipo) === t.id ? 'checked' : ''}><span>${t.nome}</span></label>`).join('')}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px;">
+      ${orcCampo('Data', 'fxData', base ? '' : (v.data || opts.data || fluxoHoje()), { type: 'date', req: true })}
+      <div><label class="form-label" for="fxHora">Hora</label><select class="form-input" id="fxHora">${fluxoOpcoesHora(base ? (opts.hora || '') : (v.hora ?? opts.hora ?? ''))}</select></div>
+      ${orcCampo('Duração (min)', 'fxDur', v.duracaoMin || '', { type: 'number', attrs: 'min="5" step="5" placeholder="Opcional"' })}
+    </div>
+    <div style="margin-top:12px;"><label class="form-label" for="fxObs">Observação</label><textarea class="form-input" id="fxObs" rows="2">${escapeHtml(v.obs || '')}</textarea></div>
+    ${base ? `<div class="form-hint" style="margin-top:10px;">O agendamento de ${formatDate(base.data)}${base.hora ? ' às ' + base.hora : ''} fica como "Remarcado" no histórico.</div>` : ''}`,
+    `<button onclick="fluxoSalvarForm()" style="${PF_BTN_PRI}">${a ? 'Salvar' : 'Agendar'}</button>`);
+  ov.querySelector('div').style.maxWidth = '620px';
+  if (!fluxo._form.pid) setTimeout(() => document.getElementById('fxPacBusca')?.focus(), 50);
+}
+function fluxoFormPacHtml() {
+  const f = fluxo._form;
+  if (f.pid) return `<label class="form-label">Paciente</label>
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);background:var(--bg-input);">
+      <div style="flex:1;font-weight:600;">${escapeHtml(f.nome)}${f.fone ? `<div style="font-size:11px;color:var(--text-dim);font-weight:400;">WhatsApp ${escapeHtml(f.fone)}</div>` : `<div style="font-size:11px;color:var(--danger);font-weight:400;">Sem WhatsApp no cadastro</div>`}</div>
+      ${f.id ? '' : `<button type="button" onclick="fluxo._form.pid=null;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();" style="${PF_BTN_SEC}padding:6px 10px;">Trocar</button>`}
+    </div>`;
+  if (f.novo) return `<label class="form-label">Paciente novo</label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
+      ${orcCampo('Nome completo', 'fxNovoNome', '', { req: true })}
+      ${orcCampo('WhatsApp', 'fxNovoFone', '', { req: true, attrs: 'inputmode="tel" placeholder="(61) 99999-9999"' })}
+    </div>
+    <div class="form-hint" style="margin-top:6px;">O cadastro é criado só com isso. Complete os outros dados depois, na ficha do paciente.
+      <a href="#" onclick="fluxo._form.novo=false;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();return false;" style="color:var(--champagne);">Buscar paciente cadastrado</a></div>`;
+  return `<label class="form-label" for="fxPacBusca">Paciente <span class="required">*</span></label>
+    <div style="position:relative;">
+      <input class="form-input" id="fxPacBusca" autocomplete="off" placeholder="Digite o nome ou o CPF" oninput="fluxoBuscarPac()">
+      <div id="fxPacSug" class="fx-sug" style="display:none;"></div>
+    </div>
+    <button type="button" onclick="fluxo._form.novo=true;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();setTimeout(()=>document.getElementById('fxNovoNome')?.focus(),30);" style="${PF_BTN_SEC}margin-top:8px;padding:7px 12px;">+ Paciente novo (só nome e WhatsApp)</button>`;
+}
+let _fxBuscaT = null;
+function fluxoBuscarPac() {
+  clearTimeout(_fxBuscaT);
+  _fxBuscaT = setTimeout(async () => {
+    const inp = document.getElementById('fxPacBusca'), box = document.getElementById('fxPacSug');
+    if (!inp || !box) return;
+    const bruto = inp.value.trim();
+    if (!bruto) { box.style.display = 'none'; return; }
+    const lista = await pacCarregarLista();
+    const q = solNorm(bruto), dig = bruto.replace(/\D/g, '');
+    const achados = (/^[\d.\-\s]+$/.test(bruto) ? lista.filter(p => dig && p.cpfDig.includes(dig)) : lista.filter(p => p.chave.includes(q))).slice(0, 30);
+    box.innerHTML = achados.length ? achados.map(p => `<div class="fx-sug-item" onmousedown="event.preventDefault();fluxoEscolherPac('${p.id}')">
+        <span>${escapeHtml(p.nome)}</span><small>${escapeHtml(p.prontuario || '')}</small></div>`).join('')
+      : `<div style="padding:10px 12px;font-size:12px;color:var(--text-faint);">Nenhum paciente encontrado. Use "Paciente novo".</div>`;
+    box.style.display = 'block';
+  }, 120);
+}
+async function fluxoEscolherPac(pid) {
+  const rows = await supaFetch(`/patients?select=id,name,particular&id=eq.${encodeURIComponent(pid)}`).catch(() => []);
+  const r = rows?.[0];
+  if (!r) { toast('Paciente não encontrado', 'danger'); return; }
+  Object.assign(fluxo._form, { pid: r.id, nome: r.name || '', fone: r.particular?.whatsapp || '', novo: false });
+  document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
+}
+async function fluxoSalvarForm() {
+  const f = fluxo._form;
+  const val = id => document.getElementById(id)?.value?.trim() || '';
+  const tipo = document.querySelector('input[name="fxTipo"]:checked')?.value;
+  const data = val('fxData'), hora = val('fxHora'), dur = Number(val('fxDur')) || null, obs = val('fxObs');
+  if (!f.pid && !f.novo) { toast('Escolha o paciente', 'warning'); return; }
+  if (f.novo && (!val('fxNovoNome') || val('fxNovoFone').replace(/\D/g, '').length < 10)) { toast('Informe o nome e o WhatsApp com DDD', 'warning'); return; }
+  if (!tipo) { toast('Escolha o motivo da consulta', 'warning'); return; }
+  if (!data) { toast('Informe a data', 'warning'); return; }
+  // Conflito de horário
+  if (hora) {
+    const ini = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+    const choque = fluxo.itens.find(x => x.id !== f.id && x.data === data && x.hora && FLUXO_ATIVOS.concat(['aguardando', 'em_atendimento']).includes(x.status) &&
+      (x.hora === hora || (ini(x.hora) < ini(hora) + (dur || 1) && ini(hora) < ini(x.hora) + (Number(x.duracaoMin) || 1))));
+    if (choque && !confirm(`Já existe ${choque.nome} (${fluxoTipo(choque.tipo).nome}) às ${choque.hora}${choque.duracaoMin ? '–' + fluxoHoraFim(choque) : ''}. Agendar mesmo assim?`)) return;
+  }
+  try {
+    await SaveOverlay.durante('Salvando...', async () => {
+      if (f.novo) {
+        const p = { id: uid(), surgeries: [], createdAt: Date.now(), name: toUpperNoAccent(val('fxNovoNome')), type: 'particular', conditions: {},
+          particular: { whatsapp: val('fxNovoFone'), instagram: '', cpf: '', email: '', profession: '', howFound: '', address: {} } };
+        p.prontuario = await DB.getNextProntuario();
+        await DB.savePatient(p);
+        pacCarregarLista(true);
+        Object.assign(f, { pid: p.id, nome: p.name, fone: p.particular.whatsapp, novo: false });
+      }
+      if (f.id) {
+        const a = fluxo.itens.find(x => x.id === f.id);
+        const mudouData = a.data !== data || a.hora !== hora;
+        Object.assign(a, { tipo, data, hora, duracaoMin: dur, obs });
+        if (mudouData) { a.msgs = {}; fluxoHist(a, `Horário alterado para ${formatDate(data)}${hora ? ' ' + hora : ''}`); }
+        await FluxoDB.salvar(a);
+      } else {
+        const a = fluxoNovoItem({ pid: f.pid, nome: f.nome, fone: f.fone, data, hora, duracaoMin: dur, tipo, obs });
+        if (f.remarcarDe) {
+          const velho = fluxo.itens.find(x => x.id === f.remarcarDe);
+          if (velho) {
+            fluxoGuardarAntes(velho);
+            velho.status = 'remarcado'; velho.remarcadoPara = a.id;
+            fluxoHist(velho, `Remarcado para ${formatDate(data)}${hora ? ' ' + hora : ''}`);
+            a.remarcadoDe = velho.id; a.origem = velho.origem; a.cirurgiaId = velho.cirurgiaId;
+            await FluxoDB.salvar(velho);
+          }
+        }
+        await FluxoDB.salvar(a);
+      }
+    });
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('fluxoForm')?.remove();
+  toast(f.id ? 'Agendamento alterado' : 'Paciente agendado');
+  if (data && fluxo.modo === 'dia' && document.getElementById('view-fluxo')?.classList.contains('active')) fluxo.dia = data;
+  fluxoAtualizarTelas();
+}
+
+/* ---------- Detalhe de um agendamento ---------- */
+function fluxoChipTipo(t) { const x = fluxoTipo(t); return `<span class="fx-chip" style="--c:${x.cor}">${x.nome}</span>`; }
+function fluxoChipStatus(a) {
+  const s = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
+  return `<span class="fx-st" style="--c:${s.cor}">${s.nome}</span>${a.duvida && FLUXO_ATIVOS.includes(a.status) ? ' <span class="fx-st" style="--c:#c2571a">Tem dúvida</span>' : ''}${fluxoSemResposta(a) ? ' <span class="fx-st fx-amarelo">Sem resposta</span>' : ''}`;
+}
+function fluxoAbrirDetalhe(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a) return;
+  const B = (txt, fn, pri, extra = '') => `<button onclick="${fn}" style="${pri ? PF_BTN_PRI : PF_BTN_SEC}${extra}">${txt}</button>`;
+  const ativo = FLUXO_ATIVOS.includes(a.status);
+  const acoes = [];
+  if (ativo) acoes.push(B('Chegou', `fluxoChegou('${a.id}')`, true));
+  if (a.status === 'aguardando') acoes.push(B('Chamar paciente', `fluxoChamar('${a.id}')`, true));
+  if (a.status === 'em_atendimento') acoes.push(B('Finalizar atendimento', `fluxoFinalizar('${a.id}')`, true));
+  if (a.status === 'atendido' && !a.atendimentoId) acoes.push(B('Registrar no prontuário', `fluxoRegistrarAtendimento('${a.id}')`, true));
+  if (a.status === 'nao_confirmado') acoes.push(B('Confirmou', `fluxoMudarStatus('${a.id}','confirmado1')`));
+  if (a.status === 'confirmado1') acoes.push(B('Confirmou 2ª vez', `fluxoMudarStatus('${a.id}','confirmado2')`));
+  if (ativo) acoes.push(B('Remarcar', `fluxoAbrirForm({remarcarDe:'${a.id}'})`), B('Editar', `fluxoAbrirForm({id:'${a.id}'})`),
+    B('Desmarcou', `fluxoMudarStatus('${a.id}','desmarcou')`, false, 'border-color:var(--danger);color:var(--danger);'));
+  if (ativo && a.data && a.data <= fluxoHoje()) acoes.push(B('Faltou', `fluxoMudarStatus('${a.id}','faltou')`, false, 'border-color:var(--danger);color:var(--danger);'));
+  if (a.status === 'desmarcou' || a.status === 'faltou') acoes.push(B('Remarcar', `fluxoAbrirForm({remarcarDe:'${a.id}'})`, true));
+  const msgsHtml = ativo && a.data ? ['m1', 'm2'].map(q => {
+    const m = a.msgs?.[q];
+    const nome = q === 'm1' ? 'Confirmação (2 dias antes)' : 'Véspera com localização';
+    return `<div class="fx-msgline"><span>${nome}</span><span>${m ? `Enviada ${new Date(m.enviadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${m.resposta ? ' · ' + ({ confirmou: 'confirmou', duvida: 'tem dúvida', desmarcou: 'desmarcou' }[m.resposta]) : ''}` : 'Não enviada'}</span>
+      <button onclick="fluxoEnviarMsg('${a.id}','${q}')" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;">${m ? 'Enviar de novo' : 'Enviar agora'}</button></div>`;
+  }).join('') : '';
+  const tempos = [];
+  if (a.chegadaEm) tempos.push(['Chegou', fluxoHoraDe(a.chegadaEm)]);
+  if (a.chamadoEm) tempos.push(['Esperou', fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)], ['Início do atendimento', fluxoHoraDe(a.chamadoEm)]);
+  if (a.finalizadoEm) tempos.push(['Fim', fluxoHoraDe(a.finalizadoEm)], ['Duração', fluxoDurTxt((a.finalizadoEm - a.chamadoEm) / 1000)]);
+  finOverlay('fluxoDetalhe', escapeHtml(a.nome || 'Paciente'), `
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">${fluxoChipTipo(a.tipo)} ${fluxoChipStatus(a)}</div>
+    <div style="font-size:15px;font-weight:600;">${a.data ? `${fluxoDiaSemana(a.data)}, ${formatDate(a.data)}` : 'Sem data'}${a.hora ? ` · ${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''}` : ' · sem horário'}</div>
+    ${a.fone ? `<div style="font-size:12px;color:var(--text-dim);margin-top:4px;">WhatsApp ${escapeHtml(a.fone)}</div>` : ''}
+    ${a.obs ? `<div style="font-size:13px;margin-top:8px;white-space:pre-line;">${escapeHtml(a.obs)}</div>` : ''}
+    ${tempos.length ? `<div class="fx-tempos">${tempos.map(t => `<div><span>${t[0]}</span><b>${t[1]}</b></div>`).join('')}</div>` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">${acoes.join('')}</div>
+    ${msgsHtml ? `<div style="${ORC_SEC}">WhatsApp</div>${msgsHtml}` : ''}
+    <div style="${ORC_SEC}">Histórico</div>
+    <div class="fx-hist">${(a.hist || []).slice().reverse().map(h => `<div><span>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${escapeHtml(h.txt)}</div>`).join('')}</div>`,
+    `${a._antes ? B('Desfazer última ação', `fluxoDesfazer('${a.id}')`, false, 'margin-right:auto;') : ''}
+     ${B('Excluir', `fluxoExcluir('${a.id}')`, false, 'border-color:var(--border);color:var(--text-faint);')}
+     ${a.pid ? B('Abrir ficha', `document.getElementById('fluxoDetalhe').remove();fluxoFecharFilaCelular();abrirFichaPaciente('${a.pid}')`) : ''}`);
+}
+
+/* ---------- Tela "Fluxo na clínica" ---------- */
+async function abrirFluxo() {
+  setView('fluxo');
+  if (!fluxo.dia) fluxo.dia = fluxoHoje();
+  const el = document.getElementById('fluxoContent');
+  if (el && !fluxo.carregado) el.innerHTML = '<div class="loading">Carregando agenda...</div>';
+  await fluxoGarantirCarregado(true);
+  fluxoIniciarAtualizacao();
+  renderFluxo();
+}
+function fluxoNavegar(n) {
+  if (n === 0) fluxo.dia = fluxoHoje();
+  else fluxo.dia = fluxoSomaDias(fluxo.dia || fluxoHoje(), n * (fluxo.modo === 'semana' ? 7 : 1));
+  renderFluxo();
+}
+function fluxoInicioSemana(iso) { const d = fluxoData(iso); return fluxoSomaDias(iso, -d.getDay()); }
+function fluxoDoDia(iso) {
+  return fluxo.itens.filter(x => x.data === iso).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || (a.criadoEmMs || 0) - (b.criadoEmMs || 0));
+}
+function renderFluxo() {
+  const el = document.getElementById('fluxoContent');
+  if (!el || !document.getElementById('view-fluxo')?.classList.contains('active')) return;
+  const dia = fluxo.dia || fluxoHoje();
+  const hoje = fluxoHoje();
+  const titulo = fluxo.modo === 'dia'
+    ? `${fluxoDiaSemana(dia).replace(/^./, c => c.toUpperCase())}, ${formatDate(dia)}${dia === hoje ? ' · hoje' : ''}`
+    : `Semana de ${fluxoDDMM(fluxoInicioSemana(dia))} a ${fluxoDDMM(fluxoSomaDias(fluxoInicioSemana(dia), 6))}`;
+  el.innerHTML = `
+    ${fluxoHtmlMensagens()}
+    <div class="fx-barra">
+      <div class="fx-nav">
+        <button onclick="fluxoNavegar(-1)" aria-label="Anterior">‹</button>
+        <button onclick="fluxoNavegar(0)" class="fx-hoje">Hoje</button>
+        <button onclick="fluxoNavegar(1)" aria-label="Próximo">›</button>
+        <input type="date" value="${dia}" onchange="if(this.value){fluxo.dia=this.value;renderFluxo();}" aria-label="Escolher data">
+      </div>
+      <div class="fx-titulo">${titulo}</div>
+      <div class="fx-nav">
+        <button class="${fluxo.modo === 'dia' ? 'on' : ''}" onclick="fluxo.modo='dia';renderFluxo()">Dia</button>
+        <button class="${fluxo.modo === 'semana' ? 'on' : ''}" onclick="fluxo.modo='semana';renderFluxo()">Semana</button>
+        <button onclick="fluxoAbrirForm({data:fluxo.dia})" style="${PF_BTN_PRI}">+ Agendar</button>
+      </div>
+    </div>
+    ${fluxo.modo === 'dia' ? fluxoHtmlDia(dia) : fluxoHtmlSemana(dia)}
+    ${fluxoHtmlSemHorario()}`;
+}
+function fluxoHtmlLinha(a) {
+  const atrasado = FLUXO_ATIVOS.includes(a.status) && a.data === fluxoHoje() && a.hora && a.hora < fluxoHoraDe(Date.now() - 15 * 60000);
+  return `<div class="fx-ag ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" onclick="fluxoAbrirDetalhe('${a.id}')">
+    <div class="fx-ag-nome">${escapeHtml(a.nome || '—')}${atrasado ? ' <span class="fx-atraso">atrasado</span>' : ''}</div>
+    <div class="fx-ag-info">${fluxoChipTipo(a.tipo)}${a.duracaoMin ? `<span class="fx-dur">${a.hora}–${fluxoHoraFim(a)}</span>` : ''}${a.obs ? `<span class="fx-obs">${escapeHtml(a.obs)}</span>` : ''}</div>
+    <div class="fx-ag-st">${fluxoChipStatus(a)}</div>
+  </div>`;
+}
+function fluxoHtmlDia(dia) {
+  const itens = fluxoDoDia(dia);
+  const semHora = itens.filter(a => !a.hora);
+  const linhas = [];
+  for (let h = FLUXO_HORA_INI; h < FLUXO_HORA_FIM; h++) for (const m of [0, 30]) {
+    const slot = `${fluxoZ(h)}:${fluxoZ(m)}`, fimSlot = m ? `${fluxoZ(h + 1)}:00` : `${fluxoZ(h)}:30`;
+    const doSlot = itens.filter(a => a.hora && a.hora >= slot && a.hora < fimSlot);
+    linhas.push(`<div class="fx-slot ${doSlot.length ? 'cheio' : ''}">
+      <div class="fx-hora" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Agendar às ${slot}">${slot}</div>
+      <div class="fx-slot-itens">${doSlot.map(fluxoHtmlLinha).join('')}${doSlot.length ? '' : `<button class="fx-livre" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})">+ agendar</button>`}</div>
+    </div>`);
+  }
+  return `${semHora.length ? `<div class="fx-semhora-dia"><div class="fx-sub">Sem horário neste dia</div>${semHora.map(fluxoHtmlLinha).join('')}</div>` : ''}
+    <div class="fx-dia">${linhas.join('')}</div>`;
+}
+function fluxoHtmlSemana(dia) {
+  const ini = fluxoInicioSemana(dia), hoje = fluxoHoje();
+  return `<div class="fx-semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
+    const d = fluxoSomaDias(ini, i), itens = fluxoDoDia(d);
+    return `<div class="fx-col ${d === hoje ? 'hoje' : ''}">
+      <div class="fx-col-cab" onclick="fluxo.dia='${d}';fluxo.modo='dia';renderFluxo()">${fluxoDiaSemana(d).slice(0, 3)} <b>${fluxoDDMM(d)}</b></div>
+      ${itens.map(a => `<div class="fx-mini ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">
+        <b>${a.hora || '—'}</b> ${escapeHtml(a.nome || '')}<div style="--c:${(FLUXO_STATUS[a.status] || {}).cor}" class="fx-mini-st">${(FLUXO_STATUS[a.status] || {}).nome || ''}</div></div>`).join('') || '<div class="fx-vazio">—</div>'}
+      <button class="fx-livre" onclick="fluxoAbrirForm({data:'${d}'})">+ agendar</button>
+    </div>`;
+  }).join('')}</div>`;
+}
+// Retornos e agendamentos sem data/horário de qualquer dia futuro, para a recepção encaixar
+function fluxoHtmlSemHorario() {
+  const hoje = fluxoHoje();
+  const lista = fluxo.itens.filter(a => FLUXO_ATIVOS.includes(a.status) && !a.hora && (!a.data || a.data >= hoje) && a.data !== (fluxo.modo === 'dia' ? fluxo.dia : null))
+    .sort((a, b) => (a.data || '9').localeCompare(b.data || '9'));
+  if (!lista.length) return '';
+  return `<div class="fx-semhora"><div class="fx-sub">Para encaixar: agendamentos sem horário (${lista.length})</div>
+    ${lista.map(a => `<div class="fx-ag" onclick="fluxoAbrirDetalhe('${a.id}')"><div class="fx-ag-nome">${escapeHtml(a.nome)}</div>
+      <div class="fx-ag-info">${fluxoChipTipo(a.tipo)}<span class="fx-dur">${a.data ? formatDate(a.data) : 'sem data'}</span>${a.obs ? `<span class="fx-obs">${escapeHtml(a.obs)}</span>` : ''}</div>
+      <div class="fx-ag-st"><button onclick="event.stopPropagation();fluxoAbrirForm({id:'${a.id}'})" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;">Marcar horário</button></div></div>`).join('')}</div>`;
+}
+// Painel "WhatsApp para enviar agora"
+function fluxoHtmlMensagens() {
+  const agora = new Date();
+  const pend = fluxo.itens.map(a => ({ a, q: fluxoMsgPendente(a, agora) })).filter(x => x.q)
+    .sort((x, y) => (x.a.data + (x.a.hora || '')).localeCompare(y.a.data + (y.a.hora || '')));
+  // Mensagens já enviadas hoje que ainda esperam a resposta do paciente
+  const hoje = fluxoHoje();
+  const aguardando = fluxo.itens.filter(a => FLUXO_ATIVOS.includes(a.status) && ['m1', 'm2'].some(q => a.msgs?.[q] && !a.msgs[q].resposta && fluxoISO(new Date(a.msgs[q].enviadaEm)) === hoje))
+    .map(a => ({ a, q: a.msgs.m2 && !a.msgs.m2.resposta ? 'm2' : 'm1' }));
+  if (!pend.length && !aguardando.length) return '';
+  const semEndereco = !fluxo.cfg.endereco && !fluxo.cfg.mapa && pend.some(x => x.q === 'm2');
+  const linha = ({ a, q }, enviada) => `<div class="fx-msg">
+      <div style="flex:1;min-width:180px;"><b>${escapeHtml(a.nome)}</b> · ${fluxoDiaSemana(a.data)} ${fluxoDDMM(a.data)}${a.hora ? ' ' + a.hora : ''} · ${fluxoTipo(a.tipo).nome}
+        <div class="fx-msg-q">${q === 'm1' ? 'Confirmação (2 dias antes)' : a.status === 'nao_confirmado' ? 'Véspera: confirmação + localização' : 'Véspera: localização'}${a.fone ? '' : ' · <span style="color:var(--danger)">sem WhatsApp no cadastro</span>'}</div></div>
+      ${enviada
+        ? `<span class="fx-msg-ok">Enviada. O que ele respondeu?</span>
+           <button onclick="fluxoResposta('${a.id}','${q}','confirmou')" style="${PF_BTN_PRI}padding:7px 10px;">${q === 'm2' && a.status !== 'nao_confirmado' ? 'Tudo certo' : 'Confirmou'}</button>
+           ${q === 'm2' ? `<button onclick="fluxoResposta('${a.id}','${q}','duvida')" style="${PF_BTN_SEC}padding:7px 10px;">Tem dúvida</button>` : ''}
+           <button onclick="fluxoResposta('${a.id}','${q}','desmarcou')" style="${PF_BTN_SEC}padding:7px 10px;border-color:var(--danger);color:var(--danger);">Desmarcou</button>`
+        : `<button onclick="fluxoEnviarMsg('${a.id}','${q}')" style="${PF_BTN_PRI}padding:7px 12px;">Enviar no WhatsApp</button>`}
+    </div>`;
+  return `<div class="fx-msgs">
+    <div class="fx-sub">WhatsApp para enviar agora${pend.length ? ` (${pend.length})` : ''}</div>
+    ${semEndereco ? `<div class="fx-aviso">O endereço da clínica ainda não foi cadastrado, então a mensagem da véspera vai sem localização. <a href="#" onclick="fluxoAbrirConfig();return false;">Cadastrar endereço</a></div>` : ''}
+    ${pend.map(x => linha(x, false)).join('')}
+    ${aguardando.map(x => linha(x, true)).join('')}
+  </div>`;
+}
+function fluxoAbrirConfig() {
+  const c = fluxo.cfg || {};
+  finOverlay('fluxoCfg', 'Endereço da clínica para o WhatsApp', `
+    <div class="form-hint" style="margin-bottom:10px;">Vai na mensagem da véspera. Para pegar o link: abra o Google Maps, procure a clínica, toque em Compartilhar e copie o link.</div>
+    ${orcCampo('Endereço', 'fxCfgEnd', c.endereco || '', { attrs: 'placeholder="Rua, número, sala, bairro, cidade"' })}
+    <div style="margin-top:12px;" data-keep-case>${orcCampo('Link do Google Maps', 'fxCfgMapa', c.mapa || '', { attrs: 'placeholder="https://maps.app.goo.gl/..."' })}</div>`,
+    `<button onclick="fluxoSalvarConfig()" style="${PF_BTN_PRI}">Salvar</button>`);
+}
+async function fluxoSalvarConfig() {
+  const mapa = document.getElementById('fxCfgMapa').value.trim();
+  if (mapa && !/^https:\/\//i.test(mapa)) { toast('O link do Google Maps deve começar com https://', 'warning'); return; }
+  const cfg = { ...fluxo.cfg, endereco: document.getElementById('fxCfgEnd').value.trim(), mapa };
+  try { await DB.saveXray(FLUXO_CFG_KEY, JSON.stringify(cfg)); fluxo.cfg = cfg; }
+  catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('fluxoCfg')?.remove();
+  toast('Endereço salvo');
+  fluxoAtualizarTelas();
+}
+
+/* ---------- Barra lateral: fila de espera com cronômetros (aparece em todas as telas) ---------- */
+function fluxoFila() {
+  const doDia = fluxo.itens.filter(a => a.status === 'aguardando' || a.status === 'em_atendimento');
+  const em = doDia.filter(a => a.status === 'em_atendimento').sort((a, b) => a.chamadoEm - b.chamadoEm);
+  const ag = doDia.filter(a => a.status === 'aguardando').sort((a, b) => a.chegadaEm - b.chegadaEm);
+  return [...em, ...ag];
+}
+function renderFilaLateral() {
+  let side = document.getElementById('fxFila');
+  const logado = typeof authCurrentUser !== 'undefined' && !!authCurrentUser;
+  if (!logado) { side?.remove(); document.getElementById('fxFilaBtn')?.remove(); document.body.classList.remove('fx-com-fila'); return; }
+  const fila = fluxoFila();
+  const hoje = fluxoHoje();
+  const proximos = fluxo.itens.filter(a => a.data === hoje && FLUXO_ATIVOS.includes(a.status) && a.hora).sort((a, b) => a.hora.localeCompare(b.hora)).slice(0, 4);
+  if (!side) { side = document.createElement('aside'); side.id = 'fxFila'; side.className = 'fx-fila'; document.body.appendChild(side); }
+  let btn = document.getElementById('fxFilaBtn');
+  if (!btn) { btn = document.createElement('button'); btn.id = 'fxFilaBtn'; btn.className = 'fx-fila-btn'; btn.onclick = () => { if (matchMedia('(max-width: 1100px)').matches) side.classList.toggle('aberta-cel'); else { fluxo.filaAberta = true; renderFilaLateral(); } }; document.body.appendChild(btn); }
+  btn.innerHTML = `Fila <b>${fila.length}</b>`;
+  btn.classList.toggle('tem', fila.length > 0);
+  const mostrar = fluxo.filaAberta && fila.length > 0;
+  document.body.classList.toggle('fx-com-fila', mostrar);
+  side.classList.toggle('visivel', mostrar);
+  side.innerHTML = `<div class="fx-fila-cab"><b>Fila agora</b><button onclick="fluxo.filaAberta=false;document.getElementById('fxFila').classList.remove('aberta-cel');renderFilaLateral()" aria-label="Recolher">×</button></div>
+    ${fila.map((a, i) => {
+      const em = a.status === 'em_atendimento';
+      return `<div class="fx-card ${em ? 'em' : ''}">
+        <div class="fx-card-nome" onclick="fluxoAbrirDetalhe('${a.id}')">${em ? '' : `<span class="fx-pos">${i + 1 - fila.filter(x => x.status === 'em_atendimento').length}º</span>`}${escapeHtml(a.nome)}</div>
+        <div>${fluxoChipTipo(a.tipo)}${a.hora ? `<span class="fx-dur">marcado ${a.hora}</span>` : ''}</div>
+        <div class="fx-card-lab">${em ? `Em atendimento há` : 'Esperando há'}</div>
+        <div class="fx-crono" data-desde="${em ? a.chamadoEm : a.chegadaEm}">${fluxoCrono((Date.now() - (em ? a.chamadoEm : a.chegadaEm)) / 1000)}</div>
+        ${em ? `<div class="fx-card-lab">Esperou ${fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)} na recepção</div>` : ''}
+        <button class="fx-card-btn ${em ? '' : 'pri'}" onclick="${em ? `fluxoFinalizar('${a.id}')` : `fluxoChamar('${a.id}')`}">${em ? 'Finalizar atendimento' : 'Chamar paciente'}</button>
+      </div>`;
+    }).join('') || '<div class="fx-vazio">Ninguém na recepção.</div>'}
+    ${proximos.length ? `<div class="fx-card-lab" style="margin:14px 0 6px;">Próximos de hoje</div>${proximos.map(a => `<div class="fx-prox" onclick="fluxoAbrirDetalhe('${a.id}')"><b>${a.hora}</b> ${escapeHtml(a.nome)}<button onclick="event.stopPropagation();fluxoChegou('${a.id}')">Chegou</button></div>`).join('')}` : ''}
+    <button class="fx-card-btn" style="margin-top:12px;" onclick="fluxoFecharFilaCelular();abrirFluxo()">Abrir agenda</button>`;
+}
+function fluxoFecharFilaCelular() { document.getElementById('fxFila')?.classList.remove('aberta-cel'); }
+function fluxoTick() { document.querySelectorAll('#fxFila .fx-crono[data-desde]').forEach(e => { e.textContent = fluxoCrono((Date.now() - Number(e.dataset.desde)) / 1000); }); }
+function fluxoAtualizarTelas() {
+  renderFilaLateral();
+  renderFluxo();
+  if (state.fichaAba === 'agendamentos' && state.currentPatient && document.getElementById('view-patient-ficha')?.style.display === 'block') {
+    const el = document.getElementById('pfContent');
+    if (el) el.innerHTML = renderAbaAgendamentos(state.currentPatient);
+  }
+}
+function fluxoIniciarAtualizacao() {
+  if (!fluxo._tick) fluxo._tick = setInterval(fluxoTick, 1000);
+  if (fluxo._poll) return;
+  fluxo._poll = setInterval(async () => {
+    if (typeof authCurrentUser === 'undefined' || !authCurrentUser || document.visibilityState !== 'visible') return;
+    if (document.getElementById('fluxoForm')) return; // não atrapalha quem está agendando
+    const antes = JSON.stringify(fluxo.itens.map(x => [x.id, x.atualizadoEm]));
+    try { await FluxoDB.carregar(); } catch (_) { return; }
+    if (JSON.stringify(fluxo.itens.map(x => [x.id, x.atualizadoEm])) !== antes) fluxoAtualizarTelas();
+    else if (document.getElementById('view-fluxo')?.classList.contains('active')) renderFluxo(); // mensagens que "vencem" às 9:00 / 19:00
+  }, 20000);
+}
+// Ao entrar no sistema: carrega a agenda e mostra a fila em qualquer tela
+async function fluxoAoEntrar() {
+  await fluxoGarantirCarregado(true);
+  fluxoIniciarAtualizacao();
+  renderFilaLateral();
+}
+
+/* ---------- Aba Agendamentos do paciente ---------- */
+function renderAbaAgendamentos(p) {
+  if (!fluxo.carregado) { fluxoGarantirCarregado().then(() => { if (state.fichaAba === 'agendamentos') { const el = document.getElementById('pfContent'); if (el) el.innerHTML = renderAbaAgendamentos(p); } }); return '<div class="loading">Carregando agenda...</div>'; }
+  const hoje = fluxoHoje();
+  const ags = fluxo.itens.filter(a => a.pid === p.id).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.hora || '').localeCompare(a.hora || ''));
+  const fechado = a => ['remarcado', 'desmarcou', 'faltou', 'atendido'].includes(a.status);
+  const futuros = ags.filter(a => !fechado(a) && (!a.data || a.data >= hoje)).reverse(), passados = ags.filter(a => !futuros.includes(a));
+  const linha = a => `<div class="fx-ag" onclick="fluxoAbrirDetalhe('${a.id}')" style="${a.data && a.data < hoje ? 'opacity:.75;' : ''}">
+      <div class="fx-ag-nome" style="min-width:150px;">${a.data ? `${fluxoDiaSemana(a.data).slice(0, 3)} ${formatDate(a.data)}` : 'Sem data'}${a.hora ? ' · ' + a.hora : ' · sem horário'}</div>
+      <div class="fx-ag-info">${fluxoChipTipo(a.tipo)}${a.obs ? `<span class="fx-obs">${escapeHtml(a.obs)}</span>` : ''}</div>
+      <div class="fx-ag-st">${fluxoChipStatus(a)}</div></div>`;
+  return `<div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:14px;">
+      <button onclick="abrirFluxo()" style="${PF_BTN_SEC}">Abrir agenda</button>
+      <button onclick="fluxoAbrirForm({pid:state.currentPatient.id,nome:state.currentPatient.name,fone:state.currentPatient.particular?.whatsapp||''})" style="${PF_BTN_PRI}">+ Agendar</button>
+    </div>
+    ${ags.length ? `${futuros.length ? `<div class="fx-sub">Próximos</div>${futuros.map(linha).join('')}` : ''}
+      ${passados.length ? `<div class="fx-sub" style="margin-top:18px;">Histórico</div>${passados.map(linha).join('')}` : ''}`
+    : `<div style="padding:40px 20px;text-align:center;color:var(--text-faint);font-size:13px;">Nenhum agendamento. O retorno marcado ao finalizar uma cirurgia também aparece aqui.</div>`}
+  </div>`;
+}
+
 // ═══════════════════════════════════════════════════════
 // ASSINATURA DO PACIENTE PELO CELULAR
 // O sistema cria um pedido (images: assin:req:<token>) e manda o link /assinar.html?t=<token>
@@ -13095,20 +13923,31 @@ function renderAbaAtendimentos(p) {
 }
 async function atendVerCirurgia(sid) { await openSurgery(sid); setView('surgery-detail'); }
 
-function atendAbrirForm(id) {
+// pre: dados vindos do Fluxo na clínica (Finalizar atendimento): horas e duração automáticas
+function atendAbrirForm(id, pre) {
   const p = state.currentPatient;
   const a = id ? (p.atendimentos || []).find(x => x.id === id) : null;
+  window._atendPre = a ? null : (pre || null);
+  const fx = a || pre || {};
+  const hhmm = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const tempos = fx.inicioEm ? [
+    fx.chegadaEm ? ['Chegou', hhmm(fx.chegadaEm)] : null,
+    fx.esperaSeg != null ? ['Esperou', fluxoDurTxt(fx.esperaSeg)] : null,
+    ['Início', hhmm(fx.inicioEm)], ['Fim', hhmm(fx.fimEm)],
+    fx.duracaoSeg != null ? ['Duração', fluxoDurTxt(fx.duracaoSeg)] : null].filter(Boolean) : [];
   const agora = new Date();
   const z = n => String(n).padStart(2, '0');
   const hoje = `${agora.getFullYear()}-${z(agora.getMonth() + 1)}-${z(agora.getDate())}`;
   const txt = (lbl, idc, v, ph) => `<div style="margin-top:12px;"><label class="form-label" for="${idc}">${lbl}</label><textarea class="form-input" id="${idc}" rows="2" placeholder="${ph || ''}">${escapeHtml(v || '')}</textarea></div>`;
   finOverlay('atendOverlay', a ? 'Atendimento' : 'Novo atendimento',
     `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;">
-      ${orcCampo('Data', 'atData', a?.data || hoje, { type: 'date', req: true })}
-      ${orcCampo('Hora', 'atHora', a?.hora || `${z(agora.getHours())}:${z(agora.getMinutes())}`, { type: 'time', req: true })}
-      ${orcCampo('Duração (min)', 'atDur', a?.duracaoMin || '', { type: 'number', attrs: 'min="0" step="5" placeholder="30"' })}
+      ${orcCampo('Data', 'atData', a?.data || pre?.data || hoje, { type: 'date', req: true })}
+      ${orcCampo('Hora', 'atHora', a?.hora || pre?.hora || `${z(agora.getHours())}:${z(agora.getMinutes())}`, { type: 'time', req: true })}
+      ${orcCampo('Duração (min)', 'atDur', a ? (a.duracaoMin ? Math.round(a.duracaoMin) : '') : (pre?.duracaoMin || ''), { type: 'number', attrs: 'min="0" step="1" placeholder="30"' })}
     </div>
-    ${txt('Descrição', 'atDesc', [a?.motivo, a?.descricao].filter(Boolean).join(' — '), 'Ex.: rosto inchado; avaliação e orientações')}
+    ${tempos.length ? `<div class="fx-tempos">${tempos.map(t => `<div><span>${t[0]}</span><b>${t[1]}</b></div>`).join('')}</div>
+      <div class="form-hint" style="margin-top:6px;">Horários marcados no Fluxo na clínica (chegada, chamar e finalizar).</div>` : ''}
+    ${txt('Descrição', 'atDesc', a ? [a.motivo, a.descricao].filter(Boolean).join(' — ') : (pre?.descricao || ''), 'Ex.: rosto inchado; avaliação e orientações')}
     ${txt('Observação', 'atObs1', [a?.obs1, a?.obs2].filter(Boolean).join(' — '))}
     ${a?.assinaturaPaciente?.status === 'assinado' ? '<div style="margin-top:10px;font-family:var(--sans);font-size:11px;color:var(--danger);">Este atendimento já foi assinado pelo paciente. Se mudar o texto, a assinatura continua valendo só para o texto que ele aceitou.</div>' : ''}`,
     `${a ? `<button onclick="atendExcluir('${a.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);margin-right:auto;">Excluir</button>` : ''}
@@ -13124,12 +13963,20 @@ async function atendSalvar(id, pedirAssinatura) {
   if (!Array.isArray(p.atendimentos)) p.atendimentos = [];
   const antes = JSON.stringify(p.atendimentos);
   let a = id ? p.atendimentos.find(x => x.id === id) : null;
+  const pre = !id ? window._atendPre : null;
+  if (pre) {
+    // Duração exata do cronômetro, a menos que tenha sido mudada à mão
+    if (dados.duracaoMin === pre.duracaoMin && pre.duracaoSeg != null) dados.duracaoMin = pre.duracaoSeg / 60;
+    Object.assign(dados, { agendaId: pre.agendaId, chegadaEm: pre.chegadaEm, inicioEm: pre.inicioEm, fimEm: pre.fimEm, esperaSeg: pre.esperaSeg, duracaoSeg: pre.duracaoSeg });
+  }
+  if (a && dados.duracaoMin === Math.round(Number(a.duracaoMin) || 0)) dados.duracaoMin = a.duracaoMin || 0; // não perde os segundos do cronômetro
   if (a) Object.assign(a, dados, { editadoEm: new Date().toISOString() });
   else { a = { id: 'at_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...dados, criadoEm: new Date().toISOString() }; p.atendimentos.push(a); }
   try { await SaveOverlay.durante('Salvando...', () => DB.savePatient(p)); }
   catch (e) { p.atendimentos = JSON.parse(antes); toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('atendOverlay')?.remove();
   toast('Atendimento salvo');
+  if (pre?.agendaId) { window._atendPre = null; fluxoVincularAtendimento(pre.agendaId, a.id); }
   assinRecarregar('atendimento', a.id);
   if (pedirAssinatura && !a.assinaturaPaciente) assinPedir('atendimento', a.id);
 }
@@ -13229,20 +14076,6 @@ async function contratoRemoverAssinado(orcId) {
   try { await DB.savePatient(p); try { await DB.deleteXray(antes.ref); } catch (_) {} toast('PDF assinado removido'); }
   catch (e) { o.contratoAssinado = antes; toast('Erro ao remover: ' + e.message, 'danger'); }
   assinRecarregar('contrato', o.id);
-}
-
-function renderAbaAgendamentos(p) {
-  const ags = (p.agendamentos || []).slice().sort((a, b) => (a.data || '').localeCompare(b.data || ''));
-  const hoje = new Date().toISOString().slice(0, 10);
-  if (!ags.length) return `<div style="padding:40px 20px;text-align:center;color:var(--text-faint);font-size:13px;">Nenhum agendamento ainda. O retorno marcado ao finalizar uma cirurgia aparece aqui automaticamente.</div>`;
-  return `<div>
-    <div class="form-hint" style="margin-bottom:12px;">Retornos marcados na execução das cirurgias. O módulo completo de agendamento (horários, confirmação) ainda está em desenvolvimento.</div>
-    ${ags.map(a => `<div style="display:flex;gap:14px;align-items:center;padding:12px 14px;border:1px solid var(--border);margin-bottom:8px;background:var(--bg-card);${a.data < hoje ? 'opacity:.6;' : ''}">
-      <div style="font-family:var(--sans);font-size:14px;font-weight:700;color:var(--champagne);min-width:96px;">${formatDate(a.data)}${a.hora ? ' · ' + escapeHtml(a.hora) : ''}</div>
-      <div style="flex:1;font-size:13px;color:var(--text);">${escapeHtml(a.tipo || 'Retorno')}</div>
-      <div style="font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);">${a.data < hoje ? 'Passado' : 'Agendado'}</div>
-    </div>`).join('')}
-  </div>`;
 }
 
 function renderAbaEmDesenv(aba) {
