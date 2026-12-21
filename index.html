@@ -1040,7 +1040,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-gdiainteiro { border-left:1px solid var(--border); padding:2px 3px; display:flex; flex-direction:column; gap:2px; }
 .fx-gferiado { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--success); padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-gferiado.facultativo { background:color-mix(in srgb, var(--success) 15%, transparent); color:var(--success); }
-.fx-gev-mini { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--c); padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.fx-gev-mini { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--c); border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
 .fx-grade-corpo { max-height:max(360px, calc(100vh - 250px)); overflow-y:auto; }
 .fx-grade-in { display:grid; grid-template-columns:56px minmax(0,1fr); position:relative; }
 .fx-ghoras div { position:relative; }
@@ -1049,7 +1049,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-gcols { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); position:relative;
   background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% 48px; }
 .fx-gcol { position:relative; border-left:1px solid var(--border); cursor:cell; user-select:none; }
-.fx-gev { position:absolute; z-index:1; background:var(--c); color:#fff; border-left:3px solid rgba(0,0,0,.25); padding:2px 6px; overflow:hidden; cursor:pointer; font-family:var(--sans); box-shadow:0 0 0 1px var(--bg-card); }
+.fx-gev { position:absolute; z-index:1; background:var(--c); color:#fff; border-radius:5px; padding:2px 6px; overflow:hidden; cursor:pointer; font-family:var(--sans); box-shadow:0 0 0 1px var(--bg-card); }
 .fx-gev:hover { filter:brightness(1.08); z-index:2; }
 .fx-gev.nc { background:var(--bg-card); color:var(--c); border:1px solid var(--c); box-shadow:none; }
 .fx-gev.apagado { opacity:.45; }
@@ -1068,9 +1068,9 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-mnum { align-self:center; min-width:26px; height:26px; padding:0 6px; border:0; background:transparent; font-family:var(--sans); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
 .fx-mnum:hover { background:var(--bg-input); }
 .fx-mnum.hoje { background:var(--champagne); color:#070707; font-weight:700; }
-.fx-mev { font-size:11.5px; padding:1px 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:var(--text); }
+.fx-mev { font-size:11.5px; padding:1px 4px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:var(--text); }
 .fx-mev:hover { background:var(--bg-input); }
-.fx-mev i { display:inline-block; width:8px; height:8px; background:var(--c); margin-right:4px; }
+.fx-mev i { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:4px; }
 .fx-mev.apagado { opacity:.45; text-decoration:line-through; }
 .fx-mmais { align-self:flex-start; border:0; background:transparent; font-family:var(--sans); font-size:11px; font-weight:700; color:var(--text-dim); cursor:pointer; padding:1px 4px; }
 @media (max-width: 600px) { .fx-mcel { min-height:80px; } .fx-mev { font-size:10px; } .fx-gtitulo { font-size:17px; } }
