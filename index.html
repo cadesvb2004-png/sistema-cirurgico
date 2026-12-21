@@ -14572,7 +14572,7 @@ function renderAbaDiagnostico(p) {
       btns.push(`<button onclick="editarPlanejamentoProposta('${pl.id}')" style="${PF_BTN_SEC}">Editar</button>`);
       btns.push(`<button onclick="excluirPlanejamentoProposta('${pl.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Excluir</button>`);
     }
-    if (ativoDeste) btns.push(`<button onclick="openPlanejamento()" style="${PF_BTN_SEC}">Abrir planejamento cirúrgico</button>`);
+    // botão "Abrir planejamento cirúrgico" removido a pedido do usuário (a aba Cirurgias Planejadas saiu)
     if (!contrato) btns.push(`<button onclick="abrirFormOrcamento(null, '${pl.id}')" style="${PF_BTN_PRI}">Gerar orçamento</button>`);
     const orcInfo = orcsPl.length ? `<div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:8px;">${orcsPl.length} orçamento${orcsPl.length > 1 ? 's' : ''} · <a href="#" onclick="recarregarAbaOrcamentos();return false;" style="color:var(--champagne);">ver na aba Orçamentos</a></div>` : '';
 
