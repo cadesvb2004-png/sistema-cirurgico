@@ -10560,7 +10560,7 @@ function execImpHtmlAlmox(i) {
   const opcoes = lista => lista.map(it => `<option value="${it.id}">${almoxEsc(it.nome)}${almoxDescricao(it) ? ' · ' + almoxEsc(almoxDescricao(it)) : ''} (estoque ${almoxEstoque(it)} un.)</option>`).join('');
   const temImp = prods.some(p => p.ehImplante);
   const linha = (p, k) => `<div class="almox-prod-linha" style="margin-top:8px;">
-      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);"><span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--champagne);font-weight:400;">${p.ehImplante ? 'Implante' : almoxEsc(p.tipoImplante || 'Componente')}:</span> ${almoxEsc(p.nome)}</div>
+      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);"><span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--champagne);font-weight:400;">${p.ehImplante ? 'Implante' : 'Componentes'}:</span> ${almoxEsc(p.nome)}</div>
         <div style="font-size:11px;color:var(--text-dim);">${almoxEsc(p.descricao || '')}${p.lote ? ' · lote <b>' + almoxEsc(p.lote) + '</b>' : ''}${p.validade ? ' · val. ' + almoxFmtData(p.validade) : ''}</div></div>
       <button onclick="execImpProdRemover(${i},${k})" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button>
     </div>`;
@@ -10572,7 +10572,7 @@ function execImpHtmlAlmox(i) {
       <button type="button" class="btn btn-secondary exec-imp-cam" style="font-size:11px;white-space:nowrap;" onclick="lerCodigoPelaCamera(t => execImpLeitura(${i}, t))">📷 Câmera</button>
     </div>
     ${prods.map(linha).join('')}
-    ${conf.semComponente ? `<div class="almox-prod-linha exec-imp-sem-comp" style="margin-top:8px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--text);"><span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--champagne);font-weight:400;">Componente:</span> APENAS IMPLANTE / SEM COMPONENTE</div>
+    ${conf.semComponente ? `<div class="almox-prod-linha exec-imp-sem-comp" style="margin-top:8px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--text);"><span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--champagne);font-weight:400;">Componentes:</span> APENAS IMPLANTE / SEM COMPONENTE</div>
       <button onclick="execImpSemComponente(${i},false)" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button></div>` : ''}
     ${almox.carregado ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
       <select class="form-select exec-imp-sel-implante" style="font-size:12px;flex:1;min-width:200px;" onchange="execImpEscolher(${i},this.value,'implante');this.value='';">
@@ -10744,27 +10744,35 @@ function toggleCompUsado(impIdx, comp, btn) {
   }
 }
 
-function execImpProximo() {
-  // Validar torque obrigatório
+// Tudo obrigatório em cada dente (regra do usuário): implante lançado, componente (ou "apenas implante") e torque
+function execImpPendencias() {
   const s = execState.surgery;
-  const semTorque = [];
+  const lista = [];
   (s.implants||[]).forEach((imp,i) => {
     const conf = execState.implantesConf[i] || {};
-    const torqueVal = conf.torque || imp.torque;
-    if (!torqueNum(torqueVal)) {
-      semTorque.push(`Implante ${i+1} — Dente ${imp.position||'?'}`);
-    }
+    const prods = conf.produtos || [];
+    const falta = [];
+    if (!prods.some(p => p.ehImplante)) falta.push('implante');
+    if (!conf.semComponente && !prods.some(p => !p.ehImplante) && !(conf.componentesUsados || []).length && conf.compIgual !== 'sim') falta.push('componente');
+    if (!torqueNum(conf.torque || imp.torque)) falta.push('torque');
+    if (falta.length) lista.push(`Dente ${imp.position||'?'}: falta ${falta.join(', ')}`);
   });
+  return lista;
+}
+
+function execImpProximo() {
+  const s = execState.surgery;
+  const semTorque = execImpPendencias();
 
   if (semTorque.length > 0) {
     const overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
     overlay.innerHTML = `
       <div style="background:var(--bg-card);border:1px solid var(--danger);padding:28px;max-width:440px;width:100%;">
-        <div style="font-size:14px;font-weight:600;color:var(--danger);margin-bottom:12px;">⚠ Torque não informado</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">O torque de instalação é obrigatório para todos os implantes:</div>
+        <div style="font-size:14px;font-weight:600;color:var(--danger);margin-bottom:12px;">⚠ Faltam informações dos implantes</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px;">Implante, componente (ou "Apenas implante / sem componente") e torque são obrigatórios em todos os dentes:</div>
         <div style="margin-bottom:20px;">${semTorque.map(n=>`<div style="font-size:12px;color:var(--warning);padding:4px 0;">• ${n}</div>`).join('')}</div>
-        <div style="font-size:12px;color:var(--text-dim);margin-bottom:20px;">Volte e preencha o torque de cada implante antes de continuar.</div>
+        <div style="font-size:12px;color:var(--text-dim);margin-bottom:20px;">Volte e preencha antes de continuar.</div>
         <button onclick="this.closest('[style*=fixed]').remove()" class="btn btn-primary" style="width:100%;">Voltar e Corrigir</button>
       </div>`;
     document.body.appendChild(overlay);
@@ -11685,6 +11693,8 @@ async function salvarExecucao(gerarRelatorio=false) {
   const p = state.currentPatient;
   const s = execState.surgery;
   if (!p||!s) return;
+  const pendImp = execImpPendencias();
+  if (pendImp.length) { alert('Não dá para salvar. Faltam informações dos implantes:\n\n' + pendImp.join('\n') + '\n\nVolte à tela Confirmar Implantes.'); return; }
 
   s.executada = true;
   s.duracaoSegundos = execState.duracao;
