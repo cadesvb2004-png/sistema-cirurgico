@@ -10453,27 +10453,24 @@ function renderExecImplantes() {
     const compDetalhe = imp.componenteDetalhe || {};
 
     return `<div style="background:var(--bg-input);border:1px solid var(--border);padding:16px;margin-bottom:14px;">
-      <div style="font-size:14px;font-weight:600;color:var(--champagne);margin-bottom:14px;">
-        Dente ${imp.position||'?'}${imp.brand ? ' — ' + escapeHtml(imp.brand) : ''}${imp.diameter || imp.height ? ` ${imp.diameter||''}×${imp.height||''}mm` : ''}
+      <!-- Cabeçalho do dente com o torque ao lado (pedido do usuário) -->
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+        <div style="font-size:14px;font-weight:600;color:var(--champagne);padding-top:8px;">
+          Dente ${imp.position||'?'}${imp.brand ? ' — ' + escapeHtml(imp.brand) : ''}${imp.diameter || imp.height ? ` ${imp.diameter||''}×${imp.height||''}mm` : ''}
+        </div>
+        <div class="exec-imp-torque" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">Torque</span>
+          <input type="number" class="form-input" style="width:90px;padding:6px 8px;" placeholder="Ex: 40"
+            value="${torqueVal}" min="0" max="150" step="5" oninput="setImpTorque(${i},this.value)" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
+          <span style="font-size:11px;color:var(--text-dim);">Ncm</span>
+          <div id="execTorqueResult${i}" style="font-size:12px;flex-basis:100%;text-align:right;${torqueVal ? torqueColor(torqueVal) : ''}">${torqueVal ? classificarTorqueTexto(torqueVal) : ''}</div>
+        </div>
       </div>
+      ${torquePilarRec ? `<div style="font-size:11px;color:var(--warning);margin:-6px 0 10px;">
+        ⚠ Torque recomendado p/ ${compDetalhe.tipo||'pilar'} (${marcaPilar}): ${torquePilarRec} Ncm
+      </div>` : ''}
 
       ${execImpHtmlAlmox(i)}
-
-      <!-- Torque -->
-      <div style="border:1px solid var(--border);padding:12px;margin-bottom:12px;">
-        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);margin-bottom:8px;">Torque de Inserção</div>
-        <div style="display:flex;align-items:center;gap:12px;">
-          <input type="number" class="form-input" style="max-width:120px;" placeholder="Ex: 40"
-            value="${torqueVal}" min="0" max="150" step="5" oninput="setImpTorque(${i},this.value)">
-          <div id="execTorqueResult${i}" style="font-size:12px;font-weight:700;">${torqueVal ? classificarTorqueTexto(torqueVal) : ''}</div>
-        </div>
-        <div style="font-size:11px;color:var(--text-dim);margin-top:8px;">
-          ≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · &lt; 25 Ncm: carga tardia obrigatória
-        </div>
-        ${torquePilarRec ? `<div style="font-size:11px;color:var(--warning);margin-top:4px;">
-          ⚠ Torque recomendado p/ ${compDetalhe.tipo||'pilar'} (${marcaPilar}): ${torquePilarRec} Ncm
-        </div>` : ''}
-      </div>
 
       <!-- Componente planejado -->
       ${compPlanejado ? `
@@ -10684,7 +10681,7 @@ function setImpTorque(idx, val) {
   const el = document.getElementById(`execTorqueResult${idx}`);
   if (el) {
     el.textContent = classificarTorqueTexto(val);
-    el.style.cssText = torqueColor(val);
+    el.style.cssText = 'font-size:12px;flex-basis:100%;text-align:right;' + torqueColor(val);
   }
 }
 
