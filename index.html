@@ -927,6 +927,7 @@ body { padding-bottom: 90px; }
 .fx-amarelo { --c:#a8781f; background:rgba(212,164,86,.18); }
 .fx-dur, .fx-obs { font-family:var(--sans); font-size:11px; color:var(--text-dim); }
 .fx-obs { max-width:280px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-semcad { font-size:10px; font-weight:600; color:var(--text-faint); border:1px dashed var(--border-strong); padding:1px 6px; margin-left:4px; }
 .fx-atraso { font-size:10px; font-weight:700; color:var(--danger); text-transform:uppercase; letter-spacing:.06em; }
 .fx-semhora-dia, .fx-semhora { margin:14px 0; }
 .fx-semana { display:grid; grid-template-columns:repeat(7, minmax(130px,1fr)); gap:6px; overflow-x:auto; }
@@ -4965,6 +4966,7 @@ async function renderPatientList() {
    PATIENT FORM
    ===================================================== */
 async function openPatientForm(patient = null) {
+  window._fluxoCadastroAgId = null; // só vale se vier do Fluxo na clínica (fluxoCadastrar define depois)
   state.currentPatient = patient;
   document.getElementById('patientFormTitle').textContent = patient ? 'Editar Paciente' : 'Novo Paciente';
 
@@ -5182,9 +5184,10 @@ async function savePatient() {
     pendingPhotoData = null;
     toast(isNew ? 'Paciente cadastrado' : 'Paciente atualizado');
     state.currentPatient = patient;
-    if (isNew) state.fichaAba = 'diagnostico';
+    const doFluxo = isNew && window._fluxoCadastroAgId ? await fluxoVincularCadastro(patient) : false;
+    if (isNew) state.fichaAba = doFluxo ? 'agendamentos' : 'diagnostico';
     await abrirFichaPaciente(patient.id);
-    if (isNew) novoPlanejamentoProposta();
+    if (isNew && !doFluxo) novoPlanejamentoProposta();
 
   } catch(err) {
     console.error('Erro ao salvar paciente:', err);
@@ -13100,7 +13103,7 @@ function fluxoNumero(a) {
 async function fluxoEnviarMsg(id, qual) {
   const a = fluxo.itens.find(x => x.id === id);
   if (!a) return;
-  if (!a.fone) {
+  if (!a.fone && a.pid) {
     // Cadastro pode ter ganho o WhatsApp depois do agendamento
     const pac = (await supaFetch(`/patients?select=particular&id=eq.${encodeURIComponent(a.pid)}`).catch(() => []))?.[0];
     a.fone = pac?.particular?.whatsapp || '';
@@ -13164,6 +13167,33 @@ async function fluxoChegou(id) {
   fluxoHist(a, 'Chegou na recepção');
   document.getElementById('fluxoDetalhe')?.remove();
   await fluxoSalvarComAviso(a);
+  if (!a.pid) fluxoCadastrar(a.id);
+}
+// Agendado sem cadastro: abre o cadastro completo já com o nome e o WhatsApp; ao salvar, o agendamento passa a ser do paciente
+async function fluxoCadastrar(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || a.pid) return;
+  document.getElementById('fluxoDetalhe')?.remove();
+  fluxoFecharFilaCelular();
+  await openPatientForm(null);
+  window._fluxoCadastroAgId = a.id;
+  document.getElementById('pf-name').value = a.nome || '';
+  const r = document.querySelector('input[name="pf-type"][value="particular"]');
+  if (r) { r.checked = true; updateConditionalSections(); }
+  document.getElementById('pf-whatsapp').value = a.fone || '';
+  toast('Faça o cadastro de ' + (a.nome || 'paciente') + ' e salve', 'warning');
+}
+// Chamado por savePatient
+async function fluxoVincularCadastro(p) {
+  const id = window._fluxoCadastroAgId;
+  window._fluxoCadastroAgId = null;
+  const a = id && fluxo.itens.find(x => x.id === id);
+  if (!a || a.pid) return false;
+  Object.assign(a, { pid: p.id, nome: p.name, fone: p.particular?.whatsapp || a.fone });
+  fluxoHist(a, 'Cadastro feito na recepção');
+  await fluxoSalvarComAviso(a);
+  pacCarregarLista(true);
+  return true;
 }
 async function fluxoChamar(id) {
   const a = fluxo.itens.find(x => x.id === id);
@@ -13189,7 +13219,8 @@ async function fluxoFinalizar(id) {
 // Abre o Prontuário do paciente com o novo atendimento já preenchido (horas e duração automáticas)
 async function fluxoRegistrarAtendimento(id) {
   const a = fluxo.itens.find(x => x.id === id);
-  if (!a?.pid) return;
+  if (!a) return;
+  if (!a.pid) { toast('Faça o cadastro do paciente para registrar o atendimento', 'warning'); return fluxoCadastrar(a.id); }
   document.getElementById('fluxoDetalhe')?.remove();
   fluxoFecharFilaCelular();
   await abrirFichaPaciente(a.pid);
@@ -13249,6 +13280,7 @@ async function fluxoAbrirForm(opts = {}) {
   const base = opts.remarcarDe ? fluxo.itens.find(x => x.id === opts.remarcarDe) : null;
   const v = a || base || {};
   fluxo._form = { pid: v.pid || opts.pid || null, nome: v.nome || opts.nome || '', fone: v.fone || opts.fone || '', id: a?.id || null, remarcarDe: base?.id || null, novo: false };
+  if (!fluxo._form.pid && (a || base)) fluxo._form.novo = true; // agendado sem cadastro
   document.getElementById('fluxoDetalhe')?.remove();
   const titulo = a ? 'Editar agendamento' : base ? 'Remarcar consulta' : 'Novo agendamento';
   const ov = finOverlay('fluxoForm', titulo, `
@@ -13275,19 +13307,19 @@ function fluxoFormPacHtml() {
       <div style="flex:1;font-weight:600;">${escapeHtml(f.nome)}${f.fone ? `<div style="font-size:11px;color:var(--text-dim);font-weight:400;">WhatsApp ${escapeHtml(f.fone)}</div>` : `<div style="font-size:11px;color:var(--danger);font-weight:400;">Sem WhatsApp no cadastro</div>`}</div>
       ${f.id ? '' : `<button type="button" onclick="fluxo._form.pid=null;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();" style="${PF_BTN_SEC}padding:6px 10px;">Trocar</button>`}
     </div>`;
-  if (f.novo) return `<label class="form-label">Paciente novo</label>
+  if (f.novo) return `<label class="form-label">Paciente novo (sem cadastro)</label>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;">
-      ${orcCampo('Nome completo', 'fxNovoNome', '', { req: true })}
-      ${orcCampo('WhatsApp', 'fxNovoFone', '', { req: true, attrs: 'inputmode="tel" placeholder="(61) 99999-9999"' })}
+      ${orcCampo('Nome', 'fxNovoNome', f.nome || '', { req: true })}
+      ${orcCampo('WhatsApp', 'fxNovoFone', f.fone || '', { attrs: 'inputmode="tel" placeholder="Opcional, para a confirmação"' })}
     </div>
-    <div class="form-hint" style="margin-top:6px;">O cadastro é criado só com isso. Complete os outros dados depois, na ficha do paciente.
+    <div class="form-hint" style="margin-top:6px;">Nada é cadastrado agora. O cadastro é feito quando ele chegar na clínica (botão Chegou).
       <a href="#" onclick="fluxo._form.novo=false;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();return false;" style="color:var(--champagne);">Buscar paciente cadastrado</a></div>`;
   return `<label class="form-label" for="fxPacBusca">Paciente <span class="required">*</span></label>
     <div style="position:relative;">
       <input class="form-input" id="fxPacBusca" autocomplete="off" placeholder="Digite o nome ou o CPF" oninput="fluxoBuscarPac()">
       <div id="fxPacSug" class="fx-sug" style="display:none;"></div>
     </div>
-    <button type="button" onclick="fluxo._form.novo=true;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();setTimeout(()=>document.getElementById('fxNovoNome')?.focus(),30);" style="${PF_BTN_SEC}margin-top:8px;padding:7px 12px;">+ Paciente novo (só nome e WhatsApp)</button>`;
+    <button type="button" onclick="fluxo._form.novo=true;document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();setTimeout(()=>document.getElementById('fxNovoNome')?.focus(),30);" style="${PF_BTN_SEC}margin-top:8px;padding:7px 12px;">+ Paciente novo, sem cadastro</button>`;
 }
 let _fxBuscaT = null;
 function fluxoBuscarPac() {
@@ -13302,7 +13334,8 @@ function fluxoBuscarPac() {
     const achados = (/^[\d.\-\s]+$/.test(bruto) ? lista.filter(p => dig && p.cpfDig.includes(dig)) : lista.filter(p => p.chave.includes(q))).slice(0, 30);
     box.innerHTML = achados.length ? achados.map(p => `<div class="fx-sug-item" onmousedown="event.preventDefault();fluxoEscolherPac('${p.id}')">
         <span>${escapeHtml(p.nome)}</span><small>${escapeHtml(p.prontuario || '')}</small></div>`).join('')
-      : `<div style="padding:10px 12px;font-size:12px;color:var(--text-faint);">Nenhum paciente encontrado. Use "Paciente novo".</div>`;
+      : `<div class="fx-sug-item" onmousedown="event.preventDefault();fluxo._form.novo=true;fluxo._form.nome=document.getElementById('fxPacBusca').value.trim();document.getElementById('fxPacBox').innerHTML=fluxoFormPacHtml();setTimeout(()=>document.getElementById('fxNovoFone')?.focus(),30);">
+          <span>Nenhum paciente com esse nome. <b style="color:var(--champagne);">Agendar "${escapeHtml(bruto)}" sem cadastro</b></span></div>`;
     box.style.display = 'block';
   }, 120);
 }
@@ -13318,8 +13351,9 @@ async function fluxoSalvarForm() {
   const val = id => document.getElementById(id)?.value?.trim() || '';
   const tipo = document.querySelector('input[name="fxTipo"]:checked')?.value;
   const data = val('fxData'), hora = val('fxHora'), dur = Number(val('fxDur')) || null, obs = val('fxObs');
-  if (!f.pid && !f.novo) { toast('Escolha o paciente', 'warning'); return; }
-  if (f.novo && (!val('fxNovoNome') || val('fxNovoFone').replace(/\D/g, '').length < 10)) { toast('Informe o nome e o WhatsApp com DDD', 'warning'); return; }
+  if (!f.pid && !f.novo && !f.id) { toast('Escolha o paciente', 'warning'); return; }
+  if (f.novo && !val('fxNovoNome')) { toast('Informe o nome do paciente', 'warning'); return; }
+  if (f.novo && val('fxNovoFone') && val('fxNovoFone').replace(/\D/g, '').length < 10) { toast('WhatsApp com DDD, ou deixe em branco', 'warning'); return; }
   if (!tipo) { toast('Escolha o motivo da consulta', 'warning'); return; }
   if (!data) { toast('Informe a data', 'warning'); return; }
   // Conflito de horário
@@ -13331,18 +13365,13 @@ async function fluxoSalvarForm() {
   }
   try {
     await SaveOverlay.durante('Salvando...', async () => {
-      if (f.novo) {
-        const p = { id: uid(), surgeries: [], createdAt: Date.now(), name: toUpperNoAccent(val('fxNovoNome')), type: 'particular', conditions: {},
-          particular: { whatsapp: val('fxNovoFone'), instagram: '', cpf: '', email: '', profession: '', howFound: '', address: {} } };
-        p.prontuario = await DB.getNextProntuario();
-        await DB.savePatient(p);
-        pacCarregarLista(true);
-        Object.assign(f, { pid: p.id, nome: p.name, fone: p.particular.whatsapp, novo: false });
-      }
+      // Paciente novo: só o nome (e o WhatsApp, se tiver) no agendamento; o cadastro é feito na chegada
+      if (f.novo) Object.assign(f, { pid: null, nome: toUpperNoAccent(val('fxNovoNome')), fone: val('fxNovoFone') });
       if (f.id) {
         const a = fluxo.itens.find(x => x.id === f.id);
         const mudouData = a.data !== data || a.hora !== hora;
         Object.assign(a, { tipo, data, hora, duracaoMin: dur, obs });
+        if (!a.pid) Object.assign(a, f.pid ? { pid: f.pid, nome: f.nome, fone: f.fone } : { nome: f.nome, fone: f.fone });
         if (mudouData) { a.msgs = {}; fluxoHist(a, `Horário alterado para ${formatDate(data)}${hora ? ' ' + hora : ''}`); }
         await FluxoDB.salvar(a);
       } else {
@@ -13380,6 +13409,7 @@ function fluxoAbrirDetalhe(id) {
   const ativo = FLUXO_ATIVOS.includes(a.status);
   const acoes = [];
   if (ativo) acoes.push(B('Chegou', `fluxoChegou('${a.id}')`, true));
+  if (!a.pid && !['desmarcou', 'remarcado'].includes(a.status)) acoes.push(B('Fazer cadastro', `fluxoCadastrar('${a.id}')`, !ativo));
   if (a.status === 'aguardando') acoes.push(B('Chamar paciente', `fluxoChamar('${a.id}')`, true));
   if (a.status === 'em_atendimento') acoes.push(B('Finalizar atendimento', `fluxoFinalizar('${a.id}')`, true));
   if (a.status === 'atendido' && !a.atendimentoId) acoes.push(B('Registrar no prontuário', `fluxoRegistrarAtendimento('${a.id}')`, true));
@@ -13463,7 +13493,7 @@ function renderFluxo() {
 function fluxoHtmlLinha(a) {
   const atrasado = FLUXO_ATIVOS.includes(a.status) && a.data === fluxoHoje() && a.hora && a.hora < fluxoHoraDe(Date.now() - 15 * 60000);
   return `<div class="fx-ag ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" onclick="fluxoAbrirDetalhe('${a.id}')">
-    <div class="fx-ag-nome">${escapeHtml(a.nome || '—')}${atrasado ? ' <span class="fx-atraso">atrasado</span>' : ''}</div>
+    <div class="fx-ag-nome">${escapeHtml(a.nome || '—')}${a.pid ? '' : ' <span class="fx-semcad">sem cadastro</span>'}${atrasado ? ' <span class="fx-atraso">atrasado</span>' : ''}</div>
     <div class="fx-ag-info">${fluxoChipTipo(a.tipo)}${a.duracaoMin ? `<span class="fx-dur">${a.hora}–${fluxoHoraFim(a)}</span>` : ''}${a.obs ? `<span class="fx-obs">${escapeHtml(a.obs)}</span>` : ''}</div>
     <div class="fx-ag-st">${fluxoChipStatus(a)}</div>
   </div>`;
@@ -13583,6 +13613,7 @@ function renderFilaLateral() {
         <div>${fluxoChipTipo(a.tipo)}${a.hora ? `<span class="fx-dur">marcado ${a.hora}</span>` : ''}</div>
         <div class="fx-card-lab">${em ? `Em atendimento há` : 'Esperando há'}</div>
         <div class="fx-crono" data-desde="${em ? a.chamadoEm : a.chegadaEm}">${fluxoCrono((Date.now() - (em ? a.chamadoEm : a.chegadaEm)) / 1000)}</div>
+        ${a.pid ? '' : `<button class="fx-card-btn" onclick="fluxoCadastrar('${a.id}')">Fazer cadastro</button>`}
         ${em ? `<div class="fx-card-lab">Esperou ${fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)} na recepção</div>` : ''}
         <button class="fx-card-btn ${em ? '' : 'pri'}" onclick="${em ? `fluxoFinalizar('${a.id}')` : `fluxoChamar('${a.id}')`}">${em ? 'Finalizar atendimento' : 'Chamar paciente'}</button>
       </div>`;
