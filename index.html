@@ -9440,14 +9440,14 @@ document.getElementById('sdGerarRelatorioBtn')?.addEventListener('click', () => 
   if (s.relatorioAssinado?.ref && !relatorioAssinadoDesatualizado(s)) return abrirRelatorioAssinado(s.relatorioAssinado.ref, s.relatorioAssinado.nome);
   const html = gerarHtmlRelatorioCirurgia(p, s);
   imprimirRelatorioCirurgia(p, html);
-  registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
+  registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html, surgeryId: s.id });
 });
 document.getElementById('sdRelatorioAssinarBtn')?.addEventListener('click', () => {
   const p = state.currentPatient, s = state.currentSurgery;
   if (!p || !s) return;
   const html = gerarHtmlRelatorioCirurgia(p, s);
   pdfSalvarEAssinar(html, `Relatório Cirúrgico - ${p.name || ''} - ${(s.date || '').split('-').reverse().join('-')}`);
-  registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
+  registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html, surgeryId: s.id });
 });
 document.getElementById('sdEnviarAssinadoBtn')?.addEventListener('click', () => document.getElementById('sdEnviarAssinadoInput').click());
 document.getElementById('sdEnviarAssinadoInput')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; enviarRelatorioAssinado(f); });
@@ -11795,7 +11795,7 @@ async function salvarExecucao(gerarRelatorio=false) {
   if (gerarRelatorio) {
     const htmlRel = gerarHtmlRelatorioCirurgia(p,s);
     imprimirRelatorioCirurgia(p, htmlRel);
-    await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html: htmlRel });
+    await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html: htmlRel, surgeryId: s.id });
   }
   await openPatient(p.id);
 }
@@ -12403,7 +12403,7 @@ document.getElementById('sdAddRetornoBtn')?.addEventListener('click', () => {
 // ══════════════════════════════════════════════════════
 
 // Mesmo documento = mesmo tipo + mesma descrição + mesmo dia. Reimprimir não cria outro registro.
-function chaveDocumento(d) { return `${d.tipo || ''}|${d.descricao || ''}|${(d.data || '').slice(0, 10)}`; }
+function chaveDocumento(d) { return `${d.tipo || ''}|${d.descricao || ''}|${d.surgeryId || ''}|${(d.data || '').slice(0, 10)}`; }
 const LISTA_DO_TIPO_DOC = { receituario: 'receituarios', encaminhamento: 'encaminhamentos', relatorio: 'relatorios', preCirurgica: 'preCirurgicas', planejamento: 'planejamentos', solicitacao: 'solicitacoes', atestado: 'atestados' };
 
 async function registrarDocPaciente(p, tipo, dados) {
@@ -16376,6 +16376,43 @@ function gerarHtmlContrato(orc, numero, dataISO) {
 
 // ── Aba Documentos da ficha ──────────────────────────
 
+// Número da cirurgia (Cirurgia 01 = a primeira realizada), igual à aba Cirurgias Executadas
+function numeroCirurgiaExecutada(p, sid) {
+  const momento = s => new Date(s.horaInicio || s.horaTermino || (s.date ? s.date + 'T12:00:00' : 0)).getTime() || s.createdAt || 0;
+  const ord = (p.surgeries || []).filter(s => s.executada).sort((a, b) => momento(a) - momento(b));
+  const i = ord.findIndex(s => s.id === sid);
+  return i >= 0 ? String(i + 1).padStart(2, '0') : '';
+}
+// Relatórios: um por cirurgia, com o número dela. Se já existe o PDF assinado (gov.br), mostra só ele.
+function docsRelatoriosPorCirurgia(p, lista) {
+  const executadas = (p.surgeries || []).filter(s => s.executada);
+  const sidDe = d => {
+    if (d.surgeryId) return d.surgeryId;
+    const dd = (d.descricao || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    const iso = dd ? `${dd[3]}-${dd[2]}-${dd[1]}` : '';
+    const c = executadas.filter(s => s.date === iso);
+    return c.length === 1 ? c[0].id : '';
+  };
+  const comSid = lista.map(d => ({ ...d, _sid: sidDe(d) }));
+  const assinados = new Set(comSid.filter(d => d.pdfRef && d._sid).map(d => d._sid));
+  const porSid = new Map();
+  const saida = [];
+  comSid.forEach(d => {
+    if (!d._sid) return saida.push(d);
+    if (!d.pdfRef && assinados.has(d._sid)) return; // já tem o assinado: esconde a versão sem assinatura
+    const atual = porSid.get(d._sid);
+    if (!atual || (d.ultimo?.data || d.data || '') > (atual.ultimo?.data || atual.data || '')) porSid.set(d._sid, d);
+  });
+  porSid.forEach(d => {
+    const n = numeroCirurgiaExecutada(p, d._sid);
+    const s = executadas.find(x => x.id === d._sid);
+    const pac = s?.assinaturaPaciente?.status === 'assinado';
+    const quem = d.pdfRef ? (pac ? ' · ✓ Assinado pelo paciente e pelo Dr. (gov.br)' : ' · ✓ Assinado pelo Dr. (gov.br)') : (pac ? ' · ✓ Assinado pelo paciente · falta a assinatura gov.br' : ' · sem assinatura');
+    saida.push({ ...d, descricao: `Relatório Cirúrgico${n ? ' — Cirurgia ' + n : ''}${quem} — ${formatDate(s?.date) || ''}` });
+  });
+  return saida;
+}
+
 function renderAbaDocumentosFicha(p) {
   const cats = [
     ['contratos', 'Contratos'],
@@ -16406,7 +16443,7 @@ function renderAbaDocumentosFicha(p) {
     const grupos = new Map();
     todos.sort((a, b) => (a.data || '').localeCompare(b.data || '')).forEach(d => {
       const dataDoc = dataDaDescricao(d);
-      const chave = `${d.tipo || ''}|${d.descricao || ''}|${dataDoc ? '' : diaLocal(d.data)}`;
+      const chave = `${d.tipo || ''}|${d.descricao || ''}|${d.surgeryId || ''}|${dataDoc ? '' : diaLocal(d.data)}`;
       const g = grupos.get(chave);
       if (!g) grupos.set(chave, { ...d, dataDoc: dataDoc || diaLocal(d.data), primeiraGeracao: diaLocal(d.data), ultimo: d });
       else { g.ultimo = d; g.html = d.html; }
@@ -16432,6 +16469,7 @@ function renderAbaDocumentosFicha(p) {
       lista = k === 'contratos'
         ? todos.map(d => ({ ...d, dataDoc: diaLocal(d.data) }))
         : agrupar(todos);
+      if (k === 'relatorios') lista = docsRelatoriosPorCirurgia(p, lista);
       lista.sort((a, b) => (b.dataDoc || '').localeCompare(a.dataDoc || ''));
     }
     const itens = lista.length ? lista.map(doc => {
