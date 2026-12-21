@@ -37,7 +37,7 @@ module.exports = async (req, res) => {
     if (!pedido) return res.status(404).json({ erro: 'Link inválido ou cancelado.' });
 
     if (req.method === 'GET') {
-      return res.status(200).json({ pacienteNome: pedido.pacienteNome, pacienteCpf: pedido.pacienteCpf, titulo: pedido.titulo, texto: pedido.texto, status: pedido.status, assinadoEm: pedido.assinadoEm || null });
+      return res.status(200).json({ pacienteNome: pedido.pacienteNome, pacienteCpf: pedido.pacienteCpf, titulo: pedido.titulo, texto: pedido.texto, documentoHtml: pedido.documentoHtml || null, status: pedido.status, assinadoEm: pedido.assinadoEm || null });
     }
     if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
     if (pedido.status === 'assinado') return res.status(409).json({ erro: 'Este documento já foi assinado.', assinadoEm: pedido.assinadoEm });
@@ -55,8 +55,9 @@ module.exports = async (req, res) => {
     const dispositivo = String(req.headers['user-agent'] || '').slice(0, 300);
     const cidade = [req.headers['x-vercel-ip-city'], req.headers['x-vercel-ip-country-region']].filter(Boolean).map(decodeURIComponent).join(' - ');
     // Código de verificação: SHA-256 do texto aceito + imagens + dados do momento da assinatura
-    const hash = crypto.createHash('sha256').update([t, pedido.texto, assinadoEm, ip, JSON.stringify(geo), dispositivo, b.selfie, b.rubrica].join('|')).digest('hex');
-    const resposta = { token: t, assinadoEm, ip, cidadeIp: cidade || null, geo, dispositivo, selfie: b.selfie, rubrica: b.rubrica, hash, texto: pedido.texto };
+    const hash = crypto.createHash('sha256').update([t, pedido.texto, pedido.documentoHtml || '', assinadoEm, ip, JSON.stringify(geo), dispositivo, b.selfie, b.rubrica].join('|')).digest('hex');
+    const documentoHash = pedido.documentoHtml ? crypto.createHash('sha256').update(pedido.documentoHtml).digest('hex') : null;
+    const resposta = { token: t, documentoHash, assinadoEm, ip, cidadeIp: cidade || null, geo, dispositivo, selfie: b.selfie, rubrica: b.rubrica, hash, texto: pedido.texto };
     await gravar(`assin:resp:${t}`, resposta);
     await gravar(`assin:req:${t}`, { ...pedido, status: 'assinado', assinadoEm });
     return res.status(200).json({ ok: true, assinadoEm, codigo: hash.slice(0, 16).toUpperCase().match(/.{4}/g).join('-') });

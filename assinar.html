@@ -61,6 +61,7 @@ function montar(d) {
     <div class="passo">Documento</div>
     <h1>${esc(d.titulo || 'Confirmação de atendimento')}</h1>
     <p class="texto">${esc(d.texto)}</p>
+    ${d.documentoHtml ? '<div class="passo" style="margin-top:14px;">Leia o documento completo</div><iframe id="docFrame" sandbox="" style="width:100%;height:60vh;border:1px solid #ddd;background:#fff;"></iframe>' : ''}
   </div>
   <div class="card">
     <div class="passo">1. Selfie</div>
@@ -82,6 +83,7 @@ function montar(d) {
     <div style="margin-top:12px;"><button class="btn" id="assinar">Assinar</button></div>
     <div id="msg"></div>
   </div>`);
+  if (d.documentoHtml) document.getElementById('docFrame').srcdoc = d.documentoHtml.replace('</head>', '<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{padding:10px!important}.doc-a4{font-size:12px}</style></head>');
   // Selfie
   const inp = document.getElementById('selfieIn');
   document.getElementById('selfieBtn').onclick = () => inp.click();

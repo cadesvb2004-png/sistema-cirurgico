@@ -12773,9 +12773,9 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'fotos') el.innerHTML = renderAbaFotos(p);
   else if (aba === 'pre-cirurgicas') el.innerHTML = renderAbaPreCirurgicas(p);
   else if (aba === 'diagnostico') el.innerHTML = renderAbaDiagnostico(p);
-  else if (aba === 'orcamentos') el.innerHTML = renderAbaOrcamentos(p);
+  else if (aba === 'orcamentos') { el.innerHTML = renderAbaOrcamentos(p); assinPreCarregar(p).then(mudou => { if (mudou && state.fichaAba === 'orcamentos') el.innerHTML = renderAbaOrcamentos(p); }); }
   else if (aba === 'financeiro') renderAbaFinanceiro(p, el);
-  else if (aba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p);
+  else if (aba === 'documentos-aba') { el.innerHTML = renderAbaDocumentosFicha(p); assinPreCarregar(p).then(mudou => { if (mudou && state.fichaAba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p); }); }
   else if (aba === 'solicitacoes') el.innerHTML = renderAbaSolicitacoes(p);
   else if (aba === 'agendamentos') el.innerHTML = renderAbaAgendamentos(p);
   else if (aba === 'atendimentos') { el.innerHTML = renderAbaAtendimentos(p); assinAtualizarPendentes(p).then(mudou => { if (mudou && state.fichaAba === 'atendimentos') el.innerHTML = renderAbaAtendimentos(p); }); }
@@ -12846,12 +12846,16 @@ function assinWhatsNumero(p) {
 function assinAlvo(p, tipo, id) {
   if (tipo === 'cirurgia') return (p.surgeries || []).find(x => x.id === id);
   if (tipo === 'atendimento') return (p.atendimentos || []).find(x => x.id === id);
+  if (tipo === 'contrato') return (p.orcamentos || []).find(x => x.id === id);
   return null;
 }
 function assinTextoPedido(p, tipo, alvo) {
   const nome = p.name || '';
   const cpf = p.particular?.cpf ? `, CPF ${p.particular.cpf}` : '';
   const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (tipo === 'contrato') {
+    return { titulo: `Contrato nº ${alvo.contratoNumero || ''}`, texto: `Eu, ${nome}${cpf}, declaro que li o Contrato nº ${alvo.contratoNumero || ''} de prestação de serviços odontológicos com o Dr. Cádes Viana Barros (CRO-DF 9547), mostrado abaixo, no valor total de ${orcFmtBRL(alvo.valorTotal)} (${resumoPagamento(alvo.pagamento)}), que recebi as explicações e tirei as minhas dúvidas, e que concordo com todas as suas cláusulas.` };
+  }
   if (tipo === 'cirurgia') {
     const resumo = resumoCirurgiaRealizada(p, alvo);
     const periodo = alvo.horaInicio ? `, das ${hora(alvo.horaInicio)}${alvo.horaTermino ? ' às ' + hora(alvo.horaTermino) : ''}` : '';
@@ -12871,6 +12875,10 @@ async function assinPedir(tipo, id) {
   const token = assinToken();
   const { titulo, texto } = assinTextoPedido(p, tipo, alvo);
   const pedido = { token, pid: p.id, tipo, refId: id, pacienteNome: p.name || '', pacienteCpf: p.particular?.cpf || '', titulo, texto, status: 'pendente', criadoEm: new Date().toISOString() };
+  if (tipo === 'contrato') {
+    const ctr = (p.documentos?.contratos || []).find(c => c.id === alvo.contratoId);
+    if (ctr?.html) pedido.documentoHtml = ctr.html;
+  }
   try {
     await SaveOverlay.durante('Criando o link...', async () => {
       await DB.saveXray(`assin:req:${token}`, JSON.stringify(pedido));
@@ -12890,7 +12898,9 @@ function assinMostrarLink(tipo, id) {
   const link = assinLink(token);
   const num = assinWhatsNumero(p);
   const primeiroNome = (p.name || '').split(' ')[0] || '';
-  const msg = `Olá, ${primeiroNome}! Aqui é o Dr. Cádes Viana. Para confirmar o seu ${tipo === 'cirurgia' ? 'procedimento' : 'atendimento'} de hoje, abra o link, tire uma selfie e faça a sua rubrica com o dedo: ${link}`;
+  const msg = tipo === 'contrato'
+    ? `Olá, ${primeiroNome}! Aqui é o Dr. Cádes Viana. Segue o seu contrato para leitura e assinatura. Abra o link, leia o contrato, tire uma selfie e faça a sua rubrica com o dedo: ${link}`
+    : `Olá, ${primeiroNome}! Aqui é o Dr. Cádes Viana. Para confirmar o seu ${tipo === 'cirurgia' ? 'procedimento' : 'atendimento'} de hoje, abra o link, tire uma selfie e faça a sua rubrica com o dedo: ${link}`;
   const wa = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
   finOverlay('assinLinkOverlay', 'Assinatura do paciente',
     `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:12px;">Envie o link para o celular do paciente. Ele abre, tira uma selfie e faz a rubrica com o dedo, ainda na cadeira. A confirmação aparece aqui sozinha.</div>
@@ -12947,15 +12957,25 @@ async function assinCancelar(tipo, id) {
 }
 // Na aba Atendimentos: confere os pedidos pendentes (devolve true se algum foi assinado)
 async function assinAtualizarPendentes(p) {
-  const alvos = [...(p.surgeries || []), ...(p.atendimentos || [])].filter(x => x.assinaturaPaciente?.status === 'pendente');
+  const alvos = [...(p.surgeries || []), ...(p.atendimentos || []), ...(p.orcamentos || [])].filter(x => x.assinaturaPaciente?.status === 'pendente');
   let mudou = false;
   for (const a of alvos) { try { if (await assinVerificar(p, a)) mudou = true; } catch (_) {} }
+  return mudou;
+}
+// Confere pendentes e carrega (para os PDFs) as assinaturas já feitas que ainda não estão na memória
+async function assinPreCarregar(p) {
+  const mudou = await assinAtualizarPendentes(p);
+  const faltam = [...(p.surgeries || []), ...(p.orcamentos || [])].filter(x => x.assinaturaPaciente?.status === 'assinado' && !window._assinCache[x.assinaturaPaciente.token]);
+  for (const a of faltam) { try { await assinVerificar(p, a); } catch (_) {} }
   return mudou;
 }
 function assinRecarregar(tipo, id) {
   const p = state.currentPatient;
   if (state.currentView === 'surgery-detail' && state.currentSurgery) renderAssinPacienteCirurgia(p, state.currentSurgery);
   if (state.fichaAba === 'atendimentos' && document.getElementById('pfContent')) document.getElementById('pfContent').innerHTML = renderAbaAtendimentos(p);
+  if (state.fichaAba === 'orcamentos') recarregarAbaOrcamentos();
+  if (state.fichaAba === 'documentos-aba' && document.getElementById('pfContent')) document.getElementById('pfContent').innerHTML = renderAbaDocumentosFicha(p);
+  if (tipo === 'contrato' && document.getElementById('ctrAssinOverlay')) contratoAssinaturas(id);
 }
 
 // Status curto (tabela de atendimentos e tela da cirurgia)
@@ -13124,6 +13144,88 @@ async function atendExcluir(id) {
   document.getElementById('atendOverlay')?.remove();
   toast('Atendimento excluído');
   assinRecarregar('atendimento', id);
+}
+
+// ── Assinaturas do contrato: paciente pelo celular + Dr. no gov.br (PDF enviado de volta) ──
+function contratoAmbosAssinaram(o) { return o?.assinaturaPaciente?.status === 'assinado' && !!o?.contratoAssinado?.ref; }
+function contratoBotaoAssinatura(p, o) {
+  if (contratoAmbosAssinaram(o)) return `<button onclick="abrirRelatorioAssinado('${o.contratoAssinado.ref}', 'Contrato ${escapeHtml(o.contratoNumero || '')}.pdf')" title="Abrir o contrato assinado" style="${PF_BTN_SEC}border-color:var(--success);color:#fff;background:var(--success);">✓ Assinado por ambas as partes</button>`;
+  const pac = o?.assinaturaPaciente?.status === 'assinado' ? 'paciente ✓' : o?.assinaturaPaciente?.status === 'pendente' ? 'paciente ⏳' : 'paciente —';
+  const dr = o?.contratoAssinado?.ref ? 'Dr. ✓' : 'Dr. —';
+  return `<button onclick="contratoAssinaturas('${o.id}')" title="Assinaturas: ${pac} · ${dr}" style="${PF_BTN_SEC}">✍ Assinar e pedir assinatura <span style="font-weight:500;text-transform:none;letter-spacing:0;opacity:0.8;">(${pac} · ${dr})</span></button>`;
+}
+// Coloca a rubrica e os dados da assinatura do paciente na linha PACIENTE do contrato
+function contratoHtmlComAssinatura(html, ap) {
+  const r = ap?.status === 'assinado' && window._assinCache[ap.token];
+  if (!r) return html;
+  return html.replace(/<div class="sig">(<div class="sig-line"><\/div><div class="sig-nome"><b>PACIENTE<\/b>[\s\S]*?<\/div>(?:<div class="sig-doc">[\s\S]*?<\/div>)?)<\/div>/,
+    (m, miolo) => `<div class="sig"><img src="${r.rubrica}" style="display:block;height:44px;max-width:60%;object-fit:contain;margin:-20px 0 -2px 20px;">${miolo}${assinHtmlRelatorioRodape(ap).replace('justify-content:center', 'justify-content:flex-start')}</div>`);
+}
+async function contratoAssinaturas(orcId) {
+  const p = state.currentPatient;
+  const o = (p?.orcamentos || []).find(x => x.id === orcId);
+  if (!o) return;
+  const ap = o.assinaturaPaciente;
+  if (ap?.token && !window._assinCache[ap.token]) { try { await assinVerificar(p, o); } catch (_) {} }
+  const ca = o.contratoAssinado;
+  const passo = (n, titulo, corpo, feito) => `<div style="display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);">
+      <div style="width:26px;height:26px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;${feito ? 'background:var(--success);color:#fff;' : 'border:1px solid var(--champagne);color:var(--champagne);'}">${feito ? '✓' : n}</div>
+      <div style="flex:1;"><div style="font-weight:700;color:var(--text);margin-bottom:6px;">${titulo}</div>${corpo}</div></div>`;
+  const pacOk = ap?.status === 'assinado';
+  finOverlay('ctrAssinOverlay', `Assinaturas · Contrato ${escapeHtml(o.contratoNumero || '')}`,
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">
+      ${contratoAmbosAssinaram(o) ? '<div style="padding:10px 12px;background:rgba(46,125,50,0.08);border:1px solid var(--success);color:var(--success);font-weight:700;margin-bottom:6px;">✓ Assinado por ambas as partes</div>' : ''}
+      ${passo(1, 'Paciente assina pelo celular', `<div style="margin-bottom:6px;">O paciente recebe o link no WhatsApp, lê o contrato, tira a selfie e faz a rubrica.</div>${assinStatusHtml('contrato', o.id, ap, false)}`, pacOk)}
+      ${passo(2, 'Você assina no gov.br', `<div style="margin-bottom:6px;">Gera o PDF${pacOk ? ' já com a assinatura do paciente' : ''} e abre o Assinador gov.br.${pacOk ? '' : ' <b>Faça depois que o paciente assinar</b>, para a assinatura dele sair no PDF.'}</div>
+        <button onclick="contratoPdfParaAssinar('${o.id}')" style="${PF_BTN_SEC}padding:6px 12px;">✍ PDF para assinar (gov.br)</button>`, !!ca)}
+      ${passo(3, 'Envie o contrato assinado', ca
+        ? `<div style="margin-bottom:6px;color:var(--success);font-weight:700;">✓ Enviado em ${orcDataHora(ca.enviadoEm)}</div>
+           <button onclick="abrirRelatorioAssinado('${ca.ref}', 'Contrato ${escapeHtml(o.contratoNumero || '')}.pdf')" style="${PF_BTN_SEC}padding:6px 12px;">Ver assinado</button>
+           <button onclick="contratoRemoverAssinado('${o.id}')" style="${PF_BTN_SEC}padding:6px 12px;border-color:var(--border);color:var(--text-dim);">Remover</button>`
+        : `<div style="margin-bottom:6px;">Depois de assinar no gov.br, envie aqui o PDF assinado. A partir daí, "Imprimir contrato" abre o assinado.</div>
+           <button onclick="document.getElementById('ctrAssinInput').click()" style="${PF_BTN_PRI}padding:6px 12px;">⬆ Enviar contrato assinado</button>
+           <input type="file" id="ctrAssinInput" accept="application/pdf,.pdf" style="display:none;" onchange="const f=this.files[0];this.value='';contratoEnviarAssinado('${o.id}', f)">`, !!ca)}
+    </div>`, '');
+}
+function contratoPdfParaAssinar(orcId) {
+  const p = state.currentPatient;
+  const o = (p?.orcamentos || []).find(x => x.id === orcId);
+  const ctr = (p?.documentos?.contratos || []).find(c => c.id === o?.contratoId);
+  if (!ctr?.html) { toast('Contrato não encontrado', 'danger'); return; }
+  if (o.assinaturaPaciente?.status !== 'assinado' && !confirm('O paciente ainda não assinou. Gerar o PDF sem a assinatura dele?')) return;
+  pdfSalvarEAssinar(contratoHtmlComAssinatura(ctr.html, o.assinaturaPaciente), `Contrato ${o.contratoNumero || ''} - ${p.name || ''}`);
+}
+async function contratoEnviarAssinado(orcId, file) {
+  const p = state.currentPatient;
+  const o = (p?.orcamentos || []).find(x => x.id === orcId);
+  if (!o || !file) return;
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { toast('Escolha o arquivo PDF assinado', 'warning'); return; }
+  if (file.size > 15 * 1024 * 1024) { toast('Arquivo muito grande (máximo 15 MB)', 'warning'); return; }
+  const txt = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()));
+  if (!txt.startsWith('%PDF')) { toast('Esse arquivo não é um PDF', 'warning'); return; }
+  if ((!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) && !confirm('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
+  const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(file); });
+  const ref = `assinado:contrato:${p.id}:${o.id}`;
+  const antes = o.contratoAssinado;
+  try {
+    await SaveOverlay.durante('Enviando o contrato assinado...', async () => {
+      await DB.saveXray(ref, dataUrl);
+      o.contratoAssinado = { ref, nome: file.name, enviadoEm: new Date().toISOString() };
+      await DB.savePatient(p);
+    });
+  } catch (e) { o.contratoAssinado = antes; toast('Erro ao enviar: ' + e.message, 'danger'); return; }
+  toast(contratoAmbosAssinaram(o) ? '✓ Contrato assinado por ambas as partes' : 'Contrato assinado salvo');
+  assinRecarregar('contrato', o.id);
+}
+async function contratoRemoverAssinado(orcId) {
+  const p = state.currentPatient;
+  const o = (p?.orcamentos || []).find(x => x.id === orcId);
+  if (!o?.contratoAssinado || !confirm('Remover o PDF assinado deste contrato?')) return;
+  const antes = o.contratoAssinado;
+  delete o.contratoAssinado;
+  try { await DB.savePatient(p); try { await DB.deleteXray(antes.ref); } catch (_) {} toast('PDF assinado removido'); }
+  catch (e) { o.contratoAssinado = antes; toast('Erro ao remover: ' + e.message, 'danger'); }
+  assinRecarregar('contrato', o.id);
 }
 
 function renderAbaAgendamentos(p) {
@@ -15022,7 +15124,7 @@ function renderAbaOrcamentos(p) {
     let chip, acoes;
     if (o.status === 'aprovado') {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Contrato ${escapeHtml(o.contratoNumero || '')}</span>`;
-      acoes = `${btnImprimir}${contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_PRI}">🖨 Imprimir contrato</button>` : ''}
+      acoes = `${contrato ? contratoBotaoAssinatura(p, o) : ''}${btnImprimir}${contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_PRI}">🖨 Imprimir contrato</button>` : ''}
         <button onclick="cancelarContratoOrcamento('${o.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Cancelar contrato</button>`;
     } else if (o.status === 'cancelado') {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--danger);border:1px solid var(--danger);padding:4px 10px;">Cancelado${o.contratoNumero ? ' · ' + escapeHtml(o.contratoNumero) : ''}</span>`;
@@ -16158,8 +16260,11 @@ function reimprimirContrato(contratoId) {
   const p = state.currentPatient;
   const ctr = (p?.documentos?.contratos || []).find(c => c.id === contratoId);
   if (!ctr?.html) { toast('Contrato não encontrado', 'danger'); return; }
+  const o = (p.orcamentos || []).find(x => x.contratoId === contratoId);
+  // Já existe o contrato assinado (gov.br): abre ele
+  if (o?.contratoAssinado?.ref && ctr.status !== 'cancelado') return abrirRelatorioAssinado(o.contratoAssinado.ref, o.contratoAssinado.nome);
   const janela = abrirJanelaPdf('Gerando o contrato...');
-  mostrarPdf(janela, ctr.html, `Contrato ${ctr.numero}`, { cancelado: ctr.status === 'cancelado' });
+  mostrarPdf(janela, contratoHtmlComAssinatura(ctr.html, o?.assinaturaPaciente), `Contrato ${ctr.numero}`, { cancelado: ctr.status === 'cancelado' });
 }
 
 
@@ -16481,7 +16586,7 @@ function renderAbaDocumentosFicha(p) {
           <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate(doc.dataDoc) || '—'}${doc.editadoEm ? ` <span style="color:var(--danger);font-style:italic;font-size:11px;margin-left:8px;">Editado em ${formatDate(doc.editadoEm)}</span>` : ''}</div>
           <div style="font-family:var(--sans);font-size:11px;color:${doc.status === 'cancelado' ? 'var(--danger)' : 'var(--text-dim)'};margin-top:2px;">${escapeHtml(k === 'contratos' ? (doc.descricao || '') : (descSemData(doc) || doc.tipo || titulo))}</div>
         </div>
-        ${doc.pdfRef ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;border-color:var(--success);color:var(--success);">✓ Abrir assinado</button>` : doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
+        ${k === 'contratos' && doc.orcamentoId && doc.status !== 'cancelado' ? (() => { const oo = (p.orcamentos || []).find(x => x.id === doc.orcamentoId); return oo && oo.status === 'aprovado' ? `<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">${contratoBotaoAssinatura(p, oo)}${oo.contratoAssinado ? '' : `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>`}</div>` : `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>`; })() : doc.pdfRef ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;border-color:var(--success);color:var(--success);">✓ Abrir assinado</button>` : doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
       </div>`;
     }).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhum documento</div>`;
     return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 20px;margin-bottom:12px;">
