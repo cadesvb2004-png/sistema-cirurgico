@@ -13106,7 +13106,7 @@ function renderAbaPreCirurgicas(p) {
         onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div>
           <div style="font-family:var(--sans);font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px;">Pré-Cirúrgica ${i+1}</div>
-          <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">${formatDate(a.date)||'—'} · Dr. Cádes Viana</div>
+          <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">Gerada em ${a.createdAt ? orcDataHora(new Date(a.createdAt).toISOString()) : (formatDate(a.date)||'—')} · Dr. Cádes Viana</div>
         </div>
         <div style="font-family:var(--sans);font-size:10px;color:var(--champagne);text-transform:uppercase;letter-spacing:0.1em;font-weight:600;">Ver →</div>
       </div>`).join('')}
