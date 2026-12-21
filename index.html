@@ -924,6 +924,7 @@ body { padding-bottom: 90px; }
 .fx-ag-st { display:flex; gap:4px; flex-wrap:wrap; }
 .fx-chip { font-family:var(--sans); font-size:11px; font-weight:600; padding:2px 8px; color:var(--c); background:color-mix(in srgb, var(--c) 14%, transparent); white-space:nowrap; }
 .fx-st { font-family:var(--sans); font-size:11px; font-weight:700; padding:3px 9px; border:1px solid var(--c); color:var(--c); border-radius:99px; white-space:nowrap; }
+.fx-st.fx-cheio { background:var(--c); color:#fff; }
 .fx-amarelo { --c:#a8781f; background:rgba(212,164,86,.18); }
 .fx-dur, .fx-obs { font-family:var(--sans); font-size:11px; color:var(--text-dim); }
 .fx-obs { max-width:280px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -12950,7 +12951,7 @@ const FLUXO_TIPOS = [
 ];
 const FLUXO_STATUS = {
   nao_confirmado: { nome: 'Agendado, não confirmado', cor: 'var(--text-faint)' },
-  confirmado1: { nome: 'Confirmado 1x', cor: '#2f5f9e' },
+  confirmado1: { nome: 'Confirmado 1x', cor: 'var(--success)' },
   confirmado2: { nome: 'Confirmado 2x', cor: 'var(--success)' },
   aguardando: { nome: 'Aguardando', cor: '#c2571a' },
   em_atendimento: { nome: 'Em atendimento', cor: 'var(--champagne)' },
@@ -13400,7 +13401,7 @@ async function fluxoSalvarForm() {
 function fluxoChipTipo(t) { const x = fluxoTipo(t); return `<span class="fx-chip" style="--c:${x.cor}">${x.nome}</span>`; }
 function fluxoChipStatus(a) {
   const s = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
-  return `<span class="fx-st" style="--c:${s.cor}">${s.nome}</span>${a.duvida && FLUXO_ATIVOS.includes(a.status) ? ' <span class="fx-st" style="--c:#c2571a">Tem dúvida</span>' : ''}${fluxoSemResposta(a) ? ' <span class="fx-st fx-amarelo">Sem resposta</span>' : ''}`;
+  return `<span class="fx-st${a.status === 'confirmado2' ? ' fx-cheio' : ''}" style="--c:${s.cor}">${s.nome}</span>${a.duvida && FLUXO_ATIVOS.includes(a.status) ? ' <span class="fx-st" style="--c:#c2571a">Tem dúvida</span>' : ''}${fluxoSemResposta(a) ? ' <span class="fx-st fx-amarelo">Sem resposta</span>' : ''}`;
 }
 function fluxoAbrirDetalhe(id) {
   const a = fluxo.itens.find(x => x.id === id);
