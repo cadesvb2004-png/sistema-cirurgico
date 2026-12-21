@@ -19715,6 +19715,7 @@ function mktPassos(l) { return (mktCfg().regua[l.etapa] || []).filter(p => p && 
 function mktJanelaAberta(d = new Date()) { const h = d.getHours(); return h >= MKT_HORA_INI && h < MKT_HORA_FIM; }
 // Passo para enviar agora (o mais recente que já venceu; os anteriores atrasados são pulados) e o próximo
 function mktPassoAtual(l, agora = Date.now()) {
+  if (l.optout) return { vencido: null, proximo: null, terminou: false, optout: true }; // pediu SAIR/PARAR
   const passos = mktPassos(l);
   const env = (l.regua && l.regua.etapa === l.etapa ? l.regua.enviados : null) || {};
   const base = l.etapaEm || l.criadoEmMs || agora;
@@ -19856,7 +19857,7 @@ function mktHtmlFunil() {
         const o = mktOrigem(l.origem);
         const reg = s.vencido ? `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
           : s.proximo ? `<div class="mkt-card-reg">Próxima: ${escapeHtml(s.proximo.titulo)} ${mktQuandoTxt(s.proximo.quando)}</div>`
-          : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
+          : s.optout ? `<div class="mkt-card-reg fim">Pediu para não receber mensagens</div>` : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
         return `<div class="mkt-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${l.id}')" onclick="mktAbrirLead('${l.id}')" style="--c:${t.cor}">
           <div class="mkt-card-nome">${escapeHtml(fluxoNomeCurto(l.nome) || l.fone || 'Sem nome')}</div>
           <div class="mkt-card-sub"><span class="mkt-orig">${escapeHtml(o.nome)}</span><span>${mktDiasTxt(l.etapaEm || l.criadoEmMs)}</span></div>

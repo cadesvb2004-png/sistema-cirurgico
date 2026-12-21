@@ -131,6 +131,9 @@ async function receber(value) {
       else if (l.etapa === 'novo' || l.etapa === 'sem_resposta') setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
+    // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
+    const cmd = semAcento(String(r.texto || '')).trim().toUpperCase().replace(/[^A-Z ]/g, '').trim();
+    if (['SAIR', 'PARAR', 'STOP', 'CANCELAR MENSAGENS'].includes(cmd) && !l.optout) { l.optout = new Date().toISOString(); hist(l, 'Pediu para não receber mais mensagens (régua parada)'); }
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
