@@ -17491,6 +17491,8 @@ async function gerarPdfDocA4(html, opts = {}) {
 
     const { jsPDF } = window.jspdf;
     const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    // Abre mostrando a página inteira (não ampliada) nos leitores que respeitam essa configuração
+    try { pdf.setDisplayMode('fullpage', 'single', 'UseNone'); } catch (_) {}
     let primeiraPagina = true;
     for (const trecho of trechos) {
       const escondidos = [];
