@@ -10466,7 +10466,7 @@ function renderExecImplantes() {
         </div>
         <div class="exec-imp-torque" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">Torque</span>
-          ${['-20', '32', '+45'].map(v => `<button type="button" class="exec-snbtn exec-torque-op ${String(torqueVal) === v ? 'exec-sim-ativo' : ''}" style="padding:6px 10px;flex:0 0 auto;" onclick="setImpTorque(${i},'${v}');renderExecImplantes()">${v}n</button>`).join('')}
+          ${['-20', '32', '+45'].map(v => `<button type="button" class="exec-snbtn exec-torque-op ${String(torqueVal) === v ? 'exec-sim-ativo' : ''}" style="padding:6px 10px;flex:0 0 auto;text-transform:none;" onclick="setImpTorque(${i},'${v}');renderExecImplantes()">${v}n</button>`).join('')}
           <input type="text" inputmode="numeric" class="form-input exec-torque-input" data-keep-case style="width:80px;padding:6px 8px;" placeholder="Outro"
             value="${torqueVal}" oninput="setImpTorque(${i},this.value.replace(/[^0-9.,+-]/g,'').replace(',','.'));this.closest('.exec-imp-torque').querySelectorAll('.exec-torque-op').forEach(b=>b.classList.toggle('exec-sim-ativo', b.textContent===this.value+'n'))" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
           <span style="font-size:11px;color:var(--text-dim);">Ncm</span>
