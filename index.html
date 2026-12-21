@@ -910,7 +910,7 @@ body { padding-bottom: 90px; }
 .fx-slot:nth-child(even) .fx-hora { color:var(--text-faint); font-weight:500; }
 .fx-hora { font-family:var(--sans); font-size:13px; font-weight:700; color:var(--text-dim); padding:10px 0 0 12px; cursor:pointer; border-right:1px solid var(--border); }
 .fx-hora:hover { color:var(--champagne); }
-.fx-slot-itens { padding:4px 8px; display:flex; flex-direction:column; gap:4px; justify-content:center; }
+.fx-slot-itens { cursor:cell; user-select:none; padding:4px 8px; display:flex; flex-direction:column; gap:4px; justify-content:center; }
 .fx-livre { opacity:0; background:transparent; border:1px dashed var(--border); color:var(--text-faint); font-family:var(--sans); font-size:11px; padding:6px 10px; cursor:pointer; align-self:flex-start; }
 .fx-slot:hover .fx-livre, .fx-col .fx-livre, .fx-livre:focus { opacity:1; }
 @media (hover:none) { .fx-livre { opacity:.7; } }
@@ -13477,7 +13477,7 @@ function fluxoHtmlDia(dia) {
     const doSlot = itens.filter(a => a.hora && a.hora >= slot && a.hora < fimSlot);
     linhas.push(`<div class="fx-slot ${doSlot.length ? 'cheio' : ''}">
       <div class="fx-hora" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Agendar às ${slot}">${slot}</div>
-      <div class="fx-slot-itens">${doSlot.map(fluxoHtmlLinha).join('')}${doSlot.length ? '' : `<button class="fx-livre" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})">+ agendar</button>`}</div>
+      <div class="fx-slot-itens" ondblclick="if(!event.target.closest('.fx-ag,button'))fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Clique duas vezes para agendar às ${slot}">${doSlot.map(fluxoHtmlLinha).join('')}${doSlot.length ? '' : `<button class="fx-livre" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})">+ agendar</button>`}</div>
     </div>`);
   }
   return `${semHora.length ? `<div class="fx-semhora-dia"><div class="fx-sub">Sem horário neste dia</div>${semHora.map(fluxoHtmlLinha).join('')}</div>` : ''}
@@ -13487,7 +13487,7 @@ function fluxoHtmlSemana(dia) {
   const ini = fluxoInicioSemana(dia), hoje = fluxoHoje();
   return `<div class="fx-semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = fluxoSomaDias(ini, i), itens = fluxoDoDia(d);
-    return `<div class="fx-col ${d === hoje ? 'hoje' : ''}">
+    return `<div class="fx-col ${d === hoje ? 'hoje' : ''}" ondblclick="if(!event.target.closest('.fx-mini,button,.fx-col-cab'))fluxoAbrirForm({data:'${d}'})" title="Clique duas vezes para agendar">
       <div class="fx-col-cab" onclick="fluxo.dia='${d}';fluxo.modo='dia';renderFluxo()">${fluxoDiaSemana(d).slice(0, 3)} <b>${fluxoDDMM(d)}</b></div>
       ${itens.map(a => `<div class="fx-mini ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">
         <b>${a.hora || '—'}</b> ${escapeHtml(a.nome || '')}<div style="--c:${(FLUXO_STATUS[a.status] || {}).cor}" class="fx-mini-st">${(FLUXO_STATUS[a.status] || {}).nome || ''}</div></div>`).join('') || '<div class="fx-vazio">—</div>'}
