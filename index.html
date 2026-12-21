@@ -989,25 +989,39 @@ body:not(.logado) #rail { display:none; }
 .fx-aviso { font-family:var(--sans); font-size:12px; color:var(--text); background:rgba(212,164,86,.15); padding:8px 10px; margin-bottom:6px; }
 .fx-aviso a { color:var(--champagne); font-weight:700; }
 /* Barra lateral da fila */
-.fx-fila { position:fixed; top:0; right:0; bottom:0; width:290px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:14px 14px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
+.fx-fila { position:fixed; top:0; right:0; bottom:0; width:260px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:12px 10px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
 .fx-fila.visivel { display:block; }
-body.fx-com-fila { padding-right:290px; }
-body.fx-com-fila .bottom-nav { right:290px; }
+body.fx-com-fila { padding-right:260px; }
+body.fx-com-fila .bottom-nav { right:260px; }
 .fx-fila-cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
 .fx-fila-cab b { font-family:var(--serif); font-size:18px; }
 .fx-fila-cab button { background:transparent; border:0; font-size:22px; color:var(--text-dim); cursor:pointer; min-width:36px; min-height:36px; }
-.fx-card { background:var(--bg-card); border:1px solid var(--border); padding:12px; margin-bottom:10px; }
-.fx-card.em { border-color:var(--champagne); }
-.fx-card-nome { font-size:14px; font-weight:700; margin-bottom:4px; cursor:pointer; }
-.fx-pos { display:inline-block; min-width:24px; color:#c2571a; margin-right:4px; }
-.fx-card-lab { font-size:11px; color:var(--text-dim); margin-top:6px; }
-.fx-crono { font-size:28px; font-weight:700; font-variant-numeric:tabular-nums; color:#c2571a; line-height:1.1; }
-.fx-card.em .fx-crono { color:var(--champagne); }
-.fx-card-btn { width:100%; min-height:42px; margin-top:8px; background:transparent; border:1px solid var(--champagne); color:var(--champagne); font-family:var(--sans); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; }
+.fx-fila-cab b { font-size:16px; }
+.fx-card { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; padding:8px 10px; margin-bottom:6px; display:flex; flex-direction:column; gap:3px; box-shadow:0 1px 3px rgba(0,0,0,.04); }
+.fx-card.em { border-color:var(--champagne); background:color-mix(in srgb, var(--champagne) 8%, var(--bg-card)); }
+.fx-card-l { display:flex; align-items:center; gap:8px; min-width:0; }
+.fx-card-l > :first-child { flex:1; min-width:0; }
+.fx-card-nome { font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:6px; }
+.fx-pos { flex:none; width:18px; height:18px; border-radius:50%; background:#c2571a; color:#fff; font-size:10px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; }
+.fx-card.em .fx-pos { background:var(--champagne); color:#070707; }
+.fx-card-sub { font-size:11px; color:var(--text-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-card-cheg { font-size:10.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-mini.ico { width:22px; padding:0; display:inline-flex; align-items:center; justify-content:center; }
+.fx-mini.ico svg { width:13px; height:13px; }
+.fx-card-cheg.antes { color:var(--success); } .fx-card-cheg.depois { color:var(--danger); } .fx-card-cheg.hora { color:var(--text-dim); }
+.fx-crono { font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; color:#c2571a; text-align:right; line-height:1.1; }
+.fx-card.em .fx-crono { color:#9a7b3c; }
+.fx-crono-lab { font-size:9.5px; color:var(--text-faint); text-align:right; text-transform:uppercase; letter-spacing:.05em; }
+.fx-card-acoes { display:flex; gap:4px; justify-content:flex-end; }
+.fx-mini { height:22px; padding:0 9px; border-radius:99px; background:transparent; border:1px solid var(--champagne); color:#9a7b3c; font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; cursor:pointer; }
+.fx-mini.pri { background:var(--champagne); color:#070707; }
+.fx-mini:hover { filter:brightness(1.05); }
+.fx-card-btn { width:100%; min-height:34px; margin-top:8px; border-radius:99px; background:transparent; border:1px solid var(--champagne); color:var(--champagne); font-family:var(--sans); font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; cursor:pointer; }
 .fx-card-btn.pri { background:var(--champagne); color:#070707; }
+.fx-card-lab { font-size:10px; color:var(--text-dim); text-transform:uppercase; letter-spacing:.06em; font-weight:700; }
 .fx-prox { display:flex; align-items:center; gap:8px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); cursor:pointer; }
 .fx-prox b { color:var(--text-dim); }
-.fx-prox button { margin-left:auto; background:transparent; border:1px solid var(--border); font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; padding:5px 8px; cursor:pointer; color:var(--text); }
+.fx-prox button { margin-left:auto; background:transparent; border:1px solid var(--border); border-radius:99px; font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; padding:4px 10px; cursor:pointer; color:var(--text); }
 .fx-fila-btn { position:fixed; right:14px; bottom:16px; z-index:8001; display:none; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:12px; font-weight:600; padding:10px 14px; border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.15); cursor:pointer; }
 .fx-fila-btn.tem { border-color:#c2571a; color:#c2571a; }
 .fx-fila-btn b { margin-left:4px; }
@@ -13931,18 +13945,36 @@ function renderFilaLateral() {
   side.innerHTML = `<div class="fx-fila-cab"><b>Fila agora</b><button onclick="fluxo.filaAberta=false;document.getElementById('fxFila').classList.remove('aberta-cel');renderFilaLateral()" aria-label="Recolher">×</button></div>
     ${fila.map((a, i) => {
       const em = a.status === 'em_atendimento';
-      return `<div class="fx-card ${em ? 'em' : ''}">
-        <div class="fx-card-nome" onclick="fluxoAbrirDetalhe('${a.id}')">${em ? '' : `<span class="fx-pos">${i + 1 - fila.filter(x => x.status === 'em_atendimento').length}º</span>`}${escapeHtml(a.nome)}</div>
-        <div>${fluxoChipTipo(a.tipo)}${a.hora ? `<span class="fx-dur">marcado ${a.hora}</span>` : ''}</div>
-        <div class="fx-card-lab">${em ? `Em atendimento há` : 'Esperando há'}</div>
-        <div class="fx-crono" data-desde="${em ? a.chamadoEm : a.chegadaEm}">${fluxoCrono((Date.now() - (em ? a.chamadoEm : a.chegadaEm)) / 1000)}</div>
-        ${a.pid ? '' : `<button class="fx-card-btn" onclick="fluxoCadastrar('${a.id}')">Fazer cadastro</button>`}
-        ${em ? `<div class="fx-card-lab">Esperou ${fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)} na recepção</div>` : ''}
-        <button class="fx-card-btn ${em ? '' : 'pri'}" onclick="${em ? `fluxoFinalizar('${a.id}')` : `fluxoChamar('${a.id}')`}">${em ? 'Finalizar atendimento' : 'Chamar paciente'}</button>
+      const pos = i + 1 - fila.filter(x => x.status === 'em_atendimento').length;
+      return `<div class="fx-card ${em ? 'em' : ''}" title="${escapeHtml(a.nome)}">
+        <div class="fx-card-l"><div class="fx-card-nome" onclick="fluxoAbrirDetalhe('${a.id}')"><span class="fx-pos">${em ? '●' : pos}</span>${escapeHtml(fluxoNomeCurto(a.nome))}</div>
+          <div class="fx-crono" title="${em ? 'Em atendimento há' : 'Esperando há'}" data-desde="${em ? a.chamadoEm : a.chegadaEm}">${fluxoCrono((Date.now() - (em ? a.chamadoEm : a.chegadaEm)) / 1000)}</div></div>
+        <div class="fx-card-sub">${fluxoTipo(a.tipo).nome}${a.hora ? ` · marcado ${a.hora}` : ''}${em ? ' · em atendimento' : ''}</div>
+        <div class="fx-card-l">${fluxoChegadaTxt(a)}
+          <div class="fx-card-acoes">
+            ${a.pid ? '' : `<button class="fx-mini ico" onclick="fluxoCadastrar('${a.id}')" title="Fazer cadastro (paciente ainda sem cadastro)" aria-label="Fazer cadastro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M19 8v6M16 11h6"/></svg></button>`}
+            <button class="fx-mini pri" onclick="${em ? `fluxoFinalizar('${a.id}')` : `fluxoChamar('${a.id}')`}">${em ? 'Finalizar' : 'Chamar'}</button>
+          </div></div>
       </div>`;
     }).join('') || '<div class="fx-vazio">Ninguém na recepção.</div>'}
-    ${proximos.length ? `<div class="fx-card-lab" style="margin:14px 0 6px;">Próximos de hoje</div>${proximos.map(a => `<div class="fx-prox" onclick="fluxoAbrirDetalhe('${a.id}')"><b>${a.hora}</b> ${escapeHtml(a.nome)}<button onclick="event.stopPropagation();fluxoChegou('${a.id}')">Chegou</button></div>`).join('')}` : ''}
+    ${proximos.length ? `<div class="fx-card-lab" style="margin:12px 0 4px;">Próximos de hoje</div>${proximos.map(a => `<div class="fx-prox" onclick="fluxoAbrirDetalhe('${a.id}')"><b>${a.hora}</b> ${escapeHtml(fluxoNomeCurto(a.nome))}<button onclick="event.stopPropagation();fluxoChegou('${a.id}')">Chegou</button></div>`).join('')}` : ''}
     <button class="fx-card-btn" style="margin-top:12px;" onclick="fluxoFecharFilaCelular();abrirFluxo()">Abrir agenda</button>`;
+}
+// "OLIMPIO DA SILVA BARROS" -> "OLIMPIO DA SILVA" (primeiro nome + sobrenome, com da/de/dos)
+function fluxoNomeCurto(nome) {
+  const p = String(nome || '').trim().split(/\s+/);
+  if (p.length <= 2) return p.join(' ');
+  const part = ['DA', 'DE', 'DO', 'DAS', 'DOS', 'E'];
+  return part.includes(p[1].toUpperCase()) ? p.slice(0, 3).join(' ') : p.slice(0, 2).join(' ');
+}
+// Quanto tempo antes/depois do horário marcado o paciente chegou
+function fluxoChegadaTxt(a) {
+  if (!a.chegadaEm || !a.hora || !a.data) return '<div class="fx-card-cheg hora" >sem horário marcado</div>';
+  const marcado = new Date(`${a.data}T${a.hora}:00`).getTime();
+  const min = Math.round((a.chegadaEm - marcado) / 60000);
+  const t = m => m >= 60 ? `${Math.floor(m / 60)}h${fluxoZ(m % 60)}` : `${m} min`;
+  if (Math.abs(min) < 1) return '<div class="fx-card-cheg hora" >chegou no horário</div>';
+  return `<div class="fx-card-cheg ${min < 0 ? 'antes' : 'depois'}" >chegou ${t(Math.abs(min))} ${min < 0 ? 'antes' : 'depois'}</div>`;
 }
 function fluxoFecharFilaCelular() { document.getElementById('fxFila')?.classList.remove('aberta-cel'); }
 function fluxoTick() { if (new Date().getSeconds() === 0) fluxoLinhaAgora(); document.querySelectorAll('#fxFila .fx-crono[data-desde]').forEach(e => { e.textContent = fluxoCrono((Date.now() - Number(e.dataset.desde)) / 1000); }); }
