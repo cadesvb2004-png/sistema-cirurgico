@@ -13189,7 +13189,10 @@ const FLUXO_COR_BLOCO = {
   remarcado: ['#8430ce', '#ffffff'],        // faltou e foi remarcado: roxo
   desmarcou: ['#000000', '#ffffff']         // desmarcou: preto
 };
-const fluxoCorBloco = a => { const c = FLUXO_COR_BLOCO[a.status] || FLUXO_COR_BLOCO.nao_confirmado; return `--ev-bg:${c[0]};--ev-fg:${c[1]};`; };
+// Atrasado: agendado/confirmado, já passou do horário e ainda não chegou (calculado, não é gravado)
+const FLUXO_ATRASADO = { nome: 'Atrasado', cor: '#d01884' };
+const fluxoAtrasado = a => FLUXO_ATIVOS.includes(a.status) && !!a.data && !!a.hora && new Date(`${a.data}T${a.hora}:00`).getTime() < Date.now();
+const fluxoCorBloco = a => { const c = fluxoAtrasado(a) ? [FLUXO_ATRASADO.cor, '#ffffff'] : (FLUXO_COR_BLOCO[a.status] || FLUXO_COR_BLOCO.nao_confirmado); return `--ev-bg:${c[0]};--ev-fg:${c[1]};`; };
 const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
 const FLUXO_HORA_INI = 8, FLUXO_HORA_FIM = 22;   // agenda das 08:00 às 22:00, todos os dias
 const FLUXO_CFG_KEY = 'config:fluxo';
@@ -13427,8 +13430,10 @@ async function fluxoPanEnviar(baixar) {
     window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`, '_blank');
     toast('PDF baixado: arraste para a conversa do WhatsApp');
   }
+  const jaEnviado = a.pan?.enviadoEm;
   a.pan = { enviadoEm: new Date().toISOString() };
-  fluxoHist(a, 'Pedido de PAN enviado pelo WhatsApp');
+  // Não repete a linha no histórico se foi enviado de novo logo em seguida
+  if (!jaEnviado || Date.now() - new Date(jaEnviado).getTime() > 5 * 60000) fluxoHist(a, jaEnviado ? 'Pedido de PAN reenviado pelo WhatsApp' : 'Pedido de PAN enviado pelo WhatsApp');
   document.getElementById('fluxoPanOverlay')?.remove();
   await fluxoSalvarComAviso(a);
   if (document.getElementById('fluxoDetalhe')) fluxoAbrirDetalhe(a.id);
@@ -13725,7 +13730,7 @@ async function fluxoSalvarForm() {
 /* ---------- Detalhe de um agendamento ---------- */
 function fluxoChipTipo(t) { const x = fluxoTipo(t); return `<span class="fx-chip" style="--c:${x.cor}">${x.nome}</span>`; }
 function fluxoChipStatus(a) {
-  const s = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
+  const s = fluxoAtrasado(a) ? FLUXO_ATRASADO : (FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado);
   return `<span class="fx-st${a.status === 'confirmado2' ? ' fx-cheio' : ''}" style="--c:${s.cor}">${s.nome}</span>${a.duvida && FLUXO_ATIVOS.includes(a.status) ? ' <span class="fx-st" style="--c:#c2571a">Tem dúvida</span>' : ''}${fluxoSemResposta(a) ? ' <span class="fx-st fx-amarelo">Sem resposta</span>' : ''}`;
 }
 function fluxoAbrirDetalhe(id) {
