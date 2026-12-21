@@ -1048,44 +1048,96 @@ body:not(.logado) #rail { display:none; }
 .mkt-tab tr.mkt-tot td { font-weight:700; }
 .mkt-gasto { width:120px; padding:6px 8px; }
 @media (max-width: 700px) { .mkt-link { grid-template-columns:1fr; } .mkt-motivos { grid-template-columns:1fr; } }
-.mkt-wa { display:grid; grid-template-columns:320px 1fr; gap:0; border:1px solid var(--border); background:var(--bg-card); height:calc(100vh - 170px); min-height:420px; }
-.mkt-wa-lista { border-right:1px solid var(--border); overflow-y:auto; }
-.mkt-wa-item { padding:10px 12px; border-bottom:1px solid var(--border); cursor:pointer; font-family:var(--sans); }
-.mkt-wa-item:hover, .mkt-wa-item.ativa { background:var(--bg-input); }
-.mkt-wa-l1 { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
-.mkt-wa-l1 span, .mkt-wa-l2 span { font-size:11px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.mkt-wa-l2 { display:flex; justify-content:space-between; gap:8px; margin-top:3px; }
-.mkt-wa-l3 { font-size:10px; font-weight:700; margin-top:3px; }
-.mkt-wa-chat { display:flex; flex-direction:column; min-width:0; }
-.mkt-wa-cab { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); font-family:var(--sans); }
-.mkt-wa-msgs { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--bg); }
-.mkt-wa-msg { max-width:70%; align-self:flex-start; background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:7px 10px; font-family:var(--sans); font-size:13px; }
-.mkt-wa-msg.eu { align-self:flex-end; background:color-mix(in srgb, var(--champagne) 16%, var(--bg-card)); border-color:color-mix(in srgb, var(--champagne) 40%, var(--border)); }
+/* Conversas com a cara do WhatsApp (cores, fontes, balões) */
+.mkt-wa { --wa-fundo:#efeae2; --wa-cab:#f0f2f5; --wa-borda:#d1d7db; --wa-linha:#e9edef; --wa-txt:#111b21; --wa-sec:#667781; --wa-icone:#54656f; --wa-verde:#00a884; --wa-verde2:#25d366; --wa-eu:#d9fdd3; --wa-azul:#53bdeb;
+  display:grid; grid-template-columns:minmax(300px, 30%) 1fr; border:1px solid var(--wa-borda); background:#fff; height:calc(100vh - 170px); min-height:440px;
+  font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; color:var(--wa-txt); letter-spacing:normal; text-transform:none; }
+.mkt-wa * { box-sizing:border-box; }
+.mkt-wa-lista { border-right:1px solid var(--wa-borda); display:flex; flex-direction:column; min-height:0; background:#fff; }
+.mkt-wa-ltopo { padding:14px 16px 8px; }
+.mkt-wa-ltit { font-size:22px; font-weight:700; margin-bottom:12px; }
+.mkt-wa-busca { display:flex; align-items:center; gap:10px; background:var(--wa-cab); border-radius:8px; padding:0 12px; height:36px; }
+.mkt-wa-busca svg { flex:0 0 auto; }
+.mkt-wa-busca input { flex:1; border:0; background:transparent; outline:none; font:inherit; font-size:14px; color:var(--wa-txt); min-width:0; }
+.mkt-wa-filtros { display:flex; gap:8px; padding:10px 0 4px; }
+.mkt-wa-filtro { border:0; border-radius:18px; padding:6px 12px; font:inherit; font-size:14px; background:var(--wa-cab); color:var(--wa-sec); cursor:pointer; }
+.mkt-wa-filtro.ativo { background:#d9fdd3; color:#008069; }
+.mkt-wa-itens { flex:1; overflow-y:auto; }
+.mkt-wa-item { display:flex; align-items:center; gap:13px; padding:0 0 0 13px; cursor:pointer; height:72px; }
+.mkt-wa-item:hover { background:#f5f6f6; }
+.mkt-wa-item.ativa { background:var(--wa-cab); }
+.mkt-wa-av { flex:0 0 auto; width:49px; height:49px; border-radius:50%; background:#dfe5e7; display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
+.mkt-wa-av.p { width:40px; height:40px; }
+.mkt-wa-icorpo { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:center; border-bottom:1px solid var(--wa-linha); padding-right:15px; }
+.mkt-wa-item:last-child .mkt-wa-icorpo { border-bottom:0; }
+.mkt-wa-l1 { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+.mkt-wa-nome { font-size:17px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mkt-wa-quando { font-size:12px; color:var(--wa-sec); white-space:nowrap; }
+.mkt-wa-quando.nl { color:#1fa855; font-weight:500; }
+.mkt-wa-l2 { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px; }
+.mkt-wa-prev { font-size:14px; line-height:20px; color:var(--wa-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; gap:3px; }
+.mkt-wa-nlidas { flex:0 0 auto; min-width:20px; height:20px; padding:0 6px; border-radius:10px; background:var(--wa-verde2); color:#fff; font-size:12px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+.mkt-wa-etq { display:inline-block; margin-top:3px; font-size:11px; font-weight:600; padding:1px 7px; border-radius:10px; color:#fff; align-self:flex-start; }
+.mkt-wa-vazia { padding:30px 20px; text-align:center; color:var(--wa-sec); font-size:14px; line-height:1.5; }
+.mkt-wa-chat { display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--wa-fundo); }
+.mkt-wa-cab { display:flex; align-items:center; gap:13px; padding:10px 16px; height:60px; background:var(--wa-cab); border-left:1px solid var(--wa-borda); flex:0 0 auto; }
+.mkt-wa-cab-txt { flex:1; min-width:0; }
+.mkt-wa-cab-nome { font-size:16px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mkt-wa-cab-sub { font-size:13px; line-height:20px; color:var(--wa-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mkt-wa-icbtn { background:none; border:0; padding:8px; border-radius:50%; cursor:pointer; color:var(--wa-icone); display:flex; align-items:center; justify-content:center; }
+.mkt-wa-icbtn:hover { background:rgba(11,20,26,.06); }
+.mkt-wa-voltar { display:none; }
+.mkt-wa-msgs { flex:1; overflow-y:auto; padding:16px 7% 8px; display:flex; flex-direction:column;
+  background-color:var(--wa-fundo);
+  background-image:radial-gradient(rgba(84,101,111,.07) 1.2px, transparent 1.3px), radial-gradient(rgba(84,101,111,.05) 1.2px, transparent 1.3px);
+  background-size:26px 26px, 26px 26px; background-position:0 0, 13px 13px; }
+.mkt-wa-dia { align-self:center; margin:10px 0 8px; padding:5px 12px 6px; background:#fff; border-radius:7.5px; font-size:12.5px; color:var(--wa-icone); text-transform:uppercase; box-shadow:0 1px .5px rgba(11,20,26,.13); }
+.mkt-wa-sis { align-self:center; margin:8px 0; padding:6px 12px; background:#ffeecd; border-radius:7.5px; font-size:12.5px; color:var(--wa-icone); text-align:center; max-width:90%; box-shadow:0 1px .5px rgba(11,20,26,.13); }
+.mkt-wa-msg { position:relative; max-width:65%; align-self:flex-start; background:#fff; border-radius:7.5px; padding:6px 7px 8px 9px; font-size:14.2px; line-height:19px; color:var(--wa-txt); box-shadow:0 1px .5px rgba(11,20,26,.13); margin-top:2px; }
+.mkt-wa-msg.eu { align-self:flex-end; background:var(--wa-eu); }
+.mkt-wa-msg.ini { margin-top:12px; }
+.mkt-wa-msg.ini:not(.eu) { border-top-left-radius:0; }
+.mkt-wa-msg.ini.eu { border-top-right-radius:0; }
+.mkt-wa-msg.ini::before { content:""; position:absolute; top:0; width:8px; height:13px; }
+.mkt-wa-msg.ini:not(.eu)::before { left:-8px; background:#fff; clip-path:polygon(0 0, 100% 0, 100% 100%); }
+.mkt-wa-msg.ini.eu::before { right:-8px; background:var(--wa-eu); clip-path:polygon(0 0, 100% 0, 0 100%); }
 .mkt-wa-txt { white-space:pre-wrap; word-break:break-word; }
-.mkt-wa-meta { font-size:10px; color:var(--text-dim); text-align:right; margin-top:3px; }
-.mkt-wa-st.falhou { color:var(--danger); font-weight:700; }
-.mkt-wa-anuncio { font-size:10px; font-weight:700; color:var(--champagne); margin-bottom:4px; }
-.mkt-wa-img { max-width:260px; max-height:260px; border-radius:6px; display:block; }
-.mkt-wa-envio { display:flex; gap:8px; align-items:flex-end; padding:10px; border-top:1px solid var(--border); }
-.mkt-wa-envio textarea { flex:1; }
-.mkt-wa-envio select { width:200px; }
-.mkt-wa-voltar { display:none; background:none; border:0; font-size:30px; line-height:1; color:var(--champagne); cursor:pointer; padding:0 8px 0 0; }
+.mkt-wa-meta { float:right; margin:4px 0 -5px 10px; font-size:11px; line-height:15px; color:var(--wa-sec); display:flex; align-items:center; gap:3px; white-space:nowrap; position:relative; top:3px; }
+.mkt-wa-st { display:inline-flex; color:#8696a0; }
+.mkt-wa-st.lida { color:var(--wa-azul); }
+.mkt-wa-st.falhou { color:#ea0038; font-weight:600; }
+.mkt-wa-anuncio { display:block; background:rgba(11,20,26,.05); border-left:4px solid var(--wa-verde); border-radius:6px; padding:5px 8px; margin:0 0 5px; font-size:12.5px; color:var(--wa-sec); }
+.mkt-wa-anuncio b { display:block; color:#027eb5; font-weight:500; }
+.mkt-wa-img { max-width:280px; max-height:300px; border-radius:6px; display:block; margin:-3px -4px 4px -6px; }
+.mkt-wa-msg audio { max-width:260px; }
+.mkt-wa-envio { display:flex; gap:8px; align-items:flex-end; padding:5px 16px; min-height:62px; background:var(--wa-cab); flex:0 0 auto; }
+.mkt-wa-mais { position:relative; flex:0 0 auto; width:42px; height:42px; margin-bottom:5px; }
+.mkt-wa-mais select { position:absolute; inset:0; opacity:0; cursor:pointer; font-size:16px; }
+.mkt-wa-mais .mkt-wa-icbtn { width:42px; height:42px; pointer-events:none; }
+.mkt-wa-caixa { flex:1; background:#fff; border-radius:8px; padding:9px 12px; margin:5px 0; min-height:42px; display:flex; }
+.mkt-wa-caixa textarea { flex:1; border:0; outline:none; resize:none; font:inherit; font-size:15px; line-height:20px; color:var(--wa-txt); background:transparent; max-height:120px; padding:0; height:20px; }
+.mkt-wa-caixa textarea:disabled { color:var(--wa-sec); }
+.mkt-wa-enviar { flex:0 0 auto; width:42px; height:42px; margin-bottom:5px; }
+.mkt-wa-enviar:disabled { opacity:.4; cursor:default; }
+.mkt-wa-inicio { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#f0f2f5; border-bottom:6px solid #25d366; color:var(--wa-sec); padding:30px; }
+.mkt-wa-inicio h3 { font-size:28px; font-weight:300; color:#41525d; margin:18px 0 10px; font-family:inherit; text-transform:none; letter-spacing:normal; }
+.mkt-wa-inicio p { font-size:14px; line-height:20px; max-width:460px; }
 @media (max-width: 800px) {
-  .mkt-wa { grid-template-columns:1fr; height:auto; min-height:0; }
+  .mkt-wa { grid-template-columns:1fr; height:auto; min-height:0; border:0; }
   .mkt-wa-lista { border-right:0; }
-  .mkt-wa-item { padding:14px 14px; }
-  .mkt-wa-l1 { font-size:15px; } .mkt-wa-l1 span, .mkt-wa-l2 span { font-size:13px; }
   .mkt-wa:not(.com-chat) .mkt-wa-chat { display:none; }
-  /* Conversa aberta no celular: tela cheia, como no WhatsApp */
-  .mkt-wa.com-chat { position:fixed; inset:0; z-index:8500; height:100dvh; border:0; }
+  .mkt-wa.com-chat { position:fixed; inset:0; z-index:8500; height:100dvh; }
   .mkt-wa.com-chat .mkt-wa-lista { display:none; }
-  .mkt-wa-voltar { display:inline-block; }
-  .mkt-wa-cab { padding:calc(8px + env(safe-area-inset-top)) 10px 8px; }
-  .mkt-wa-msg { max-width:85%; font-size:15px; }
-  .mkt-wa-envio { flex-wrap:wrap; padding:8px 8px calc(8px + env(safe-area-inset-bottom)); }
-  .mkt-wa-envio textarea { flex:1 1 100%; font-size:16px; }
-  .mkt-wa-envio select { flex:1; width:auto; min-width:0; font-size:14px; }
-  .mkt-wa-img { max-width:220px; }
+  .mkt-wa-voltar { display:flex; margin-left:-8px; }
+  .mkt-wa-cab { height:auto; padding:calc(6px + env(safe-area-inset-top)) 10px 6px; border-left:0; gap:8px; }
+  .mkt-wa-msgs { padding:12px 4% 8px; }
+  .mkt-wa-msg { max-width:85%; font-size:16px; line-height:21px; }
+  .mkt-wa-envio { padding:5px 6px calc(5px + env(safe-area-inset-bottom)); gap:6px; }
+  .mkt-wa-caixa { border-radius:21px; padding:10px 14px; }
+  .mkt-wa-caixa textarea { font-size:16px; }
+  .mkt-wa-enviar { background:var(--wa-verde); color:#fff; border-radius:50%; }
+  .mkt-wa-enviar:hover { background:#008f72; }
+  .mkt-wa-img { max-width:230px; }
 }
 /* Barra lateral da fila */
 .fx-fila { position:fixed; top:0; right:0; bottom:0; width:260px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:12px 10px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
@@ -20397,7 +20449,7 @@ async function mktSalvarGasto(inp) {
 // Lidas ficam só neste aparelho (localStorage), para o sistema nunca regravar a conversa
 // e perder uma mensagem que acabou de chegar.
 const MKT_WA_API = '/api/whatsapp';
-const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0 };
+const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0, busca: '', filtro: '' };
 const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
 // A chave fica também no banco (quem lê o banco já tem acesso total), para não ser pedida em cada aparelho
 const MKT_WA_CHAVE_KEY = 'config:wa_sistema';
@@ -20436,23 +20488,80 @@ function mktWaHora(ms) {
   const d = new Date(ms), hoje = fluxoHoje();
   return fluxoISO(d) === hoje ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
+// Ícones simples no estilo do WhatsApp (desenho próprio)
+const MKT_WA_IC = {
+  av: '<svg viewBox="0 0 212 212" width="100%" height="100%"><path fill="#dfe5e7" d="M0 0h212v212H0z"/><path fill="#fff" d="M106 45c-21 0-38 17-38 38s17 38 38 38 38-17 38-38-17-38-38-38zm0 92c-38 0-70 21-78 51 21 15 48 24 78 24s57-9 78-24c-8-30-40-51-78-51z"/></svg>',
+  busca: '<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#54656f" d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>',
+  voltar: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 4l1.4 1.4L7.8 11H20v2H7.8l5.6 5.6L12 20l-8-8z"/></svg>',
+  ficha: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z"/></svg>',
+  mais: '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="currentColor" d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
+  enviar: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3.4 20.4l17.4-7.5c.8-.4.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.2-1.4.9L2 9.1c0 .5.4.9.9 1L16 12 2.9 13.9c-.5.1-.9.5-.9 1v4.6c0 .7.7 1.2 1.4.9z"/></svg>',
+  check1: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2z"/></svg>',
+  check2: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2zM15.1.7 14.2 0 8.4 7.3l-.9-.8-.8 1 1.8 1.6z"/></svg>',
+  relogio: '<svg viewBox="0 0 16 15" width="15" height="14"><path fill="currentColor" d="M8 1.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10.8a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6zM8.5 4H7.3v3.8l3 1.8.6-1-2.4-1.4z"/></svg>'
+};
+function mktWaAvatar(peq) { return `<div class="mkt-wa-av ${peq ? 'p' : ''}">${MKT_WA_IC.av}</div>`; }
+function mktWaTick(m) {
+  if (m.de !== 'clinica') return '';
+  if (m.status === 'failed') return `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não entregue</span>`;
+  if (m.status === 'read') return `<span class="mkt-wa-st lida">${MKT_WA_IC.check2}</span>`;
+  if (m.status === 'delivered') return `<span class="mkt-wa-st">${MKT_WA_IC.check2}</span>`;
+  if (m.status === 'sent') return `<span class="mkt-wa-st">${MKT_WA_IC.check1}</span>`;
+  return `<span class="mkt-wa-st">${MKT_WA_IC.relogio}</span>`;
+}
+// Quando, do jeito do WhatsApp: hora (hoje), Ontem, dia da semana (até 6 dias) ou data
+function mktWaQuando(ms, lista) {
+  const d = new Date(ms), hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  const dia = new Date(d); dia.setHours(0, 0, 0, 0);
+  const dif = Math.round((hoje - dia) / 86400000);
+  if (dif <= 0) return lista ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'Hoje';
+  if (dif === 1) return 'Ontem';
+  if (dif < 7) { const s = d.toLocaleDateString('pt-BR', { weekday: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); }
+  return d.toLocaleDateString('pt-BR');
+}
 function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
-  const convs = mktWa.convs;
-  const ab = mktWa.aberta && convs.find(c => c.wa === mktWa.aberta);
-  return `<div class="mkt-wa ${ab ? 'com-chat' : ''}">
-    <div class="mkt-wa-lista">${convs.map(c => {
-      const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-      const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
-      return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''}" onclick="mktWaAbrir('${c.wa}')">
-        <div class="mkt-wa-l1"><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><span>${ult ? mktWaHora(ult.em) : ''}</span></div>
-        <div class="mkt-wa-l2"><span>${ult ? (ult.de === 'clinica' ? 'Você: ' : '') + escapeHtml((ult.texto || (ult.midia ? '[' + ult.midia.tipo + ']' : '')).slice(0, 60)) : ''}</span>${u ? `<b class="mkt-badge">${u}</b>` : ''}</div>
-        ${l ? `<div class="mkt-wa-l3" style="color:${mktTemp(l).cor}">${mktEtapa(l.etapa).nome}</div>` : ''}
-      </div>`;
-    }).join('') || '<div class="mkt-col-vazia" style="padding:20px;">Nenhuma conversa ainda. Quando alguém mandar mensagem para o número, aparece aqui e vira lead no funil.</div>'}</div>
-    <div class="mkt-wa-chat">${ab ? mktHtmlWaChat(ab) : '<div class="mkt-col-vazia" style="padding:40px;">Escolha uma conversa.</div>'}</div>
+  const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta);
+  return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
+    <div class="mkt-wa-lista">
+      <div class="mkt-wa-ltopo">
+        <div class="mkt-wa-ltit">Conversas</div>
+        <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
+        <div class="mkt-wa-filtros">
+          <button class="mkt-wa-filtro ${mktWa.filtro !== 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='';mktWaListaAtualizar()">Tudo</button>
+          <button class="mkt-wa-filtro ${mktWa.filtro === 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='nl';mktWaListaAtualizar()">Não lidas</button>
+        </div>
+      </div>
+      <div class="mkt-wa-itens" id="mktWaItens">${mktHtmlWaItens()}</div>
+    </div>
+    <div class="mkt-wa-chat">${ab ? mktHtmlWaChat(ab) : `<div class="mkt-wa-inicio">${mktWaAvatar().replace('mkt-wa-av', 'mkt-wa-av" style="width:120px;height:120px;')}
+      <h3>Conversas do consultório</h3><p>Toda mensagem que chega no ${escapeHtml(mktCfg().numero || 'WhatsApp')} aparece aqui e vira lead no funil. Escolha uma conversa à esquerda para responder.</p></div>`}</div>
   </div>`;
 }
+function mktHtmlWaItens() {
+  const q = solNorm(mktWa.busca || ''), dig = (mktWa.busca || '').replace(/\D/g, '');
+  const lista = mktWa.convs.filter(c => {
+    const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    if (mktWa.filtro === 'nl' && !mktWaNaoLidas(c)) return false;
+    if (!q) return true;
+    return solNorm(l?.nome || c.nome || '').includes(q) || (dig.length >= 3 && String(c.wa).includes(dig));
+  });
+  if (!lista.length) return `<div class="mkt-wa-vazia">${mktWa.convs.length ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Quando alguém mandar mensagem para o número, aparece aqui e vira lead no funil.'}</div>`;
+  return lista.map(c => {
+    const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
+    const prev = ult ? escapeHtml((ult.texto || (ult.midia ? { image: '📷 Foto', audio: '🎤 Áudio', video: '🎥 Vídeo', sticker: 'Figurinha', document: '📄 Documento' }[ult.midia.tipo] || '📎 Arquivo' : '')).replace(/\s+/g, ' ').slice(0, 80)) : '';
+    return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''}" onclick="mktWaAbrir('${c.wa}')">
+      ${mktWaAvatar()}
+      <div class="mkt-wa-icorpo">
+        <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando ${u ? 'nl' : ''}">${ult ? mktWaQuando(ult.em, true) : ''}</span></div>
+        <div class="mkt-wa-l2"><span class="mkt-wa-prev">${ult && ult.de === 'clinica' ? mktWaTick(ult) : ''}${prev}</span>${u ? `<span class="mkt-wa-nlidas">${u}</span>` : ''}</div>
+        ${l ? `<span class="mkt-wa-etq" style="background:${mktTemp(l).cor}">${mktEtapa(l.etapa).nome}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+function mktWaListaAtualizar() { const el = document.getElementById('mktWaItens'); if (el) el.innerHTML = mktHtmlWaItens(); else mktRender(); }
 function mktHtmlWaChat(c) {
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   const aberta = mktWaJanelaAberta(c);
@@ -20462,32 +20571,45 @@ function mktHtmlWaChat(c) {
     if (m.midia.tipo === 'image' || m.midia.tipo === 'sticker') return `<a href="${src}" target="_blank"><img src="${src}" class="mkt-wa-img" alt="foto" loading="lazy"></a>`;
     if (m.midia.tipo === 'audio') return `<audio controls preload="none" src="${src}"></audio>`;
     if (m.midia.tipo === 'video') return `<video controls preload="none" src="${src}" class="mkt-wa-img"></video>`;
-    return `<a href="${src}" target="_blank">📎 ${escapeHtml(m.midia.nome || 'Abrir arquivo')}</a>`;
+    return `<a href="${src}" target="_blank">📄 ${escapeHtml(m.midia.nome || 'Abrir arquivo')}</a>`;
   };
-  const st = m => m.de !== 'clinica' ? '' : m.status === 'failed' ? `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não entregue</span>` : `<span class="mkt-wa-st">${{ read: '✓✓ lida', delivered: '✓✓', sent: '✓' }[m.status] || '🕓'}</span>`;
+  let diaAnt = '', deAnt = '';
+  const msgs = (c.msgs || []).map(m => {
+    const dia = new Date(m.em).toDateString();
+    let h = '';
+    if (dia !== diaAnt) { h += `<div class="mkt-wa-dia">${mktWaQuando(m.em)}</div>`; deAnt = ''; }
+    const ini = m.de !== deAnt;
+    diaAnt = dia; deAnt = m.de;
+    const hora = new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    h += `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}">
+      ${m.anuncio ? `<span class="mkt-wa-anuncio"><b>Anúncio${m.anuncio.titulo ? ': ' + escapeHtml(m.anuncio.titulo) : ''}</b>Veio de um anúncio da Meta</span>` : ''}
+      ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
+    return h;
+  }).join('');
+  const sub = [c.fone || c.wa, l ? mktEtapa(l.etapa).nome : '', c.nome && l?.nome !== c.nome ? 'perfil: ' + c.nome : ''].filter(Boolean).join(' · ');
   return `<div class="mkt-wa-cab">
-      <div style="display:flex;align-items:center;min-width:0;"><button class="mkt-wa-voltar" onclick="mktWaFechar()" title="Voltar">‹</button><div style="min-width:0;"><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.fone || c.wa)}${c.nome && l?.nome !== c.nome ? ' · perfil: ' + escapeHtml(c.nome) : ''}</div></div></div>
-      ${l ? `<button onclick="mktAbrirLead('${l.id}')" style="${PF_BTN_SEC}padding:6px 10px;">Ficha do lead</button>` : ''}
+      <button class="mkt-wa-icbtn mkt-wa-voltar" onclick="mktWaFechar()" title="Voltar">${MKT_WA_IC.voltar}</button>
+      ${mktWaAvatar(true)}
+      <div class="mkt-wa-cab-txt"><div class="mkt-wa-cab-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</div><div class="mkt-wa-cab-sub">${escapeHtml(sub)}</div></div>
+      ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
     </div>
-    <div class="mkt-wa-msgs" id="mktWaMsgs">${(c.msgs || []).map(m => `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''}">
-        ${m.anuncio ? `<div class="mkt-wa-anuncio">Veio do anúncio${m.anuncio.titulo ? ': ' + escapeHtml(m.anuncio.titulo) : ''}</div>` : ''}
-        ${midia(m)}${m.texto ? `<div class="mkt-wa-txt">${escapeHtml(m.texto)}</div>` : ''}
-        <div class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${mktWaHora(m.em)} ${st(m)}</div></div>`).join('')}</div>
-    ${aberta ? '' : `<div class="fx-aviso" style="margin:0;">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado (os modelos entram no próximo passo).</div>`}
-    <div class="mkt-wa-envio" data-keep-case>
-      <textarea class="form-input" id="mktWaTexto" rows="2" placeholder="${aberta ? (matchMedia('(pointer:coarse)').matches ? 'Mensagem' : 'Escreva a mensagem (Enter envia, Shift+Enter quebra linha)') : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
-        onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea>
-      ${l ? `<select class="form-select" onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'} title="Usar um texto da régua">
-        <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select>` : ''}
-      <button onclick="mktWaEnviarTexto()" style="${PF_BTN_PRI}" ${aberta ? '' : 'disabled'}>Enviar</button>
+    <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
+    <div class="mkt-wa-envio">
+      ${l ? `<div class="mkt-wa-mais" title="Usar um texto da régua"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
+        <select onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'}>
+        <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select></div>` : ''}
+      <div class="mkt-wa-caixa"><textarea id="mktWaTexto" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
+        oninput="mktWaAutoAltura(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
+      <button class="mkt-wa-icbtn mkt-wa-enviar" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
 }
+function mktWaAutoAltura(t) { t.style.height = '20px'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
 function mktWaUsarPasso(leadId, v) {
   const l = mkt.leads.find(x => x.id === leadId);
   const [et, pid] = v.split('|');
   const p = (mktCfg().regua[et] || []).find(x => x.id === pid);
   const t = document.getElementById('mktWaTexto');
-  if (l && p && t) { t.value = mktTexto(l, p); t.focus(); }
+  if (l && p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); t.focus(); }
 }
 function mktWaAbrir(wa) {
   mktWa.aberta = wa;
@@ -20507,7 +20629,7 @@ async function mktWaEnviarTexto() {
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   t.disabled = true;
   try {
-    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = '';
+    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = ''; mktWaAutoAltura(t);
     // Paciente escreveu e a clínica respondeu: sai de "Novo contato" para "Em conversa"
     if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); await MktDB.salvar(l); }
   }
@@ -20534,7 +20656,7 @@ function mktWaIniciarPoll() {
   mktWa._poll = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
     if (mkt.aba !== 'conversas') { if (++mktWa._ciclo % 2 === 0) mktAtualizarLeadsSilencioso(); return; }
-    if (document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) { mktWaAtualizarSilencioso(); return; }
+    if ((document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) || document.activeElement?.id === 'mktWaBusca') { mktWaAtualizarSilencioso().then(mktWaListaAtualizar); return; }
     mktWaAtualizar();
   }, 8000);
 }
@@ -20566,7 +20688,7 @@ function mktHtmlWaConfig() {
     <div class="form-hint" style="line-height:1.8;margin-bottom:10px;">
       1. Na Vercel (Settings → Environment Variables) crie: <b>WHATSAPP_TOKEN</b>, <b>WHATSAPP_PHONE_ID</b>, <b>WHATSAPP_APP_SECRET</b>, <b>WHATSAPP_VERIFY_TOKEN</b> e <b>WHATSAPP_SISTEMA_CHAVE</b> (outra senha que você inventa). Depois faça um Redeploy.<br>
       2. No app da Meta, em WhatsApp → Configuração → Webhook: URL <b>${escapeHtml(host)}/api/whatsapp</b>, token de verificação = o mesmo de WHATSAPP_VERIFY_TOKEN. Assine o campo <b>messages</b>.<br>
-      3. Digite aqui a mesma senha de WHATSAPP_SISTEMA_CHAVE e clique em Testar. Ela fica só neste aparelho.</div>
+      3. Digite aqui a mesma senha de WHATSAPP_SISTEMA_CHAVE e clique em Testar. Ela fica guardada no sistema e não é pedida de novo.</div>
     <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
       <div style="min-width:260px;"><label class="form-label" for="mktWaChave">Chave do sistema</label><input class="form-input" id="mktWaChave" type="password" value="${escapeHtml(mktWaChave())}" autocomplete="off"></div>
       <button onclick="mktWaSalvarChave()" style="${PF_BTN_PRI}">Testar ligação</button>
