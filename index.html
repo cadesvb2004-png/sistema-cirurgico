@@ -44,7 +44,7 @@ html, body {
   min-height: 100vh;
   overflow-x: hidden;
 }
-body { padding-bottom: 90px; }
+body { padding-bottom: 16px; }
 
 /* FOTO 3x4 DO PACIENTE */
 .photo-section { display: flex; gap: 16px; align-items: flex-start; }
@@ -279,7 +279,7 @@ body { padding-bottom: 90px; }
   font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--champagne);
 }
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
-.brand-name { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text); }
+.brand-name { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: #f1ece2; }
 .brand-sub { font-weight: 400; font-size: 9px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--champagne); margin-top: 2px; }
 .header-action {
   background: transparent; border: 1px solid var(--champagne); color: var(--champagne);
@@ -879,8 +879,9 @@ body { padding-bottom: 90px; }
 .clinic-card-responsible-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--text-faint); margin-bottom: 2px; }
 .clinic-card-meta { padding-top: 12px; border-top: 1px solid var(--border); margin-top: 12px; font-size: 11px; color: var(--text-dim); }
 
-/* BOTTOM NAV */
-.bottom-nav {
+/* BOTTOM NAV — removido a pedido do usuário (tudo fica na tela inicial) */
+.bottom-nav { display:none !important; }
+.bottom-nav-antigo {
   position: fixed; bottom: 0; left: 0; right: 0;
   background: rgba(7, 7, 7, 0.92);
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -989,7 +990,7 @@ body.fx-com-fila .bottom-nav { right:290px; }
 .fx-prox { display:flex; align-items:center; gap:8px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); cursor:pointer; }
 .fx-prox b { color:var(--text-dim); }
 .fx-prox button { margin-left:auto; background:transparent; border:1px solid var(--border); font-family:var(--sans); font-size:10px; font-weight:700; text-transform:uppercase; padding:5px 8px; cursor:pointer; color:var(--text); }
-.fx-fila-btn { position:fixed; right:14px; bottom:76px; z-index:8001; display:none; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:12px; font-weight:600; padding:10px 14px; border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.15); cursor:pointer; }
+.fx-fila-btn { position:fixed; right:14px; bottom:16px; z-index:8001; display:none; background:var(--bg-card); border:1px solid var(--border); color:var(--text); font-family:var(--sans); font-size:12px; font-weight:600; padding:10px 14px; border-radius:99px; box-shadow:0 6px 18px rgba(0,0,0,.15); cursor:pointer; }
 .fx-fila-btn.tem { border-color:#c2571a; color:#c2571a; }
 .fx-fila-btn b { margin-left:4px; }
 body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
@@ -1572,7 +1573,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 
 <header class="header">
   <div class="header-inner">
-    <div class="brand">
+    <div class="brand" onclick="irParaHome()" role="button" tabindex="0" title="Início" onkeydown="if(event.key==='Enter')irParaHome()" style="cursor:pointer;">
       <div class="brand-mark">CV</div>
       <div class="brand-text">
         <span class="brand-name">Dr. Cádes Viana</span>
@@ -1674,6 +1675,18 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Acesse prontuários, cirurgias e histórico completo.</div>
         
       </div>
+      <div onclick="abrirAlmoxarifado()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Almoxarifado</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Estoque da maleta: insumos, implantes, instrumentais e equipamentos.</div>
+        
+      </div>
+      <div onclick="renderStats().then(()=>setView('stats'))" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Estatística</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Visão cirúrgica global: cirurgias, implantes e procedimentos.</div>
+        
+      </div>
       <div onclick="toastEmDesenv('Profissionais')" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM8 14h8a4 4 0 0 1 4 4v1H4v-1a4 4 0 0 1 4-4z"/><path d="M16 6h1a2 2 0 0 1 0 4h-1"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Profissionais</div>
@@ -1704,11 +1717,10 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Contratos, termos e documentos da clínica.</div>
         <div style="position:absolute;top:12px;right:12px;font-family:var(--sans);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--champagne);border:1px solid var(--champagne);padding:2px 6px;opacity:0.5;">Em breve</div>
       </div>
-      <div onclick="toastEmDesenv('Configurações')" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+      <div onclick="setView('settings')" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></div>
-        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Configurações</div>
-        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Tabelas de preços, usuários e preferências.</div>
-        <div style="position:absolute;top:12px;right:12px;font-family:var(--sans);font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--champagne);border:1px solid var(--champagne);padding:2px 6px;opacity:0.5;">Em breve</div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Sistema</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Clínicas parceiras, assinatura pelo celular, banco de dados e backup.</div>
       </div>
     </div>
   </div>
@@ -12782,6 +12794,14 @@ function toastEmDesenv(modulo) {
   toast(`Módulo ${modulo} em desenvolvimento — em breve!`, 'warning');
 }
 
+// Logo com o nome no topo = botão Início (de qualquer tela)
+function irParaHome() {
+  document.querySelectorAll('[id$="Overlay"], #fluxoForm, #fluxoDetalhe').forEach(e => e.remove());
+  fluxoFecharFilaCelular();
+  showHome();
+  state.currentView = 'home';
+  window.scrollTo(0, 0);
+}
 function showHome() {
   esconderViewsAntigas();
   document.getElementById('view-home').style.display = 'block';
