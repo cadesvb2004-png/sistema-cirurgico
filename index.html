@@ -5533,7 +5533,7 @@ function renderImplantsList() {
 }
 
 function torqueColor(torque) {
-  const t = parseFloat(torque);
+  const t = Math.abs(parseFloat(torque)) || 0;
   if (!t) return '';
   if (t < 32) return 'color:var(--danger); font-weight:700;';
   if (t <= 45) return 'color:var(--warning); font-weight:700;';
@@ -6330,7 +6330,7 @@ async function renderStats() {
   const totalUnitarios = allSurgeries.filter(s => s.procedureType === 'unitario').length;
   const totalEnxertos = allSurgeries.filter(s => s.procedureType === 'enxerto').length;
 
-  const torques = allImplants.map(i => parseFloat(i.torque)).filter(t => t > 0);
+  const torques = allImplants.map(i => torqueNum(i.torque)).filter(t => t > 0);
   const avgTorque = torques.length > 0 ? (torques.reduce((a, b) => a + b, 0) / torques.length).toFixed(1) : '—';
 
   const byBrand = {};
@@ -7476,7 +7476,7 @@ function renderColunaCirurgiasExecutadas(p, el = document.getElementById('pdSurg
     const impLines = (s.implants||[]).map(imp => {
       const conf = s.implantesConf?.[s.implants.indexOf(imp)] || {};
       const torq = conf.torque || imp.torque;
-      return `<div style="font-size:11px;color:var(--success);padding-left:10px;">↳ ${escapeHtml(imp.brand||'')} ${imp.diameter||''}×${imp.height||''}mm · Torque: ${torq||'—'} Ncm</div>`;
+      return `<div style="font-size:11px;color:var(--success);padding-left:10px;">↳ ${escapeHtml(imp.brand||'')} ${imp.diameter||''}×${imp.height||''}mm · Torque: ${torq ? torqueRotulo(torq) : '—'} Ncm</div>`;
     }).join('');
     // Contrato(s) dos procedimentos desta cirurgia
     const contratos = [];
@@ -10460,8 +10460,9 @@ function renderExecImplantes() {
         </div>
         <div class="exec-imp-torque" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
           <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);">Torque</span>
-          <input type="number" class="form-input" style="width:90px;padding:6px 8px;" placeholder="Ex: 40"
-            value="${torqueVal}" min="0" max="150" step="5" oninput="setImpTorque(${i},this.value)" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
+          ${['-20', '32', '+45'].map(v => `<button type="button" class="exec-snbtn exec-torque-op ${String(torqueVal) === v ? 'exec-sim-ativo' : ''}" style="padding:6px 10px;flex:0 0 auto;" onclick="setImpTorque(${i},'${v}');renderExecImplantes()">${v}N</button>`).join('')}
+          <input type="text" inputmode="numeric" class="form-input exec-torque-input" data-keep-case style="width:80px;padding:6px 8px;" placeholder="Outro"
+            value="${torqueVal}" oninput="setImpTorque(${i},this.value.replace(/[^0-9.,+-]/g,'').replace(',','.'));this.closest('.exec-imp-torque').querySelectorAll('.exec-torque-op').forEach(b=>b.classList.toggle('exec-sim-ativo', b.textContent===this.value+'N'))" title="≥ 40 Ncm: carga imediata possível · 25–39 Ncm: carga tardia · < 25 Ncm: carga tardia obrigatória">
           <span style="font-size:11px;color:var(--text-dim);">Ncm</span>
           <div id="execTorqueResult${i}" style="font-size:12px;flex-basis:100%;text-align:right;${torqueVal ? torqueColor(torqueVal) : ''}">${torqueVal ? classificarTorqueTexto(torqueVal) : ''}</div>
         </div>
@@ -10685,13 +10686,17 @@ function setImpTorque(idx, val) {
   }
 }
 
+// Torque pode vir das opções rápidas "-20" (menos de 20), "32" e "+45" (mais de 45) ou digitado
+const torqueNum = t => Math.abs(parseFloat(t)) || 0;
+const torqueRotulo = t => { const x = String(t ?? '').trim(); return x.startsWith('-') ? `menos de ${torqueNum(x)}` : x.startsWith('+') ? `mais de ${torqueNum(x)}` : String(torqueNum(x)); };
 function classificarTorqueTexto(t) {
-  const v = parseFloat(t);
+  const v = torqueNum(t);
   if (!v) return '';
-  if (v < 25) return `${v} Ncm — ⚠ Baixo: considerar carga tardia`;
-  if (v < 40) return `${v} Ncm — Carga tardia recomendada`;
-  if (v <= 60) return `${v} Ncm — ✓ Carga imediata possível`;
-  return `${v} Ncm — ⚠ Verificar limite do implante`;
+  const r = torqueRotulo(t);
+  if (v < 25) return `${r} Ncm — ⚠ Baixo: considerar carga tardia`;
+  if (v < 40) return `${r} Ncm — Carga tardia recomendada`;
+  if (v <= 60) return `${r} Ncm — ✓ Carga imediata possível`;
+  return `${r} Ncm — ⚠ Verificar limite do implante`;
 }
 
 function toggleCompUsado(impIdx, comp, btn) {
@@ -10719,7 +10724,7 @@ function execImpProximo() {
   (s.implants||[]).forEach((imp,i) => {
     const conf = execState.implantesConf[i] || {};
     const torqueVal = conf.torque || imp.torque;
-    if (!torqueVal || parseFloat(torqueVal) <= 0) {
+    if (!torqueNum(torqueVal)) {
       semTorque.push(`Implante ${i+1} — Dente ${imp.position||'?'}`);
     }
   });
@@ -11891,7 +11896,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
       html += `<div class="imp-card">
         <div class="imp-title">Dente ${imp.position||'?'} — ${escapeHtml(imp.brand||'?')}</div>
         <div class="imp-detail">
-          Dimensão: ${imp.diameter||'—'} × ${imp.height||'—'} mm &nbsp;·&nbsp; Torque: ${torqueVal||'—'} Ncm<br>
+          Dimensão: ${imp.diameter||'—'} × ${imp.height||'—'} mm &nbsp;·&nbsp; Torque: ${torqueVal ? torqueRotulo(torqueVal) : '—'} Ncm<br>
           ${compReal.length?'Componente: '+compReal.join(' + ')+(conf.compMedidaReal?' · '+conf.compMedidaReal:''):''}
           ${(conf.produtos||[]).map(pr => `<br>${pr.ehImplante ? 'Implante' : escapeHtml(pr.tipoImplante || 'Componente')}: ${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''}${pr.lote ? ' · Lote ' + escapeHtml(pr.lote) : ''}${pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : ''}`).join('')}
           ${conf.obs?'<br><em style="color:#888;">'+escapeHtml(conf.obs)+'</em>':''}
