@@ -1000,6 +1000,79 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   .fx-fila-btn { display:block; }
 }
 
+/* Fluxo: grade no estilo Google Agenda */
+.fx-gbarra { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
+.fx-gbtn { min-height:38px; padding:0 18px; border:1px solid var(--border-strong); border-radius:99px; background:var(--bg-card); color:var(--text); font-family:var(--sans); font-size:13px; font-weight:600; cursor:pointer; }
+.fx-gseta { width:38px; height:38px; border:0; border-radius:50%; background:transparent; color:var(--text); font-size:22px; cursor:pointer; }
+.fx-gseta:hover, .fx-gbtn:hover { background:var(--bg-input); }
+.fx-gtitulo { font-family:var(--sans); font-size:21px; font-weight:500; color:var(--text); margin-left:6px; flex:1; min-width:180px; }
+.fx-gsel { min-height:38px; padding:0 14px; border:1px solid var(--border-strong); border-radius:99px; background:var(--bg-card); color:var(--text); font-family:var(--sans); font-size:13px; font-weight:600; cursor:pointer; }
+.fx-glayout { display:grid; grid-template-columns:230px minmax(0,1fr); gap:18px; align-items:start; }
+.fx-so-cel { display:none; }
+@media (max-width: 900px) { .fx-glayout { grid-template-columns:1fr; } .fx-glateral { display:none; } .fx-so-cel { display:inline-block; background:var(--champagne); border-color:var(--champagne); color:#070707; } }
+.fx-criar { display:inline-flex; align-items:center; gap:10px; min-height:52px; padding:0 22px 0 16px; border:0; border-radius:16px; background:var(--bg-card); color:var(--text); font-family:var(--sans); font-size:14px; font-weight:600; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,.18), 0 4px 10px rgba(0,0,0,.08); margin-bottom:18px; }
+.fx-criar span { font-size:26px; font-weight:300; color:var(--champagne); line-height:1; }
+.fx-mini-mes { font-family:var(--sans); }
+.fx-mini-cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; font-size:13px; }
+.fx-mini-cab button { width:28px; height:28px; border:0; background:transparent; border-radius:50%; cursor:pointer; color:var(--text); font-size:16px; }
+.fx-mini-grid { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; gap:1px 0; }
+.fx-mini-grid i { font-style:normal; font-size:10px; font-weight:600; color:var(--text-dim); padding:4px 0; }
+.fx-mini-grid button { height:28px; border:0; background:transparent; border-radius:50%; font-family:var(--sans); font-size:11px; color:var(--text); cursor:pointer; }
+.fx-mini-grid button:hover { background:var(--bg-input); }
+.fx-mini-grid button.fora { color:var(--text-faint); }
+.fx-mini-grid button.semana { background:var(--champagne-faint); border-radius:0; }
+.fx-mini-grid button.fer { color:#2d7a4f; font-weight:700; }
+.fx-mini-grid button.sel { background:var(--champagne-faint); border-radius:50%; font-weight:700; }
+.fx-mini-grid button.hoje { background:#1a73e8; color:#fff; font-weight:700; border-radius:50%; }
+.fx-grade { background:var(--bg-card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.fx-grade-cab, .fx-grade-di { display:grid; grid-template-columns:56px repeat(var(--n), minmax(0,1fr)); }
+.fx-grade-cab { padding-top:8px; }
+.fx-gfuso { font-family:var(--sans); font-size:10px; color:var(--text-dim); text-align:right; padding:0 8px; align-self:end; }
+.fx-gcab { text-align:center; padding:4px 0 6px; cursor:pointer; font-family:var(--sans); }
+.fx-gcab span { display:block; font-size:11px; font-weight:600; color:var(--text-dim); letter-spacing:.04em; }
+.fx-gcab b { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; font-size:24px; font-weight:400; color:var(--text); }
+.fx-gcab:hover b { background:var(--bg-input); }
+.fx-gcab.hoje span { color:#1a73e8; }
+.fx-gcab.hoje b { background:#1a73e8; color:#fff; }
+.fx-grade-di { border-bottom:1px solid var(--border); min-height:6px; }
+.fx-gdiainteiro { border-left:1px solid var(--border); padding:2px 3px; display:flex; flex-direction:column; gap:2px; }
+.fx-gferiado { font-family:var(--sans); font-size:11.5px; font-weight:600; color:#fff; background:#5f9e3a; border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-gferiado.facultativo { background:#8bbf6a; }
+.fx-gev-mini { font-family:var(--sans); font-size:11px; font-weight:600; color:#fff; background:var(--c); border-radius:4px; padding:2px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.fx-grade-corpo { max-height:min(66vh, 720px); overflow-y:auto; }
+.fx-grade-in { display:grid; grid-template-columns:56px minmax(0,1fr); position:relative; }
+.fx-ghoras div { position:relative; }
+.fx-ghoras span { position:absolute; top:-7px; right:8px; font-family:var(--sans); font-size:10px; color:var(--text-dim); }
+.fx-ghoras div:first-child span { top:2px; }
+.fx-gcols { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); position:relative;
+  background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% 48px; }
+.fx-gcol { position:relative; border-left:1px solid var(--border); cursor:cell; user-select:none; }
+.fx-gev { position:absolute; z-index:1; background:var(--c); color:#fff; border-radius:5px; padding:2px 6px; overflow:hidden; cursor:pointer; font-family:var(--sans); box-shadow:0 0 0 1px var(--bg-card); }
+.fx-gev:hover { filter:brightness(1.08); z-index:2; }
+.fx-gev.nc { background:var(--bg-card); color:var(--c); border:1px solid var(--c); box-shadow:none; }
+.fx-gev.apagado { opacity:.45; }
+.fx-gev.apagado .fx-gev-nome { text-decoration:line-through; }
+.fx-gev-nome { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.fx-gev-nome span { font-weight:400; }
+.fx-gev-info, .fx-gev-st { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.92; }
+.fx-gev-st { font-weight:700; }
+.fx-agora { position:absolute; height:2px; background:#ea4335; z-index:3; pointer-events:none; }
+.fx-agora::before { content:''; position:absolute; left:-6px; top:-5px; width:12px; height:12px; border-radius:50%; background:#ea4335; }
+.fx-mes { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); background:var(--bg-card); border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.fx-mcel { min-height:118px; border-right:1px solid var(--border); border-bottom:1px solid var(--border); padding:4px 4px 6px; display:flex; flex-direction:column; gap:2px; cursor:cell; user-select:none; font-family:var(--sans); }
+.fx-mcel:nth-child(7n) { border-right:0; }
+.fx-mcel.fora .fx-mnum { color:var(--text-faint); }
+.fx-msem { text-align:center; font-size:11px; font-weight:600; color:var(--text-dim); }
+.fx-mnum { align-self:center; min-width:26px; height:26px; padding:0 6px; border:0; border-radius:99px; background:transparent; font-family:var(--sans); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
+.fx-mnum:hover { background:var(--bg-input); }
+.fx-mnum.hoje { background:#1a73e8; color:#fff; }
+.fx-mev { font-size:11.5px; padding:1px 4px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:var(--text); }
+.fx-mev:hover { background:var(--bg-input); }
+.fx-mev i { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--c); margin-right:4px; }
+.fx-mev.apagado { opacity:.45; text-decoration:line-through; }
+.fx-mmais { align-self:flex-start; border:0; background:transparent; font-family:var(--sans); font-size:11px; font-weight:700; color:var(--text-dim); cursor:pointer; padding:1px 4px; }
+@media (max-width: 600px) { .fx-mcel { min-height:80px; } .fx-mev { font-size:10px; } .fx-gtitulo { font-size:17px; } }
+
 /* ALMOXARIFADO */
 .almox-scan { display:flex; gap:10px; align-items:center; margin-bottom:14px; }
 .almox-scan input { flex:1; }
@@ -12966,7 +13039,7 @@ const FLUXO_STATUS = {
 const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
 const FLUXO_HORA_INI = 8, FLUXO_HORA_FIM = 22;   // agenda das 08:00 às 22:00, todos os dias
 const FLUXO_CFG_KEY = 'config:fluxo';
-const fluxo = { itens: [], carregado: false, dia: null, modo: 'dia', cfg: {}, filaAberta: true, _poll: null, _tick: null, _migrado: false };
+const fluxo = { itens: [], carregado: false, dia: null, modo: (window.innerWidth < 700 ? 'dia' : 'semana'), miniMes: null, cfg: {}, filaAberta: true, _poll: null, _tick: null, _migrado: false };
 
 const fluxoTipo = id => FLUXO_TIPOS.find(t => t.id === id) || FLUXO_TIPOS[FLUXO_TIPOS.length - 1];
 const fluxoZ = n => String(n).padStart(2, '0');
@@ -13428,7 +13501,7 @@ async function fluxoSalvarForm() {
   } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('fluxoForm')?.remove();
   toast(f.id ? 'Agendamento alterado' : 'Paciente agendado');
-  if (data && fluxo.modo === 'dia' && document.getElementById('view-fluxo')?.classList.contains('active')) fluxo.dia = data;
+  if (data && document.getElementById('view-fluxo')?.classList.contains('active')) fluxo.dia = data;
   fluxoAtualizarTelas();
 }
 
@@ -13492,79 +13565,173 @@ async function abrirFluxo() {
 }
 function fluxoNavegar(n) {
   if (n === 0) fluxo.dia = fluxoHoje();
+  else if (fluxo.modo === 'mes') { const d = fluxoData(fluxo.dia || fluxoHoje()); d.setDate(1); d.setMonth(d.getMonth() + n); fluxo.dia = fluxoISO(d); }
   else fluxo.dia = fluxoSomaDias(fluxo.dia || fluxoHoje(), n * (fluxo.modo === 'semana' ? 7 : 1));
   renderFluxo();
 }
-function fluxoInicioSemana(iso) { const d = fluxoData(iso); return fluxoSomaDias(iso, -d.getDay()); }
+// Semana começa na segunda-feira, como no Google Agenda
+function fluxoInicioSemana(iso) { const d = fluxoData(iso); return fluxoSomaDias(iso, -((d.getDay() + 6) % 7)); }
 function fluxoDoDia(iso) {
   return fluxo.itens.filter(x => x.data === iso).sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99') || (a.criadoEmMs || 0) - (b.criadoEmMs || 0));
 }
+const FLUXO_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const FLUXO_SEM_ABREV = ['SEG.', 'TER.', 'QUA.', 'QUI.', 'SEX.', 'SÁB.', 'DOM.'];
+const FLUXO_HORA_PX = 48; // altura de 1 hora na grade
+const fluxoMin = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
+const fluxoCancelado = a => ['desmarcou', 'remarcado', 'faltou'].includes(a.status);
+
 function renderFluxo() {
   const el = document.getElementById('fluxoContent');
   if (!el || !document.getElementById('view-fluxo')?.classList.contains('active')) return;
   const dia = fluxo.dia || fluxoHoje();
-  const hoje = fluxoHoje();
-  const titulo = fluxo.modo === 'dia'
-    ? `${fluxoDiaSemana(dia).replace(/^./, c => c.toUpperCase())}, ${formatDate(dia)}${dia === hoje ? ' · hoje' : ''}`
-    : `Semana de ${fluxoDDMM(fluxoInicioSemana(dia))} a ${fluxoDDMM(fluxoSomaDias(fluxoInicioSemana(dia), 6))}`;
+  const d = fluxoData(dia);
+  const titulo = fluxo.modo === 'dia' ? `${d.getDate()} de ${FLUXO_MESES[d.getMonth()]} de ${d.getFullYear()}`
+    : fluxo.modo === 'semana' ? (() => { const i = fluxoData(fluxoInicioSemana(dia)), f = fluxoData(fluxoSomaDias(fluxoInicioSemana(dia), 6));
+        return i.getMonth() === f.getMonth() ? `${FLUXO_MESES[i.getMonth()].replace(/^./, c => c.toUpperCase())} de ${i.getFullYear()}`
+          : `${FLUXO_MESES[i.getMonth()].slice(0, 3)}. – ${FLUXO_MESES[f.getMonth()].slice(0, 3)}. de ${f.getFullYear()}`; })()
+    : `${FLUXO_MESES[d.getMonth()].replace(/^./, c => c.toUpperCase())} de ${d.getFullYear()}`;
+  const rolagem = document.querySelector('#fluxoContent .fx-grade-corpo')?.scrollTop;
   el.innerHTML = `
     ${fluxoHtmlMensagens()}
-    <div class="fx-barra">
-      <div class="fx-nav">
-        <button onclick="fluxoNavegar(-1)" aria-label="Anterior">‹</button>
-        <button onclick="fluxoNavegar(0)" class="fx-hoje">Hoje</button>
-        <button onclick="fluxoNavegar(1)" aria-label="Próximo">›</button>
-        <input type="date" value="${dia}" onchange="if(this.value){fluxo.dia=this.value;renderFluxo();}" aria-label="Escolher data">
-      </div>
-      <div class="fx-titulo">${titulo}</div>
-      <div class="fx-nav">
-        <button class="${fluxo.modo === 'dia' ? 'on' : ''}" onclick="fluxo.modo='dia';renderFluxo()">Dia</button>
-        <button class="${fluxo.modo === 'semana' ? 'on' : ''}" onclick="fluxo.modo='semana';renderFluxo()">Semana</button>
-        <button onclick="fluxoAbrirForm({data:fluxo.dia})" style="${PF_BTN_PRI}">+ Agendar</button>
-      </div>
+    <div class="fx-gbarra">
+      <button class="fx-gbtn" onclick="fluxoNavegar(0)">Hoje</button>
+      <button class="fx-gseta" onclick="fluxoNavegar(-1)" aria-label="Anterior">‹</button>
+      <button class="fx-gseta" onclick="fluxoNavegar(1)" aria-label="Próximo">›</button>
+      <div class="fx-gtitulo">${titulo}</div>
+      <select class="fx-gsel" onchange="fluxo.modo=this.value;renderFluxo()" aria-label="Visualização">
+        ${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês']].map(([v, n]) => `<option value="${v}" ${fluxo.modo === v ? 'selected' : ''}>${n}</option>`).join('')}
+      </select>
+      <button class="fx-gbtn fx-so-cel" onclick="fluxoAbrirForm({data:fluxo.dia})">+ Agendar</button>
     </div>
-    ${fluxo.modo === 'dia' ? fluxoHtmlDia(dia) : fluxoHtmlSemana(dia)}
+    <div class="fx-glayout">
+      <div class="fx-glateral">
+        <button class="fx-criar" onclick="fluxoAbrirForm({data:fluxo.dia})"><span>+</span> Agendar</button>
+        ${fluxoHtmlMiniMes(dia)}
+      </div>
+      <div class="fx-gprincipal">${fluxo.modo === 'mes' ? fluxoHtmlMes(dia) : fluxoHtmlGrade(fluxo.modo === 'dia' ? [dia] : [0, 1, 2, 3, 4, 5, 6].map(i => fluxoSomaDias(fluxoInicioSemana(dia), i)))}</div>
+    </div>
     ${fluxoHtmlSemHorario()}`;
+  const corpo = el.querySelector('.fx-grade-corpo');
+  if (corpo) corpo.scrollTop = rolagem ?? 0;
+  fluxoLinhaAgora();
 }
-function fluxoHtmlLinha(a) {
-  const atrasado = FLUXO_ATIVOS.includes(a.status) && a.data === fluxoHoje() && a.hora && a.hora < fluxoHoraDe(Date.now() - 15 * 60000);
-  return `<div class="fx-ag ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" onclick="fluxoAbrirDetalhe('${a.id}')">
-    <div class="fx-ag-nome">${escapeHtml(a.nome || '—')}${a.pid ? '' : ' <span class="fx-semcad">sem cadastro</span>'}${atrasado ? ' <span class="fx-atraso">atrasado</span>' : ''}</div>
-    <div class="fx-ag-info">${fluxoChipTipo(a.tipo)}${a.duracaoMin ? `<span class="fx-dur">${a.hora}–${fluxoHoraFim(a)}</span>` : ''}${a.obs ? `<span class="fx-obs">${escapeHtml(a.obs)}</span>` : ''}</div>
-    <div class="fx-ag-st">${fluxoChipStatus(a)}</div>
+// Mini calendário do mês (lateral esquerda)
+function fluxoHtmlMiniMes(dia) {
+  const base = fluxo.miniMes || dia.slice(0, 7);
+  const [y, m] = base.split('-').map(Number);
+  const ini = fluxoInicioSemana(`${base}-01`);
+  const hoje = fluxoHoje(), semAtual = fluxoInicioSemana(dia);
+  const mudar = n => { const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${fluxoZ(d.getMonth() + 1)}`; };
+  let cel = '';
+  for (let i = 0; i < 42; i++) {
+    const iso = fluxoSomaDias(ini, i);
+    const cls = [iso.slice(0, 7) !== base ? 'fora' : '', iso === hoje ? 'hoje' : '', iso === dia ? 'sel' : '', fluxoFeriados(iso).some(f => f.tipo === 'feriado') ? 'fer' : '',
+      fluxo.modo === 'semana' && fluxoInicioSemana(iso) === semAtual ? 'semana' : ''].filter(Boolean).join(' ');
+    cel += `<button class="${cls}" onclick="fluxo.dia='${iso}';fluxo.miniMes=null;renderFluxo()">${Number(iso.slice(8))}</button>`;
+  }
+  return `<div class="fx-mini-mes">
+    <div class="fx-mini-cab"><b>${FLUXO_MESES[m - 1].replace(/^./, c => c.toUpperCase())} de ${y}</b>
+      <span><button onclick="fluxo.miniMes='${mudar(-1)}';renderFluxo()" aria-label="Mês anterior">‹</button><button onclick="fluxo.miniMes='${mudar(1)}';renderFluxo()" aria-label="Próximo mês">›</button></span></div>
+    <div class="fx-mini-grid">${['S', 'T', 'Q', 'Q', 'S', 'S', 'D'].map(l => `<i>${l}</i>`).join('')}${cel}</div>
   </div>`;
 }
-function fluxoHtmlDia(dia) {
-  const itens = fluxoDoDia(dia);
-  const semHora = itens.filter(a => !a.hora);
-  const linhas = [];
-  for (let h = FLUXO_HORA_INI; h < FLUXO_HORA_FIM; h++) for (const m of [0, 30]) {
-    const slot = `${fluxoZ(h)}:${fluxoZ(m)}`, fimSlot = m ? `${fluxoZ(h + 1)}:00` : `${fluxoZ(h)}:30`;
-    const doSlot = itens.filter(a => a.hora && a.hora >= slot && a.hora < fimSlot);
-    linhas.push(`<div class="fx-slot ${doSlot.length ? 'cheio' : ''}">
-      <div class="fx-hora" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Agendar às ${slot}">${slot}</div>
-      <div class="fx-slot-itens" ondblclick="if(!event.target.closest('.fx-ag,button'))fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Clique duas vezes para agendar às ${slot}">${doSlot.map(fluxoHtmlLinha).join('')}${doSlot.length ? '' : `<button class="fx-livre" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})">+ agendar</button>`}</div>
+// Grade de horários (Dia = 1 coluna, Semana = 7 colunas), 08:00 às 22:00
+function fluxoHtmlGrade(dias) {
+  const hoje = fluxoHoje();
+  const horas = [];
+  for (let h = FLUXO_HORA_INI; h < FLUXO_HORA_FIM; h++) horas.push(h);
+  const altura = (FLUXO_HORA_FIM - FLUXO_HORA_INI) * FLUXO_HORA_PX;
+  const cab = dias.map(iso => {
+    const dt = fluxoData(iso);
+    return `<div class="fx-gcab ${iso === hoje ? 'hoje' : ''}" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">
+      <span>${FLUXO_SEM_ABREV[(dt.getDay() + 6) % 7]}</span><b>${dt.getDate()}</b></div>`;
+  }).join('');
+  // Linha "dia inteiro": feriados e agendamentos sem horário
+  const diaInteiro = dias.map(iso => `<div class="fx-gdiainteiro">
+      ${fluxoFeriados(iso).map(f => `<div class="fx-gferiado ${f.tipo}" title="${f.tipo === 'facultativo' ? 'Ponto facultativo' : 'Feriado'}">${f.nome}</div>`).join('')}
+      ${fluxoDoDia(iso).filter(a => !a.hora).map(a => `<div class="fx-gev-mini ${fluxoCancelado(a) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">${escapeHtml(a.nome)} · sem horário</div>`).join('')}
+    </div>`).join('');
+  const colunas = dias.map(iso => {
+    const evs = fluxoDoDia(iso).filter(a => a.hora).map(a => {
+      const ini = Math.max(fluxoMin(a.hora), FLUXO_HORA_INI * 60);
+      const fim = Math.min(Math.max(ini + (Number(a.duracaoMin) || 30), ini + 15), FLUXO_HORA_FIM * 60);
+      return { a, ini, fim };
+    });
+    // Agendamentos que se sobrepõem ficam lado a lado
+    evs.sort((x, y) => x.ini - y.ini || y.fim - x.fim);
+    let grupo = [], fimGrupo = -1;
+    const fecha = () => { const cols = []; grupo.forEach(e => { let c = cols.findIndex(f => f <= e.ini); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = e.fim; e.col = c; }); grupo.forEach(e => e.ncol = cols.length); grupo = []; };
+    evs.forEach(e => { if (e.ini >= fimGrupo) { fecha(); fimGrupo = -1; } grupo.push(e); fimGrupo = Math.max(fimGrupo, e.fim); });
+    fecha();
+    const blocos = evs.map(({ a, ini, fim, col, ncol }) => {
+      const top = (ini - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX, h = Math.max((fim - ini) / 60 * FLUXO_HORA_PX - 2, 18);
+      const st = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
+      const curto = h < 34;
+      return `<div class="fx-gev ${fluxoCancelado(a) ? 'apagado' : ''} ${a.status === 'nao_confirmado' ? 'nc' : ''}" style="--c:${fluxoTipo(a.tipo).cor};top:${top}px;height:${h}px;left:calc(${col / ncol * 100}% + 1px);width:calc(${100 / ncol}% - 3px);"
+          onclick="event.stopPropagation();fluxoAbrirDetalhe('${a.id}')" ondblclick="event.stopPropagation()" title="${escapeHtml(a.nome)} · ${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''} · ${fluxoTipo(a.tipo).nome} · ${st.nome}">
+        <div class="fx-gev-nome">${escapeHtml(a.nome)}${curto ? `, <span>${a.hora}</span>` : ''}</div>
+        ${curto ? '' : `<div class="fx-gev-info">${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''} · ${fluxoTipo(a.tipo).nome}</div>
+        <div class="fx-gev-st">${st.nome}${a.pid ? '' : ' · sem cadastro'}${fluxoSemResposta(a) ? ' · sem resposta' : ''}</div>`}
+      </div>`;
+    }).join('');
+    return `<div class="fx-gcol ${iso === hoje ? 'hoje' : ''}" data-dia="${iso}" ondblclick="fluxoGradeDuplo(event,'${iso}')" title="Clique duas vezes para agendar">${blocos}</div>`;
+  }).join('');
+  return `<div class="fx-grade" style="--n:${dias.length};">
+    <div class="fx-grade-cab"><div class="fx-gfuso">BRT</div>${cab}</div>
+    <div class="fx-grade-di"><div class="fx-gfuso"></div>${diaInteiro}</div>
+    <div class="fx-grade-corpo">
+      <div class="fx-grade-in" style="height:${altura}px;">
+        <div class="fx-ghoras">${horas.map(h => `<div style="height:${FLUXO_HORA_PX}px;"><span>${fluxoZ(h)}:00</span></div>`).join('')}</div>
+        <div class="fx-gcols">${colunas}<div class="fx-agora" id="fxAgora" style="display:none;"></div></div>
+      </div>
+    </div>
+  </div>`;
+}
+// Clique duplo num espaço vazio da grade: novo agendamento no horário clicado (de 15 em 15 min)
+function fluxoGradeDuplo(ev, iso) {
+  if (ev.target.closest('.fx-gev')) return;
+  const col = ev.currentTarget.getBoundingClientRect();
+  const min = FLUXO_HORA_INI * 60 + Math.floor((ev.clientY - col.top) / FLUXO_HORA_PX * 60 / 15) * 15;
+  const h = Math.min(Math.max(min, FLUXO_HORA_INI * 60), FLUXO_HORA_FIM * 60 - 15);
+  fluxoAbrirForm({ data: iso, hora: `${fluxoZ(Math.floor(h / 60))}:${fluxoZ(h % 60)}` });
+}
+// Linha vermelha da hora atual (na coluna de hoje)
+function fluxoLinhaAgora() {
+  const linha = document.getElementById('fxAgora');
+  if (!linha) return;
+  const col = document.querySelector(`#fluxoContent .fx-gcol[data-dia="${fluxoHoje()}"]`);
+  const agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
+  if (!col || min < FLUXO_HORA_INI * 60 || min > FLUXO_HORA_FIM * 60) { linha.style.display = 'none'; return; }
+  linha.style.display = 'block';
+  linha.style.top = ((min - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX) + 'px';
+  linha.style.left = col.offsetLeft + 'px';
+  linha.style.width = col.offsetWidth + 'px';
+}
+// Visão do mês: grade de 6 semanas, segunda a domingo
+function fluxoHtmlMes(dia) {
+  const base = dia.slice(0, 7), ini = fluxoInicioSemana(`${base}-01`), hoje = fluxoHoje();
+  const cels = [];
+  for (let i = 0; i < 42; i++) {
+    const iso = fluxoSomaDias(ini, i), dt = fluxoData(iso);
+    const itens = fluxoDoDia(iso), fer = fluxoFeriados(iso);
+    const max = Math.max(0, 3 - fer.length);
+    cels.push(`<div class="fx-mcel ${iso.slice(0, 7) !== base ? 'fora' : ''}" ondblclick="if(!event.target.closest('.fx-mev,.fx-mnum,.fx-mmais'))fluxoAbrirForm({data:'${iso}'})" title="Clique duas vezes para agendar">
+      ${i < 7 ? `<div class="fx-msem">${FLUXO_SEM_ABREV[i]}</div>` : ''}
+      <button class="fx-mnum ${iso === hoje ? 'hoje' : ''}" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">${dt.getDate() === 1 ? `${dt.getDate()} ${FLUXO_MESES[dt.getMonth()].slice(0, 3)}.` : dt.getDate()}</button>
+      ${fer.map(f => `<div class="fx-gferiado ${f.tipo}">${f.nome}</div>`).join('')}
+      ${itens.slice(0, max).map(a => `<div class="fx-mev ${fluxoCancelado(a) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')"><i></i>${a.hora || ''} ${escapeHtml(a.nome)}</div>`).join('')}
+      ${itens.length > max ? `<button class="fx-mmais" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">Mais ${itens.length - max}</button>` : ''}
     </div>`);
   }
-  return `${fluxoFeriadoHtml(dia)}${semHora.length ? `<div class="fx-semhora-dia"><div class="fx-sub">Sem horário neste dia</div>${semHora.map(fluxoHtmlLinha).join('')}</div>` : ''}
-    <div class="fx-dia">${linhas.join('')}</div>`;
-}
-function fluxoHtmlSemana(dia) {
-  const ini = fluxoInicioSemana(dia), hoje = fluxoHoje();
-  return `<div class="fx-semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
-    const d = fluxoSomaDias(ini, i), itens = fluxoDoDia(d);
-    return `<div class="fx-col ${d === hoje ? 'hoje' : ''}" ondblclick="if(!event.target.closest('.fx-mini,button,.fx-col-cab'))fluxoAbrirForm({data:'${d}'})" title="Clique duas vezes para agendar">
-      <div class="fx-col-cab" onclick="fluxo.dia='${d}';fluxo.modo='dia';renderFluxo()">${fluxoDiaSemana(d).slice(0, 3)} <b>${fluxoDDMM(d)}</b></div>${fluxoFeriadoHtml(d)}
-      ${itens.map(a => `<div class="fx-mini ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">
-        <b>${a.hora || '—'}</b> ${escapeHtml(a.nome || '')}<div style="--c:${(FLUXO_STATUS[a.status] || {}).cor}" class="fx-mini-st">${(FLUXO_STATUS[a.status] || {}).nome || ''}</div></div>`).join('') || '<div class="fx-vazio">—</div>'}
-      <button class="fx-livre" onclick="fluxoAbrirForm({data:'${d}'})">+ agendar</button>
-    </div>`;
-  }).join('')}</div>`;
+  return `<div class="fx-mes">${cels.join('')}</div>`;
 }
 // Retornos e agendamentos sem data/horário de qualquer dia futuro, para a recepção encaixar
 function fluxoHtmlSemHorario() {
   const hoje = fluxoHoje();
-  const lista = fluxo.itens.filter(a => FLUXO_ATIVOS.includes(a.status) && !a.hora && (!a.data || a.data >= hoje) && a.data !== (fluxo.modo === 'dia' ? fluxo.dia : null))
+  const dia = fluxo.dia || hoje;
+  const [vIni, vFim] = fluxo.modo === 'dia' ? [dia, dia] : fluxo.modo === 'semana' ? [fluxoInicioSemana(dia), fluxoSomaDias(fluxoInicioSemana(dia), 6)]
+    : [fluxoInicioSemana(dia.slice(0, 7) + '-01'), fluxoSomaDias(fluxoInicioSemana(dia.slice(0, 7) + '-01'), 41)];
+  const lista = fluxo.itens.filter(a => FLUXO_ATIVOS.includes(a.status) && !a.hora && (!a.data || a.data >= hoje) && !(a.data >= vIni && a.data <= vFim))
     .sort((a, b) => (a.data || '9').localeCompare(b.data || '9'));
   if (!lista.length) return '';
   return `<div class="fx-semhora"><div class="fx-sub">Para encaixar: agendamentos sem horário (${lista.length})</div>
@@ -13658,7 +13825,7 @@ function renderFilaLateral() {
     <button class="fx-card-btn" style="margin-top:12px;" onclick="fluxoFecharFilaCelular();abrirFluxo()">Abrir agenda</button>`;
 }
 function fluxoFecharFilaCelular() { document.getElementById('fxFila')?.classList.remove('aberta-cel'); }
-function fluxoTick() { document.querySelectorAll('#fxFila .fx-crono[data-desde]').forEach(e => { e.textContent = fluxoCrono((Date.now() - Number(e.dataset.desde)) / 1000); }); }
+function fluxoTick() { if (new Date().getSeconds() === 0) fluxoLinhaAgora(); document.querySelectorAll('#fxFila .fx-crono[data-desde]').forEach(e => { e.textContent = fluxoCrono((Date.now() - Number(e.dataset.desde)) / 1000); }); }
 function fluxoAtualizarTelas() {
   renderFilaLateral();
   renderFluxo();
