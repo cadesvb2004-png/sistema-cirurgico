@@ -1050,7 +1050,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-gcols { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); position:relative;
   background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% 48px; }
 .fx-gcol { position:relative; border-left:1px solid var(--border); cursor:cell; user-select:none; }
-.fx-gev { position:absolute; z-index:1; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); border-radius:4px; padding:3px 6px; overflow:hidden; cursor:pointer; font-family:Roboto, Arial, sans-serif; box-shadow:0 0 0 1px var(--bg-card); }
+.fx-gev { position:absolute; z-index:1; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); border-radius:4px; padding:2px 6px; overflow:hidden; cursor:pointer; font-family:Roboto, Arial, sans-serif; box-shadow:0 0 0 1px var(--bg-card); }
 .fx-gev:hover { filter:brightness(1.15); z-index:2; }
 .fx-gev-nome { font-size:12px; font-weight:500; line-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-gev-nome span { font-weight:400; }
@@ -1064,9 +1064,10 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-mnum { align-self:center; min-width:26px; height:26px; padding:0 6px; border:0; background:transparent; font-family:var(--sans); font-size:12px; font-weight:500; color:var(--text); cursor:pointer; }
 .fx-mnum:hover { background:var(--bg-input); }
 .fx-mnum.hoje { background:var(--champagne); color:#070707; font-weight:700; }
-.fx-mev { font-family:Roboto, Arial, sans-serif; font-size:12px; font-weight:500; padding:1px 6px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); }
-.fx-mev span { font-weight:400; }
-.fx-mev:hover { filter:brightness(1.15); }
+.fx-mev { font-family:Roboto, Arial, sans-serif; font-size:12px; font-weight:500; padding:1px 4px; border-radius:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; color:var(--text); }
+.fx-mev:hover { background:var(--bg-input); }
+.fx-mev i { display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--ev-bg,#000); margin-right:6px; vertical-align:1px; }
+.fx-mev span { font-weight:400; margin-right:4px; }
 .fx-mmais { align-self:flex-start; border:0; background:transparent; font-family:var(--sans); font-size:11px; font-weight:700; color:var(--text-dim); cursor:pointer; padding:1px 4px; }
 @media (max-width: 600px) { .fx-mcel { min-height:80px; } .fx-mev { font-size:10px; } .fx-gtitulo { font-size:17px; } }
 
@@ -13696,9 +13697,9 @@ function fluxoHtmlGrade(dias) {
     const blocos = evs.map(({ a, ini, fim, col, ncol }) => {
       const top = (ini - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX, h = Math.max((fim - ini) / 60 * FLUXO_HORA_PX - 2, 18);
       const st = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
-      // Só nome + horário ao lado; a cor do fundo/fonte mostra o status. Os blocos ocupam 88% da coluna,
-      // deixando um espaço vazio à direita para clicar duas vezes e agendar outro no mesmo horário.
-      return `<div class="fx-gev" style="${fluxoCorBloco(a)}top:${top}px;height:${h}px;left:calc(${col / ncol * 88}%);width:calc(${88 / ncol}% - 2px);"
+      // Só nome + horário ao lado; a cor do fundo/fonte mostra o status. Os blocos ocupam a coluna,
+      // deixando uma faixa vazia de 14px à direita (como no Google) para clicar duas vezes e agendar outro no mesmo horário.
+      return `<div class="fx-gev" style="${fluxoCorBloco(a)}top:${top}px;height:${h}px;left:calc((100% - 14px) * ${col / ncol});width:calc((100% - 14px) / ${ncol} - 1px);"
           onclick="event.stopPropagation();fluxoAbrirDetalhe('${a.id}')" ondblclick="event.stopPropagation()" title="${escapeHtml(a.nome)} · ${a.hora}${a.duracaoMin ? '–' + fluxoHoraFim(a) : ''} · ${fluxoTipo(a.tipo).nome} · ${st.nome}">
         <div class="fx-gev-nome">${escapeHtml(a.nome)}, <span>${a.hora}</span></div>
       </div>`;
@@ -13743,12 +13744,12 @@ function fluxoHtmlMes(dia) {
   for (let i = 0; i < 42; i++) {
     const iso = fluxoSomaDias(ini, i), dt = fluxoData(iso);
     const itens = fluxoDoDia(iso), fer = fluxoFeriados(iso);
-    const max = Math.max(0, 3 - fer.length);
+    const max = Math.max(0, 4 - fer.length);
     cels.push(`<div class="fx-mcel ${iso.slice(0, 7) !== base ? 'fora' : ''}" ondblclick="if(!event.target.closest('.fx-mev,.fx-mnum,.fx-mmais'))fluxoAbrirForm({data:'${iso}'})" title="Clique duas vezes para agendar">
       ${i < 7 ? `<div class="fx-msem">${FLUXO_SEM_ABREV[i]}</div>` : ''}
       <button class="fx-mnum ${iso === hoje ? 'hoje' : ''}" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">${dt.getDate() === 1 ? `${dt.getDate()} ${FLUXO_MESES[dt.getMonth()].slice(0, 3)}.` : dt.getDate()}</button>
       ${fer.map(f => `<div class="fx-gferiado ${f.tipo}">${f.nome}</div>`).join('')}
-      ${itens.slice(0, max).map(a => `<div class="fx-mev" style="${fluxoCorBloco(a)}" onclick="fluxoAbrirDetalhe('${a.id}')">${escapeHtml(a.nome)}${a.hora ? `, <span>${a.hora}</span>` : ''}</div>`).join('')}
+      ${itens.slice(0, max).map(a => `<div class="fx-mev" style="${fluxoCorBloco(a)}" onclick="fluxoAbrirDetalhe('${a.id}')"><i></i>${a.hora ? `<span>${a.hora}</span>` : ''}${escapeHtml(a.nome)}</div>`).join('')}
       ${itens.length > max ? `<button class="fx-mmais" onclick="fluxo.dia='${iso}';fluxo.modo='dia';renderFluxo()">Mais ${itens.length - max}</button>` : ''}
     </div>`);
   }
