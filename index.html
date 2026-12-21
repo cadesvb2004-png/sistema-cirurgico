@@ -3947,6 +3947,27 @@ function saveConfig(url, anon, service) {
 
 function clearConfig() {
   localStorage.removeItem(CONFIG_KEY);
+  fetch('/api/conectar', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {});
+}
+// Cópia de segurança das chaves num cookie HttpOnly (feito pela Vercel), porque o Safari do iPhone
+// às vezes apaga o localStorage. Se o localStorage sumir, as chaves voltam sozinhas daqui.
+async function backupConexao() {
+  if (location.protocol !== 'https:') return;
+  try {
+    const cod = gerarCodigoConexao(); if (!cod) return;
+    if (localStorage.getItem('cv_conexao_bkp') === cod) return;
+    const r = await fetch('/api/conectar', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ codigo: cod }) });
+    if (r.ok) localStorage.setItem('cv_conexao_bkp', cod);
+  } catch (_) {}
+}
+async function restaurarConexao() {
+  if (location.protocol !== 'https:') return false;
+  try {
+    const r = await fetch('/api/conectar', { credentials: 'same-origin', cache: 'no-store' });
+    if (!r.ok) return false;
+    const j = await r.json();
+    return importarCodigoConexao(j.codigo);
+  } catch (_) { return false; }
 }
 
 // Código de conexão: leva as chaves deste aparelho para outro (celular) num só texto ou QR
@@ -3969,7 +3990,7 @@ function importarCodigoConexao(cod) {
 }
 function aplicarCodigoConexao() {
   const v = document.getElementById('cfg-codigo')?.value;
-  if (importarCodigoConexao(v)) location.reload(); else alert('Código inválido. Copie de novo no computador (Marketing › Conectar celular).');
+  if (importarCodigoConexao(v)) { backupConexao().finally(() => location.reload()); } else alert('Código inválido. Copie de novo no computador (Marketing › Conectar celular).');
 }
 
 function showConfigScreen() {
@@ -4041,6 +4062,7 @@ async function applyConfig() {
     });
     if (res.ok || res.status === 404 || res.status === 400) {
       saveConfig(url, anon, service);
+      await backupConexao();
       location.reload();
     } else {
       btn.textContent = 'Conectar e Entrar';
@@ -19535,9 +19557,11 @@ document.getElementById('addFioBtn')?.addEventListener('click', () => { execStat
 
 // Init
 (async () => {
-  // Verificar se Supabase está configurado
+  // Verificar se Supabase está configurado (se o Safari apagou as chaves, tenta trazer da cópia no cookie)
+  if (!getConfig() && !location.hash.startsWith('#conectar=')) await restaurarConexao();
   const cfg = initConfig();
   if (!cfg) return; // mostra tela de config
+  backupConexao();
 
   // Testar conexão
   try {
@@ -19547,8 +19571,9 @@ document.getElementById('addFioBtn')?.addEventListener('click', () => { execStat
     console.error('✗ Supabase ERRO:', e);
     const warn = document.createElement('div');
     warn.style.cssText = 'position:fixed;top:0;left:0;right:0;background:#c75450;color:#fff;padding:12px 20px;font-size:13px;z-index:999;text-align:center;cursor:pointer;';
-    warn.innerHTML = '⚠ Erro de conexão com o banco de dados. Toque aqui para reconfigurar.';
-    warn.onclick = () => { clearConfig(); location.reload(); };
+    // Antes, um toque aqui apagava as chaves: uma falha passageira de internet fazia o sistema pedir as chaves de novo
+    warn.innerHTML = '⚠ Sem conexão com o banco de dados agora. Toque para tentar de novo.';
+    warn.onclick = () => location.reload();
     document.body.prepend(warn);
   }
   await backfillProntuarios();
