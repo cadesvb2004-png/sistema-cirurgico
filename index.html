@@ -6660,6 +6660,15 @@ function gerarReceituario(alergias = [], respostas = {}) {
 const ENDERECO_ATENDIMENTO = 'DF Plaza Shopping, Rua Copaíba, Lote 1, Águas Claras, Brasília/DF';
 
 /* Gera o HTML do receituário para PDF */
+// Aviso no rodapé de todo receituário (pedido do usuário). Texto fiel à lei: a Lei 14.063/2020 dá validade
+// à receita com assinatura eletrônica; a de controle especial exige assinatura qualificada (ICP-Brasil, art. 13).
+const RECEITA_AVISO_STYLE = 'margin-top:14px;padding:8px 10px;border:1px solid #d9d2c3;background:#faf8f3;font-size:10px;line-height:1.45;color:#333;text-align:justify;';
+function receitaAvisoLegal(controle) {
+  return controle
+    ? `<p class="aviso-legal" style="${RECEITA_AVISO_STYLE}"><b>RECEITA DIGITAL VÁLIDA.</b> Assinada pelo profissional com certificado digital ICP-Brasil (assinatura eletrônica qualificada), conforme a Lei nº 14.063/2020, art. 13. Tem a mesma validade da receita assinada à mão. A autenticidade pode ser conferida pela farmácia em <b>validar.iti.gov.br</b>.</p>`
+    : `<p class="aviso-legal" style="${RECEITA_AVISO_STYLE}"><b>RECEITA DIGITAL VÁLIDA.</b> Assinada pelo profissional pela assinatura eletrônica gov.br, com validade jurídica conforme a Lei nº 14.063/2020. Não precisa de assinatura em papel. A autenticidade pode ser conferida pela farmácia em <b>validar.iti.gov.br</b>.</p>`;
+}
+
 async function gerarHtmlReceituario(paciente, receituario) {
   const hoje = new Date().toLocaleDateString('pt-BR');
 
@@ -6757,6 +6766,7 @@ async function gerarHtmlReceituario(paciente, receituario) {
     <div class="signature-detail">CPF: 002.907.051-18</div>
   </div>
 
+  ${receitaAvisoLegal(false)}
   <div class="footer">Sistema Cirúrgico — Dr. Cádes Viana · ${hoje}</div>
 </body>
 </html>`;
@@ -16284,6 +16294,7 @@ function gerarHtmlReceitaAvulsa(p, itens, controle) {
     ${corpoItens}
     <p style="margin-top:18px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
     ${solAssinatura()}
+    ${receitaAvisoLegal(controle)}
     ${controle ? comprador : `<div class="footer">Sistema Cirúrgico — Dr. Cádes Viana · ${dataBR}</div>`}`;
   return solDocHtml(titulo, controle ? via('1ª via — Farmácia') + '<div class="quebra-pagina"></div>' + via('2ª via — Paciente') : via(''));
 }
