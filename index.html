@@ -1595,6 +1595,7 @@ body { padding-bottom: 90px; }
       <button class="pf-tab" onclick="abrirAbaPaciente('financeiro',this)">Financeiro</button>
       <!-- Aba Cirurgias Planejadas oculta a pedido do usuário (pode voltar): <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-plan',this)">Cirurgias Planejadas</button> -->
       <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-exec',this)">Cirurgias Executadas</button>
+      <button class="pf-tab" onclick="abrirAbaPaciente('atendimentos',this)">Atendimentos</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('documentos-aba',this)">Documentos</button>
       <button class="pf-tab" onclick="abrirAbaPaciente('agendamentos',this)">Agendamentos</button>
     </div>
@@ -2938,6 +2939,7 @@ body { padding-bottom: 90px; }
       <button class="btn btn-danger" id="deleteSurgeryBtn">✕ Excluir</button>
     </div>
     <div id="sdAssinadoInfo"></div>
+    <div id="sdAssinPaciente"></div>
     <div class="detail-info-grid" id="sdInfoGrid"></div>
     <div class="section-title">Raios-X</div>
     <div class="xray-display-grid" id="sdXrays"></div>
@@ -3728,6 +3730,7 @@ const DB = {
       documentos: row.conditions?._documentos || row.documentos || { receituarios:[], encaminhamentos:[], relatorios:[], preCirurgicas:[], contratos:[] },
       retornos: row.conditions?._retornos || row.retornos || [],
       agendamentos: row.conditions?._agendamentos || [],
+      atendimentos: row.conditions?._atendimentos || [],
       fotos: row.conditions?._fotos || {},
       documentosCadastrais: row.conditions?._docsCadastrais || {},
       photoKey: row.photo_data ? `photo:patient:${row.id}` : null,
@@ -3753,7 +3756,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -5951,6 +5954,7 @@ async function openSurgery(sid) {
     <div style="font-size:15px;color:var(--text);line-height:1.7;">${resumoCirurgiaRealizada(p, s).map(escapeHtml).join('<br>') || '—'}</div></div>`;
 
   renderRelatorioAssinadoInfo(s);
+  renderAssinPacienteCirurgia(p, s);
 
   const xrayEl = document.getElementById('sdXrays');
   const beforeData = s.beforeXrayKey ? await DB.getXray(s.beforeXrayKey) : null;
@@ -12097,14 +12101,17 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   html += `
   <div class="sig-container">
     <div class="sig-block">
+      ${assinHtmlRelatorio(s.assinaturaPaciente) ? '<div style="height:42px;"></div>' : ''}
       <div class="sig-line"></div>
       <div class="sig-name">Dr. Cádes Viana Barros</div>
       <div class="sig-sub">CRO-DF 9547 · Implantodontista</div>
     </div>
     <div class="sig-block">
+      ${assinHtmlRelatorio(s.assinaturaPaciente)}
       <div class="sig-line"></div>
       <div class="sig-name">${paciente?.name||'Paciente'}</div>
       <div class="sig-sub">CPF: ${paciente?.particular?.cpf||'—'}</div>
+      ${assinHtmlRelatorioRodape(s.assinaturaPaciente)}
     </div>
   </div>
   <div class="footer" style="line-height:1.6;">
@@ -12760,6 +12767,7 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'documentos-aba') el.innerHTML = renderAbaDocumentosFicha(p);
   else if (aba === 'solicitacoes') el.innerHTML = renderAbaSolicitacoes(p);
   else if (aba === 'agendamentos') el.innerHTML = renderAbaAgendamentos(p);
+  else if (aba === 'atendimentos') { el.innerHTML = renderAbaAtendimentos(p); assinAtualizarPendentes(p).then(mudou => { if (mudou && state.fichaAba === 'atendimentos') el.innerHTML = renderAbaAtendimentos(p); }); }
   else el.innerHTML = renderAbaEmDesenv(aba);
 }
 
@@ -12794,6 +12802,309 @@ function renderAbaCirurgiasExecutadas(p, el) {
 }
 
 // Agenda do paciente (versão simples até o módulo de agendamento ficar pronto)
+// ═══════════════════════════════════════════════════════
+// ASSINATURA DO PACIENTE PELO CELULAR
+// O sistema cria um pedido (images: assin:req:<token>) e manda o link /assinar.html?t=<token>
+// pelo WhatsApp. O paciente tira a selfie e faz a rubrica com o dedo; a função /api/assinatura
+// (Vercel) grava a resposta em assin:resp:<token> com data/hora do servidor, localização, IP e aparelho.
+// ═══════════════════════════════════════════════════════
+window._assinCache = window._assinCache || {};
+
+function assinToken() {
+  const a = new Uint8Array(20);
+  crypto.getRandomValues(a);
+  return [...a].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+function assinLink(token) { return `${location.origin}/assinar.html?t=${token}`; }
+function assinCodigo(hash) { return hash ? hash.slice(0, 16).toUpperCase().match(/.{4}/g).join('-') : ''; }
+function assinWhatsNumero(p) {
+  let d = String(p?.particular?.whatsapp || p?.phone || p?.telefone || '').replace(/\D/g, '');
+  if (!d) return '';
+  if (d.length <= 11) d = '55' + d;
+  return d;
+}
+// Onde fica a assinatura: cirurgia (s.assinaturaPaciente) ou atendimento (a.assinaturaPaciente)
+function assinAlvo(p, tipo, id) {
+  if (tipo === 'cirurgia') return (p.surgeries || []).find(x => x.id === id);
+  if (tipo === 'atendimento') return (p.atendimentos || []).find(x => x.id === id);
+  return null;
+}
+function assinTextoPedido(p, tipo, alvo) {
+  const nome = p.name || '';
+  const cpf = p.particular?.cpf ? `, CPF ${p.particular.cpf}` : '';
+  const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  if (tipo === 'cirurgia') {
+    const resumo = resumoCirurgiaRealizada(p, alvo);
+    const periodo = alvo.horaInicio ? `, das ${hora(alvo.horaInicio)}${alvo.horaTermino ? ' às ' + hora(alvo.horaTermino) : ''}` : '';
+    return { titulo: 'Confirmação de cirurgia', texto: `Eu, ${nome}${cpf}, confirmo que fui atendido(a) pelo Dr. Cádes Viana Barros (CRO-DF 9547) no dia ${formatDate(alvo.date) || ''}${periodo}, quando foi realizado:\n${resumo.length ? resumo.map(r => '• ' + r).join('\n') : '• Cirurgia'}\n\nConfirmo que as informações acima são verdadeiras.` };
+  }
+  const desc = [alvo.motivo ? `Motivo: ${alvo.motivo}` : '', alvo.descricao ? `Realizado: ${alvo.descricao}` : ''].filter(Boolean).join('\n');
+  return { titulo: 'Confirmação de atendimento', texto: `Eu, ${nome}${cpf}, confirmo que fui atendido(a) pelo Dr. Cádes Viana Barros (CRO-DF 9547) no dia ${formatDate(alvo.data) || ''}${alvo.hora ? ', às ' + alvo.hora : ''}.\n${desc}\n\nConfirmo que as informações acima são verdadeiras.` };
+}
+
+async function assinPedir(tipo, id) {
+  const p = state.currentPatient;
+  const alvo = assinAlvo(p, tipo, id);
+  if (!p || !alvo) return;
+  const ap = alvo.assinaturaPaciente;
+  if (ap?.status === 'assinado') return assinDetalhes(tipo, id);
+  if (ap?.token) return assinMostrarLink(tipo, id); // já existe um link: mostra de novo para reenviar
+  const token = assinToken();
+  const { titulo, texto } = assinTextoPedido(p, tipo, alvo);
+  const pedido = { token, pid: p.id, tipo, refId: id, pacienteNome: p.name || '', pacienteCpf: p.particular?.cpf || '', titulo, texto, status: 'pendente', criadoEm: new Date().toISOString() };
+  try {
+    await SaveOverlay.durante('Criando o link...', async () => {
+      await DB.saveXray(`assin:req:${token}`, JSON.stringify(pedido));
+      alvo.assinaturaPaciente = { token, criadoEm: pedido.criadoEm, status: 'pendente' };
+      await DB.savePatient(p);
+    });
+  } catch (e) { delete alvo.assinaturaPaciente; toast('Erro ao criar o link: ' + e.message, 'danger'); return; }
+  assinRecarregar(tipo, id);
+  assinMostrarLink(tipo, id);
+}
+
+function assinMostrarLink(tipo, id) {
+  const p = state.currentPatient;
+  const alvo = assinAlvo(p, tipo, id);
+  const token = alvo?.assinaturaPaciente?.token;
+  if (!token) return;
+  const link = assinLink(token);
+  const num = assinWhatsNumero(p);
+  const primeiroNome = (p.name || '').split(' ')[0] || '';
+  const msg = `Olá, ${primeiroNome}! Aqui é o Dr. Cádes Viana. Para confirmar o seu ${tipo === 'cirurgia' ? 'procedimento' : 'atendimento'} de hoje, abra o link, tire uma selfie e faça a sua rubrica com o dedo: ${link}`;
+  const wa = `https://wa.me/${num}?text=${encodeURIComponent(msg)}`;
+  finOverlay('assinLinkOverlay', 'Assinatura do paciente',
+    `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:12px;">Envie o link para o celular do paciente. Ele abre, tira uma selfie e faz a rubrica com o dedo, ainda na cadeira. A confirmação aparece aqui sozinha.</div>
+    <input class="form-input" data-keep-case readonly value="${escapeHtml(link)}" onclick="this.select()" style="font-size:12px;">
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      ${num ? `<a href="${wa}" target="_blank" rel="noopener" style="${PF_BTN_PRI}text-decoration:none;background:#25d366;border-color:#25d366;color:#fff;">Enviar no WhatsApp</a>` : '<span style="font-size:11px;color:var(--danger);">Sem WhatsApp no cadastro: copie o link.</span>'}
+      <button onclick="navigator.clipboard.writeText('${link}').then(()=>toast('Link copiado'))" style="${PF_BTN_SEC}">Copiar link</button>
+      <button onclick="assinVerificarAgora('${tipo}','${id}')" style="${PF_BTN_SEC}">Já assinou? Verificar</button>
+      <button onclick="assinCancelar('${tipo}','${id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Cancelar link</button>
+    </div>`, '');
+  // Confere sozinho a cada 5 s enquanto a janela estiver aberta
+  clearInterval(window._assinPoll);
+  window._assinPoll = setInterval(async () => {
+    if (!document.getElementById('assinLinkOverlay')) return clearInterval(window._assinPoll);
+    if (await assinVerificar(p, alvo)) {
+      clearInterval(window._assinPoll);
+      document.getElementById('assinLinkOverlay')?.remove();
+      toast('✓ Paciente assinou');
+      assinRecarregar(tipo, id);
+    }
+  }, 5000);
+}
+
+// Busca a resposta do paciente; se assinou, marca no paciente e guarda no cache (para o relatório)
+async function assinVerificar(p, alvo) {
+  const ap = alvo?.assinaturaPaciente;
+  if (!ap?.token) return false;
+  const raw = await DB.getXray(`assin:resp:${ap.token}`);
+  if (!raw) return false;
+  let r; try { r = JSON.parse(raw); } catch (_) { return false; }
+  window._assinCache[ap.token] = r;
+  if (ap.status !== 'assinado') {
+    Object.assign(ap, { status: 'assinado', assinadoEm: r.assinadoEm, hash: r.hash });
+    try { await DB.savePatient(p); } catch (e) { console.error('assinVerificar salvar:', e); }
+  }
+  return true;
+}
+async function assinVerificarAgora(tipo, id) {
+  const p = state.currentPatient, alvo = assinAlvo(p, tipo, id);
+  const ok = await SaveOverlay.durante('Verificando...', () => assinVerificar(p, alvo));
+  if (ok) { document.getElementById('assinLinkOverlay')?.remove(); toast('✓ Paciente assinou'); assinRecarregar(tipo, id); }
+  else toast('Ainda não assinou', 'warning');
+}
+async function assinCancelar(tipo, id) {
+  const p = state.currentPatient, alvo = assinAlvo(p, tipo, id);
+  if (!alvo?.assinaturaPaciente || !confirm('Cancelar este link? O paciente não vai mais conseguir assinar por ele.')) return;
+  const ap = alvo.assinaturaPaciente;
+  if (await assinVerificar(p, alvo)) { toast('O paciente já assinou, não dá para cancelar', 'warning'); document.getElementById('assinLinkOverlay')?.remove(); return assinRecarregar(tipo, id); }
+  delete alvo.assinaturaPaciente;
+  try { await DB.savePatient(p); await DB.deleteXray(`assin:req:${ap.token}`); } catch (e) { alvo.assinaturaPaciente = ap; toast('Erro: ' + e.message, 'danger'); return; }
+  document.getElementById('assinLinkOverlay')?.remove();
+  toast('Link cancelado');
+  assinRecarregar(tipo, id);
+}
+// Na aba Atendimentos: confere os pedidos pendentes (devolve true se algum foi assinado)
+async function assinAtualizarPendentes(p) {
+  const alvos = [...(p.surgeries || []), ...(p.atendimentos || [])].filter(x => x.assinaturaPaciente?.status === 'pendente');
+  let mudou = false;
+  for (const a of alvos) { try { if (await assinVerificar(p, a)) mudou = true; } catch (_) {} }
+  return mudou;
+}
+function assinRecarregar(tipo, id) {
+  const p = state.currentPatient;
+  if (state.currentView === 'surgery-detail' && state.currentSurgery) renderAssinPacienteCirurgia(p, state.currentSurgery);
+  if (state.fichaAba === 'atendimentos' && document.getElementById('pfContent')) document.getElementById('pfContent').innerHTML = renderAbaAtendimentos(p);
+}
+
+// Status curto (tabela de atendimentos e tela da cirurgia)
+function assinStatusHtml(tipo, id, ap, compacto) {
+  const quando = iso => orcDataHora(iso).slice(0, 16);
+  if (ap?.status === 'assinado') return `<button onclick="assinDetalhes('${tipo}','${id}')" title="Ver selfie, rubrica, local e código" style="${PF_BTN_SEC}padding:5px 10px;font-size:10px;border-color:var(--success);color:var(--success);text-transform:none;letter-spacing:0;">✓ Confirmado pelo paciente${compacto ? '<br>' : ' em '}${quando(ap.assinadoEm)}</button>`;
+  if (ap?.status === 'pendente') return `<button onclick="assinMostrarLink('${tipo}','${id}')" style="${PF_BTN_SEC}padding:5px 10px;font-size:10px;border-color:#d4b878;color:#8a6d1a;">⏳ Aguardando · reenviar</button>`;
+  return `<button onclick="assinPedir('${tipo}','${id}')" style="${PF_BTN_SEC}padding:5px 10px;font-size:10px;">📱 Pedir assinatura</button>`;
+}
+
+function renderAssinPacienteCirurgia(p, s) {
+  const el = document.getElementById('sdAssinPaciente');
+  if (!el || !s) return;
+  const ap = s.assinaturaPaciente;
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;font-family:var(--sans);font-size:12px;color:var(--text-dim);">
+    <span>Assinatura do paciente:</span> ${assinStatusHtml('cirurgia', s.id, ap, false)}</div>`;
+  // Pendente: confere agora. Assinado: carrega a selfie e a rubrica para o relatório.
+  if (ap?.token && (ap.status === 'pendente' || !window._assinCache[ap.token])) {
+    const estava = ap.status;
+    assinVerificar(p, s).then(ok => { if (ok && estava !== 'assinado' && state.currentSurgery === s) renderAssinPacienteCirurgia(p, s); }).catch(() => {});
+  }
+}
+
+async function assinDetalhes(tipo, id) {
+  const p = state.currentPatient, alvo = assinAlvo(p, tipo, id);
+  const ap = alvo?.assinaturaPaciente;
+  if (!ap?.token) return;
+  let r = window._assinCache[ap.token];
+  if (!r) { await SaveOverlay.durante('Carregando...', () => assinVerificar(p, alvo)); r = window._assinCache[ap.token]; }
+  if (!r) { toast('Assinatura não encontrada', 'danger'); return; }
+  const g = r.geo || {};
+  const local = g.lat != null ? `<a href="https://www.google.com/maps?q=${g.lat},${g.lng}" target="_blank" rel="noopener" style="color:var(--champagne);">${g.lat.toFixed(5)}, ${g.lng.toFixed(5)}</a> ${g.precisao ? `(precisão ${g.precisao} m)` : ''}` : `não permitida pelo paciente${g.motivo ? ' (' + escapeHtml(g.motivo) + ')' : ''}`;
+  const linha = (l, v) => `<div style="display:flex;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);"><span style="min-width:120px;color:var(--text-dim);">${l}</span><span style="color:var(--text);word-break:break-word;">${v}</span></div>`;
+  finOverlay('assinDetOverlay', '✓ Confirmado pelo paciente',
+    `<div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+      <img src="${r.selfie}" style="width:150px;height:150px;object-fit:cover;border:1px solid var(--border);">
+      <div style="flex:1;min-width:180px;background:#fff;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;"><img src="${r.rubrica}" style="max-width:100%;max-height:150px;"></div>
+    </div>
+    <div style="font-family:var(--sans);font-size:12px;">
+      ${linha('Assinado em', orcDataHora(r.assinadoEm))}
+      ${linha('Localização', local)}
+      ${linha('IP', escapeHtml(r.ip || '—') + (r.cidadeIp ? ' · ' + escapeHtml(r.cidadeIp) : ''))}
+      ${linha('Aparelho', escapeHtml(r.dispositivo || '—'))}
+      ${linha('Código', `<b>${assinCodigo(r.hash)}</b>`)}
+      ${linha('Texto aceito', `<span style="white-space:pre-line;">${escapeHtml(r.texto || '')}</span>`)}
+    </div>`, '');
+}
+
+// No relatório da cirurgia: rubrica em cima da linha e, embaixo, selfie + dados da assinatura
+function assinHtmlRelatorio(ap) {
+  const r = ap?.status === 'assinado' && window._assinCache[ap.token];
+  return r ? `<img src="${r.rubrica}" style="display:block;height:46px;max-width:100%;margin:0 auto -4px;object-fit:contain;">` : '';
+}
+function assinHtmlRelatorioRodape(ap) {
+  const r = ap?.status === 'assinado' && window._assinCache[ap.token];
+  if (!r) return '';
+  const g = r.geo || {};
+  return `<div style="display:flex;gap:6px;align-items:center;justify-content:center;margin-top:5px;text-align:left;">
+    <img src="${r.selfie}" style="width:34px;height:34px;object-fit:cover;border:1px solid #ddd;flex-shrink:0;">
+    <div style="font-family:'Montserrat',sans-serif;font-size:7px;line-height:1.35;color:#666;">Assinado eletronicamente pelo celular em ${orcDataHora(r.assinadoEm)}<br>
+    ${g.lat != null ? `Local: ${g.lat.toFixed(5)}, ${g.lng.toFixed(5)} · ` : ''}IP ${escapeHtml(r.ip || '—')}<br>Código: ${assinCodigo(r.hash)}</div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// ABA ATENDIMENTOS — tudo o que foi feito com o paciente, em colunas
+// (atendimentos avulsos + cirurgias executadas, mais recente no topo)
+// ═══════════════════════════════════════════════════════
+function atendDuracaoTxt(min) {
+  min = Math.round(Number(min) || 0);
+  if (!min) return '—';
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? ' ' + String(min % 60).padStart(2, '0') + 'min' : ''}`;
+}
+function atendLinhas(p) {
+  const hora = iso => iso ? new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const cir = (p.surgeries || []).filter(s => s.executada).map(s => {
+    const durSec = s.duracaoSegundos || (s.horaInicio && s.horaTermino ? Math.round((new Date(s.horaTermino) - new Date(s.horaInicio)) / 1000) : 0);
+    return { tipo: 'cirurgia', id: s.id, data: s.date, hora: hora(s.horaInicio), duracaoMin: durSec / 60, motivo: 'CIRURGIA',
+      descricao: resumoCirurgiaRealizada(p, s).join('; ') || 'Cirurgia', obs1: s.observations || '', obs2: '', assinatura: s.assinaturaPaciente,
+      ordem: s.horaInicio || (s.date ? s.date + 'T12:00' : '') };
+  });
+  const av = (p.atendimentos || []).map(a => ({ tipo: 'atendimento', id: a.id, data: a.data, hora: a.hora, duracaoMin: a.duracaoMin, motivo: a.motivo, descricao: a.descricao, obs1: a.obs1, obs2: a.obs2, assinatura: a.assinaturaPaciente,
+    ordem: a.data ? `${a.data}T${a.hora || '00:00'}` : '' }));
+  const ts = x => new Date(x.ordem).getTime() || 0;
+  return [...cir, ...av].sort((a, b) => ts(b) - ts(a));
+}
+function renderAbaAtendimentos(p) {
+  const linhas = atendLinhas(p);
+  const TH = 'font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);text-align:left;padding:8px;border-bottom:1px solid var(--border);white-space:nowrap;';
+  const TD = 'font-family:var(--sans);font-size:12px;color:var(--text);padding:8px;border-bottom:1px solid var(--border);vertical-align:top;';
+  const corpo = linhas.map(l => `<tr>
+      <td style="${TD}white-space:nowrap;">${formatDate(l.data) || '—'}</td>
+      <td style="${TD}white-space:nowrap;">${escapeHtml(l.hora || '—')}</td>
+      <td style="${TD}white-space:nowrap;">${atendDuracaoTxt(l.duracaoMin)}</td>
+      <td style="${TD}">${escapeHtml(l.motivo || '—')}</td>
+      <td style="${TD}min-width:180px;">${escapeHtml(l.descricao || '—')}</td>
+      <td style="${TD}color:var(--text-dim);">${escapeHtml(l.obs1 || '')}</td>
+      <td style="${TD}color:var(--text-dim);">${escapeHtml(l.obs2 || '')}</td>
+      <td style="${TD}">${assinStatusHtml(l.tipo, l.id, l.assinatura, true)}</td>
+      <td style="${TD}">${l.tipo === 'cirurgia'
+        ? `<button onclick="atendVerCirurgia('${l.id}')" style="${PF_BTN_SEC}padding:5px 8px;font-size:9px;">Ver cirurgia</button>`
+        : `<button onclick="atendAbrirForm('${l.id}')" style="${PF_BTN_SEC}padding:5px 8px;font-size:9px;">Ver / editar</button>`}</td>
+    </tr>`).join('');
+  return `<div>
+    <div style="display:flex;justify-content:flex-end;margin-bottom:14px;"><button onclick="atendAbrirForm()" style="${PF_BTN_PRI}">+ Novo atendimento</button></div>
+    ${linhas.length ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);">
+      <table style="width:100%;border-collapse:collapse;">
+        <thead><tr><th style="${TH}">Data</th><th style="${TH}">Hora</th><th style="${TH}">Duração</th><th style="${TH}">Motivo</th><th style="${TH}">Descrição do realizado</th><th style="${TH}">Observação</th><th style="${TH}">Outra observação</th><th style="${TH}">Assinatura</th><th style="${TH}">Detalhes</th></tr></thead>
+        <tbody>${corpo}</tbody>
+      </table></div>`
+    : `<div style="text-align:center;padding:50px 20px;font-family:var(--sans);font-size:13px;color:var(--text-faint);">Nenhum atendimento registrado.</div>`}
+  </div>`;
+}
+async function atendVerCirurgia(sid) { await openSurgery(sid); setView('surgery-detail'); }
+
+function atendAbrirForm(id) {
+  const p = state.currentPatient;
+  const a = id ? (p.atendimentos || []).find(x => x.id === id) : null;
+  const agora = new Date();
+  const z = n => String(n).padStart(2, '0');
+  const hoje = `${agora.getFullYear()}-${z(agora.getMonth() + 1)}-${z(agora.getDate())}`;
+  const txt = (lbl, idc, v, ph) => `<div style="margin-top:12px;"><label class="form-label" for="${idc}">${lbl}</label><textarea class="form-input" id="${idc}" rows="2" placeholder="${ph || ''}">${escapeHtml(v || '')}</textarea></div>`;
+  finOverlay('atendOverlay', a ? 'Atendimento' : 'Novo atendimento',
+    `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;">
+      ${orcCampo('Data', 'atData', a?.data || hoje, { type: 'date', req: true })}
+      ${orcCampo('Hora', 'atHora', a?.hora || `${z(agora.getHours())}:${z(agora.getMinutes())}`, { type: 'time', req: true })}
+      ${orcCampo('Duração (min)', 'atDur', a?.duracaoMin || '', { type: 'number', attrs: 'min="0" step="5" placeholder="30"' })}
+    </div>
+    <div style="margin-top:12px;">${orcCampo('Motivo do atendimento', 'atMotivo', a?.motivo || '', { req: true, attrs: 'placeholder="Ex.: rosto inchado, dúvida, revisão"' })}</div>
+    ${txt('Descrição do que foi realizado', 'atDesc', a?.descricao, 'Ex.: avaliação e orientações')}
+    ${txt('Observação', 'atObs1', a?.obs1)}
+    ${txt('Outra observação', 'atObs2', a?.obs2)}
+    ${a?.assinaturaPaciente?.status === 'assinado' ? '<div style="margin-top:10px;font-family:var(--sans);font-size:11px;color:var(--danger);">Este atendimento já foi assinado pelo paciente. Se mudar o texto, a assinatura continua valendo só para o texto que ele aceitou.</div>' : ''}`,
+    `${a ? `<button onclick="atendExcluir('${a.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);margin-right:auto;">Excluir</button>` : ''}
+     <button onclick="atendSalvar(${a ? `'${a.id}'` : 'null'}, false)" style="${PF_BTN_SEC}">Salvar</button>
+     <button onclick="atendSalvar(${a ? `'${a.id}'` : 'null'}, true)" style="${PF_BTN_PRI}">${a?.assinaturaPaciente ? 'Salvar' : 'Salvar e pedir assinatura'}</button>`);
+}
+async function atendSalvar(id, pedirAssinatura) {
+  const p = state.currentPatient;
+  const v = k => document.getElementById(k)?.value?.trim() || '';
+  const dados = { data: v('atData'), hora: v('atHora'), duracaoMin: Number(v('atDur')) || 0, motivo: v('atMotivo'), descricao: v('atDesc'), obs1: v('atObs1'), obs2: v('atObs2') };
+  if (!dados.data || !dados.hora) { toast('Informe a data e a hora', 'warning'); return; }
+  if (!dados.motivo) { toast('Informe o motivo do atendimento', 'warning'); return; }
+  if (!Array.isArray(p.atendimentos)) p.atendimentos = [];
+  const antes = JSON.stringify(p.atendimentos);
+  let a = id ? p.atendimentos.find(x => x.id === id) : null;
+  if (a) Object.assign(a, dados, { editadoEm: new Date().toISOString() });
+  else { a = { id: 'at_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ...dados, criadoEm: new Date().toISOString() }; p.atendimentos.push(a); }
+  try { await SaveOverlay.durante('Salvando...', () => DB.savePatient(p)); }
+  catch (e) { p.atendimentos = JSON.parse(antes); toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('atendOverlay')?.remove();
+  toast('Atendimento salvo');
+  assinRecarregar('atendimento', a.id);
+  if (pedirAssinatura && !a.assinaturaPaciente) assinPedir('atendimento', a.id);
+}
+async function atendExcluir(id) {
+  const p = state.currentPatient;
+  const a = (p.atendimentos || []).find(x => x.id === id);
+  if (!a || !confirm(a.assinaturaPaciente?.status === 'assinado' ? 'Este atendimento foi ASSINADO pelo paciente. Excluir mesmo assim?' : 'Excluir este atendimento?')) return;
+  const antes = p.atendimentos;
+  p.atendimentos = antes.filter(x => x.id !== id);
+  try { await SaveOverlay.durante('Excluindo...', () => DB.savePatient(p)); }
+  catch (e) { p.atendimentos = antes; toast('Erro ao excluir: ' + e.message, 'danger'); return; }
+  document.getElementById('atendOverlay')?.remove();
+  toast('Atendimento excluído');
+  assinRecarregar('atendimento', id);
+}
+
 function renderAbaAgendamentos(p) {
   const ags = (p.agendamentos || []).slice().sort((a, b) => (a.data || '').localeCompare(b.data || ''));
   const hoje = new Date().toISOString().slice(0, 10);
@@ -12907,8 +13218,8 @@ async function zerarPacienteTeste() {
   if (txt.trim().toUpperCase() !== 'APAGAR') { toast('Nada foi apagado (confirmação diferente de APAGAR)', 'warning'); return; }
   const antes = JSON.parse(JSON.stringify({ a: p.anamneses, s: p.surgeries, pl: p.planejamento, pls: p.planejamentos, o: p.orcamentos, f: p.financeiro, d: p.documentos, r: p.retornos, ag: p.agendamentos, fo: p.fotos }));
   p.anamneses = []; p.surgeries = []; p.planejamento = null; p.planejamentos = []; p.orcamentos = [];
-  p.financeiro = { baixas: {}, avulsos: [] }; p.documentos = {}; p.retornos = []; p.agendamentos = []; p.fotos = {};
-  if (p.conditions) ['_documentos', '_orcamentos', '_planejamentos', '_financeiro', '_retornos', '_agendamentos', '_fotos'].forEach(k => delete p.conditions[k]);
+  p.financeiro = { baixas: {}, avulsos: [] }; p.documentos = {}; p.retornos = []; p.agendamentos = []; p.fotos = {}; p.atendimentos = [];
+  if (p.conditions) ['_documentos', '_orcamentos', '_planejamentos', '_financeiro', '_retornos', '_agendamentos', '_atendimentos', '_fotos'].forEach(k => delete p.conditions[k]);
   try {
     await SaveOverlay.durante('Zerando o paciente...', () => DB.savePatient(p));
     if (window._docsCache) delete window._docsCache[p.id];
@@ -16023,7 +16334,11 @@ function gerarHtmlContrato(orc, numero, dataISO) {
   <p>O PACIENTE autoriza o DENTISTA a comprar os implantes e o material da cirurgia, reservar a data na agenda e fazer radiografias, tomografias e fotografias necessárias.</p>
   <p>O PACIENTE declara que leu e entendeu este contrato, que recebeu explicações sobre ele, que suas dúvidas foram respondidas e que sabe ler e escrever em português.</p>
 
-  <h2>15. Do foro</h2>
+  <h2>15. Das confirmações e assinaturas eletrônicas</h2>
+  <p>O PACIENTE concorda em confirmar os atendimentos, cirurgias, relatórios e demais documentos do tratamento por assinatura eletrônica feita no seu próprio celular, por um link enviado pelo DENTISTA pelo WhatsApp ao número informado pelo PACIENTE. A assinatura é feita com selfie e rubrica com o dedo, e ficam registrados a data e a hora, a localização do celular (quando permitida), o endereço de internet (IP) e o aparelho usado.</p>
+  <p>As partes reconhecem essa assinatura eletrônica como válida e com o mesmo efeito da assinatura em papel, nos termos do art. 10, § 2º, da Medida Provisória nº 2.200-2/2001 e da Lei nº 14.063/2020. O PACIENTE se compromete a manter o seu número de celular atualizado e a não permitir que outra pessoa assine em seu lugar.</p>
+
+  <h2>16. Do foro</h2>
   <p>Divergências sobre este contrato serão levadas primeiro ao Conselho Regional de Odontologia do Distrito Federal (CRO-DF). Fica eleito o foro da comarca de Brasília - DF para resolver qualquer questão.</p>
   <p>Por estarem de acordo, as partes assinam este contrato em duas vias iguais, na presença de duas testemunhas.</p>
 

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Assinatura — Dr. Cádes Viana</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:'Montserrat',Arial,sans-serif;background:#f5f3ef;color:#1a1a1a;font-size:15px;line-height:1.5;}
+  .topo{background:#111;color:#fff;padding:16px 18px;display:flex;align-items:center;gap:12px;}
+  .logo{width:38px;height:38px;border:1px solid #c9a96e;color:#c9a96e;display:flex;align-items:center;justify-content:center;font-size:16px;}
+  .topo .n{font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;}
+  .topo .s{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#c9a96e;margin-top:2px;}
+  main{max-width:520px;margin:0 auto;padding:18px 16px 40px;}
+  .card{background:#fff;border:1px solid #e4dfd6;padding:16px;margin-bottom:14px;}
+  .passo{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#b08f4f;margin-bottom:8px;}
+  h1{font-size:17px;margin-bottom:8px;}
+  .texto{font-size:14px;white-space:pre-line;}
+  .btn{display:block;width:100%;padding:14px;border:1px solid #c9a96e;background:#c9a96e;color:#111;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;font-family:inherit;cursor:pointer;}
+  .btn.sec{background:#fff;color:#8a6d2f;}
+  .btn:disabled{opacity:.45;}
+  #selfiePrev{display:none;width:140px;height:140px;object-fit:cover;border:1px solid #ddd;margin:10px auto 0;}
+  canvas{display:block;width:100%;height:190px;border:1px dashed #b9a57c;background:#fffdf8;touch-action:none;}
+  .linha{display:flex;gap:8px;margin-top:8px;}
+  .ok{color:#2e7d32;font-weight:700;}
+  .erro{color:#c62828;font-weight:600;margin-top:10px;}
+  .aviso{font-size:12px;color:#666;margin-top:8px;}
+  label.chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;}
+  label.chk input{width:22px;height:22px;margin-top:2px;accent-color:#c9a96e;flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="topo"><div class="logo">CV</div><div><div class="n">Dr. Cádes Viana Barros</div><div class="s">Implantodontista · CRO-DF 9547</div></div></div>
+<main id="app"><div class="card">Carregando...</div></main>
+<script>
+const t = new URLSearchParams(location.search).get('t') || '';
+const app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dataHora = iso => new Date(iso).toLocaleString('pt-BR');
+let selfie = null, geo = null, rabiscou = false;
+
+function tela(html) { app.innerHTML = html; }
+
+async function iniciar() {
+  try {
+    const r = await fetch('/api/assinatura?t=' + encodeURIComponent(t));
+    const d = await r.json();
+    if (!r.ok) return tela(`<div class="card"><h1>Não foi possível abrir</h1><p>${esc(d.erro || 'Link inválido.')}</p></div>`);
+    if (d.status === 'assinado') return tela(`<div class="card"><h1 class="ok">✓ Já assinado</h1><p>Este documento foi assinado em ${esc(dataHora(d.assinadoEm))}. Obrigado!</p></div>`);
+    montar(d);
+  } catch (e) {
+    tela(`<div class="card"><h1>Sem conexão</h1><p>Verifique a internet e abra o link de novo.</p></div>`);
+  }
+}
+
+function montar(d) {
+  tela(`
+  <div class="card">
+    <div class="passo">Documento</div>
+    <h1>${esc(d.titulo || 'Confirmação de atendimento')}</h1>
+    <p class="texto">${esc(d.texto)}</p>
+  </div>
+  <div class="card">
+    <div class="passo">1. Selfie</div>
+    <p>Tire uma foto do seu rosto agora, com a câmera da frente.</p>
+    <input type="file" id="selfieIn" accept="image/*" capture="user" style="display:none">
+    <img id="selfiePrev" alt="Selfie">
+    <div class="linha"><button class="btn sec" id="selfieBtn">📷 Tirar selfie</button></div>
+  </div>
+  <div class="card">
+    <div class="passo">2. Rubrica</div>
+    <p>Assine com o dedo no quadro abaixo.</p>
+    <canvas id="cv"></canvas>
+    <div class="linha"><button class="btn sec" id="limpar">Apagar e fazer de novo</button></div>
+  </div>
+  <div class="card">
+    <div class="passo">3. Confirmação</div>
+    <label class="chk"><input type="checkbox" id="concordo"> <span>Li o texto acima, confirmo que é verdadeiro e assino eletronicamente pelo meu celular.</span></label>
+    <p class="aviso">Ao assinar, ficam registrados a data e a hora, a localização do celular (se você permitir), o endereço de internet e o aparelho usado.</p>
+    <div style="margin-top:12px;"><button class="btn" id="assinar">Assinar</button></div>
+    <div id="msg"></div>
+  </div>`);
+  // Selfie
+  const inp = document.getElementById('selfieIn');
+  document.getElementById('selfieBtn').onclick = () => inp.click();
+  inp.onchange = async () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    selfie = await reduzir(f, 640, 0.75);
+    const img = document.getElementById('selfiePrev');
+    img.src = selfie; img.style.display = 'block';
+    document.getElementById('selfieBtn').textContent = '📷 Tirar outra selfie';
+  };
+  // Rubrica
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const ajustar = () => { const r = cv.getBoundingClientRect(); const k = window.devicePixelRatio || 1; cv.width = r.width * k; cv.height = r.height * k; ctx.scale(k, k); ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111'; rabiscou = false; };
+  ajustar();
+  let des = false;
+  const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('pointerdown', e => { des = true; cv.setPointerCapture(e.pointerId); const [x, y] = pt(e); ctx.beginPath(); ctx.moveTo(x, y); });
+  cv.addEventListener('pointermove', e => { if (!des) return; const [x, y] = pt(e); ctx.lineTo(x, y); ctx.stroke(); rabiscou = true; });
+  ['pointerup', 'pointercancel'].forEach(ev => cv.addEventListener(ev, () => des = false));
+  document.getElementById('limpar').onclick = () => { ctx.clearRect(0, 0, cv.width, cv.height); rabiscou = false; };
+  // Localização (pede já, para dar tempo)
+  if (navigator.geolocation) navigator.geolocation.getCurrentPosition(
+    p => geo = { lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy },
+    err => geo = { erro: err.message || 'negada' }, { enableHighAccuracy: true, timeout: 15000 });
+  else geo = { erro: 'sem GPS' };
+  document.getElementById('assinar').onclick = () => enviar(cv);
+}
+
+function reduzir(file, max, q) {
+  return new Promise((ok, falha) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      ok(c.toDataURL('image/jpeg', q));
+    };
+    img.onerror = falha;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function enviar(cv) {
+  const msg = document.getElementById('msg');
+  msg.innerHTML = '';
+  if (!selfie) return msg.innerHTML = '<p class="erro">Tire a selfie (passo 1).</p>';
+  if (!rabiscou) return msg.innerHTML = '<p class="erro">Faça a sua rubrica (passo 2).</p>';
+  if (!document.getElementById('concordo').checked) return msg.innerHTML = '<p class="erro">Marque a confirmação (passo 3).</p>';
+  const btn = document.getElementById('assinar');
+  btn.disabled = true; btn.textContent = 'Enviando...';
+  // espera a localização por até 8 segundos
+  for (let i = 0; i < 16 && !geo; i++) await new Promise(r => setTimeout(r, 500));
+  // rubrica recortada em PNG reduzido
+  const c = document.createElement('canvas'); c.width = 600; c.height = Math.round(600 * cv.height / cv.width);
+  c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height);
+  try {
+    const r = await fetch('/api/assinatura', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ t, selfie, rubrica: c.toDataURL('image/png'), geo, concordo: true }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || 'Erro');
+    tela(`<div class="card"><h1 class="ok">✓ Assinado com sucesso</h1><p>Assinado em ${esc(dataHora(d.assinadoEm))}.</p><p class="aviso">Código de verificação: <b>${esc(d.codigo)}</b></p><p style="margin-top:10px;">Obrigado! Você já pode fechar esta página.</p></div>`);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = 'Assinar';
+    msg.innerHTML = `<p class="erro">${esc(e.message)}</p>`;
+  }
+}
+
+iniciar();
+</script>
+</body>
+</html>
