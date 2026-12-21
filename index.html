@@ -6330,7 +6330,7 @@ async function renderStats() {
   const totalUnitarios = allSurgeries.filter(s => s.procedureType === 'unitario').length;
   const totalEnxertos = allSurgeries.filter(s => s.procedureType === 'enxerto').length;
 
-  const torques = allImplants.map(i => i.torque).filter(t => t);
+  const torques = allImplants.map(i => parseFloat(i.torque)).filter(t => t > 0);
   const avgTorque = torques.length > 0 ? (torques.reduce((a, b) => a + b, 0) / torques.length).toFixed(1) : '—';
 
   const byBrand = {};
@@ -10434,7 +10434,8 @@ function renderExecImplantes() {
     .map(i=>({proc:plan?.procedimentos?.[i],planIdx:i}))
     .filter(({proc,planIdx})=>proc && (proc.tipo?.includes('implante')||proc.tipo?.includes('protocolo')) && execState.procedimentosConfirmados[planIdx]==='ok');
 
-  if (!s.implants?.length && !impProcs.length) {
+  execSincronizarImplantes(s, impProcs);
+  if (!s.implants?.length) {
     list.innerHTML='<div style="color:var(--text-faint);font-style:normal;">Nenhum implante a confirmar.</div>'; return;
   }
 
@@ -10452,7 +10453,7 @@ function renderExecImplantes() {
 
     return `<div style="background:var(--bg-input);border:1px solid var(--border);padding:16px;margin-bottom:14px;">
       <div style="font-size:14px;font-weight:600;color:var(--champagne);margin-bottom:14px;">
-        Dente ${imp.position||'?'} — ${escapeHtml(imp.brand||'?')} ${imp.diameter||''}×${imp.height||''}mm
+        Dente ${imp.position||'?'}${imp.brand ? ' — ' + escapeHtml(imp.brand) : ''}${imp.diameter || imp.height ? ` ${imp.diameter||''}×${imp.height||''}mm` : ''}
       </div>
 
       <!-- Torque -->
@@ -10500,6 +10501,37 @@ function renderExecImplantes() {
       </div>
     </div>`;
   }).join('');
+}
+
+// Cirurgia aberta pelo orçamento (ou sem implantes cadastrados no planejamento): cria um implante por dente
+// dos "implante unitário" confirmados, para o campo de torque aparecer. Os criados aqui (auto) somem se o
+// procedimento for desmarcado; os do planejamento antigo ficam como estão.
+function execSincronizarImplantes(s, impProcs) {
+  if (!s.implants) s.implants = [];
+  const p = state.currentPatient;
+  const o = s.origemOrcamentoId ? (p?.orcamentos || []).find(x => x.id === s.origemOrcamentoId) : null;
+  const mapa = o ? orcMapearProcs(p, o) : {};
+  const marcaDoProc = planIdx => { const k = Object.keys(mapa).find(k => mapa[k] === planIdx); return k != null ? (o.itens?.[k]?.marca || '') : ''; };
+  const planejados = new Set(s.implants.filter(i => !i.auto).map(i => String(i.position)));
+  const queridos = [];
+  impProcs.filter(({ proc }) => proc.tipo === 'implante_unitario').forEach(({ proc, planIdx }) => {
+    (proc.dentes?.length ? proc.dentes : [proc.regiao || '']).forEach(d => {
+      if (!planejados.has(String(d))) queridos.push({ pos: String(d), marca: proc.marca || marcaDoProc(planIdx) });
+    });
+  });
+  const conf = execState.implantesConf || (execState.implantesConf = {});
+  const novaLista = [], novoConf = {};
+  s.implants.forEach((imp, i) => {
+    if (imp.auto && !queridos.some(q => q.pos === String(imp.position))) return;
+    novoConf[novaLista.length] = conf[i]; novaLista.push(imp);
+  });
+  queridos.forEach(q => {
+    if (novaLista.some(i => String(i.position) === q.pos)) return;
+    novaLista.push({ auto: true, position: q.pos, brand: q.marca, diameter: null, height: null, torque: null });
+  });
+  s.implants = novaLista;
+  Object.keys(conf).forEach(k => delete conf[k]);
+  Object.entries(novoConf).forEach(([k, v]) => { if (v) conf[k] = v; });
 }
 
 function setImpCompConf(idx, campo, val) {
