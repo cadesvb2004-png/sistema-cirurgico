@@ -281,6 +281,14 @@ body { padding-bottom: 16px; }
 .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
 .brand-name { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: #f1ece2; }
 .brand-sub { font-weight: 400; font-size: 9px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--champagne); margin-top: 2px; }
+.hdr-busca { display:none; position:relative; flex:1; max-width:560px; margin:0 24px; }
+body.logado .hdr-busca { display:block; }
+.hdr-busca svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#9a9387; pointer-events:none; }
+.hdr-busca input { width:100%; box-sizing:border-box; height:34px; padding:0 14px 0 36px; border-radius:99px; border:1px solid #3a3a3a; background:#262523; color:#f1ece2; font-family:var(--sans); font-size:13px; outline:none; }
+.hdr-busca input::placeholder { color:#8d877c; }
+.hdr-busca input:focus { border-color:var(--champagne); background:#2e2c29; }
+#hdrBuscaSug { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:60; background:var(--bg-card); border:1px solid var(--border); max-height:60vh; overflow-y:auto; display:none; box-shadow:0 8px 24px rgba(0,0,0,.18); border-radius:10px; }
+@media (max-width: 600px) { .hdr-busca { margin:0 8px; } .hdr-busca input { font-size:16px; } body.logado .brand-text { display:none; } }
 .header-user { display:none; align-items:center; gap:12px; font-family:var(--sans); font-size:12px; color:#bdb6a8; }
 body.logado .header-user { display:flex; }
 .header-user button { font-family:var(--sans); font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#bdb6a8; background:transparent; border:1px solid #3a3a3a; padding:5px 12px; cursor:pointer; }
@@ -1606,6 +1614,12 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <span class="brand-name">Dr. Cádes Viana</span>
         <span class="brand-sub">Sistema Cirúrgico · CRO-DF 9547</span>
       </div>
+    </div>
+    <div class="hdr-busca">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input type="text" id="hdrBusca" placeholder="Buscar paciente por nome ou CPF" autocomplete="off"
+        oninput="pacBuscaDigitando('hdrBusca','hdrBuscaSug')" onfocus="pacBuscaDigitando('hdrBusca','hdrBuscaSug')" onkeydown="hdrBuscaTecla(event)">
+      <div id="hdrBuscaSug"></div>
     </div>
     <div class="header-user"><span id="hdrUserName"></span><button onclick="fazerLogout()">Sair</button></div>
   </div>
@@ -12915,12 +12929,12 @@ function pacCarregarLista(forcar) {
     .catch(() => { _pacLista = null; return []; });
   return _pacLista;
 }
-function pacBuscaDigitando() {
+function pacBuscaDigitando(inpId, boxId) {
   clearTimeout(_pacTimer);
-  _pacTimer = setTimeout(pacMostrarSugestoes, 120);
+  _pacTimer = setTimeout(() => pacMostrarSugestoes(inpId, boxId), 120);
 }
-async function pacMostrarSugestoes() {
-  const inp = document.getElementById('patientSearchInput'), box = document.getElementById('pacSug');
+async function pacMostrarSugestoes(inpId = 'patientSearchInput', boxId = 'pacSug') {
+  const inp = document.getElementById(inpId), box = document.getElementById(boxId);
   if (!inp || !box) return;
   const bruto = inp.value.trim();
   if (!bruto) { box.style.display = 'none'; return; }
@@ -12934,7 +12948,7 @@ async function pacMostrarSugestoes() {
   // Primeiro quem começa com o que foi digitado (nome ou sobrenome), depois o resto, em ordem alfabética
   const peso = p => porCpf ? (p.cpfDig.startsWith(dig) ? 0 : 1) : (p.chave.startsWith(q) ? 0 : p.chave.split(/\s+/).some(w => w.startsWith(q)) ? 1 : 2);
   achados.sort((a, b) => peso(a) - peso(b) || a.chave.localeCompare(b.chave));
-  box.innerHTML = achados.length ? achados.slice(0, 100).map(p => `<div onmousedown="event.preventDefault();document.getElementById('pacSug').style.display='none';abrirFichaPaciente('${p.id}')"
+  box.innerHTML = achados.length ? achados.slice(0, 100).map(p => `<div data-pid="${p.id}" onmousedown="event.preventDefault();pacAbrirDaBusca('${p.id}','${inpId}','${boxId}')"
       style="padding:10px 16px;cursor:pointer;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:12px;font-family:var(--sans);" onmouseover="this.style.background='var(--bg-input)'" onmouseout="this.style.background=''">
       <span style="font-size:13px;color:var(--text);font-weight:500;">${escapeHtml(p.nome || '—')}</span>
       <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">${p.cpf ? 'CPF ' + escapeHtml(p.cpf) + ' · ' : ''}<span style="color:var(--champagne);font-weight:600;">${escapeHtml(p.prontuario || '')}</span></span>
@@ -12942,7 +12956,30 @@ async function pacMostrarSugestoes() {
     : `<div style="padding:12px 16px;font-family:var(--sans);font-size:12px;color:var(--text-faint);">Nenhum paciente encontrado.</div>`;
   box.style.display = 'block';
 }
-document.addEventListener('click', e => { const b = document.getElementById('pacSug'); if (b && !e.target.closest('#pacSug, #patientSearchInput')) b.style.display = 'none'; });
+document.addEventListener('click', e => {
+  const b = document.getElementById('pacSug'); if (b && !e.target.closest('#pacSug, #patientSearchInput')) b.style.display = 'none';
+  const h = document.getElementById('hdrBuscaSug'); if (h && !e.target.closest('#hdrBuscaSug, #hdrBusca')) h.style.display = 'none';
+});
+function pacAbrirDaBusca(pid, inpId, boxId) {
+  const box = document.getElementById(boxId); if (box) box.style.display = 'none';
+  if (inpId === 'hdrBusca') {
+    const i = document.getElementById('hdrBusca'); if (i) { i.value = ''; i.blur(); }
+    document.querySelectorAll('[id$="Overlay"], #fluxoForm, #fluxoDetalhe').forEach(e => e.remove());
+    fluxoFecharFilaCelular();
+  }
+  abrirFichaPaciente(pid);
+  window.scrollTo(0, 0);
+}
+// Busca do cabeçalho: Enter abre o primeiro da lista; Esc limpa
+function hdrBuscaTecla(ev) {
+  if (ev.key === 'Escape') { ev.target.value = ''; document.getElementById('hdrBuscaSug').style.display = 'none'; ev.target.blur(); return; }
+  if (ev.key !== 'Enter') return;
+  clearTimeout(_pacTimer);
+  pacMostrarSugestoes('hdrBusca', 'hdrBuscaSug').then(() => {
+    const prim = document.querySelector('#hdrBuscaSug [data-pid]');
+    if (prim) pacAbrirDaBusca(prim.dataset.pid, 'hdrBusca', 'hdrBuscaSug');
+  });
+}
 
 async function buscarPacientes() {
   const query = document.getElementById('patientSearchInput').value.trim().toLowerCase();
@@ -13971,6 +14008,7 @@ function fluxoNomeCurto(nome) {
 function fluxoChegadaTxt(a) {
   if (!a.chegadaEm || !a.hora || !a.data) return '<div class="fx-card-cheg hora" >sem horário marcado</div>';
   const marcado = new Date(`${a.data}T${a.hora}:00`).getTime();
+  if (fluxoISO(new Date(a.chegadaEm)) !== a.data) return `<div class="fx-card-cheg depois">marcado para ${fluxoDDMM(a.data)}</div>`;
   const min = Math.round((a.chegadaEm - marcado) / 60000);
   const t = m => m >= 60 ? `${Math.floor(m / 60)}h${fluxoZ(m % 60)}` : `${m} min`;
   if (Math.abs(min) < 1) return '<div class="fx-card-cheg hora" >chegou no horário</div>';
