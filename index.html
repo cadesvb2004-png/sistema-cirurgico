@@ -3949,6 +3949,29 @@ function clearConfig() {
   localStorage.removeItem(CONFIG_KEY);
 }
 
+// Código de conexão: leva as chaves deste aparelho para outro (celular) num só texto ou QR
+function gerarCodigoConexao() {
+  const c = getConfig(); if (!c) return '';
+  const o = { u: c.url, a: c.anon, s: c.service, w: localStorage.getItem('mkt_wa_chave') || '' };
+  return 'CV1.' + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function importarCodigoConexao(cod) {
+  cod = String(cod || '').trim().replace(/^.*#conectar=/, '');
+  if (!cod.startsWith('CV1.')) return false;
+  try {
+    let b = cod.slice(4).replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '=';
+    const o = JSON.parse(decodeURIComponent(escape(atob(b))));
+    if (!o.u || !o.a || !o.s) return false;
+    saveConfig(o.u, o.a, o.s);
+    if (o.w) localStorage.setItem('mkt_wa_chave', o.w);
+    return true;
+  } catch (_) { return false; }
+}
+function aplicarCodigoConexao() {
+  const v = document.getElementById('cfg-codigo')?.value;
+  if (importarCodigoConexao(v)) location.reload(); else alert('Código inválido. Copie de novo no computador (Marketing › Conectar celular).');
+}
+
 function showConfigScreen() {
   document.body.innerHTML = `
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
@@ -3979,7 +4002,14 @@ function showConfigScreen() {
           <input id="cfg-service" type="password" placeholder="eyJhbGci..."
             style="width:100%;background:#161616;border:1px solid rgba(255,255,255,0.06);color:#fff;font-family:'Montserrat',sans-serif;font-size:12px;padding:12px 14px;outline:none;box-sizing:border-box;">
         </div>
-        <button onclick="applyConfig()"
+        <div style="margin-bottom:28px;padding:14px;border:1px solid rgba(201,169,110,0.35);">
+          <label style="display:block;font-size:10px;text-transform:uppercase;letter-spacing:0.12em;color:#c9a96e;margin-bottom:8px;">Tem um código de conexão? (mais fácil)</label>
+          <input id="cfg-codigo" type="password" placeholder="Cole aqui o código CV1..." data-keep-case
+            style="width:100%;background:#161616;border:1px solid rgba(255,255,255,0.06);color:#fff;font-family:'Montserrat',sans-serif;font-size:16px;padding:12px 14px;outline:none;box-sizing:border-box;margin-bottom:10px;">
+          <button onclick="aplicarCodigoConexao()" style="width:100%;background:transparent;border:1px solid #c9a96e;color:#c9a96e;font-family:'Montserrat',sans-serif;font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:0.14em;padding:12px;cursor:pointer;">Entrar com o código</button>
+          <div style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:8px;line-height:1.5;">No computador: Marketing › Conectar celular › Copiar código. Ou preencha as duas chaves abaixo.</div>
+        </div>
+        <button id="cfg-btn" onclick="applyConfig()"
           style="width:100%;background:#c9a96e;border:none;color:#070707;font-family:'Montserrat',sans-serif;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:0.14em;padding:16px;cursor:pointer;">
           Conectar e Entrar
         </button>
@@ -3998,7 +4028,7 @@ async function applyConfig() {
 
   if (!url || !anon || !service) { alert('Preencha todos os campos.'); return; }
 
-  const btn = document.querySelector('button');
+  const btn = document.getElementById('cfg-btn');
   btn.textContent = 'Testando conexão...';
   btn.disabled = true;
 
@@ -4025,6 +4055,11 @@ async function applyConfig() {
 }
 
 function initConfig() {
+  // Link do QR "Conectar celular": .../#conectar=CV1...
+  if (location.hash.startsWith('#conectar=')) {
+    importarCodigoConexao(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
   const cfg = getConfig();
   if (!cfg || !cfg.url || !cfg.anon || !cfg.service) {
     showConfigScreen();
@@ -19670,7 +19705,7 @@ function mktSetEtapa(l, etapa, txt, quando) {
 // Agendamento mais recente do lead: pelo vínculo direto, pelo paciente ou pelo WhatsApp
 function mktAgendamentoDoLead(l) {
   const cand = (fluxo.itens || []).filter(a => a.id === l.agendaId || (l.pid && a.pid === l.pid) ||
-    (mktMesmoFone(a.fone, l.fone) && (a.criadoEmMs || 0) >= (l.criadoEmMs || 0) - 86400000));
+    (mktMesmoFone(a.fone, l.fone) && (a.criadoEmMs || 0) >= (l.criadoEmMs || 0) - 600000));
   if (!cand.length) return null;
   return cand.sort((a, b) => (b.criadoEmMs || 0) - (a.criadoEmMs || 0))[0];
 }
@@ -19835,6 +19870,7 @@ function mktRender() {
       <div class="mkt-abas">${abas.map(([id, t]) => `<button class="mkt-aba ${mkt.aba === id ? 'ativa' : ''}" onclick="mkt.aba='${id}';mktRender()">${t}</button>`).join('')}</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         ${mkt.aba === 'funil' ? `<input class="form-input" id="mktBusca" placeholder="Buscar lead (nome ou telefone)" value="${escapeHtml(mkt.busca)}" oninput="mkt.busca=this.value;mktRenderBoard()" style="width:240px;padding:8px 10px;">` : ''}
+        <button onclick="mktConectarCelular()" style="${PF_BTN_SEC}" title="Abrir o sistema no celular sem digitar as chaves">📱 Conectar celular</button>
         <button onclick="mktAbrirNovo()" style="${PF_BTN_PRI}">+ Lead</button>
       </div>
     </div>
@@ -20181,6 +20217,26 @@ async function mktQr(i) {
   new QRCode(document.getElementById('mktQrBox'), { text: link, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.M });
   document.querySelectorAll('#mktQrBox img, #mktQrBox canvas').forEach(e => { e.style.width = '240px'; e.style.height = '240px'; });
 }
+// Leva as chaves deste computador para o celular (QR ou código para colar)
+async function mktConectarCelular() {
+  const cod = gerarCodigoConexao();
+  if (!cod) return;
+  const link = `${location.origin}${location.pathname}#conectar=${cod}`;
+  try { await mktCarregarQrLib(); } catch (e) { toast(e.message, 'danger'); return; }
+  finOverlay('mktConOv', 'Conectar celular', `
+    <div class="form-hint" style="margin-bottom:10px;">Este código contém as chaves do sistema. <b>Não mande para ninguém</b> e não poste em lugar nenhum.</div>
+    <div style="font-size:13px;line-height:1.6;margin-bottom:10px;">
+      <b>Pelo ícone na Tela de Início do iPhone:</b> toque em Copiar código, cole na conversa consigo mesmo no WhatsApp (ou nas Notas), copie de lá e cole no campo "código de conexão" do sistema. Depois apague a mensagem.<br>
+      <b>Pelo Safari:</b> aponte a câmera do iPhone para o QR.</div>
+    <div style="display:flex;justify-content:center;"><div id="mktConQr" style="background:#fff;padding:14px;"></div></div>`,
+    `<button onclick="mktCopiarCodigo()" style="${PF_BTN_PRI}">Copiar código</button>`);
+  new QRCode(document.getElementById('mktConQr'), { text: link, width: 512, height: 512, correctLevel: QRCode.CorrectLevel.L });
+  document.querySelectorAll('#mktConQr img, #mktConQr canvas').forEach(e => { e.style.width = '240px'; e.style.height = '240px'; });
+}
+function mktCopiarCodigo() {
+  const cod = gerarCodigoConexao();
+  navigator.clipboard?.writeText(cod).then(() => toast('Código copiado')).catch(() => prompt('Copie o código:', cod));
+}
 function mktQrBaixar(nome) {
   const cv = document.querySelector('#mktQrBox canvas');
   if (!cv) return;
@@ -20315,7 +20371,7 @@ async function mktSalvarGasto(inp) {
 // Lidas ficam só neste aparelho (localStorage), para o sistema nunca regravar a conversa
 // e perder uma mensagem que acabou de chegar.
 const MKT_WA_API = '/api/whatsapp';
-const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0 };
+const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0 };
 const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
 const mktWaAtiva = () => !!mktWaChave() && !!mktWa.status?.ok;
 const mktWaLida = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
@@ -20445,10 +20501,20 @@ async function mktWaAtualizar(forcar) {
 function mktWaIniciarPoll() {
   if (mktWa._poll) return;
   mktWa._poll = setInterval(() => {
-    if (!mktAtivo() || mkt.aba !== 'conversas' || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
+    if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
+    if (mkt.aba !== 'conversas') { if (++mktWa._ciclo % 2 === 0) mktAtualizarLeadsSilencioso(); return; }
     if (document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) { mktWaAtualizarSilencioso(); return; }
     mktWaAtualizar();
   }, 8000);
+}
+// Outras abas: a cada 16 s busca leads e conversas; refaz a tela só se algo mudou e nada estiver aberto por cima
+async function mktAtualizarLeadsSilencioso() {
+  const sig = () => JSON.stringify(mkt.leads.map(l => [l.id, l.etapa, l.atualizadoEm || 0, l.ultimaMsgEm || 0])) + mktWa.convs.map(c => c.ultimaEm).join();
+  const antes = sig();
+  try { await Promise.all([MktDB.carregar(), mktWaCarregar()]); } catch (_) { return; }
+  if (sig() === antes) return;
+  if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+  mktRender();
 }
 // Com texto sendo digitado: só atualiza as mensagens, sem refazer a tela
 async function mktWaAtualizarSilencioso() {
