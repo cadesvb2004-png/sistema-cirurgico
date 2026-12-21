@@ -929,6 +929,9 @@ body { padding-bottom: 90px; }
 .fx-dur, .fx-obs { font-family:var(--sans); font-size:11px; color:var(--text-dim); }
 .fx-obs { max-width:280px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .fx-semcad { font-size:10px; font-weight:600; color:var(--text-faint); border:1px dashed var(--border-strong); padding:1px 6px; margin-left:4px; }
+.fx-feriado { font-family:var(--sans); font-size:12px; font-weight:600; color:#fff; background:#2d7a4f; padding:4px 8px; margin-bottom:6px; }
+.fx-feriado.facultativo { background:color-mix(in srgb, #2d7a4f 16%, transparent); color:var(--success); }
+.fx-col .fx-feriado { font-size:11px; padding:3px 6px; margin:0 0 2px; }
 .fx-atraso { font-size:10px; font-weight:700; color:var(--danger); text-transform:uppercase; letter-spacing:.06em; }
 .fx-semhora-dia, .fx-semhora { margin:14px 0; }
 .fx-semana { display:grid; grid-template-columns:repeat(7, minmax(130px,1fr)); gap:6px; overflow-x:auto; }
@@ -12995,6 +12998,35 @@ function fluxoHoraFim(a) {
 // Nome do paciente vem em maiúsculas: "MARIA DE SOUZA" -> "Maria"
 const fluxoPrimeiroNome = n => { const p = String(n || '').trim().split(/\s+/)[0] || ''; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); };
 
+// Feriados nacionais + Distrito Federal, calculados para qualquer ano (Páscoa pelo algoritmo de Meeus).
+// tipo 'feriado' = feriado; 'facultativo' = ponto facultativo (decreto anual)
+function fluxoPascoa(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = (h + l - 7 * m + 114) % 31 + 1;
+  return `${y}-${fluxoZ(mes)}-${fluxoZ(dia)}`;
+}
+const _fxFeriadosCache = {};
+function fluxoFeriadosAno(y) {
+  if (_fxFeriadosCache[y]) return _fxFeriadosCache[y];
+  const p = fluxoPascoa(y), m = {};
+  const add = (iso, nome, tipo = 'feriado') => { (m[iso] = m[iso] || []).push({ nome, tipo }); };
+  [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes · Aniversário de Brasília'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'],
+   ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Dia da Consciência Negra'],
+   ['11-30', 'Dia do Evangélico (DF)'], ['12-25', 'Natal']].forEach(([md, n]) => add(`${y}-${md}`, n));
+  add(fluxoSomaDias(p, -2), 'Sexta-feira Santa');
+  add(fluxoSomaDias(p, -48), 'Carnaval', 'facultativo');
+  add(fluxoSomaDias(p, -47), 'Carnaval', 'facultativo');
+  add(fluxoSomaDias(p, -46), 'Quarta-feira de Cinzas (até 14h)', 'facultativo');
+  add(fluxoSomaDias(p, 60), 'Corpus Christi', 'facultativo');
+  add(`${y}-10-28`, 'Dia do Servidor Público', 'facultativo');
+  add(`${y}-12-24`, 'Véspera de Natal (após 13h)', 'facultativo');
+  add(`${y}-12-31`, 'Véspera de Ano Novo (após 13h)', 'facultativo');
+  return (_fxFeriadosCache[y] = m);
+}
+const fluxoFeriados = iso => iso ? (fluxoFeriadosAno(Number(iso.slice(0, 4)))[iso] || []) : [];
+const fluxoFeriadoHtml = iso => fluxoFeriados(iso).map(f => `<div class="fx-feriado ${f.tipo}">${f.nome}${f.tipo === 'facultativo' ? ' · ponto facultativo' : ''}</div>`).join('');
+
 const FluxoDB = {
   async carregar() {
     const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('agenda:')}%25&limit=10000`);
@@ -13295,10 +13327,13 @@ async function fluxoAbrirForm(opts = {}) {
       <div><label class="form-label" for="fxHora">Hora</label><select class="form-input" id="fxHora">${fluxoOpcoesHora(base ? (opts.hora || '') : (v.hora ?? opts.hora ?? ''))}</select></div>
       ${orcCampo('Duração (min)', 'fxDur', v.duracaoMin || '', { type: 'number', attrs: 'min="5" step="5" placeholder="Opcional"' })}
     </div>
+    <div id="fxFeriadoAviso"></div>
     <div style="margin-top:12px;"><label class="form-label" for="fxObs">Observação</label><textarea class="form-input" id="fxObs" rows="2">${escapeHtml(v.obs || '')}</textarea></div>
     ${base ? `<div class="form-hint" style="margin-top:10px;">O agendamento de ${formatDate(base.data)}${base.hora ? ' às ' + base.hora : ''} fica como "Remarcado" no histórico.</div>` : ''}`,
     `<button onclick="fluxoSalvarForm()" style="${PF_BTN_PRI}">${a ? 'Salvar' : 'Agendar'}</button>`);
   ov.querySelector('div').style.maxWidth = '620px';
+  const avisoFeriado = () => { const d = document.getElementById('fxData')?.value, el = document.getElementById('fxFeriadoAviso'); if (el) el.innerHTML = d && fluxoFeriados(d).length ? `<div style="margin-top:10px;">${fluxoFeriadoHtml(d)}</div>` : ''; };
+  document.getElementById('fxData')?.addEventListener('change', avisoFeriado); avisoFeriado();
   if (!fluxo._form.pid) setTimeout(() => document.getElementById('fxPacBusca')?.focus(), 50);
 }
 function fluxoFormPacHtml() {
@@ -13511,7 +13546,7 @@ function fluxoHtmlDia(dia) {
       <div class="fx-slot-itens" ondblclick="if(!event.target.closest('.fx-ag,button'))fluxoAbrirForm({data:'${dia}',hora:'${slot}'})" title="Clique duas vezes para agendar às ${slot}">${doSlot.map(fluxoHtmlLinha).join('')}${doSlot.length ? '' : `<button class="fx-livre" onclick="fluxoAbrirForm({data:'${dia}',hora:'${slot}'})">+ agendar</button>`}</div>
     </div>`);
   }
-  return `${semHora.length ? `<div class="fx-semhora-dia"><div class="fx-sub">Sem horário neste dia</div>${semHora.map(fluxoHtmlLinha).join('')}</div>` : ''}
+  return `${fluxoFeriadoHtml(dia)}${semHora.length ? `<div class="fx-semhora-dia"><div class="fx-sub">Sem horário neste dia</div>${semHora.map(fluxoHtmlLinha).join('')}</div>` : ''}
     <div class="fx-dia">${linhas.join('')}</div>`;
 }
 function fluxoHtmlSemana(dia) {
@@ -13519,7 +13554,7 @@ function fluxoHtmlSemana(dia) {
   return `<div class="fx-semana">${[0, 1, 2, 3, 4, 5, 6].map(i => {
     const d = fluxoSomaDias(ini, i), itens = fluxoDoDia(d);
     return `<div class="fx-col ${d === hoje ? 'hoje' : ''}" ondblclick="if(!event.target.closest('.fx-mini,button,.fx-col-cab'))fluxoAbrirForm({data:'${d}'})" title="Clique duas vezes para agendar">
-      <div class="fx-col-cab" onclick="fluxo.dia='${d}';fluxo.modo='dia';renderFluxo()">${fluxoDiaSemana(d).slice(0, 3)} <b>${fluxoDDMM(d)}</b></div>
+      <div class="fx-col-cab" onclick="fluxo.dia='${d}';fluxo.modo='dia';renderFluxo()">${fluxoDiaSemana(d).slice(0, 3)} <b>${fluxoDDMM(d)}</b></div>${fluxoFeriadoHtml(d)}
       ${itens.map(a => `<div class="fx-mini ${['desmarcou', 'remarcado', 'faltou'].includes(a.status) ? 'apagado' : ''}" style="--c:${fluxoTipo(a.tipo).cor}" onclick="fluxoAbrirDetalhe('${a.id}')">
         <b>${a.hora || '—'}</b> ${escapeHtml(a.nome || '')}<div style="--c:${(FLUXO_STATUS[a.status] || {}).cor}" class="fx-mini-st">${(FLUXO_STATUS[a.status] || {}).nome || ''}</div></div>`).join('') || '<div class="fx-vazio">—</div>'}
       <button class="fx-livre" onclick="fluxoAbrirForm({data:'${d}'})">+ agendar</button>
