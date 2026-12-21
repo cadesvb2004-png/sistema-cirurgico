@@ -13149,7 +13149,7 @@ async function atendExcluir(id) {
 // ── Assinaturas do contrato: paciente pelo celular + Dr. no gov.br (PDF enviado de volta) ──
 function contratoAmbosAssinaram(o) { return o?.assinaturaPaciente?.status === 'assinado' && !!o?.contratoAssinado?.ref; }
 function contratoBotaoAssinatura(p, o) {
-  if (contratoAmbosAssinaram(o)) return `<button onclick="abrirRelatorioAssinado('${o.contratoAssinado.ref}', 'Contrato ${escapeHtml(o.contratoNumero || '')}.pdf')" title="Abrir o contrato assinado" style="${PF_BTN_SEC}border-color:var(--success);color:#fff;background:var(--success);">✓ Assinado por ambas as partes</button>`;
+  if (contratoAmbosAssinaram(o)) return `<button onclick="abrirRelatorioAssinado('${o.contratoAssinado.ref}', 'Contrato ${escapeHtml(o.contratoNumero || '')}.pdf')" title="Abrir o contrato assinado" style="${PF_BTN_SEC}border-color:var(--success);color:#fff;background:var(--success);">✓ Ver contrato assinado</button>`;
   const pac = o?.assinaturaPaciente?.status === 'assinado' ? 'paciente ✓' : o?.assinaturaPaciente?.status === 'pendente' ? 'paciente ⏳' : 'paciente —';
   const dr = o?.contratoAssinado?.ref ? 'Dr. ✓' : 'Dr. —';
   return `<button onclick="contratoAssinaturas('${o.id}')" title="Assinaturas: ${pac} · ${dr}" style="${PF_BTN_SEC}">✍ Assinar e pedir assinatura <span style="font-weight:500;text-transform:none;letter-spacing:0;opacity:0.8;">(${pac} · ${dr})</span></button>`;
@@ -15124,7 +15124,8 @@ function renderAbaOrcamentos(p) {
     let chip, acoes;
     if (o.status === 'aprovado') {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#fff;background:var(--success);padding:4px 10px;">Contrato ${escapeHtml(o.contratoNumero || '')}</span>`;
-      acoes = `${contrato ? contratoBotaoAssinatura(p, o) : ''}${btnImprimir}${contrato ? `<button onclick="reimprimirContrato('${o.contratoId}')" style="${PF_BTN_PRI}">🖨 Imprimir contrato</button>` : ''}
+      // "Imprimir contrato" removido a pedido do usuário: o PDF sai pelo botão de assinaturas (ou "Ver contrato assinado")
+      acoes = `${contrato ? contratoBotaoAssinatura(p, o) : ''}${btnImprimir}
         <button onclick="cancelarContratoOrcamento('${o.id}')" style="${PF_BTN_SEC}border-color:var(--danger);color:var(--danger);">Cancelar contrato</button>`;
     } else if (o.status === 'cancelado') {
       chip = `<span style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--danger);border:1px solid var(--danger);padding:4px 10px;">Cancelado${o.contratoNumero ? ' · ' + escapeHtml(o.contratoNumero) : ''}</span>`;
