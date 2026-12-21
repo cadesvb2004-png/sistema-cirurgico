@@ -15907,6 +15907,13 @@ function gerarHtmlSituacaoContrato(p, o) {
   const grupos = {};
   ordenarPorDente(itens).forEach(i => (grupos[i.tipo] = grupos[i.tipo] || []).push(i));
   let totExec = 0, totPend = 0;
+  // Data e hora em que o procedimento foi executado (início da cirurgia que o executou)
+  const quandoExecutado = pi => {
+    const s = (p.surgeries || []).filter(x => x.executada && (x.procedimentos || []).includes(pi) && x.procedimentosConfirmados?.[pi] !== 'nao')
+      .sort((a, b) => (a.horaInicio || a.date || '').localeCompare(b.horaInicio || b.date || ''))[0];
+    if (!s) return '';
+    return s.horaInicio ? orcDataHora(s.horaInicio).slice(0, 16) : formatDate(s.date);
+  };
   const linhas = Object.entries(grupos).map(([tipo, its]) => `<tr><td colspan="3" style="font-weight:700;background:#f9f8f6;">${e(PROC_TIPOS[tipo] || tipo)}</td></tr>` +
     its.map(i => {
       const k = (o.itens || []).indexOf(i), pi = mapa[k];
@@ -15915,34 +15922,18 @@ function gerarHtmlSituacaoContrato(p, o) {
       if (exec) totExec += v; else totPend += v;
       const reg = /^\d{2}$/.test(String(i.regiao || '').trim()) ? 'Região do ' + i.regiao : 'Região: ' + (i.regiao || '—');
       return `<tr><td style="padding-left:18px;">${e(reg)}</td><td class="r">${orcFmtBRL(v)}</td>
-        <td class="r" style="font-weight:700;color:${exec ? '#2e7d32' : '#888'};">${exec ? '✓ Executado' : 'Não executado'}</td></tr>`;
+        <td class="r" style="font-weight:700;color:${exec ? '#2e7d32' : '#888'};">${exec ? `✓ Executado${quandoExecutado(pi) ? `<div style="font-weight:500;font-size:10.5px;">em ${quandoExecutado(pi)}</div>` : ''}` : 'Não executado'}</td></tr>`;
     }).join('')).join('');
   const agora = new Date();
   const pagto = resumoPagamento(o.pagamento);
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Orçamento — ${e(p.name)}</title><style>${DOC_A4_CSS}</style></head><body><div class="doc-a4">
   ${cabecalhoDocA4(orcHojeISO())}
-  <div class="doc-title">Orçamento · Contrato ${e(o.contratoNumero || '')}</div>
+  <div class="doc-title">Orçamento</div>
   <div class="doc-num">Situação em ${orcDataHora(agora.toISOString())}</div>
   <div class="parte">
     <div class="parte-titulo">Paciente</div>
     <p class="campo"><b>${e(o.paciente?.nome || p.name || '')}</b>${o.paciente?.cpf || p.particular?.cpf ? ` &nbsp; CPF: ${e(o.paciente?.cpf || p.particular?.cpf)}` : ''}${p.prontuario ? ` &nbsp; Prontuário: ${e(p.prontuario)}` : ''}</p>
   </div>
-  <h2>Contrato</h2>
-  <table><tbody>
-    <tr><td>Contrato nº</td><td class="r"><b>${e(o.contratoNumero || '')}</b></td></tr>
-    <tr><td>Gerado em</td><td class="r">${orcDataHora(o.criadoEm)}</td></tr>
-    <tr><td>Aprovado em</td><td class="r">${orcDataHora(o.aprovadoEm)}</td></tr>
-    <tr><td>Total</td><td class="r"><b>${orcFmtBRL(o.valorTotal)}</b></td></tr>
-    <tr><td>Forma de pagamento</td><td class="r">${e(pagto)}</td></tr>
-    ${o.avalista ? `<tr><td>Avalista</td><td class="r">${e(o.avalista.nome || '')}</td></tr>` : ''}
-  </tbody></table>
-  <h2>Situação financeira</h2>
-  <table><tbody>
-    <tr><td>Valor pago</td><td class="r"><b>${orcFmtBRL(f.pago)}</b></td></tr>
-    <tr><td>Valor em aberto</td><td class="r"><b>${orcFmtBRL(f.aberto)}</b></td></tr>
-    <tr><td>Valor em atraso</td><td class="r"><b style="color:${f.atraso > 0.004 ? '#c62828' : 'inherit'};">${orcFmtBRL(f.atraso)}</b></td></tr>
-    <tr><td>Saldo do paciente</td><td class="r"><b style="color:${saldoPac < -0.004 ? '#c62828' : 'inherit'};">${neg(saldoPac)}</b></td></tr>
-  </tbody></table>
   <h2>Procedimentos · valores ${e(FAIXAS_PRECO[faixa] || '')}</h2>
   <table><thead><tr><th>Procedimento / região</th><th class="r">Valor</th><th class="r">Situação</th></tr></thead>
   <tbody>${linhas}</tbody>
@@ -15951,6 +15942,13 @@ function gerarHtmlSituacaoContrato(p, o) {
     <tr><td style="border:none;">Já executado</td><td class="r" style="border:none;color:#2e7d32;"><b>${orcFmtBRL(orcR2(totExec))}</b></td><td style="border:none;"></td></tr>
     <tr><td style="border:none;">A executar</td><td class="r" style="border:none;"><b>${orcFmtBRL(orcR2(totPend))}</b></td><td style="border:none;"></td></tr>
   </tfoot></table>
+  <h2>Situação financeira</h2>
+  <table><tbody>
+    <tr><td>Valor pago</td><td class="r"><b>${orcFmtBRL(f.pago)}</b></td></tr>
+    <tr><td>Valor em aberto</td><td class="r"><b>${orcFmtBRL(f.aberto)}</b></td></tr>
+    <tr><td>Valor em atraso</td><td class="r"><b style="color:${f.atraso > 0.004 ? '#c62828' : 'inherit'};">${orcFmtBRL(f.atraso)}</b></td></tr>
+    <tr><td>Saldo do paciente</td><td class="r"><b style="color:${saldoPac < -0.004 ? '#c62828' : 'inherit'};">${neg(saldoPac)}</b></td></tr>
+  </tbody></table>
   <p class="nota">Saldo do paciente: tudo o que foi pago nos contratos ativos menos o valor dos procedimentos já executados. Saldo negativo indica valor a pagar.</p>
   <div class="footer">Emitido em ${orcDataHora(agora.toISOString())} — Sistema Dr. Cádes Viana</div>
 </div></body></html>`;
