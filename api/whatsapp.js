@@ -1,0 +1,255 @@
+// WhatsApp oficial (Cloud API da Meta) ligado ao sistema. Roda na Vercel.
+//
+// 1) A Meta chama este endereço a cada mensagem que chega (webhook):
+//    - GET  com hub.verify_token = WHATSAPP_VERIFY_TOKEN  -> confirma o webhook
+//    - POST assinado com WHATSAPP_APP_SECRET              -> grava a mensagem na conversa e
+//      cria/atualiza o lead no funil do Marketing (origem do anúncio quando vier de anúncio)
+// 2) O sistema chama este endereço para enviar mensagens e ver fotos/áudios recebidos,
+//    sempre com o cabeçalho x-sistema-chave = WHATSAPP_SISTEMA_CHAVE.
+//
+// Variáveis na Vercel: SUPABASE_URL, SUPABASE_SERVICE_KEY (já existem), WHATSAPP_TOKEN,
+// WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_SISTEMA_CHAVE.
+// O token da Meta fica só aqui, nunca no navegador.
+const crypto = require('crypto');
+
+const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const WA_TOKEN = process.env.WHATSAPP_TOKEN || '';
+const WA_PHONE_ID = process.env.WHATSAPP_PHONE_ID || '';
+const APP_SECRET = process.env.WHATSAPP_APP_SECRET || '';
+const VERIFY = process.env.WHATSAPP_VERIFY_TOKEN || '';
+const CHAVE = process.env.WHATSAPP_SISTEMA_CHAVE || '';
+const GRAPH = `https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_VERSION || 'v24.0'}`;
+const MAX_MSGS = 400; // mensagens guardadas por conversa
+
+async function supa(path, opts = {}) {
+  const r = await fetch(`${SUPA_URL}/rest/v1${path}`, {
+    method: opts.method || 'GET',
+    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json', Prefer: opts.prefer || 'return=minimal' },
+    body: opts.body
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+  return (r.headers.get('content-type') || '').includes('json') && r.status !== 204 ? r.json() : null;
+}
+const parse = d => { try { return typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return null; } };
+async function ler(key) {
+  const rows = await supa(`/images?select=data&key=eq.${encodeURIComponent(key)}&limit=1`);
+  return rows && rows.length ? parse(rows[0].data) : null;
+}
+async function lerPrefixo(pre) {
+  const rows = await supa(`/images?select=key,data&key=like.${encodeURIComponent(pre)}%25&limit=10000`);
+  return (rows || []).map(r => parse(r.data)).filter(Boolean);
+}
+async function gravar(key, obj, criado) {
+  await supa('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify({ key, data: JSON.stringify(obj), created_at: criado || Date.now() }) });
+}
+
+const digitos = f => String(f || '').replace(/\D/g, '');
+// Número do WhatsApp vem como 5561991684191 (às vezes sem o 9): compara pelos 8 últimos dígitos
+const mesmoFone = (a, b) => { const x = digitos(a), y = digitos(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
+const foneBonito = wa => { const d = digitos(wa).replace(/^55/, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : wa; };
+const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const norm = s => semAcento(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function resumoMsg(m) {
+  switch (m.type) {
+    case 'text': return { texto: m.text?.body || '' };
+    case 'image': return { texto: m.image?.caption || '', midia: { tipo: 'image', id: m.image?.id, mime: m.image?.mime_type } };
+    case 'video': return { texto: m.video?.caption || '', midia: { tipo: 'video', id: m.video?.id, mime: m.video?.mime_type } };
+    case 'audio': return { texto: '', midia: { tipo: 'audio', id: m.audio?.id, mime: m.audio?.mime_type } };
+    case 'document': return { texto: m.document?.caption || m.document?.filename || '', midia: { tipo: 'document', id: m.document?.id, mime: m.document?.mime_type, nome: m.document?.filename } };
+    case 'sticker': return { texto: '', midia: { tipo: 'sticker', id: m.sticker?.id, mime: m.sticker?.mime_type } };
+    case 'location': return { texto: `📍 ${[m.location?.name, m.location?.address].filter(Boolean).join(' · ') || 'Localização'} https://maps.google.com/?q=${m.location?.latitude},${m.location?.longitude}` };
+    case 'button': return { texto: m.button?.text || '', botao: m.button?.payload || m.button?.text };
+    case 'interactive': {
+      const r = m.interactive?.button_reply || m.interactive?.list_reply || {};
+      return { texto: r.title || '', botao: r.id || r.title };
+    }
+    case 'reaction': return { texto: `Reagiu ${m.reaction?.emoji || ''}`.trim() };
+    case 'contacts': return { texto: `Contato: ${(m.contacts || []).map(c => c.name?.formatted_name).join(', ')}` };
+    default: return { texto: `[${m.type || 'mensagem'}]` };
+  }
+}
+
+// Origem do lead: anúncio da Meta (referral) > frase pronta dos links do sistema > palavras soltas
+function origemDoLead(cfg, msg, texto) {
+  if (msg.referral) return 'meta';
+  const n = norm(texto);
+  const origens = Array.isArray(cfg?.origens) ? cfg.origens : [];
+  const exata = origens.find(o => o.frase && n.includes(norm(o.frase).slice(0, 40)));
+  if (exata) return exata.id;
+  const pal = [['anuncio', 'meta'], ['instagram', 'instagram'], ['insta', 'instagram'], ['facebook', 'facebook'], ['tiktok', 'tiktok'], ['tik tok', 'tiktok'],
+    ['google', 'google'], ['indica', 'indicacao'], ['outdoor', 'outdoor'], ['panfleto', 'outdoor'], ['parceria', 'parceria']];
+  const p = pal.find(([k]) => n.includes(k));
+  return p ? p[1] : 'outros';
+}
+
+function hist(l, txt) { (l.hist = l.hist || []).push({ em: new Date().toISOString(), txt }); }
+function setEtapa(l, etapa, txt) {
+  if (l.etapa === etapa) return;
+  l.etapa = etapa; l.etapaEm = Date.now();
+  l.regua = { etapa, enviados: {} };
+  l.marcos = l.marcos || {};
+  if (etapa === 'conversa' && !l.marcos.respondeu) l.marcos.respondeu = new Date().toISOString();
+  hist(l, txt);
+}
+
+async function receber(value) {
+  const contatos = value.contacts || [];
+  const cfg = await ler('config:marketing').catch(() => null);
+  let leads = null;
+  for (const m of value.messages || []) {
+    const wa = m.from;
+    const nomePerfil = contatos.find(c => c.wa_id === wa)?.profile?.name || '';
+    const quando = Number(m.timestamp) * 1000 || Date.now();
+    const r = resumoMsg(m);
+    // Conversa
+    const ck = `wa:conv:${digitos(wa)}`;
+    const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: nomePerfil, msgs: [], criadoEm: Date.now() };
+    if (conv.msgs.some(x => x.id === m.id)) continue; // a Meta às vezes reenvia
+    conv.nome = nomePerfil || conv.nome;
+    conv.msgs.push({ id: m.id, de: 'paciente', em: quando, tipo: m.type, ...r, ...(m.referral ? { anuncio: { titulo: m.referral.headline || '', id: m.referral.source_id || '', url: m.referral.source_url || '' } } : {}) });
+    if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
+    conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
+    conv.naoLidas = (conv.naoLidas || 0) + 1;
+    // Lead no funil
+    if (!leads) leads = await lerPrefixo('lead:');
+    let l = leads.find(x => mesmoFone(x.fone, wa));
+    if (!l) {
+      const agora = Date.now();
+      const origem = origemDoLead(cfg, m, r.texto);
+      l = { id: 'ld_' + uid(), nome: semAcento(nomePerfil).toUpperCase(), fone: foneBonito(wa), wa, origem, indicadoPor: '', primeiraMsg: r.texto,
+        etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
+      if (m.referral) l.anuncio = { titulo: m.referral.headline || '', id: m.referral.source_id || '', tipo: m.referral.source_type || '', url: m.referral.source_url || '', ctwaClid: m.referral.ctwa_clid || '' };
+      hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
+      setEtapa(l, 'novo', 'Etapa: Novo contato');
+      leads.push(l);
+    } else {
+      if (!l.wa) l.wa = wa;
+      if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
+      else if (l.etapa === 'novo' || l.etapa === 'sem_resposta') setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
+      if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
+    }
+    l.ultimaMsgEm = quando;
+    conv.leadId = l.id;
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+    await gravar(ck, conv, conv.criadoEm);
+  }
+  // Entregue / lida / falhou das mensagens enviadas
+  for (const s of value.statuses || []) {
+    const ck = `wa:conv:${digitos(s.recipient_id)}`;
+    const conv = await ler(ck);
+    const msg = conv?.msgs?.find(x => x.id === s.id);
+    if (!msg) continue;
+    const ordem = ['enviada', 'sent', 'delivered', 'read'];
+    if (s.status === 'failed') { msg.status = 'failed'; msg.erro = (s.errors || []).map(e => e.title || e.message).join('; ').slice(0, 200); }
+    else if (ordem.indexOf(s.status) > ordem.indexOf(msg.status || 'enviada')) msg.status = s.status;
+    await gravar(ck, conv, conv.criadoEm);
+  }
+}
+
+async function graph(path, body) {
+  const r = await fetch(`${GRAPH}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${WA_TOKEN}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error?.error_data?.details || j?.error?.message || `Meta ${r.status}`);
+  return j;
+}
+
+async function enviar(b) {
+  const para = digitos(b.para);
+  if (para.length < 10) throw new Error('Número inválido');
+  const wa = para.length <= 11 ? '55' + para : para;
+  let corpo, resumo;
+  if (b.template && b.template.nome) {
+    const params = Array.isArray(b.template.params) ? b.template.params : [];
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'template', template: { name: String(b.template.nome), language: { code: b.template.idioma || 'pt_BR' },
+      ...(params.length ? { components: [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] } : {}) } };
+    resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome };
+  } else {
+    const texto = String(b.texto || '').trim();
+    if (!texto) throw new Error('Mensagem vazia');
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'text', text: { body: texto.slice(0, 4096), preview_url: true } };
+    resumo = { texto };
+  }
+  const j = await graph(`/${WA_PHONE_ID}/messages`, corpo);
+  const id = j.messages?.[0]?.id || 'out_' + uid();
+  const ck = `wa:conv:${digitos(wa)}`;
+  const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: b.nome || '', msgs: [], criadoEm: Date.now() };
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(b.passo ? { passo: b.passo } : {}) });
+  if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
+  conv.ultimaEm = Date.now();
+  if (b.leadId) conv.leadId = b.leadId;
+  await gravar(ck, conv, conv.criadoEm);
+  return { id, wa: j.contacts?.[0]?.wa_id || wa };
+}
+
+function lerCorpo(req) {
+  return new Promise((ok, erro) => {
+    const partes = [];
+    req.on('data', c => partes.push(c));
+    req.on('end', () => ok(Buffer.concat(partes)));
+    req.on('error', erro);
+  });
+}
+const iguais = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+
+module.exports = async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  const q = req.query || {};
+  try {
+    // Verificação do webhook pela Meta
+    if (req.method === 'GET' && q['hub.mode']) {
+      if (q['hub.mode'] === 'subscribe' && VERIFY && iguais(q['hub.verify_token'] || '', VERIFY)) return res.status(200).send(String(q['hub.challenge'] || ''));
+      return res.status(403).send('Token de verificação errado');
+    }
+    const sistema = CHAVE && iguais(req.headers['x-sistema-chave'] || q.k || '', CHAVE);
+    // Situação da ligação (o sistema mostra o que falta configurar)
+    if (req.method === 'GET' && q.status !== undefined) {
+      if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
+      const falta = Object.entries({ SUPABASE_URL: SUPA_URL, SUPABASE_SERVICE_KEY: SUPA_KEY, WHATSAPP_TOKEN: WA_TOKEN, WHATSAPP_PHONE_ID: WA_PHONE_ID,
+        WHATSAPP_APP_SECRET: APP_SECRET, WHATSAPP_VERIFY_TOKEN: VERIFY }).filter(([, v]) => !v).map(([k]) => k);
+      let numero = null;
+      if (!falta.includes('WHATSAPP_TOKEN') && !falta.includes('WHATSAPP_PHONE_ID')) {
+        try { const n = await graph(`/${WA_PHONE_ID}?fields=display_phone_number,verified_name,name_status,quality_rating,messaging_limit_tier`); numero = n; }
+        catch (e) { numero = { erro: e.message }; }
+      }
+      return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero });
+    }
+    // Foto/áudio/documento recebido (o sistema mostra pela Vercel, porque precisa do token)
+    if (req.method === 'GET' && q.midia) {
+      if (!sistema) return res.status(401).send('Chave do sistema errada');
+      if (!/^\d{5,30}$/.test(String(q.midia))) return res.status(400).send('Mídia inválida');
+      const info = await graph(`/${q.midia}`);
+      const r = await fetch(info.url, { headers: { Authorization: `Bearer ${WA_TOKEN}` } });
+      if (!r.ok) return res.status(502).send('Não foi possível baixar a mídia');
+      res.setHeader('Content-Type', info.mime_type || r.headers.get('content-type') || 'application/octet-stream');
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      return res.status(200).send(Buffer.from(await r.arrayBuffer()));
+    }
+    if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
+
+    const bruto = await lerCorpo(req);
+    // Envio pelo sistema
+    if (req.headers['x-sistema-chave'] !== undefined) {
+      if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
+      if (!WA_TOKEN || !WA_PHONE_ID) return res.status(500).json({ erro: 'Falta WHATSAPP_TOKEN ou WHATSAPP_PHONE_ID na Vercel' });
+      const b = parse(bruto.toString('utf8')) || {};
+      return res.status(200).json({ ok: true, ...(await enviar(b)) });
+    }
+    // Webhook da Meta: confere a assinatura antes de gravar qualquer coisa
+    if (!APP_SECRET || !SUPA_URL || !SUPA_KEY) return res.status(500).send('WhatsApp ainda não configurado na Vercel');
+    const assin = String(req.headers['x-hub-signature-256'] || '');
+    const esperado = 'sha256=' + crypto.createHmac('sha256', APP_SECRET).update(bruto).digest('hex');
+    if (!iguais(assin, esperado)) return res.status(401).send('Assinatura inválida');
+    const corpo = parse(bruto.toString('utf8')) || {};
+    for (const e of corpo.entry || []) for (const c of e.changes || []) if (c.field === 'messages' && c.value) await receber(c.value);
+    return res.status(200).send('ok');
+  } catch (e) {
+    console.error(e);
+    return res.status(req.method === 'POST' && req.headers['x-sistema-chave'] !== undefined ? 400 : 500).json({ erro: e.message || 'Erro' });
+  }
+};
+
+// A assinatura da Meta é conferida no corpo original: a Vercel não deve interpretar o corpo antes
+module.exports.config = { api: { bodyParser: false } };

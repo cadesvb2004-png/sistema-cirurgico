@@ -1048,6 +1048,28 @@ body:not(.logado) #rail { display:none; }
 .mkt-tab tr.mkt-tot td { font-weight:700; }
 .mkt-gasto { width:120px; padding:6px 8px; }
 @media (max-width: 700px) { .mkt-link { grid-template-columns:1fr; } .mkt-motivos { grid-template-columns:1fr; } }
+.mkt-wa { display:grid; grid-template-columns:320px 1fr; gap:0; border:1px solid var(--border); background:var(--bg-card); height:calc(100vh - 170px); min-height:420px; }
+.mkt-wa-lista { border-right:1px solid var(--border); overflow-y:auto; }
+.mkt-wa-item { padding:10px 12px; border-bottom:1px solid var(--border); cursor:pointer; font-family:var(--sans); }
+.mkt-wa-item:hover, .mkt-wa-item.ativa { background:var(--bg-input); }
+.mkt-wa-l1 { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+.mkt-wa-l1 span, .mkt-wa-l2 span { font-size:11px; color:var(--text-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.mkt-wa-l2 { display:flex; justify-content:space-between; gap:8px; margin-top:3px; }
+.mkt-wa-l3 { font-size:10px; font-weight:700; margin-top:3px; }
+.mkt-wa-chat { display:flex; flex-direction:column; min-width:0; }
+.mkt-wa-cab { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--border); font-family:var(--sans); }
+.mkt-wa-msgs { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:8px; background:var(--bg); }
+.mkt-wa-msg { max-width:70%; align-self:flex-start; background:var(--bg-card); border:1px solid var(--border); border-radius:10px; padding:7px 10px; font-family:var(--sans); font-size:13px; }
+.mkt-wa-msg.eu { align-self:flex-end; background:color-mix(in srgb, var(--champagne) 16%, var(--bg-card)); border-color:color-mix(in srgb, var(--champagne) 40%, var(--border)); }
+.mkt-wa-txt { white-space:pre-wrap; word-break:break-word; }
+.mkt-wa-meta { font-size:10px; color:var(--text-dim); text-align:right; margin-top:3px; }
+.mkt-wa-st.falhou { color:var(--danger); font-weight:700; }
+.mkt-wa-anuncio { font-size:10px; font-weight:700; color:var(--champagne); margin-bottom:4px; }
+.mkt-wa-img { max-width:260px; max-height:260px; border-radius:6px; display:block; }
+.mkt-wa-envio { display:flex; gap:8px; align-items:flex-end; padding:10px; border-top:1px solid var(--border); }
+.mkt-wa-envio textarea { flex:1; }
+.mkt-wa-envio select { width:200px; }
+@media (max-width: 800px) { .mkt-wa { grid-template-columns:1fr; height:auto; } .mkt-wa-lista { max-height:240px; } .mkt-wa-msgs { min-height:300px; } }
 /* Barra lateral da fila */
 .fx-fila { position:fixed; top:0; right:0; bottom:0; width:260px; background:var(--bg-elev); border-left:1px solid var(--border); z-index:8000; padding:12px 10px 80px; overflow-y:auto; display:none; font-family:var(--sans); box-shadow:-8px 0 24px rgba(0,0,0,.06); }
 .fx-fila.visivel { display:block; }
@@ -19571,7 +19593,7 @@ const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.le
 function mktCfg() {
   const c = mkt.cfg || {};
   return {
-    numero: c.numero || '', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
+    numero: c.numero || '(61) 99168-4191', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
     origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
     regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}) }, gastos: c.gastos || {}
   };
@@ -19729,7 +19751,14 @@ async function mktEnviarPasso(id, passoId) {
   const p = mktPassos(l).find(x => x.id === passoId);
   const num = mktNumeroWa(l.fone);
   if (!p || !num) { toast(num ? 'Mensagem não encontrada' : 'Lead sem WhatsApp', 'warning'); return; }
-  window.open(`https://wa.me/${num}?text=${encodeURIComponent(mktTexto(l, p))}`, '_blank');
+  if (mktWaAtiva()) {
+    // WhatsApp oficial: só texto livre dentro das 24 h depois da última mensagem do paciente
+    await mktWaCarregar().catch(() => {});
+    const c = mktWaConvDoLead(l);
+    if (!mktWaJanelaAberta(c)) { toast('Passaram 24 h da última mensagem dele: pela regra da Meta só vai com modelo aprovado. Pule esta mensagem por enquanto.', 'warning'); return; }
+    try { await SaveOverlay.durante('Enviando...', () => mktWaEnviar({ para: c.wa, texto: mktTexto(l, p), leadId: l.id, nome: c.nome, passo: p.id })); }
+    catch (e) { toast('Não enviou: ' + e.message, 'danger'); return; }
+  } else window.open(`https://wa.me/${num}?text=${encodeURIComponent(mktTexto(l, p))}`, '_blank');
   if (!l.regua || l.regua.etapa !== l.etapa) l.regua = { etapa: l.etapa, enviados: {} };
   // Passos anteriores que ficaram para trás são pulados (não manda tudo de uma vez)
   const passos = mktPassos(l);
@@ -19772,6 +19801,7 @@ async function abrirMarketing(aba) {
   catch (e) { if (el) el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
   mkt._orcCache = {};
   await mktSincronizar();
+  if (mktWaChave()) { await mktWaVerStatus(); if (mktWa.status?.ok) { await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); } }
   mktRender();
 }
 function mktAtivo() { return document.getElementById('view-marketing')?.classList.contains('active'); }
@@ -19779,8 +19809,9 @@ function mktRender() {
   const el = document.getElementById('mktContent');
   if (!el || !mktAtivo()) return;
   const n = mktPendentes().length;
-  const abas = [['funil', 'Funil'], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
-  const corpo = { funil: mktHtmlFunil, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
+  const nWa = mktWaAtiva() ? mktWa.convs.reduce((t, c) => t + (mktWaNaoLidas(c) ? 1 : 0), 0) : 0;
+  const abas = [['funil', 'Funil'], ['conversas', `Conversas${nWa ? ` <b class="mkt-badge">${nWa}</b>` : ''}`], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
+  const corpo = { funil: mktHtmlFunil, conversas: mktHtmlConversas, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
   const scroll = el.querySelector('.mkt-board')?.scrollLeft || 0;
   el.innerHTML = `<div class="mkt-topo">
       <div class="mkt-abas">${abas.map(([id, t]) => `<button class="mkt-aba ${mkt.aba === id ? 'ativa' : ''}" onclick="mkt.aba='${id}';mktRender()">${t}</button>`).join('')}</div>
@@ -20010,6 +20041,7 @@ async function mktExcluir(id) {
   mktRender();
 }
 function mktAbrirConversa(id) {
+  if (mktWaAtiva()) return mktIrConversa(id);
   const l = mkt.leads.find(x => x.id === id);
   const num = l && mktNumeroWa(l.fone);
   if (!num) { toast('Lead sem WhatsApp', 'warning'); return; }
@@ -20257,6 +20289,194 @@ async function mktSalvarGasto(inp) {
   if (!per.mes) return;
   const v = Number(String(inp.value).replace(/\./g, '').replace(',', '.')) || 0;
   if (await mktSalvarCfgParcial(c => { const g = { ...(c.gastos || {}) }; g[per.mes] = { ...(g[per.mes] || {}), [inp.dataset.orig]: v }; c.gastos = g; })) mktRender();
+}
+
+
+/* ---------- Conversas: WhatsApp oficial (Cloud API) pela Vercel ---------- */
+// As conversas ficam em images key wa:conv:<numero> (gravadas pelo api/whatsapp.js).
+// Lidas ficam só neste aparelho (localStorage), para o sistema nunca regravar a conversa
+// e perder uma mensagem que acabou de chegar.
+const MKT_WA_API = '/api/whatsapp';
+const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0 };
+const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
+const mktWaAtiva = () => !!mktWaChave() && !!mktWa.status?.ok;
+const mktWaLida = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
+const mktWaNaoLidas = c => (c.msgs || []).filter(m => m.de === 'paciente' && m.em > mktWaLida(c.wa)).length;
+const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
+async function mktWaCarregar() {
+  const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:conv:')}%25&limit=5000`);
+  mktWa.convs = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean)
+    .sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
+  return mktWa.convs;
+}
+async function mktWaVerStatus(forcar) {
+  if (!mktWaChave()) { mktWa.status = null; return null; }
+  if (!forcar && mktWa.status && Date.now() - mktWa._statusEm < 10 * 60000) return mktWa.status;
+  try {
+    const r = await fetch(`${MKT_WA_API}?status=1`, { headers: { 'x-sistema-chave': mktWaChave() } });
+    mktWa.status = r.status === 401 ? { ok: false, erroChave: true } : await r.json();
+  } catch (e) { mktWa.status = { ok: false, erro: 'Não foi possível falar com a Vercel: ' + e.message }; }
+  mktWa._statusEm = Date.now();
+  return mktWa.status;
+}
+async function mktWaEnviar({ para, texto, template, leadId, nome, passo }) {
+  const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() },
+    body: JSON.stringify({ para, texto, template, leadId, nome, passo }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  return j;
+}
+function mktWaConvDoLead(l) { return mktWa.convs.find(c => c.leadId === l.id || mktMesmoFone(c.wa, l.fone)); }
+function mktWaHora(ms) {
+  const d = new Date(ms), hoje = fluxoHoje();
+  return fluxoISO(d) === hoje ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+}
+function mktHtmlConversas() {
+  if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
+  const convs = mktWa.convs;
+  const ab = mktWa.aberta && convs.find(c => c.wa === mktWa.aberta);
+  return `<div class="mkt-wa">
+    <div class="mkt-wa-lista">${convs.map(c => {
+      const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+      const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
+      return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''}" onclick="mktWaAbrir('${c.wa}')">
+        <div class="mkt-wa-l1"><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><span>${ult ? mktWaHora(ult.em) : ''}</span></div>
+        <div class="mkt-wa-l2"><span>${ult ? (ult.de === 'clinica' ? 'Você: ' : '') + escapeHtml((ult.texto || (ult.midia ? '[' + ult.midia.tipo + ']' : '')).slice(0, 60)) : ''}</span>${u ? `<b class="mkt-badge">${u}</b>` : ''}</div>
+        ${l ? `<div class="mkt-wa-l3" style="color:${mktTemp(l).cor}">${mktEtapa(l.etapa).nome}</div>` : ''}
+      </div>`;
+    }).join('') || '<div class="mkt-col-vazia" style="padding:20px;">Nenhuma conversa ainda. Quando alguém mandar mensagem para o número, aparece aqui e vira lead no funil.</div>'}</div>
+    <div class="mkt-wa-chat">${ab ? mktHtmlWaChat(ab) : '<div class="mkt-col-vazia" style="padding:40px;">Escolha uma conversa.</div>'}</div>
+  </div>`;
+}
+function mktHtmlWaChat(c) {
+  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  const aberta = mktWaJanelaAberta(c);
+  const midia = m => {
+    if (!m.midia?.id) return '';
+    const src = `${MKT_WA_API}?midia=${encodeURIComponent(m.midia.id)}&k=${encodeURIComponent(mktWaChave())}`;
+    if (m.midia.tipo === 'image' || m.midia.tipo === 'sticker') return `<a href="${src}" target="_blank"><img src="${src}" class="mkt-wa-img" alt="foto" loading="lazy"></a>`;
+    if (m.midia.tipo === 'audio') return `<audio controls preload="none" src="${src}"></audio>`;
+    if (m.midia.tipo === 'video') return `<video controls preload="none" src="${src}" class="mkt-wa-img"></video>`;
+    return `<a href="${src}" target="_blank">📎 ${escapeHtml(m.midia.nome || 'Abrir arquivo')}</a>`;
+  };
+  const st = m => m.de !== 'clinica' ? '' : m.status === 'failed' ? `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não entregue</span>` : `<span class="mkt-wa-st">${{ read: '✓✓ lida', delivered: '✓✓', sent: '✓' }[m.status] || '🕓'}</span>`;
+  return `<div class="mkt-wa-cab">
+      <div><b>${escapeHtml(l?.nome || c.nome || c.fone)}</b><div style="font-size:11px;color:var(--text-dim);">${escapeHtml(c.fone || c.wa)}${c.nome && l?.nome !== c.nome ? ' · perfil: ' + escapeHtml(c.nome) : ''}</div></div>
+      ${l ? `<button onclick="mktAbrirLead('${l.id}')" style="${PF_BTN_SEC}padding:6px 10px;">Ficha do lead</button>` : ''}
+    </div>
+    <div class="mkt-wa-msgs" id="mktWaMsgs">${(c.msgs || []).map(m => `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''}">
+        ${m.anuncio ? `<div class="mkt-wa-anuncio">Veio do anúncio${m.anuncio.titulo ? ': ' + escapeHtml(m.anuncio.titulo) : ''}</div>` : ''}
+        ${midia(m)}${m.texto ? `<div class="mkt-wa-txt">${escapeHtml(m.texto)}</div>` : ''}
+        <div class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${mktWaHora(m.em)} ${st(m)}</div></div>`).join('')}</div>
+    ${aberta ? '' : `<div class="fx-aviso" style="margin:0;">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado (os modelos entram no próximo passo).</div>`}
+    <div class="mkt-wa-envio" data-keep-case>
+      <textarea class="form-input" id="mktWaTexto" rows="2" placeholder="${aberta ? 'Escreva a mensagem (Enter envia, Shift+Enter quebra linha)' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();mktWaEnviarTexto();}"></textarea>
+      ${l ? `<select class="form-select" onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'} title="Usar um texto da régua">
+        <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select>` : ''}
+      <button onclick="mktWaEnviarTexto()" style="${PF_BTN_PRI}" ${aberta ? '' : 'disabled'}>Enviar</button>
+    </div>`;
+}
+function mktWaUsarPasso(leadId, v) {
+  const l = mkt.leads.find(x => x.id === leadId);
+  const [et, pid] = v.split('|');
+  const p = (mktCfg().regua[et] || []).find(x => x.id === pid);
+  const t = document.getElementById('mktWaTexto');
+  if (l && p && t) { t.value = mktTexto(l, p); t.focus(); }
+}
+function mktWaAbrir(wa) {
+  mktWa.aberta = wa;
+  const c = mktWa.convs.find(x => x.wa === wa);
+  if (c) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
+  mktRender();
+  const box = document.getElementById('mktWaMsgs'); if (box) box.scrollTop = box.scrollHeight;
+  setTimeout(() => document.getElementById('mktWaTexto')?.focus(), 30);
+}
+async function mktWaEnviarTexto() {
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta);
+  const t = document.getElementById('mktWaTexto');
+  const texto = t?.value.trim();
+  if (!c || !texto) return;
+  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  t.disabled = true;
+  try {
+    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = '';
+    // Paciente escreveu e a clínica respondeu: sai de "Novo contato" para "Em conversa"
+    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); await MktDB.salvar(l); }
+  }
+  catch (e) { toast('Não enviou: ' + e.message, 'danger'); }
+  t.disabled = false;
+  await mktWaAtualizar(true);
+}
+// Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
+async function mktWaAtualizar(forcar) {
+  const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
+  try { await Promise.all([mktWaCarregar(), MktDB.carregar()]); } catch (_) { return; }
+  const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
+  if (!forcar && antes === depois) return;
+  if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); }
+  const txt = document.getElementById('mktWaTexto')?.value || '';
+  const box = document.getElementById('mktWaMsgs');
+  const noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  mktRender();
+  const t2 = document.getElementById('mktWaTexto'); if (t2 && txt) t2.value = txt;
+  const b2 = document.getElementById('mktWaMsgs'); if (b2 && noFim) b2.scrollTop = b2.scrollHeight;
+}
+function mktWaIniciarPoll() {
+  if (mktWa._poll) return;
+  mktWa._poll = setInterval(() => {
+    if (!mktAtivo() || mkt.aba !== 'conversas' || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
+    if (document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) { mktWaAtualizarSilencioso(); return; }
+    mktWaAtualizar();
+  }, 8000);
+}
+// Com texto sendo digitado: só atualiza as mensagens, sem refazer a tela
+async function mktWaAtualizarSilencioso() {
+  try { await mktWaCarregar(); } catch (_) { return; }
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta), box = document.getElementById('mktWaMsgs');
+  if (!c || !box) return;
+  const tmp = document.createElement('div'); tmp.innerHTML = mktHtmlWaChat(c);
+  const novo = tmp.querySelector('#mktWaMsgs');
+  if (novo && novo.innerHTML !== box.innerHTML) { box.innerHTML = novo.innerHTML; box.scrollTop = box.scrollHeight; }
+}
+function mktHtmlWaConfig() {
+  const s = mktWa.status;
+  const host = location.origin;
+  const nomes = { WHATSAPP_TOKEN: 'token permanente do usuário do sistema', WHATSAPP_PHONE_ID: 'ID do número de telefone', WHATSAPP_APP_SECRET: 'chave secreta do app (Configurações do app → Básico)',
+    WHATSAPP_VERIFY_TOKEN: 'uma senha que você inventa, igual à do webhook', SUPABASE_URL: 'já existe (assinatura)', SUPABASE_SERVICE_KEY: 'já existe (assinatura)' };
+  return `<div class="mkt-bloco" data-keep-case>
+    <div class="fx-sub">Ligar o WhatsApp oficial</div>
+    <div class="form-hint" style="line-height:1.8;margin-bottom:10px;">
+      1. Na Vercel (Settings → Environment Variables) crie: <b>WHATSAPP_TOKEN</b>, <b>WHATSAPP_PHONE_ID</b>, <b>WHATSAPP_APP_SECRET</b>, <b>WHATSAPP_VERIFY_TOKEN</b> e <b>WHATSAPP_SISTEMA_CHAVE</b> (outra senha que você inventa). Depois faça um Redeploy.<br>
+      2. No app da Meta, em WhatsApp → Configuração → Webhook: URL <b>${escapeHtml(host)}/api/whatsapp</b>, token de verificação = o mesmo de WHATSAPP_VERIFY_TOKEN. Assine o campo <b>messages</b>.<br>
+      3. Digite aqui a mesma senha de WHATSAPP_SISTEMA_CHAVE e clique em Testar. Ela fica só neste aparelho.</div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+      <div style="min-width:260px;"><label class="form-label" for="mktWaChave">Chave do sistema</label><input class="form-input" id="mktWaChave" type="password" value="${escapeHtml(mktWaChave())}" autocomplete="off"></div>
+      <button onclick="mktWaSalvarChave()" style="${PF_BTN_PRI}">Testar ligação</button>
+    </div>
+    ${s ? `<div style="margin-top:12px;font-family:var(--sans);font-size:13px;line-height:1.7;">${
+      s.erroChave ? '<span style="color:var(--danger)">A chave não confere com WHATSAPP_SISTEMA_CHAVE da Vercel (ou ela ainda não foi criada / falta o Redeploy).</span>'
+      : s.erro ? `<span style="color:var(--danger)">${escapeHtml(s.erro)}</span>`
+      : `${(s.falta || []).length ? `Falta na Vercel: ${s.falta.map(f => `<b>${f}</b> (${nomes[f] || ''})`).join(', ')}<br>` : ''}${s.numero?.erro ? `<span style="color:var(--danger)">A Meta respondeu: ${escapeHtml(s.numero.erro)}</span>` : s.numero ? `Número ligado: <b>${escapeHtml(s.numero.display_phone_number || '')}</b> · ${escapeHtml(s.numero.verified_name || '')} · nome ${escapeHtml(s.numero.name_status || '')}` : ''}`}</div>` : ''}
+  </div>`;
+}
+async function mktWaSalvarChave() {
+  const v = document.getElementById('mktWaChave')?.value.trim() || '';
+  if (v) localStorage.setItem('mkt_wa_chave', v); else localStorage.removeItem('mkt_wa_chave');
+  await SaveOverlay.durante('Testando...', () => mktWaVerStatus(true));
+  if (mktWa.status?.ok) { toast('WhatsApp oficial ligado'); await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); }
+  mktRender();
+}
+async function mktIrConversa(leadId) {
+  const l = mkt.leads.find(x => x.id === leadId);
+  document.getElementById('mktLead')?.remove();
+  mkt.aba = 'conversas';
+  await mktWaCarregar().catch(() => {});
+  const c = l && mktWaConvDoLead(l);
+  mktWa.aberta = c ? c.wa : null;
+  if (!c) toast('Ainda não há conversa com esse número pelo WhatsApp oficial', 'warning');
+  mktRender();
+  if (c) mktWaAbrir(c.wa);
 }
 
 // Ao entrar no sistema e quando a agenda muda: carrega os leads e segue a agenda
