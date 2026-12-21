@@ -13762,14 +13762,11 @@ function fluxoAbrirDetalhe(id) {
     ${a.obs ? `<div style="font-size:13px;margin-top:8px;white-space:pre-line;">${escapeHtml(a.obs)}</div>` : ''}
     ${tempos.length ? `<div class="fx-tempos">${tempos.map(t => `<div><span>${t[0]}</span><b>${t[1]}</b></div>`).join('')}</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">${acoes.join('')}</div>
-    <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-      <button onclick="fluxoPedidoPan('${a.id}')" title="Pedido de radiografia panorâmica em PDF para enviar no WhatsApp" style="${PF_BTN_SEC}padding:6px 12px;${a.pan?.enviadoEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}">${a.pan?.enviadoEm ? '✓ ' : ''}Pedido de PAN</button>
-      ${a.pan?.enviadoEm ? `<span style="font-size:11px;color:var(--text-dim);">enviado ${new Date(a.pan.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>` : ''}
-    </div>
     ${msgsHtml ? `<div style="${ORC_SEC}">WhatsApp</div>${msgsHtml}` : ''}
     <div style="${ORC_SEC}">Histórico</div>
     <div class="fx-hist">${(a.hist || []).slice().reverse().map(h => `<div><span>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${escapeHtml(h.txt)}</div>`).join('')}</div>`,
     `${a._antes ? B('Desfazer última ação', `fluxoDesfazer('${a.id}')`, false, 'margin-right:auto;') : ''}
+     <button onclick="fluxoPedidoPan('${a.id}')" title="${a.pan?.enviadoEm ? 'Pedido de PAN enviado em ' + new Date(a.pan.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Pedido de radiografia panorâmica em PDF para enviar no WhatsApp'}" style="${PF_BTN_SEC}${a.pan?.enviadoEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}">${a.pan?.enviadoEm ? '✓ ' : ''}Pedido de PAN</button>
      ${B('Excluir', `fluxoExcluir('${a.id}')`, false, 'border-color:var(--border);color:var(--text-faint);')}
      ${a.pid ? B('Abrir ficha', `document.getElementById('fluxoDetalhe').remove();fluxoFecharFilaCelular();abrirFichaPaciente('${a.pid}')`) : ''}`);
 }
@@ -15864,10 +15861,17 @@ function htmlAbaFinanceiro(p) {
 }
 
 // ── Janela simples (overlay) ──
+// Esc fecha a janela (overlay) que está por cima
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || e.target?.id === 'hdrBusca') return;
+  const abertas = document.querySelectorAll('[data-esc="1"]');
+  if (abertas.length) { abertas[abertas.length - 1].remove(); e.preventDefault(); }
+});
 function finOverlay(id, titulo, corpo, botoes) {
   document.getElementById(id)?.remove();
   const ov = document.createElement('div');
   ov.id = id;
+  ov.dataset.esc = '1'; // Esc fecha
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;';
   ov.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
     <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">${titulo}</div>
