@@ -13551,7 +13551,9 @@ async function fluxoAbrirForm(opts = {}) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px;">
       ${orcCampo('Data', 'fxData', base ? '' : (v.data || opts.data || fluxoHoje()), { type: 'date', req: true })}
       <div><label class="form-label" for="fxHora">Hora</label><select class="form-input" id="fxHora">${fluxoOpcoesHora(base ? (opts.hora || '') : (v.hora ?? opts.hora ?? ''))}</select></div>
-      ${orcCampo('Duração (min)', 'fxDur', v.duracaoMin || FLUXO_DUR_PADRAO, { type: 'number', attrs: 'min="15" step="15"' })}
+      ${(() => { const atual = Math.round(Number(v.duracaoMin) || FLUXO_DUR_PADRAO);
+        const ops = FLUXO_DURACOES.some(([m]) => m === atual) ? FLUXO_DURACOES : [...FLUXO_DURACOES, [atual, fluxoDurNome(atual)]].sort((x, y) => x[0] - y[0]);
+        return `<div><label class="form-label" for="fxDur">Duração</label><select class="form-select" id="fxDur">${ops.map(([m, n]) => `<option value="${m}" ${m === atual ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`; })()}
     </div>
     <div id="fxFeriadoAviso"></div>
     <div style="margin-top:12px;"><label class="form-label" for="fxObs">Observação</label><textarea class="form-input" id="fxObs" rows="2">${escapeHtml(v.obs || '')}</textarea></div>
@@ -13729,7 +13731,9 @@ function fluxoDoDia(iso) {
 }
 const FLUXO_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const FLUXO_SEM_ABREV = ['SEG.', 'TER.', 'QUA.', 'QUI.', 'SEX.', 'SÁB.', 'DOM.'];
-const FLUXO_DUR_PADRAO = 15; // agenda de 15 em 15 minutos (regra do usuário)
+const FLUXO_DUR_PADRAO = 15;
+const FLUXO_DURACOES = [[15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [90, '1 hora e meia'], [120, '2 horas']];
+const fluxoDurNome = m => m < 60 ? `${m} minutos` : `${Math.floor(m / 60)}h${m % 60 ? fluxoZ(m % 60) : ''}`; // agenda de 15 em 15 minutos (regra do usuário)
 let FLUXO_HORA_PX = 80; // ajustada em fluxoAjustarAltura para a grade 08–22h caber na tela // altura de 1 hora na grade
 const fluxoMin = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
 const fluxoCancelado = a => ['desmarcou', 'remarcado', 'faltou'].includes(a.status);
