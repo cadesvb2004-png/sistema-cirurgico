@@ -13042,6 +13042,12 @@ function atendLinhas(p) {
   const ts = x => new Date(x.ordem).getTime() || 0;
   return [...cir, ...av].sort((a, b) => ts(b) - ts(a));
 }
+// Texto longo da tabela: mostra só 3 linhas; "ver tudo" abre o restante (e "ver menos" fecha)
+function atendTextoCurto(t) {
+  if (!t) return '';
+  const longo = t.length > 90 || /\n/.test(t);
+  return `<div class="atend-txt" style="display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line;">${escapeHtml(t)}</div>${longo ? `<a href="#" onclick="const d=this.previousElementSibling;const aberto=d.style.webkitLineClamp==='unset';d.style.webkitLineClamp=aberto?'3':'unset';d.style.display=aberto?'-webkit-box':'block';this.textContent=aberto?'▼ ver tudo':'▲ ver menos';return false;" style="font-size:10px;font-weight:700;color:var(--champagne);text-decoration:none;">▼ ver tudo</a>` : ''}`;
+}
 function renderAbaAtendimentos(p) {
   const linhas = atendLinhas(p);
   const TH = 'font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);text-align:left;padding:8px;border-bottom:1px solid var(--border);white-space:nowrap;';
@@ -13050,8 +13056,8 @@ function renderAbaAtendimentos(p) {
       <td style="${TD}white-space:nowrap;">${formatDate(l.data) || '—'}</td>
       <td style="${TD}white-space:nowrap;">${escapeHtml(l.hora || '—')}</td>
       <td style="${TD}white-space:nowrap;">${atendDuracaoTxt(l.duracaoMin)}</td>
-      <td style="${TD}min-width:220px;">${escapeHtml(l.descricao || '—')}</td>
-      <td style="${TD}color:var(--text-dim);min-width:140px;">${escapeHtml(l.obs1 || '')}</td>
+      <td style="${TD}min-width:220px;">${atendTextoCurto(l.descricao || '—')}</td>
+      <td style="${TD}color:var(--text-dim);min-width:140px;">${atendTextoCurto(l.obs1 || '')}</td>
       <td style="${TD}">${assinStatusHtml(l.tipo, l.id, l.assinatura, true)}</td>
       <td style="${TD}">${l.tipo === 'cirurgia'
         ? `<button onclick="atendVerCirurgia('${l.id}')" style="${PF_BTN_SEC}padding:5px 8px;font-size:9px;">Ver cirurgia</button>`
