@@ -7637,7 +7637,7 @@ function openEditarCirurgiaExecutada(s) {
   execState.implantesConf = s.implantesConf || {};
   execState.anestesicos = s.bloco2?.anestesicos || s.bloco1?.anestesicos || [];
   execState.fios = s.bloco2?.fios || [];
-  execState.produtos = JSON.parse(JSON.stringify(s.produtosUsados || []));
+  execState.produtos = JSON.parse(JSON.stringify((s.produtosUsados || []).filter(p => p.origem !== 'implante')));
   execState.brocas = s.bloco2?.brocas || [];
   execState.tecnicas = s.bloco3?.tecnicas || [];
   execState.bloco1 = s.bloco1 || {};
@@ -10435,6 +10435,7 @@ function renderExecImplantes() {
     .filter(({proc,planIdx})=>proc && (proc.tipo?.includes('implante')||proc.tipo?.includes('protocolo')) && execState.procedimentosConfirmados[planIdx]==='ok');
 
   execSincronizarImplantes(s, impProcs);
+  if (!almox.carregado) almoxGarantirCarregado().then(() => { if (almox.carregado && state.currentView === 'exec-implantes') renderExecImplantes(); });
   if (!s.implants?.length) {
     list.innerHTML='<div style="color:var(--text-faint);font-style:normal;">Nenhum implante a confirmar.</div>'; return;
   }
@@ -10455,6 +10456,8 @@ function renderExecImplantes() {
       <div style="font-size:14px;font-weight:600;color:var(--champagne);margin-bottom:14px;">
         Dente ${imp.position||'?'}${imp.brand ? ' — ' + escapeHtml(imp.brand) : ''}${imp.diameter || imp.height ? ` ${imp.diameter||''}×${imp.height||''}mm` : ''}
       </div>
+
+      ${execImpHtmlAlmox(i)}
 
       <!-- Torque -->
       <div style="border:1px solid var(--border);padding:12px;margin-bottom:12px;">
@@ -10532,6 +10535,103 @@ function execSincronizarImplantes(s, impProcs) {
   s.implants = novaLista;
   Object.keys(conf).forEach(k => delete conf[k]);
   Object.entries(novoConf).forEach(([k, v]) => { if (v) conf[k] = v; });
+}
+
+// ── Implante e componentes instalados (do almoxarifado), por dente, na tela Confirmar Implantes ──
+const almoxEhImplante = it => it?.categoria === 'implantes' && (!it.tipoImplante || it.tipoImplante === 'Implante');
+function execImpHtmlAlmox(i) {
+  const conf = execState.implantesConf[i] || {};
+  const prods = conf.produtos || [];
+  const ativos = almox.itens.filter(it => !it.inativo && it.categoria === 'implantes').sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const opcoes = lista => lista.map(it => `<option value="${it.id}">${almoxEsc(it.nome)}${almoxDescricao(it) ? ' · ' + almoxEsc(almoxDescricao(it)) : ''} (estoque ${almoxEstoque(it)} un.)</option>`).join('');
+  const temImp = prods.some(p => p.ehImplante);
+  const linha = (p, k) => `<div class="almox-prod-linha" style="margin-top:8px;">
+      <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:var(--text);"><span style="font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--champagne);font-weight:400;">${p.ehImplante ? 'Implante' : almoxEsc(p.tipoImplante || 'Componente')}:</span> ${almoxEsc(p.nome)}</div>
+        <div style="font-size:11px;color:var(--text-dim);">${almoxEsc(p.descricao || '')}${p.lote ? ' · lote <b>' + almoxEsc(p.lote) + '</b>' : ''}${p.validade ? ' · val. ' + almoxFmtData(p.validade) : ''}</div></div>
+      ${p.ehImplante ? '' : `<button class="exec-snbtn" style="padding:6px 0;flex:0 0 32px;width:32px;" onclick="execImpProdQtd(${i},${k},-1)">−</button>
+      <span style="min-width:24px;text-align:center;font-size:13px;">${p.qtd}</span>
+      <button class="exec-snbtn" style="padding:6px 0;flex:0 0 32px;width:32px;" onclick="execImpProdQtd(${i},${k},1)">+</button>`}
+      <span style="font-size:10px;color:var(--text-dim);">UN.</span>
+      <button onclick="execImpProdRemover(${i},${k})" style="background:transparent;border:none;color:var(--danger);cursor:pointer;font-size:18px;">×</button>
+    </div>`;
+  return `<div class="exec-imp-almox" data-imp="${i}" style="border:1px solid var(--border);padding:12px;margin-bottom:12px;">
+    <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);margin-bottom:8px;">Implante e componentes instalados</div>
+    <input class="form-input exec-imp-scan" data-keep-case placeholder="Ler código de barras (implante ou componente) e Enter" style="font-size:12px;"
+      onkeydown="if(event.key==='Enter'){event.preventDefault();execImpLeitura(${i},this.value);}">
+    ${prods.map(linha).join('')}
+    ${almox.carregado ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+      <select class="form-select exec-imp-sel-implante" style="font-size:12px;flex:1;min-width:200px;" onchange="execImpEscolher(${i},this.value,'implante');this.value='';">
+        <option value="">${temImp ? 'Trocar o implante' : '+ Escolher o implante'}...</option>${opcoes(ativos.filter(almoxEhImplante))}<option value="__novo">+ Cadastrar novo implante</option></select>
+      <select class="form-select exec-imp-sel-comp" style="font-size:12px;flex:1;min-width:200px;" onchange="execImpEscolher(${i},this.value,'componente');this.value='';">
+        <option value="">+ Componente instalado (cicatrizador, pilar...)</option>${opcoes(ativos.filter(it => !almoxEhImplante(it)))}<option value="__novo">+ Cadastrar novo componente</option></select>
+    </div>` : '<div style="font-size:12px;color:var(--text-faint);margin-top:8px;">Carregando almoxarifado...</div>'}
+  </div>`;
+}
+function execImpAddProduto(i, item, lido = {}) {
+  const s = execState.surgery, imp = s.implants?.[i];
+  if (!imp || !item) return;
+  const conf = execState.implantesConf[i] || (execState.implantesConf[i] = {});
+  const prods = conf.produtos || (conf.produtos = []);
+  const ehImplante = almoxEhImplante(item);
+  let lote = lido.lote || '', validade = lido.validade || '';
+  if (!lote) {
+    const l = (item.lotes || []).filter(x => Number(x.qtd) > 0).sort((a, b) => (a.validade || '9999').localeCompare(b.validade || '9999'))[0];
+    if (l) { lote = l.lote || ''; validade = validade || l.validade || ''; }
+  }
+  const novo = { itemId: item.id, nome: item.nome, descricao: almoxDescricao(item), categoria: item.categoria, tipo: 'implante', tipoImplante: item.tipoImplante || 'Implante',
+    ehImplante, lote, validade, qtd: 1, origem: 'implante', dente: imp.position || '' };
+  if (ehImplante) {
+    // um implante por dente: o novo substitui o anterior
+    const k = prods.findIndex(p => p.ehImplante);
+    if (k >= 0) prods.splice(k, 1, novo); else prods.unshift(novo);
+    imp.brand = item.marca || imp.brand || '';
+    imp.line = item.linha || imp.line || '';
+    imp.diameter = item.diametro || imp.diameter || null;
+    imp.height = item.comprimento || imp.height || null;
+    imp.almoxItemId = item.id;
+  } else {
+    const ja = prods.find(p => p.itemId === item.id && (p.lote || '') === lote);
+    if (ja) ja.qtd += 1; else prods.push(novo);
+  }
+  renderExecImplantes();
+  toast(`Dente ${imp.position || '?'}: ${item.nome} ✓`);
+}
+function execImpEscolher(i, id, tipo) {
+  if (!id) return;
+  if (id === '__novo') {
+    almox._aposCadastro = (novo, l) => execImpAddProduto(i, novo, l || {});
+    almoxAbrirForm(null, { categoria: 'implantes', ...(tipo === 'implante' ? { tipoImplante: 'Implante' } : {}) });
+    return;
+  }
+  execImpAddProduto(i, almox.itens.find(x => x.id === id));
+}
+async function execImpLeitura(i, valor) {
+  if (!String(valor || '').trim()) return;
+  await almoxGarantirCarregado();
+  const lido = lerCodigoBarras(valor);
+  let item = almoxAcharPorCodigo(lido.codigo);
+  if (!item) {
+    const q = almoxNorm(valor);
+    const achados = almox.itens.filter(it => !it.inativo && it.categoria === 'implantes' && almoxNorm([it.nome, it.marca, it.modelo].join(' ')).includes(q));
+    if (achados.length === 1) item = achados[0];
+  }
+  if (item) { execImpAddProduto(i, item, lido); setTimeout(() => document.querySelector(`.exec-imp-almox[data-imp="${i}"] .exec-imp-scan`)?.focus(), 50); return; }
+  if (confirm('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
+    almox._aposCadastro = (novo, l) => execImpAddProduto(i, novo, { lote: lido.lote || l?.lote, validade: lido.validade || l?.validade });
+    almoxAbrirForm(null, { categoria: 'implantes', codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
+  }
+}
+function execImpProdQtd(i, k, d) {
+  const p = execState.implantesConf[i]?.produtos?.[k]; if (!p) return;
+  p.qtd = Math.max(1, (Number(p.qtd) || 1) + d); renderExecImplantes();
+}
+function execImpProdRemover(i, k) {
+  const prods = execState.implantesConf[i]?.produtos; if (!prods) return;
+  prods.splice(k, 1); renderExecImplantes();
+}
+// Produtos lançados nos cartões dos implantes (entram na baixa do estoque e na rastreabilidade)
+function execProdutosDosImplantes(s) {
+  return (s.implants || []).flatMap((imp, i) => (execState.implantesConf?.[i]?.produtos || []).map(p => ({ ...p, dente: imp.position || p.dente || '' })));
 }
 
 function setImpCompConf(idx, campo, val) {
@@ -11383,9 +11483,12 @@ function renderExecProdutos() {
   if (!almox.carregado) { el.innerHTML = '<div style="font-size:12px;color:var(--text-faint);">Carregando almoxarifado...</div>'; almoxGarantirCarregado().then(() => { if (almox.carregado) renderExecProdutos(); }); return; }
   const lista = execState.produtos || [];
   const tipoLinha = p => p.tipo || almoxTipoDe(almox.itens.find(x => x.id === p.itemId) || { categoria: p.categoria });
-  const secoes = [...ALMOX_TIPOS_MATERIAL.filter(t => t.cir).map(t => t.id), 'implante'];
+  // Implantes e componentes agora são lançados na tela Confirmar Implantes (por dente);
+  // a seção só aparece aqui para cirurgias antigas que já tinham implante lançado nesta tela
+  const secoes = ALMOX_TIPOS_MATERIAL.filter(t => t.cir).map(t => t.id);
+  if (lista.some(p => tipoLinha(p) === 'implante')) secoes.push('implante');
   const ativos = almox.itens.filter(it => !it.inativo && it.categoria !== 'equipamentos');
-  const outrosItens = ativos.filter(it => !secoes.includes(almoxTipoDe(it)) && !almoxTipoInfo(almoxTipoDe(it)).abrir);
+  const outrosItens = ativos.filter(it => it.categoria !== 'implantes' && !secoes.includes(almoxTipoDe(it)) && !almoxTipoInfo(almoxTipoDe(it)).abrir);
   const temOutros = lista.some(p => !secoes.includes(tipoLinha(p)));
   if (outrosItens.length || temOutros) secoes.push('outro');
   el.innerHTML = secoes.map(tipo => {
@@ -11437,6 +11540,9 @@ function execProdutoQtd(i, d) {
   p.qtd = Math.max(1, (Number(p.qtd) || 1) + d); renderExecProdutos();
 }
 function execAdicionarProduto(item, lido = {}) {
+  if (item?.categoria === 'implantes' && execState.surgery?.implants?.length) {
+    toast('Implantes e componentes: lance no cartão do dente, na tela Confirmar Implantes', 'warning'); return;
+  }
   if (!execState.produtos) execState.produtos = [];
   const lote = lido.lote || '';
   const ja = execState.produtos.find(p => p.itemId === item.id && (!lote || (p.lote || '') === lote));
@@ -11612,7 +11718,7 @@ async function salvarExecucao(gerarRelatorio=false) {
   };
 
   // Produtos lidos/escolhidos: baixa automática no almoxarifado + rastreabilidade
-  s.produtosUsados = JSON.parse(JSON.stringify(execState.produtos || []));
+  s.produtosUsados = JSON.parse(JSON.stringify([...(execState.produtos || []).filter(p => p.origem !== 'implante'), ...execProdutosDosImplantes(s)]));
   await almoxBaixarCirurgia(p, s);
 
   await DB.savePatient(p);
@@ -11794,6 +11900,7 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
         <div class="imp-detail">
           Dimensão: ${imp.diameter||'—'} × ${imp.height||'—'} mm &nbsp;·&nbsp; Torque: ${torqueVal||'—'} Ncm<br>
           ${compReal.length?'Componente: '+compReal.join(' + ')+(conf.compMedidaReal?' · '+conf.compMedidaReal:''):''}
+          ${(conf.produtos||[]).map(pr => `<br>${pr.ehImplante ? 'Implante' : escapeHtml(pr.tipoImplante || 'Componente')}: ${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''}${pr.ehImplante ? '' : ' · ' + pr.qtd + ' un.'}${pr.lote ? ' · Lote ' + escapeHtml(pr.lote) : ''}${pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : ''}`).join('')}
           ${conf.obs?'<br><em style="color:#888;">'+escapeHtml(conf.obs)+'</em>':''}
         </div>
       </div>`;
@@ -11843,11 +11950,12 @@ function gerarHtmlRelatorioCirurgia(paciente, s) {
   }
 
   // Produtos do almoxarifado (com lote = rastreabilidade)
-  if ((s.produtosUsados || []).length) {
+  const produtosMateriais = (s.produtosUsados || []).filter(pr => pr.origem !== 'implante'); // os dos implantes saem no cartão de cada dente
+  if (produtosMateriais.length) {
     html += `<div class="section"><div class="section-title">Materiais Utilizados · Rastreabilidade</div>`;
     const ordemTipo = [...ALMOX_TIPOS_MATERIAL.map(t => t.id), 'implante'];
     const tipoPr = pr => pr.tipo || (pr.categoria === 'implantes' ? 'implante' : 'outro');
-    s.produtosUsados.slice().sort((a, b) => ordemTipo.indexOf(tipoPr(a)) - ordemTipo.indexOf(tipoPr(b))).forEach(pr => {
+    produtosMateriais.slice().sort((a, b) => ordemTipo.indexOf(tipoPr(a)) - ordemTipo.indexOf(tipoPr(b))).forEach(pr => {
       const tp = tipoPr(pr), rot = tp === 'outro' ? '' : almoxTipoInfo(tp).nome.replace(/ \(.*\)$/, '') + ': ';
       const extra = [pr.lote ? 'Lote ' + escapeHtml(pr.lote) + (pr.validade ? ' · validade ' + pr.validade.split('-').reverse().join('/') : '') : '', tp === 'fio' ? fioRemocao(pr.nome + ' ' + (pr.descricao || '')) : ''].filter(Boolean).join(' · ');
       html += `<div class="item">${rot ? `<span class="item-label" style="display:inline;font-size:11px;letter-spacing:0.1em;text-transform:uppercase;color:#c9a96e;font-weight:400;">${escapeHtml(rot.replace(/: $/, ''))}:</span> ` : ''}${escapeHtml(pr.nome)}${pr.descricao ? ' · ' + escapeHtml(pr.descricao) : ''} · ${pr.qtd} un.${extra ? '<br><span style="font-size:11.5px;color:#555;">' + extra + '</span>' : ''}</div>`;
