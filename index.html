@@ -13193,7 +13193,7 @@ const fluxoCorBloco = a => { const c = FLUXO_COR_BLOCO[a.status] || FLUXO_COR_BL
 const FLUXO_ATIVOS = ['nao_confirmado', 'confirmado1', 'confirmado2'];
 const FLUXO_HORA_INI = 8, FLUXO_HORA_FIM = 22;   // agenda das 08:00 às 22:00, todos os dias
 const FLUXO_CFG_KEY = 'config:fluxo';
-const fluxo = { itens: [], carregado: false, dia: null, modo: (window.innerWidth < 700 ? 'dia' : 'semana'), miniMes: null, cfg: {}, filaAberta: true, _poll: null, _tick: null, _migrado: false };
+const fluxo = { itens: [], carregado: false, dia: null, modo: 'dia', miniMes: null, cfg: {}, filaAberta: true, _poll: null, _tick: null, _migrado: false };
 
 const fluxoTipo = id => FLUXO_TIPOS.find(t => t.id === id) || FLUXO_TIPOS[FLUXO_TIPOS.length - 1];
 const fluxoZ = n => String(n).padStart(2, '0');
@@ -13375,6 +13375,63 @@ async function fluxoEnviarMsg(id, qual) {
   a.msgs[qual] = { ...(a.msgs[qual] || {}), enviadaEm: new Date().toISOString() };
   fluxoHist(a, qual === 'm1' ? 'Mensagem de confirmação enviada (2 dias antes)' : 'Mensagem da véspera enviada (localização)');
   await fluxoSalvarComAviso(a);
+}
+// ── Pedido de PAN (radiografia panorâmica) para quem vai agendar: PDF igual ao pedido de imagem,
+// mas para quem ainda não tem cadastro só nome, nascimento e telefone (sem CPF, prontuário e endereço)
+async function fluxoPedidoPanHtml(a) {
+  let p = null, dados = '';
+  if (a.pid) p = await DB.getPatient(a.pid).catch(() => null);
+  if (!p) dados = `<div class="info-grid">
+      <div><span class="label">Paciente:</span> ${escapeHtml(a.nome || '—')}</div>
+      <div><span class="label">Nascimento:</span> ${formatDate(a.nascimento) || '—'}</div>
+      <div><span class="label">Telefone:</span> ${escapeHtml(a.fone || '—')}</div>
+    </div>`;
+  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [{ titulo: 'Radiografia panorâmica', detalhe: '' }],
+    'Planejamento de cirurgia de implantes dentários.', IMG_OBS_PADRAO, dados || null);
+}
+async function fluxoPedidoPan(id) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a) return;
+  let blob;
+  try { blob = await SaveOverlay.durante('Gerando o pedido de PAN...', async () => gerarPdfDocA4(await fluxoPedidoPanHtml(a))); }
+  catch (e) { toast('Erro ao gerar PDF: ' + (e.message || e), 'danger'); return; }
+  const nome = `Pedido de panoramica - ${a.nome || ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+  const arquivo = new File([blob], nome, { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  window._fxPan = { id, arquivo, url, nome };
+  const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [arquivo] }));
+  finOverlay('fluxoPanOverlay', 'Pedido de PAN', `
+    <div style="font-size:13px;line-height:1.6;">Pedido de radiografia panorâmica de <b>${escapeHtml(a.nome || '')}</b> pronto.</div>
+    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;line-height:1.6;">${podeCompartilhar
+      ? 'Clique em <b>Enviar no WhatsApp</b> e escolha o WhatsApp e a conversa do paciente. Se o WhatsApp não aparecer na lista, use <b>Baixar e abrir conversa</b> e arraste o PDF para a conversa.'
+      : 'O WhatsApp não aceita anexar arquivo por link: ao clicar em <b>Enviar no WhatsApp</b>, o PDF é baixado e a conversa do paciente abre. Arraste o PDF baixado para a conversa.'}</div>`,
+    `<button onclick="window.open(window._fxPan.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
+     ${podeCompartilhar ? `<button onclick="fluxoPanEnviar(true)" style="${PF_BTN_SEC}">Baixar e abrir conversa</button>` : ''}
+     <button onclick="fluxoPanEnviar()" style="${PF_BTN_PRI}">Enviar no WhatsApp</button>`);
+}
+async function fluxoPanEnviar(baixar) {
+  const x = window._fxPan;
+  const a = x && fluxo.itens.find(i => i.id === x.id);
+  if (!a) return;
+  const primeiro = (a.nome || '').split(/\s+/)[0] || '';
+  const texto = `Olá${primeiro ? ', ' + primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : ''}! Segue o pedido da radiografia panorâmica. Leve este pedido (pode ser no celular) a uma clínica de radiologia e peça para enviarem o exame online. Qualquer dúvida, estamos à disposição.`;
+  let enviado = false;
+  if (!baixar && navigator.canShare && navigator.canShare({ files: [x.arquivo] })) {
+    try { await navigator.share({ files: [x.arquivo], title: x.nome, text: texto }); enviado = true; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  if (!enviado) {
+    const num = fluxoNumero(a);
+    const l = document.createElement('a'); l.href = x.url; l.download = x.nome; document.body.appendChild(l); l.click(); l.remove();
+    if (!num) { toast('PDF baixado. Este paciente não tem WhatsApp no agendamento', 'warning'); return; }
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`, '_blank');
+    toast('PDF baixado: arraste para a conversa do WhatsApp');
+  }
+  a.pan = { enviadoEm: new Date().toISOString() };
+  fluxoHist(a, 'Pedido de PAN enviado pelo WhatsApp');
+  document.getElementById('fluxoPanOverlay')?.remove();
+  await fluxoSalvarComAviso(a);
+  if (document.getElementById('fluxoDetalhe')) fluxoAbrirDetalhe(a.id);
 }
 // Resposta do paciente, marcada pela recepção
 async function fluxoResposta(id, qual, resp) {
@@ -13705,6 +13762,10 @@ function fluxoAbrirDetalhe(id) {
     ${a.obs ? `<div style="font-size:13px;margin-top:8px;white-space:pre-line;">${escapeHtml(a.obs)}</div>` : ''}
     ${tempos.length ? `<div class="fx-tempos">${tempos.map(t => `<div><span>${t[0]}</span><b>${t[1]}</b></div>`).join('')}</div>` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">${acoes.join('')}</div>
+    <div style="margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <button onclick="fluxoPedidoPan('${a.id}')" title="Pedido de radiografia panorâmica em PDF para enviar no WhatsApp" style="${PF_BTN_SEC}padding:6px 12px;${a.pan?.enviadoEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}">${a.pan?.enviadoEm ? '✓ ' : ''}Pedido de PAN</button>
+      ${a.pan?.enviadoEm ? `<span style="font-size:11px;color:var(--text-dim);">enviado ${new Date(a.pan.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>` : ''}
+    </div>
     ${msgsHtml ? `<div style="${ORC_SEC}">WhatsApp</div>${msgsHtml}` : ''}
     <div style="${ORC_SEC}">Histórico</div>
     <div class="fx-hist">${(a.hist || []).slice().reverse().map(h => `<div><span>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${escapeHtml(h.txt)}</div>`).join('')}</div>`,
@@ -13716,12 +13777,16 @@ function fluxoAbrirDetalhe(id) {
 /* ---------- Tela "Fluxo na clínica" ---------- */
 async function abrirFluxo() {
   setView('fluxo');
-  if (!fluxo.dia) fluxo.dia = fluxoHoje();
+  // Sempre abre no dia de hoje, na visão Dia (regra do usuário)
+  fluxo.dia = fluxoHoje(); fluxo.modo = 'dia'; fluxo.miniMes = null;
   const el = document.getElementById('fluxoContent');
   if (el && !fluxo.carregado) el.innerHTML = '<div class="loading">Carregando agenda...</div>';
   await fluxoGarantirCarregado(true);
   fluxoIniciarAtualizacao();
   renderFluxo();
+  // Rola a grade até a hora atual
+  const corpo = document.querySelector('#fluxoContent .fx-grade-corpo'), linha = document.getElementById('fxAgora');
+  if (corpo && linha && linha.style.display !== 'none') corpo.scrollTop = Math.max(0, parseFloat(linha.style.top) - FLUXO_HORA_PX);
 }
 function fluxoNavegar(n) {
   if (n === 0) fluxo.dia = fluxoHoje();
@@ -13881,13 +13946,16 @@ function fluxoGradeDuplo(ev, iso) {
 function fluxoLinhaAgora() {
   const linha = document.getElementById('fxAgora');
   if (!linha) return;
-  const col = document.querySelector(`#fluxoContent .fx-gcol[data-dia="${fluxoHoje()}"]`);
+  // Hora atual: na coluna de hoje; se hoje não está na tela, atravessa todos os dias mostrados (pedido do usuário)
+  const cols = [...document.querySelectorAll('#fluxoContent .fx-gcol')];
+  const col = cols.find(c => c.dataset.dia === fluxoHoje());
   const agora = new Date(), min = agora.getHours() * 60 + agora.getMinutes();
-  if (!col || min < FLUXO_HORA_INI * 60 || min > FLUXO_HORA_FIM * 60) { linha.style.display = 'none'; return; }
+  if (!cols.length || min < FLUXO_HORA_INI * 60 || min > FLUXO_HORA_FIM * 60) { linha.style.display = 'none'; return; }
   linha.style.display = 'block';
   linha.style.top = ((min - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX) + 'px';
-  linha.style.left = col.offsetLeft + 'px';
-  linha.style.width = col.offsetWidth + 'px';
+  const ini = col || cols[0], fim = col || cols[cols.length - 1];
+  linha.style.left = ini.offsetLeft + 'px';
+  linha.style.width = (fim.offsetLeft + fim.offsetWidth - ini.offsetLeft) + 'px';
 }
 // Visão do mês: grade de 6 semanas, segunda a domingo
 function fluxoHtmlMes(dia) {
@@ -18562,11 +18630,11 @@ async function solImgRender() {
   if (l) l.textContent = r.dentes.length ? 'Dentes marcados: ' + ordenarDentes(r.dentes).join(', ') : 'Nenhum dente marcado.';
 }
 
-function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs) {
+function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs, dadosHtml) {
   const dataBR = new Date().toLocaleDateString('pt-BR');
   return solDocHtml('Solicitação de Exames de Imagem', `${solCabecalho(dataBR)}
     <div class="doc-title">Solicitação de Exames de Imagem</div>
-    ${solDadosPaciente(p)}
+    ${dadosHtml || solDadosPaciente(p)}
     <p>Solicito a realização dos seguintes exames:</p>
     ${itens.map((it, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(it.titulo)}</b></span></div>
       ${it.detalhe ? `<div class="item-pos">${escapeHtml(it.detalhe)}</div>` : ''}</div>`).join('')}
