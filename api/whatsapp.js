@@ -159,6 +159,24 @@ async function graph(path, body) {
   return j;
 }
 
+// Sobe um áudio gravado no sistema para a Meta e devolve o id da mídia
+const AUDIO_TIPOS = { 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/amr': 'amr' };
+async function subirAudio(a) {
+  const mime = String(a.mime || '').split(';')[0].trim().toLowerCase();
+  if (!AUDIO_TIPOS[mime]) throw new Error('Formato de áudio não aceito pelo WhatsApp: ' + (a.mime || '?'));
+  const buf = Buffer.from(String(a.b64 || ''), 'base64');
+  if (!buf.length) throw new Error('Áudio vazio');
+  if (buf.length > 3 * 1024 * 1024) throw new Error('Áudio grande demais (máximo 3 MB, uns 10 minutos)');
+  const fd = new FormData();
+  fd.append('messaging_product', 'whatsapp');
+  fd.append('type', mime);
+  fd.append('file', new Blob([buf], { type: mime }), 'audio.' + AUDIO_TIPOS[mime]);
+  const r = await fetch(`${GRAPH}/${WA_PHONE_ID}/media`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) throw new Error(j?.error?.error_data?.details || j?.error?.message || `Meta ${r.status} ao subir o áudio`);
+  return { id: j.id, mime };
+}
+
 async function enviar(b) {
   const para = digitos(b.para);
   if (para.length < 10) throw new Error('Número inválido');
@@ -169,6 +187,10 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'template', template: { name: String(b.template.nome), language: { code: b.template.idioma || 'pt_BR' },
       ...(params.length ? { components: [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] } : {}) } };
     resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome };
+  } else if (b.audio && b.audio.b64) {
+    const m = await subirAudio(b.audio);
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id } };
+    resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}) };
   } else {
     const texto = String(b.texto || '').trim();
     if (!texto) throw new Error('Mensagem vazia');

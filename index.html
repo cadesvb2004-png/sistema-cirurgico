@@ -1119,6 +1119,11 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-caixa textarea:disabled { color:var(--wa-sec); }
 .mkt-wa-enviar { flex:0 0 auto; width:42px; height:42px; margin-bottom:5px; }
 .mkt-wa-enviar:disabled { opacity:.4; cursor:default; }
+.mkt-wa-grav { flex:1; display:flex; align-items:center; gap:10px; background:#fff; border-radius:8px; margin:5px 0; min-height:42px; padding:0 14px; font-size:15px; color:var(--wa-txt); }
+.mkt-wa-grav-ponto { width:10px; height:10px; border-radius:50%; background:#ea0038; animation:mktWaPisca 1s infinite; }
+.mkt-wa-grav-txt { color:var(--wa-sec); font-size:14px; }
+.mkt-wa-grav-env, .mkt-wa-grav-env:hover { background:var(--wa-verde); color:#fff; border-radius:50%; }
+@keyframes mktWaPisca { 50% { opacity:.2; } }
 .mkt-wa-inicio { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:#f0f2f5; border-bottom:6px solid #25d366; color:var(--wa-sec); padding:30px; }
 .mkt-wa-inicio h3 { font-size:28px; font-weight:300; color:#41525d; margin:18px 0 10px; font-family:inherit; text-transform:none; letter-spacing:normal; }
 .mkt-wa-inicio p { font-size:14px; line-height:20px; max-width:460px; }
@@ -20476,9 +20481,9 @@ async function mktWaVerStatus(forcar) {
   mktWa._statusEm = Date.now();
   return mktWa.status;
 }
-async function mktWaEnviar({ para, texto, template, leadId, nome, passo }) {
+async function mktWaEnviar({ para, texto, template, audio, leadId, nome, passo }) {
   const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() },
-    body: JSON.stringify({ para, texto, template, leadId, nome, passo }) });
+    body: JSON.stringify({ para, texto, template, audio, leadId, nome, passo }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
   return j;
@@ -20498,6 +20503,8 @@ const MKT_WA_IC = {
   enviar: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M3.4 20.4l17.4-7.5c.8-.4.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.2-1.4.9L2 9.1c0 .5.4.9.9 1L16 12 2.9 13.9c-.5.1-.9.5-.9 1v4.6c0 .7.7 1.2 1.4.9z"/></svg>',
   check1: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2z"/></svg>',
   check2: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2zM15.1.7 14.2 0 8.4 7.3l-.9-.8-.8 1 1.8 1.6z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5.3-3c0 3-2.5 5.1-5.3 5.1S6.7 15 6.7 12H5c0 3.4 2.7 6.2 6 6.7V22h2v-3.3c3.3-.5 6-3.3 6-6.7h-1.7z"/></svg>',
+  lixo: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
   relogio: '<svg viewBox="0 0 16 15" width="15" height="14"><path fill="currentColor" d="M8 1.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10.8a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6zM8.5 4H7.3v3.8l3 1.8.6-1-2.4-1.4z"/></svg>'
 };
 function mktWaAvatar(peq) { return `<div class="mkt-wa-av ${peq ? 'p' : ''}">${MKT_WA_IC.av}</div>`; }
@@ -20569,7 +20576,7 @@ function mktHtmlWaChat(c) {
     if (!m.midia?.id) return '';
     const src = `${MKT_WA_API}?midia=${encodeURIComponent(m.midia.id)}&k=${encodeURIComponent(mktWaChave())}`;
     if (m.midia.tipo === 'image' || m.midia.tipo === 'sticker') return `<a href="${src}" target="_blank"><img src="${src}" class="mkt-wa-img" alt="foto" loading="lazy"></a>`;
-    if (m.midia.tipo === 'audio') return `<audio controls preload="none" src="${src}"></audio>`;
+    if (m.midia.tipo === 'audio') return `<audio controls preload="metadata" src="${src}"></audio>`;
     if (m.midia.tipo === 'video') return `<video controls preload="none" src="${src}" class="mkt-wa-img"></video>`;
     return `<a href="${src}" target="_blank">📄 ${escapeHtml(m.midia.nome || 'Abrir arquivo')}</a>`;
   };
@@ -20594,14 +20601,117 @@ function mktHtmlWaChat(c) {
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
     </div>
     <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
-    <div class="mkt-wa-envio">
+    <div class="mkt-wa-envio" id="mktWaEnvio">
       ${l ? `<div class="mkt-wa-mais" title="Usar um texto da régua"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'}>
         <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select></div>` : ''}
       <div class="mkt-wa-caixa"><textarea id="mktWaTexto" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
-        oninput="mktWaAutoAltura(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
-      <button class="mkt-wa-icbtn mkt-wa-enviar" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
+        oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
+      <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
+      <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
+}
+// ---------- Áudio nas Conversas ----------
+// O Chrome/Edge gravam em WebM (Opus), que o WhatsApp não aceita. Aqui o Opus é só trocado de "caixa"
+// para Ogg (o formato de mensagem de voz do WhatsApp), sem perder qualidade. Safari grava em MP4 (AAC), aceito direto.
+function mktWebmParaOgg(buf) {
+  const d = new Uint8Array(buf); let p = 0;
+  const vint = keep => { const b = d[p]; let len = 1, m = 0x80; while (len <= 8 && !(b & m)) { m >>= 1; len++; }
+    let v = keep ? b : (b & (m - 1)), unk = (b & (m - 1)) === m - 1;
+    for (let i = 1; i < len; i++) { v = v * 256 + d[p + i]; if (d[p + i] !== 0xff) unk = false; }
+    p += len; return { v, unk }; };
+  const MASTER = new Set([0x18538067, 0x1654AE6B, 0xAE, 0xE1, 0x1F43B675, 0xA0]);
+  let head = null, canais = 1, taxa = 48000; const pacotes = [];
+  while (p < d.length - 2) {
+    const id = vint(true).v, tam = vint(false);
+    if (MASTER.has(id)) continue;
+    const ini = p, fim = tam.unk ? d.length : Math.min(d.length, p + tam.v);
+    if (id === 0x63A2) head = d.slice(ini, fim);
+    else if (id === 0x9F) canais = d[ini];
+    else if (id === 0xA3 || id === 0xA1) { p = ini; vint(false); const flags = d[p + 2]; p += 3; if ((flags & 0x06) === 0) pacotes.push(d.slice(p, fim)); }
+    p = fim;
+  }
+  if (!pacotes.length) throw new Error('áudio vazio');
+  if (!head) { head = new Uint8Array(19); head.set([79, 112, 117, 115, 72, 101, 97, 100, 1, canais, 0x38, 0x01]); new DataView(head.buffer).setUint32(12, taxa, true); }
+  const amostras = pk => { const toc = pk[0], cfg = toc >> 3, c = toc & 3;
+    const ms = cfg < 12 ? [10, 20, 40, 60][cfg & 3] : cfg < 16 ? [10, 20][cfg & 1] : [2.5, 5, 10, 20][cfg & 3];
+    const n = c === 0 ? 1 : c === 3 ? (pk[1] & 0x3f) : 2; return ms * 48 * n; };
+  const CRC = mktWebmParaOgg._crc || (mktWebmParaOgg._crc = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let r = i << 24; for (let j = 0; j < 8; j++) r = r & 0x80000000 ? (r << 1) ^ 0x04c11db7 : r << 1; t[i] = r >>> 0; } return t; })());
+  const serial = (Math.random() * 0xffffffff) >>> 0; let seq = 0; const paginas = [];
+  const pagina = (pks, gran, tipo) => {
+    const lac = []; pks.forEach(pk => { let n = pk.length; while (n >= 255) { lac.push(255); n -= 255; } lac.push(n); });
+    const tot = pks.reduce((t, x) => t + x.length, 0), pg = new Uint8Array(27 + lac.length + tot), dv = new DataView(pg.buffer);
+    pg.set([79, 103, 103, 83, 0, tipo]); dv.setUint32(6, gran % 4294967296, true); dv.setUint32(10, Math.floor(gran / 4294967296), true);
+    dv.setUint32(14, serial, true); dv.setUint32(18, seq++, true); pg[26] = lac.length; pg.set(lac, 27);
+    let o = 27 + lac.length; pks.forEach(pk => { pg.set(pk, o); o += pk.length; });
+    let crc = 0; for (let i = 0; i < pg.length; i++) crc = ((crc << 8) ^ CRC[((crc >>> 24) ^ pg[i]) & 0xff]) >>> 0; dv.setUint32(22, crc, true);
+    paginas.push(pg);
+  };
+  pagina([head], 0, 2);
+  const vend = new TextEncoder().encode('sistema-cirurgico'), tags = new Uint8Array(8 + 4 + vend.length + 4);
+  tags.set(new TextEncoder().encode('OpusTags')); new DataView(tags.buffer).setUint32(8, vend.length, true); tags.set(vend, 12);
+  pagina([tags], 0, 0);
+  let gran = 0, grupo = [], seg = 0;
+  pacotes.forEach((pk, i) => {
+    const s = Math.floor(pk.length / 255) + 1;
+    if (grupo.length && seg + s > 250) { pagina(grupo, gran, 0); grupo = []; seg = 0; }
+    grupo.push(pk); seg += s; gran += amostras(pk);
+    if (i === pacotes.length - 1) pagina(grupo, gran, 4);
+  });
+  return new Blob(paginas, { type: 'audio/ogg' });
+}
+function mktWaFormatoGravacao() {
+  if (!window.MediaRecorder) return '';
+  return ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+async function mktWaGravar() {
+  if (mktWa.grav) return;
+  const tipo = mktWaFormatoGravacao();
+  if (!tipo || !navigator.mediaDevices?.getUserMedia) { toast('Este navegador não grava áudio. Use o Chrome, o Edge ou o Safari atualizados.', 'danger'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
+  const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 32000 });
+  const g = mktWa.grav = { rec, stream, tipo, partes: [], inicio: Date.now(), wa: mktWa.aberta };
+  rec.ondataavailable = e => { if (e.data && e.data.size) g.partes.push(e.data); };
+  rec.start(250);
+  g.timer = setInterval(() => {
+    const s = Math.floor((Date.now() - g.inicio) / 1000), el = document.getElementById('mktWaGravTempo');
+    if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    if (s >= 600) mktWaGravParar(true);
+  }, 250);
+  mktWaBarraGravacao();
+}
+function mktWaBarraGravacao() {
+  const el = document.getElementById('mktWaEnvio'); if (!el || !mktWa.grav) return;
+  el.innerHTML = `<button class="mkt-wa-icbtn" onclick="mktWaGravParar(false)" title="Cancelar">${MKT_WA_IC.lixo}</button>
+    <div class="mkt-wa-grav"><span class="mkt-wa-grav-ponto"></span><span id="mktWaGravTempo">0:00</span><span class="mkt-wa-grav-txt">Gravando…</span></div>
+    <button class="mkt-wa-icbtn mkt-wa-enviar mkt-wa-grav-env" onclick="mktWaGravParar(true)" title="Enviar áudio">${MKT_WA_IC.enviar}</button>`;
+}
+async function mktWaGravParar(enviar) {
+  const g = mktWa.grav; if (!g) return;
+  mktWa.grav = null; clearInterval(g.timer);
+  const dur = (Date.now() - g.inicio) / 1000;
+  await new Promise(ok => { g.rec.onstop = ok; try { g.rec.stop(); } catch (_) { ok(); } });
+  g.stream.getTracks().forEach(t => t.stop());
+  if (!enviar || dur < 1) { mktRender(); return; }
+  const c = mktWa.convs.find(x => x.wa === g.wa);
+  const el = document.getElementById('mktWaEnvio'); if (el) el.innerHTML = '<div class="mkt-wa-grav"><span class="mkt-wa-grav-txt">Enviando áudio…</span></div>';
+  try {
+    let blob = new Blob(g.partes, { type: g.tipo.split(';')[0] });
+    if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer());
+    const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
+    const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur }, leadId: l?.id, nome: c?.nome });
+    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas (áudio)'); await MktDB.salvar(l); }
+  } catch (e) { toast('Áudio não enviado: ' + e.message, 'danger'); }
+  await mktWaAtualizar(true);
+}
+// Mostra o microfone com a caixa vazia e a seta quando há texto (como no WhatsApp)
+function mktWaTrocarBotao(t) {
+  const vazio = !t.value.trim();
+  document.getElementById('mktWaBtnMic')?.style.setProperty('display', vazio ? '' : 'none');
+  document.getElementById('mktWaBtnEnv')?.style.setProperty('display', vazio ? 'none' : '');
 }
 function mktWaAutoAltura(t) { t.style.height = '20px'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
 function mktWaUsarPasso(leadId, v) {
@@ -20609,7 +20719,7 @@ function mktWaUsarPasso(leadId, v) {
   const [et, pid] = v.split('|');
   const p = (mktCfg().regua[et] || []).find(x => x.id === pid);
   const t = document.getElementById('mktWaTexto');
-  if (l && p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); t.focus(); }
+  if (l && p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus(); }
 }
 function mktWaAbrir(wa) {
   mktWa.aberta = wa;
@@ -20629,7 +20739,7 @@ async function mktWaEnviarTexto() {
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   t.disabled = true;
   try {
-    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = ''; mktWaAutoAltura(t);
+    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = ''; mktWaAutoAltura(t); mktWaTrocarBotao(t);
     // Paciente escreveu e a clínica respondeu: sai de "Novo contato" para "Em conversa"
     if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); await MktDB.salvar(l); }
   }
@@ -20656,7 +20766,7 @@ function mktWaIniciarPoll() {
   mktWa._poll = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
     if (mkt.aba !== 'conversas') { if (++mktWa._ciclo % 2 === 0) mktAtualizarLeadsSilencioso(); return; }
-    if ((document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) || document.activeElement?.id === 'mktWaBusca') { mktWaAtualizarSilencioso().then(mktWaListaAtualizar); return; }
+    if (mktWa.grav || (document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) || document.activeElement?.id === 'mktWaBusca') { mktWaAtualizarSilencioso().then(mktWaListaAtualizar); return; }
     mktWaAtualizar();
   }, 8000);
 }
