@@ -13754,6 +13754,12 @@ function orcSituacaoFinanceira(p, o) {
   const executado = soma((o.itens || []).map((it, k) => mapa[k] >= 0 && procs[mapa[k]]?.status === 'executado' ? valorItem(k) : 0));
   return { pago, aberto, atraso, executado, saldo: orcR2(pago - executado), valorItem };
 }
+// Saldo único do paciente (regra do usuário): tudo o que pagou em todos os contratos ativos
+// menos tudo o que já foi executado deles. Um contrato pago pode cobrir procedimento de outro.
+function orcSaldoPaciente(p) {
+  const ativos = (p.orcamentos || []).filter(o => o.status === 'aprovado' && o.contratoId);
+  return orcR2(ativos.reduce((t, o) => t + orcSituacaoFinanceira(p, o).saldo, 0));
+}
 function orcHtmlSituacaoFinanceira(p, o) {
   if (o.status !== 'aprovado' || !o.contratoId) return '';
   const f = orcSituacaoFinanceira(p, o);
@@ -13762,7 +13768,7 @@ function orcHtmlSituacaoFinanceira(p, o) {
     <span>Valor pago: <strong style="color:var(--text);">${orcFmtBRL(f.pago)}</strong></span>
     <span>Valor em aberto: <strong style="color:var(--text);">${orcFmtBRL(f.aberto)}</strong></span>
     <span>Valor em atraso: <strong style="color:${f.atraso > 0.004 ? 'var(--danger)' : 'var(--text)'};">${orcFmtBRL(f.atraso)}</strong></span>
-    <span>Saldo: <strong class="orc-saldo" style="color:${f.saldo < -0.004 ? 'var(--danger)' : 'var(--text)'};">${neg(f.saldo)}</strong></span>
+    ${(() => { const sp = orcSaldoPaciente(p); return `<span title="Tudo o que o paciente pagou em todos os contratos menos o que já foi executado">Saldo do paciente: <strong class="orc-saldo" style="color:${sp < -0.004 ? 'var(--danger)' : 'var(--text)'};">${neg(sp)}</strong></span>`; })()}
   </div>`;
 }
 
@@ -13780,9 +13786,10 @@ function orcExecutar(orcId, itemIdxs) {
   const fin = orcSituacaoFinanceira(p, o);
   const escolhidos = [...new Set(itemIdxs)].filter(k => mapa[k] >= 0 && procs[mapa[k]]?.status !== 'executado');
   const custo = orcR2(escolhidos.reduce((t, k) => t + fin.valorItem(k), 0));
-  const falta = orcR2(custo - fin.saldo);
+  const saldoPac = orcSaldoPaciente(p);
+  const falta = orcR2(custo - saldoPac);
   if (falta > 0.004) {
-    const r = prompt(`O paciente não tem saldo suficiente para executar ${escolhidos.length === 1 ? 'este procedimento' : 'estes ' + escolhidos.length + ' procedimentos'}.\n\nValor dos procedimentos: ${orcFmtBRL(custo)}\nSaldo do paciente: ${orcFmtBRL(fin.saldo)}\nFalta: ${orcFmtBRL(falta)}\n\nPara executar mesmo assim, digite CONFIRMO:`);
+    const r = prompt(`O paciente não tem saldo suficiente para executar ${escolhidos.length === 1 ? 'este procedimento' : 'estes ' + escolhidos.length + ' procedimentos'}.\n\nValor dos procedimentos: ${orcFmtBRL(custo)}\nSaldo do paciente (todos os contratos): ${orcFmtBRL(saldoPac)}\nFalta: ${orcFmtBRL(falta)}\n\nPara executar mesmo assim, digite CONFIRMO:`);
     if (r == null) return;
     if (r.trim().toUpperCase() !== 'CONFIRMO') { toast('Execução não liberada (confirmação diferente de CONFIRMO)', 'warning'); return; }
   }
