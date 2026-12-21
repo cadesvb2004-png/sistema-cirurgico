@@ -10556,8 +10556,11 @@ function execImpHtmlAlmox(i) {
     </div>`;
   return `<div class="exec-imp-almox" data-imp="${i}" style="border:1px solid var(--border);padding:12px;margin-bottom:12px;">
     <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.1em;color:var(--text-dim);margin-bottom:8px;">Implante e componentes instalados</div>
-    <input class="form-input exec-imp-scan" data-keep-case placeholder="Ler código de barras (implante ou componente) e Enter" style="font-size:12px;"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();execImpLeitura(${i},this.value);}">
+    <div style="display:flex;gap:8px;">
+      <input class="form-input exec-imp-scan" data-keep-case placeholder="Ler código de barras (implante ou componente) e Enter" style="font-size:12px;flex:1;"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();execImpLeitura(${i},this.value);}">
+      <button type="button" class="btn btn-secondary exec-imp-cam" style="font-size:11px;white-space:nowrap;" onclick="lerCodigoPelaCamera(t => execImpLeitura(${i}, t))">📷 Câmera</button>
+    </div>
     ${prods.map(linha).join('')}
     ${almox.carregado ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
       <select class="form-select exec-imp-sel-implante" style="font-size:12px;flex:1;min-width:200px;" onchange="execImpEscolher(${i},this.value,'implante');this.value='';">
