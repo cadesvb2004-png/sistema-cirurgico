@@ -1088,7 +1088,8 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .fx-ghoras span { position:absolute; top:-7px; right:8px; font-family:var(--sans); font-size:10px; color:var(--text-dim); }
 .fx-ghoras div:first-child span { top:2px; }
 .fx-gcols { display:grid; grid-template-columns:repeat(var(--n), minmax(0,1fr)); position:relative;
-  background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px); background-size:100% var(--hora-px,40px); }
+  background-image:linear-gradient(to bottom, var(--border) 1px, transparent 1px), linear-gradient(to bottom, color-mix(in srgb, var(--border) 45%, transparent) 1px, transparent 1px);
+  background-size:100% var(--hora-px,80px), 100% calc(var(--hora-px,80px) / 4); }
 .fx-gcol { position:relative; border-left:1px solid var(--border); cursor:cell; user-select:none; }
 .fx-gev { position:absolute; z-index:1; background:var(--ev-bg,#000); color:var(--ev-fg,#fff); border-radius:4px; padding:2px 6px; overflow:hidden; cursor:pointer; font-family:Roboto, Arial, sans-serif; box-shadow:0 0 0 1px var(--bg-card); }
 .fx-gev:hover { filter:brightness(1.15); z-index:2; }
@@ -13550,7 +13551,7 @@ async function fluxoAbrirForm(opts = {}) {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:14px;">
       ${orcCampo('Data', 'fxData', base ? '' : (v.data || opts.data || fluxoHoje()), { type: 'date', req: true })}
       <div><label class="form-label" for="fxHora">Hora</label><select class="form-input" id="fxHora">${fluxoOpcoesHora(base ? (opts.hora || '') : (v.hora ?? opts.hora ?? ''))}</select></div>
-      ${orcCampo('Duração (min)', 'fxDur', v.duracaoMin || '', { type: 'number', attrs: 'min="5" step="5" placeholder="Opcional"' })}
+      ${orcCampo('Duração (min)', 'fxDur', v.duracaoMin || FLUXO_DUR_PADRAO, { type: 'number', attrs: 'min="15" step="15"' })}
     </div>
     <div id="fxFeriadoAviso"></div>
     <div style="margin-top:12px;"><label class="form-label" for="fxObs">Observação</label><textarea class="form-input" id="fxObs" rows="2">${escapeHtml(v.obs || '')}</textarea></div>
@@ -13611,7 +13612,7 @@ async function fluxoSalvarForm() {
   const f = fluxo._form;
   const val = id => document.getElementById(id)?.value?.trim() || '';
   const tipo = document.querySelector('input[name="fxTipo"]:checked')?.value;
-  const data = val('fxData'), hora = val('fxHora'), dur = Number(val('fxDur')) || null, obs = val('fxObs');
+  const data = val('fxData'), hora = val('fxHora'), dur = Number(val('fxDur')) || FLUXO_DUR_PADRAO, obs = val('fxObs');
   if (!f.pid && !f.novo && !f.id) { toast('Escolha o paciente', 'warning'); return; }
   if (f.novo && !val('fxNovoNome')) { toast('Informe o nome do paciente', 'warning'); return; }
   if (f.novo && val('fxNovoFone') && val('fxNovoFone').replace(/\D/g, '').length < 10) { toast('WhatsApp com DDD, ou deixe em branco', 'warning'); return; }
@@ -13728,7 +13729,8 @@ function fluxoDoDia(iso) {
 }
 const FLUXO_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const FLUXO_SEM_ABREV = ['SEG.', 'TER.', 'QUA.', 'QUI.', 'SEX.', 'SÁB.', 'DOM.'];
-let FLUXO_HORA_PX = 40; // ajustada em fluxoAjustarAltura para a grade 08–22h caber na tela // altura de 1 hora na grade
+const FLUXO_DUR_PADRAO = 15; // agenda de 15 em 15 minutos (regra do usuário)
+let FLUXO_HORA_PX = 80; // ajustada em fluxoAjustarAltura para a grade 08–22h caber na tela // altura de 1 hora na grade
 const fluxoMin = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + (b || 0); };
 const fluxoCancelado = a => ['desmarcou', 'remarcado', 'faltou'].includes(a.status);
 
@@ -13781,7 +13783,7 @@ function fluxoAjustarAltura() {
   if (corpo) {
     corpo.style.maxHeight = h + 'px';
     // Altura de cada hora: estica para as 14 horas ocuparem a tela toda (mínimo 40px)
-    const px = Math.max(40, Math.floor((h - 2) / (FLUXO_HORA_FIM - FLUXO_HORA_INI)));
+    const px = Math.max(80, Math.floor((h - 2) / (FLUXO_HORA_FIM - FLUXO_HORA_INI)));
     if (px !== FLUXO_HORA_PX && !fluxo._ajustando) { FLUXO_HORA_PX = px; fluxo._ajustando = true; try { renderFluxo(); } finally { fluxo._ajustando = false; } return; }
   }
   if (mes) { mes.style.height = h + 'px'; mes.style.gridAutoRows = '1fr'; }
@@ -13826,7 +13828,7 @@ function fluxoHtmlGrade(dias) {
   const colunas = dias.map(iso => {
     const evs = fluxoDoDia(iso).filter(a => a.hora).map(a => {
       const ini = Math.max(fluxoMin(a.hora), FLUXO_HORA_INI * 60);
-      const fim = Math.min(Math.max(ini + (Number(a.duracaoMin) || 30), ini + 15), FLUXO_HORA_FIM * 60);
+      const fim = Math.min(Math.max(ini + (Number(a.duracaoMin) || FLUXO_DUR_PADRAO), ini + 15), FLUXO_HORA_FIM * 60);
       return { a, ini, fim };
     });
     // Agendamentos que se sobrepõem ficam lado a lado
@@ -13836,7 +13838,7 @@ function fluxoHtmlGrade(dias) {
     evs.forEach(e => { if (e.ini >= fimGrupo) { fecha(); fimGrupo = -1; } grupo.push(e); fimGrupo = Math.max(fimGrupo, e.fim); });
     fecha();
     const blocos = evs.map(({ a, ini, fim, col, ncol }) => {
-      const top = (ini - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX, h = Math.max((fim - ini) / 60 * FLUXO_HORA_PX - 2, 18);
+      const top = (ini - FLUXO_HORA_INI * 60) / 60 * FLUXO_HORA_PX, h = Math.max((fim - ini) / 60 * FLUXO_HORA_PX - 1, 12);
       const st = FLUXO_STATUS[a.status] || FLUXO_STATUS.nao_confirmado;
       // Só nome + horário ao lado; a cor do fundo/fonte mostra o status. Os blocos ocupam a coluna,
       // deixando uma faixa vazia de 14px à direita (como no Google) para clicar duas vezes e agendar outro no mesmo horário.
