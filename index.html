@@ -2932,9 +2932,12 @@ body { padding-bottom: 90px; }
     <div class="utility-bar" style="margin-top: 20px;">
       <button class="btn btn-secondary" id="sdGerarRelatorioBtn">🖨️ Imprimir relatório</button>
       <button class="btn btn-secondary" id="sdRelatorioAssinarBtn" title="Salva o PDF e abre o Assinador gov.br">✍ PDF para assinar (gov.br)</button>
+      <button class="btn btn-secondary" id="sdEnviarAssinadoBtn" title="Envie o PDF que você assinou no gov.br">⬆ Enviar PDF assinado</button>
+      <input type="file" id="sdEnviarAssinadoInput" accept="application/pdf,.pdf" style="display:none;">
       <button class="btn btn-secondary" id="editSurgeryBtn">✏ Editar</button>
       <button class="btn btn-danger" id="deleteSurgeryBtn">✕ Excluir</button>
     </div>
+    <div id="sdAssinadoInfo"></div>
     <div class="detail-info-grid" id="sdInfoGrid"></div>
     <div class="section-title">Raios-X</div>
     <div class="xray-display-grid" id="sdXrays"></div>
@@ -5946,6 +5949,8 @@ async function openSurgery(sid) {
     `<div class="detail-info-item"><div class="detail-info-label">${i.l}</div><div class="detail-info-value">${i.v}</div></div>`
   ).join('') + `<div class="detail-info-item" style="grid-column:1/-1;"><div class="detail-info-label">Procedimentos realizados</div>
     <div style="font-size:15px;color:var(--text);line-height:1.7;">${resumoCirurgiaRealizada(p, s).map(escapeHtml).join('<br>') || '—'}</div></div>`;
+
+  renderRelatorioAssinadoInfo(s);
 
   const xrayEl = document.getElementById('sdXrays');
   const beforeData = s.beforeXrayKey ? await DB.getXray(s.beforeXrayKey) : null;
@@ -9416,6 +9421,8 @@ document.getElementById('sdGerarRelatorioBtn')?.addEventListener('click', () => 
   const p = state.currentPatient;
   const s = state.currentSurgery;
   if (!p || !s) return;
+  // Já existe o relatório assinado no gov.br (e a cirurgia não foi editada depois): abre ele
+  if (s.relatorioAssinado?.ref && !relatorioAssinadoDesatualizado(s)) return abrirRelatorioAssinado(s.relatorioAssinado.ref, s.relatorioAssinado.nome);
   const html = gerarHtmlRelatorioCirurgia(p, s);
   imprimirRelatorioCirurgia(p, html);
   registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
@@ -9427,6 +9434,8 @@ document.getElementById('sdRelatorioAssinarBtn')?.addEventListener('click', () =
   pdfSalvarEAssinar(html, `Relatório Cirúrgico - ${p.name || ''} - ${(s.date || '').split('-').reverse().join('-')}`);
   registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html });
 });
+document.getElementById('sdEnviarAssinadoBtn')?.addEventListener('click', () => document.getElementById('sdEnviarAssinadoInput').click());
+document.getElementById('sdEnviarAssinadoInput')?.addEventListener('change', e => { const f = e.target.files?.[0]; e.target.value = ''; enviarRelatorioAssinado(f); });
 document.getElementById('sdBack')?.addEventListener('click', () => openPatient(state.currentPatient.id));
 
 // Lightbox
@@ -16029,7 +16038,7 @@ function renderAbaDocumentosFicha(p) {
           <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${formatDate(doc.dataDoc) || '—'}${doc.editadoEm ? ` <span style="color:var(--danger);font-style:italic;font-size:11px;margin-left:8px;">Editado em ${formatDate(doc.editadoEm)}</span>` : ''}</div>
           <div style="font-family:var(--sans);font-size:11px;color:${doc.status === 'cancelado' ? 'var(--danger)' : 'var(--text-dim)'};margin-top:2px;">${escapeHtml(k === 'contratos' ? (doc.descricao || '') : (descSemData(doc) || doc.tipo || titulo))}</div>
         </div>
-        ${doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
+        ${doc.pdfRef ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;border-color:var(--success);color:var(--success);">✓ Abrir assinado</button>` : doc.html ? `<button onclick="reimprimirDocFicha(${idx})" style="${PF_BTN_SEC}padding:6px 12px;">🖨 Reimprimir</button>` : '<span style="font-size:11px;color:var(--text-faint);">Sem cópia salva</span>'}
       </div>`;
     }).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhum documento</div>`;
     return `<div style="background:var(--bg-card);border:1px solid var(--border);padding:14px 20px;margin-bottom:12px;">
@@ -16879,8 +16888,86 @@ async function gerarAtestado() {
   recarregarAba('solicitacoes');
 }
 
+// ── Relatório cirúrgico assinado no gov.br (PDF enviado pelo usuário) ──
+function relatorioAssinadoDesatualizado(s) {
+  const a = s.relatorioAssinado;
+  return !!(a?.enviadoEm && s.editadoEm && new Date(s.editadoEm) > new Date(a.enviadoEm));
+}
+function renderRelatorioAssinadoInfo(s) {
+  const el = document.getElementById('sdAssinadoInfo');
+  if (!el) return;
+  const a = s?.relatorioAssinado;
+  if (!a?.ref) { el.innerHTML = ''; return; }
+  const quando = new Date(a.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const desat = relatorioAssinadoDesatualizado(s);
+  el.innerHTML = `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 14px;padding:10px 14px;border:1px solid ${desat ? 'var(--danger)' : 'var(--success)'};background:${desat ? 'rgba(198,40,40,0.06)' : 'rgba(46,125,50,0.06)'};font-family:var(--sans);font-size:12px;">
+    <span style="color:${desat ? 'var(--danger)' : 'var(--success)'};font-weight:700;">${desat ? '⚠ A cirurgia foi editada depois da assinatura. O botão Imprimir relatório volta a gerar o relatório atualizado: assine e envie de novo.' : '✓ Relatório assinado (gov.br)'}</span>
+    <span style="color:var(--text-dim);">enviado em ${quando}</span>
+    <button onclick="abrirRelatorioAssinado('${a.ref}', ${JSON.stringify(a.nome || '').replace(/"/g, '&quot;')})" style="${PF_BTN_SEC}padding:5px 10px;font-size:10px;">Ver assinado</button>
+    <button onclick="removerRelatorioAssinado()" style="${PF_BTN_SEC}padding:5px 10px;font-size:10px;border-color:var(--border);color:var(--text-dim);">Remover</button>
+  </div>`;
+}
+function dataUrlParaBlob(dataUrl) {
+  const [cab, b64] = dataUrl.split(',');
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: (cab.match(/data:([^;]+)/) || [])[1] || 'application/pdf' });
+}
+async function abrirRelatorioAssinado(ref, nome) {
+  const janela = abrirJanelaPdf('Abrindo o relatório assinado...');
+  const data = await SaveOverlay.durante('Abrindo...', () => DB.getXray(ref));
+  if (!data) { if (janela && !janela.closed) janela.close(); toast('Não encontrei o PDF assinado', 'danger'); return; }
+  const url = URL.createObjectURL(dataUrlParaBlob(data));
+  if (janela && !janela.closed) janela.location.href = url;
+  else { const a = document.createElement('a'); a.href = url; a.download = nome || 'Relatório assinado.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+  setTimeout(() => URL.revokeObjectURL(url), 120000);
+}
+async function enviarRelatorioAssinado(file) {
+  const p = state.currentPatient, s = state.currentSurgery;
+  if (!p || !s || !file) return;
+  if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') { toast('Escolha o arquivo PDF assinado', 'warning'); return; }
+  if (file.size > 15 * 1024 * 1024) { toast('Arquivo muito grande (máximo 15 MB)', 'warning'); return; }
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const txt = new TextDecoder('latin1').decode(buf);
+  if (!txt.startsWith('%PDF')) { toast('Esse arquivo não é um PDF', 'warning'); return; }
+  // PDF assinado tem /ByteRange e o bloco da assinatura (/Sig); se não tiver, provavelmente é o PDF ainda sem assinar
+  if (!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) {
+    if (!confirm('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
+  }
+  const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(file); });
+  const ref = `assinado:relatorio:${p.id}:${s.id}`;
+  const antes = s.relatorioAssinado;
+  try {
+    await SaveOverlay.durante('Enviando o PDF assinado...', async () => {
+      await DB.saveXray(ref, dataUrl);
+      s.relatorioAssinado = { ref, nome: file.name, enviadoEm: new Date().toISOString() };
+      await DB.savePatient(p);
+    });
+  } catch (e) { s.relatorioAssinado = antes; toast('Erro ao enviar: ' + e.message, 'danger'); return; }
+  await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico assinado (gov.br) — ${formatDate(s.date) || ''}`, pdfRef: ref, pdfNome: file.name, surgeryId: s.id });
+  renderRelatorioAssinadoInfo(s);
+  toast('Relatório assinado salvo. O botão Imprimir relatório agora abre ele.');
+}
+async function removerRelatorioAssinado() {
+  const p = state.currentPatient, s = state.currentSurgery;
+  if (!p || !s?.relatorioAssinado || !confirm('Remover o PDF assinado desta cirurgia?')) return;
+  const ref = s.relatorioAssinado.ref, antes = s.relatorioAssinado;
+  delete s.relatorioAssinado;
+  Object.keys(p.documentos || {}).forEach(k => { if (Array.isArray(p.documentos[k])) p.documentos[k] = p.documentos[k].filter(d => d.pdfRef !== ref); });
+  const cache = window._docsCache?.[p.id];
+  if (cache) Object.keys(cache).forEach(k => { if (Array.isArray(cache[k])) cache[k] = cache[k].filter(d => d.pdfRef !== ref); });
+  try {
+    await DB.savePatient(p);
+    try { await DB.deleteXray(ref); } catch (_) {}
+    toast('PDF assinado removido');
+  } catch (e) { s.relatorioAssinado = antes; toast('Erro ao remover: ' + e.message, 'danger'); }
+  renderRelatorioAssinadoInfo(s);
+}
+
 function reimprimirDocFicha(idx) {
   const doc = (window._docsFicha || [])[idx];
+  if (doc?.pdfRef) return abrirRelatorioAssinado(doc.pdfRef, doc.pdfNome);
   if (doc?.anamneseId) {
     const a = (state.currentPatient?.anamneses || []).find(x => x.id === doc.anamneseId);
     if (!a) { toast('Pré-cirúrgica não encontrada', 'danger'); return; }
