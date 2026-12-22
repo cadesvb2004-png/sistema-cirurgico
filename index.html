@@ -16058,7 +16058,8 @@ function htmlAbaFinanceiro(p) {
   ].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
 
   const soma = (arr, f) => orcR2(arr.reduce((s, x) => s + (Number(f(x)) || 0), 0));
-  const totalContratos = soma(ativas.filter(c => !c.avulso), c => c.valor);
+  // Valor total: contratos + lançamentos avulsos (boletos avulsos e pagamentos avulsos)
+  const totalContratos = orcR2(soma(ativas, c => c.valor) + soma(fin.avulsos, a => a.valor));
   const recebido = soma(pagos, x => x.valor);
   const taxas = soma(pagos, x => x.taxa);
   const emAberto = soma(abertas, c => c.valor);
@@ -16075,7 +16076,7 @@ function htmlAbaFinanceiro(p) {
   const liqRecebido = orcR2(recebido - taxas + difConf);
   // Saldo: o que o paciente já pagou dos contratos menos o que já foi executado
   const exec = finExecucao(p);
-  const pagoContratos = soma(ativas.filter(c => c.baixa && !c.avulso), c => c.baixa.valor);
+  const pagoContratos = orcR2(soma(ativas.filter(c => c.baixa), c => c.baixa.valor) + soma(fin.avulsos, a => a.valor));
   const saldo = orcR2(pagoContratos - exec.executado);
 
   const linhaAberta = c => {
@@ -16117,7 +16118,7 @@ function htmlAbaFinanceiro(p) {
     </div>
     ${semContrato ? `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;">Este paciente ainda não tem contrato. As parcelas aparecem aqui quando um orçamento é aprovado e o contrato é gerado.</div>` : ''}
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:24px;">
-      ${finCard('Valor dos contratos', totalContratos)}
+      ${finCard('Valor total', totalContratos, 'var(--text)', fin.avulsos.length || ativas.some(c => c.avulso) ? 'contratos + avulsos' : 'contratos')}
       ${finCard('Já pago', recebido, 'var(--success)', `${pagos.length} pagamento${pagos.length === 1 ? '' : 's'}`)}
       ${finCard('Taxas descontadas', taxas, 'var(--text-dim)', subTaxas)}
       ${finCard('Líquido recebido', liqRecebido, 'var(--champagne)', temDif ? `o que caiu na conta · esperado ${orcFmtBRL(recebido - taxas)}` : 'o que caiu na conta')}
