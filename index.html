@@ -4249,7 +4249,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length || Object.keys(p.financeiro.boletos || {}).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -16013,7 +16013,7 @@ function finCard(rotulo, valor, cor, sub) {
 
 function renderAbaFinanceiro(p, el) {
   el.innerHTML = `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">Carregando...</div>`;
-  carregarTaxas().then(() => { if (state.fichaAba === 'financeiro') el.innerHTML = htmlAbaFinanceiro(p); });
+  Promise.all([carregarTaxas(), carregarAsaas()]).then(() => { if (state.fichaAba === 'financeiro') el.innerHTML = htmlAbaFinanceiro(p); });
 }
 
 function htmlAbaFinanceiro(p) {
@@ -16052,7 +16052,7 @@ function htmlAbaFinanceiro(p) {
     return `<tr>
       <td style="${FIN_TD}white-space:nowrap;${c.situacao === 'atrasado' ? 'color:var(--danger);font-weight:700;' : ''}">${orcDataBR(c.venc)}</td>
       <td style="${FIN_TD}">${escapeHtml(c.contrato)}${c.papel ? ` · <span style="color:var(--text-dim);">${c.papel}</span>` : ''}</td>
-      <td style="${FIN_TD}">${escapeHtml(finDescricao(c))}${c.forma === 'credito' && c.parcelas > 1 ? `<div style="font-size:11px;color:var(--text-dim);">${c.parcelas}x de ${orcFmtBRL(c.valor / c.parcelas)}</div>` : ''}</td>
+      <td style="${FIN_TD}">${escapeHtml(finDescricao(c))}${c.forma === 'credito' && c.parcelas > 1 ? `<div style="font-size:11px;color:var(--text-dim);">${c.parcelas}x de ${orcFmtBRL(c.valor / c.parcelas)}</div>` : ''}${(() => { const b = fin.boletos?.[c.id]; return b?.id ? `<div style="font-size:11px;color:var(--success);">Emitido no Asaas${b.ambiente === 'producao' ? '' : ' (teste)'} · venc. ${orcDataBR(b.vencimento)} · ${orcFmtBRL(b.valor)}${/^https:\/\//.test(b.url || '') ? ` · <a href="${escapeHtml(b.url)}" target="_blank" rel="noopener" style="color:var(--champagne);">boleto oficial</a>` : ''}</div>` : ''; })()}</td>
       <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(c.valor)}</td>
       <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${tx ? '− ' + orcFmtBRL(tx) : '—'}</td>
       <td style="${FIN_TD}${FIN_NUM}font-weight:700;">${orcFmtBRL(c.valor - tx)}</td>
@@ -16099,7 +16099,10 @@ function htmlAbaFinanceiro(p) {
     </div>
     <div style="${ORC_SEC}margin-top:0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
       <span>Parcelas em aberto</span>
-      ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}padding:8px 14px;">Gerar todos os boletos em aberto</button>` : ''}
+      <span style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${asaasAtivo() && abertas.some(c => fin.boletos?.[c.id]?.id) ? `<button onclick="buscarPagamentosAsaas()" style="${PF_BTN_SEC}padding:8px 14px;">Buscar pagamentos no Asaas</button>` : ''}
+        ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}padding:8px 14px;">Gerar todos os boletos em aberto</button>` : ''}
+      </span>
     </div>
     ${tabela([['Vencimento'], ['Contrato'], ['Forma'], ['Valor', 1], ['Taxa', 1], ['Líquido', 1], ['Situação'], ['']], abertas.map(linhaAberta), 'Nenhuma parcela em aberto.')}
     <div style="${ORC_SEC}">Pagamentos realizados</div>
@@ -16308,6 +16311,23 @@ async function abrirGerarBoletos() {
   if (!lista.length) { toast('Não há boletos em aberto para este paciente', 'warning'); return; }
   const cfg = await SaveOverlay.durante('Carregando...', () => carregarConfigBoleto());
   const total = orcR2(lista.reduce((s, c) => s + c.valor, 0));
+  if (asaasAtivo()) {
+    const hojeISO = orcHojeISO();
+    const vencidos = lista.filter(c => c.venc < hojeISO);
+    const emitir = lista.filter(c => c.venc >= hojeISO);
+    const pagadores = [...new Set(lista.map(c => { const pg = boletoPagador(p, finOrcDaCobranca(p, c)); return `${pg.nome}${pg.cpf ? ' · CPF ' + pg.cpf : ' · <span style="color:var(--danger);">sem CPF</span>'}`; }))];
+    finOverlay('boletoOverlay', 'Gerar boletos',
+      `<div style="padding:10px 14px;border:1px solid ${asaasTeste() ? '#d4b878' : 'var(--success)'};background:${asaasTeste() ? '#f9f0d8' : '#e8f5ec'};color:${asaasTeste() ? '#8a6d1a' : 'var(--success)'};font-family:var(--sans);font-size:12px;margin-bottom:16px;line-height:1.5;">${asaasTeste()
+        ? '<b>Asaas · ambiente de testes.</b> Os boletos são registrados no sandbox do Asaas e não podem ser pagos de verdade. Use só dados fictícios (o CPF precisa ser válido).'
+        : '<b>Asaas · cobrança real.</b> Os boletos serão registrados e enviados para pagamento.'}</div>
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:6px;"><b>${emitir.length} boleto${emitir.length === 1 ? '' : 's'} a emitir</b> · total ${orcFmtBRL(emitir.reduce((s, c) => s + c.valor, 0))}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:12px;">${emitir.map(c => `${orcDataBR(c.venc)} · ${escapeHtml(finDescricao(c))} · ${orcFmtBRL(c.valor)}${finDados(p).boletos?.[c.id]?.id ? ' · <span style="color:var(--success);">já emitido</span>' : ''}`).join('<br>')}</div>
+      ${vencidos.length ? `<div style="font-family:var(--sans);font-size:11px;color:var(--danger);margin-bottom:12px;">${vencidos.length} boleto${vencidos.length === 1 ? ' vencido fica' : 's vencidos ficam'} de fora (${vencidos.map(c => escapeHtml(finDescricao(c))).join(', ')}): use <b>Gerar boleto</b> na linha da parcela para escolher a nova data, com multa e juros.</div>` : ''}
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text);">Pagador: ${pagadores.join('<br>')}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:8px;">Boletos já emitidos não são duplicados. Multa de 2% e juros de 1% ao mês após o vencimento.</div>`,
+      emitir.length ? `<button onclick="emitirTodosAsaas()" style="${PF_BTN_PRI}">Emitir e gerar carnê (PDF)</button>` : '');
+    return;
+  }
   finOverlay('boletoOverlay', 'Gerar boletos',
     `<div style="padding:10px 14px;border:1px solid #d4b878;background:#f9f0d8;color:#8a6d1a;font-family:var(--sans);font-size:12px;margin-bottom:16px;line-height:1.5;"><b>Simulação.</b> O sistema ainda não está ligado ao banco, então o carnê sai marcado como SIMULAÇÃO e não pode ser pago. Use só dados fictícios.</div>
     <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:6px;"><b>${lista.length} boleto${lista.length === 1 ? '' : 's'} em aberto</b> · total ${orcFmtBRL(total)}</div>
@@ -16321,6 +16341,22 @@ async function abrirGerarBoletos() {
       ${orcCampo('Conta', 'bolConta', cfg.conta, { req: true })}
     </div>`,
     `<button onclick="gerarCarneBoletos()" style="${PF_BTN_PRI}">Gerar carnê (PDF)</button>`);
+}
+
+async function emitirTodosAsaas() {
+  const p = state.currentPatient;
+  const janela = abrirJanelaPdf('Emitindo os boletos no Asaas...');
+  document.getElementById('boletoOverlay')?.remove();
+  try {
+    const itens = await SaveOverlay.durante('Emitindo no Asaas...', () => asaasEmitir(p, finBoletosAbertos(p).filter(c => c.venc >= orcHojeISO())));
+    await DB.savePatient(p);
+    recarregarAba('financeiro');
+    await mostrarPdf(janela, gerarHtmlCarne(p, itens, await carregarConfigBoleto()), `Boletos - ${p.name || 'paciente'}`, asaasTeste() ? { marca: 'TESTE' } : {});
+  } catch (e) {
+    if (janela && !janela.closed) janela.close();
+    toast('Erro no Asaas: ' + e.message, 'danger');
+    try { await DB.savePatient(p); recarregarAba('financeiro'); } catch (_) {}
+  }
 }
 
 async function gerarCarneBoletos() {
@@ -16340,6 +16376,101 @@ async function gerarCarneBoletos() {
   document.getElementById('boletoOverlay')?.remove();
   const html = gerarHtmlCarne(p, finBoletosAbertos(p), cfg);
   await mostrarPdf(janela, html, `Boletos - ${p.name || 'paciente'}`, { marca: 'SIMULAÇÃO' });
+}
+
+// ── Asaas: boletos registrados (pela função api/asaas.js na Vercel) ──
+// Sem a chave na Vercel o sistema continua no modo simulação.
+const ASAAS_API = '/api/asaas';
+async function carregarAsaas(forcar = false) {
+  if (window._asaas && !forcar) return window._asaas;
+  let st = { ok: false };
+  const chave = typeof mktWaChave === 'function' ? mktWaChave() : '';
+  if (chave) {
+    try {
+      const r = await fetch(`${ASAAS_API}?status=1`, { headers: { 'x-sistema-chave': chave } });
+      st = r.ok ? await r.json() : { ok: false, erro: r.status === 401 ? 'Chave do sistema errada' : `HTTP ${r.status}` };
+    } catch (e) { st = { ok: false, erro: e.message }; }
+  } else st = { ok: false, erro: 'sem chave do sistema' };
+  window._asaas = st;
+  return st;
+}
+const asaasAtivo = () => !!window._asaas?.ok;
+const asaasTeste = () => window._asaas?.ambiente !== 'producao';
+
+async function asaasPedido(corpo) {
+  const r = await fetch(ASAAS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify(corpo) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.erro || `HTTP ${r.status}`);
+  return j;
+}
+
+// Pagador de um contrato: o avalista, quando houver (como diz o contrato), senão o paciente
+function boletoPagador(p, o) {
+  const pg = o?.avalista?.nome ? o.avalista : (o?.paciente || {});
+  return { nome: pg.nome || p.name || '', cpf: pg.cpf || '', telefone: pg.telefone || '', cep: pg.cep || '', endereco: pg.endereco || '', email: p.particular?.email || '' };
+}
+const finOrcDaCobranca = (p, c) => (p.orcamentos || []).find(o => c.id.startsWith(o.id + ':')) || null;
+
+// Emite (ou atualiza) no Asaas e guarda o resultado em p.financeiro.boletos[cobId]
+async function asaasEmitir(p, itens) {
+  const fin = finDados(p);
+  if (!fin.boletos) fin.boletos = {};
+  const grupos = {};
+  itens.forEach(c => { const o = finOrcDaCobranca(p, c); const k = o?.id || '-'; (grupos[k] = grupos[k] || { o, itens: [] }).itens.push(c); });
+  for (const { o, itens: its } of Object.values(grupos)) {
+    const pagador = boletoPagador(p, o);
+    if (String(pagador.cpf).replace(/\D/g, '').length !== 11) throw new Error(`Falta o CPF de ${pagador.nome || 'pagador'} no orçamento do contrato ${o?.contratoNumero || ''}`);
+    const j = await asaasPedido({ acao: 'emitir', pagador, boletos: its.map(c => ({
+      ref: c.id, id: fin.boletos[c.id]?.id, valor: c.valorBoleto ?? c.valor, vencimento: c.vencBoleto || c.venc,
+      descricao: `${c.parcela ? 'Parcela ' + c.parcela : 'Boleto à vista'} do contrato ${o?.contratoNumero || ''}${c.encargos ? ` (com multa e juros desde ${orcDataBR(c.venc)})` : ''}`
+    })) });
+    j.boletos.forEach((b, i) => { fin.boletos[its[i].id] = { ...b, ambiente: j.ambiente, em: new Date().toISOString() }; });
+  }
+  return itens.map(c => ({ ...c, asaas: fin.boletos[c.id] }));
+}
+
+// Baixa automática: boletos pagos no Asaas viram pagamentos, com o líquido já conferido
+async function buscarPagamentosAsaas() {
+  const p = state.currentPatient;
+  const fin = finDados(p);
+  const abertos = finCobrancas(p).filter(c => !c.baixa && fin.boletos?.[c.id]?.id);
+  if (!abertos.length) { toast('Nenhum boleto emitido em aberto para conferir', 'warning'); return; }
+  try {
+    const j = await SaveOverlay.durante('Consultando o Asaas...', () => asaasPedido({ acao: 'consultar', ids: abertos.map(c => fin.boletos[c.id].id) }));
+    let pagos = 0;
+    j.boletos.forEach(b => {
+      const c = abertos.find(x => fin.boletos[x.id].id === b.id);
+      if (!c || b.erro) return;
+      Object.assign(fin.boletos[c.id], b);
+      if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.status)) {
+        const valor = orcR2(b.valor), liq = orcR2(b.liquido ?? b.valor);
+        fin.baixas[c.id] = { data: (b.pagoEm || orcHojeISO()).slice(0, 10), forma: 'boleto', valor, taxa: orcR2(valor - liq), conferido: liq,
+          obs: 'Baixa automática pelo Asaas', asaasId: b.id, em: new Date().toISOString() };
+        pagos++;
+      }
+    });
+    await finSalvar(p, pagos ? `${pagos} pagamento${pagos === 1 ? '' : 's'} encontrado${pagos === 1 ? '' : 's'} no Asaas` : 'Nenhum boleto novo pago no Asaas');
+  } catch (e) { toast('Erro no Asaas: ' + e.message, 'danger'); }
+}
+
+// Código de barras do boleto (Intercalado 2 de 5, 44 dígitos)
+function boletoBarrasITF(cod) {
+  const P = ['nnwwn', 'wnnnw', 'nwnnw', 'wwnnn', 'nnwnw', 'wnwnn', 'nwwnn', 'nnnww', 'wnnwn', 'nwnwn'];
+  const d = String(cod || '').replace(/\D/g, '');
+  if (d.length !== 44) return '';
+  const N = 1.5, W = 3; // barra fina e grossa (proporção 1:2)
+  const seq = [[1, N], [0, N], [1, N], [0, N]]; // início
+  for (let i = 0; i < 44; i += 2) {
+    const a = P[+d[i]], b = P[+d[i + 1]];
+    for (let k = 0; k < 5; k++) { seq.push([1, a[k] === 'w' ? W : N]); seq.push([0, b[k] === 'w' ? W : N]); }
+  }
+  seq.push([1, W], [0, N], [1, N]); // fim
+  return seq.map(([barra, w]) => `<span style="display:inline-block;width:${w}px;height:100%;background:${barra ? '#000' : '#fff'};"></span>`).join('');
+}
+function boletoLinhaFormatada(l) {
+  const d = String(l || '').replace(/\D/g, '');
+  if (d.length !== 47) return l || '';
+  return `${d.slice(0, 5)}.${d.slice(5, 10)} ${d.slice(10, 15)}.${d.slice(15, 21)} ${d.slice(21, 26)}.${d.slice(26, 32)} ${d[32]} ${d.slice(33)}`;
 }
 
 // Multa de 2% e juros de 1% ao mês (proporcional aos dias) quando o novo vencimento passa do original
@@ -16362,7 +16493,9 @@ async function abrirBoletoAvulso(cobId) {
     `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">${escapeHtml(c.contrato)} · ${escapeHtml(finDescricao(c))} · vencimento original <b style="color:${c.situacao === 'atrasado' ? 'var(--danger)' : 'var(--text)'};">${orcDataBR(c.venc)}</b> · ${orcFmtBRL(c.valor)}</div>
     <div style="${ORC_GRID}">${orcCampo('Novo vencimento', 'bolAvVenc', sugestao, { type: 'date', req: true, attrs: `min="${hoje}" oninput="boletoAvulsoCalcular('${cobId}')"` })}</div>
     <div id="bolAvCalc" style="font-family:var(--sans);font-size:12px;color:var(--text);margin-top:14px;line-height:1.8;"></div>
-    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:10px;">Beneficiário: ${escapeHtml(cfg.nome)} · ${escapeHtml(cfg.banco)} · ag. ${escapeHtml(cfg.agencia)} · conta ${escapeHtml(cfg.conta)}. O boleto sai marcado como SIMULAÇÃO.</div>`,
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:10px;">${asaasAtivo()
+      ? `O boleto é registrado no Asaas${asaasTeste() ? ' (ambiente de testes)' : ''}. Se esta parcela já tinha boleto, ele é atualizado com a nova data e o novo valor.`
+      : `Beneficiário: ${escapeHtml(cfg.nome)} · ${escapeHtml(cfg.banco)} · ag. ${escapeHtml(cfg.agencia)} · conta ${escapeHtml(cfg.conta)}. O boleto sai marcado como SIMULAÇÃO.`}</div>`,
     `<button onclick="gerarBoletoAvulso('${cobId}')" style="${PF_BTN_PRI}">Gerar boleto (PDF)</button>`);
   boletoAvulsoCalcular(cobId);
 }
@@ -16396,7 +16529,20 @@ async function gerarBoletoAvulso(cobId) {
   const janela = abrirJanelaPdf('Gerando o boleto...');
   document.getElementById('boletoAvulsoOverlay')?.remove();
   const cfg = await carregarConfigBoleto();
-  await mostrarPdf(janela, gerarHtmlCarne(p, [item], cfg), `Boleto ${c.parcela || ''} - ${p.name || 'paciente'}`.replace('/', ' de '), { marca: 'SIMULAÇÃO' });
+  const nome = `Boleto ${c.parcela || ''} - ${p.name || 'paciente'}`.replace('/', ' de ');
+  if (asaasAtivo()) {
+    try {
+      const [emitido] = await SaveOverlay.durante('Emitindo no Asaas...', () => asaasEmitir(p, [item]));
+      await DB.savePatient(p);
+      recarregarAba('financeiro');
+      await mostrarPdf(janela, gerarHtmlCarne(p, [emitido], cfg), nome, asaasTeste() ? { marca: 'TESTE' } : {});
+    } catch (e) {
+      if (janela && !janela.closed) janela.close();
+      toast('Erro no Asaas: ' + e.message, 'danger');
+    }
+    return;
+  }
+  await mostrarPdf(janela, gerarHtmlCarne(p, [item], cfg), nome, { marca: 'SIMULAÇÃO' });
 }
 
 // Código de barras ilustrativo (não é um código válido)
@@ -16428,26 +16574,31 @@ function gerarHtmlCarne(p, lista, cfg) {
     const nossoNumero = `${String(o.contratoNumero || '').replace(/\D/g, '')}${String(idx + 1).padStart(3, '0')}`;
     const docNum = `${o.contratoNumero || ''}${c.parcela ? '/' + c.parcela.split('/')[0] : ''}`;
     const cel = (l, v, cls = '') => `<div class="bol-c"><div class="bol-l">${l}</div><div class="bol-v ${cls}">${v}</div></div>`;
+    const A = c.asaas?.linha && c.asaas?.barras ? c.asaas : null;
+    const teste = A && A.ambiente !== 'producao';
+    const contaAsaas = window._asaas?.conta || {};
+    const vencA = A ? A.vencimento : (c.vencBoleto || c.venc);
+    if (A) { c = { ...c, valorBoleto: A.valor }; }
     return `<div class="boleto">
-      <div class="bol-top"><div class="bol-banco">${e(cfg.banco)}</div><div class="bol-linha">00000.00000 00000.000000 00000.000000 0 00000000000000</div></div>
+      <div class="bol-top"><div class="bol-banco">${A ? `Banco ${e(String(A.linha).replace(/\D/g, '').slice(0, 3))}` : e(cfg.banco)}</div><div class="bol-linha">${A ? e(boletoLinhaFormatada(A.linha)) : '00000.00000 00000.000000 00000.000000 0 00000000000000'}</div></div>
       <div class="bol-grid">
-        ${cel('Local de pagamento', 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(c.vencBoleto || c.venc), 'r')}
-        ${cel('Beneficiário', `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
-        ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(nossoNumero), 'r')}
+        ${cel('Local de pagamento', A ? (teste ? 'Ambiente de testes do Asaas: não pague este boleto' : 'Pagável em qualquer banco, lotérica ou app até o vencimento') : 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(vencA), 'r')}
+        ${cel('Beneficiário', A ? `${e(contaAsaas.nome || cfg.nome)}${contaAsaas.cpfCnpj || cfg.cpf ? ' · CPF/CNPJ ' + e(contaAsaas.cpfCnpj || cfg.cpf) : ''}` : `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${A ? cel('Emitido por', 'Asaas', 'r') : cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
+        ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(A ? (A.nossoNumero || '') : nossoNumero), 'r')}
         ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} do contrato ${e(o.contratoNumero || '')}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
       </div>
       <div class="bol-c" style="border-left:1px solid #ccc;"><div class="bol-l">Pagador${o.avalista?.nome ? ' (avalista)' : ''}</div><div class="bol-v">${e(pagNome)}${pag.cpf ? ' · CPF ' + e(pag.cpf) : ''}${pag.endereco ? '<br>' + e(pag.endereco) : ''}${pag.cep ? ' · CEP ' + e(pag.cep) : ''}</div></div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
-        <div class="bol-barras">${boletoBarrasFicticias(c.id)}</div>
-        <div class="bol-sim">Simulação · sem valor</div>
+        <div class="bol-barras" style="${A ? 'height:46px;' : ''}">${A ? boletoBarrasITF(A.barras) : boletoBarrasFicticias(c.id)}</div>
+        ${A ? (teste ? '<div class="bol-sim">Teste · não pagar</div>' : '') : '<div class="bol-sim">Simulação · sem valor</div>'}
       </div>
     </div>`;
   };
-  const total = orcR2(lista.reduce((s, c) => s + (c.valorBoleto ?? c.valor), 0));
+  const total = orcR2(lista.reduce((s, c) => s + (c.asaas?.linha ? c.asaas.valor : (c.valorBoleto ?? c.valor)), 0));
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Boletos — ${e(p.name || '')}</title><style>${DOC_A4_CSS}${css}</style></head><body><div class="doc-a4">
     ${cabecalhoDocA4(hoje)}
     <div class="doc-title">${lista.length === 1 ? 'Boleto' : 'Carnê de boletos'}</div>
-    <div class="doc-num">${e(p.name || '')} · ${lista.length} boleto${lista.length === 1 ? '' : 's'} · ${orcFmtBRL(total)} · simulação</div>
+    <div class="doc-num">${e(p.name || '')} · ${lista.length} boleto${lista.length === 1 ? '' : 's'} · ${orcFmtBRL(total)} · ${lista.some(c => c.asaas?.linha) ? (lista[0].asaas?.ambiente === 'producao' ? 'Asaas' : 'Asaas · ambiente de testes') : 'simulação'}</div>
     ${lista.map(slip).join('')}
   </div></body></html>`;
 }
