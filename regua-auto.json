@@ -12,13 +12,13 @@
     {
       "id": "a1",
       "titulo": "Sem resposta 1",
-      "min": 60,
+      "min": 30,
       "texto": "Oi...\nConseguiu ver minha mensagem? Estou por aqui para tirar qualquer dúvida sobre implantes"
     },
     {
       "id": "a2",
       "titulo": "Sem resposta 2",
-      "min": 240,
+      "min": 120,
       "texto": "Uma dúvida que muita gente tem: implante dói?\nA cirurgia é feita com anestesia local e dura cerca de 1 hora\nA maioria dos pacientes volta à rotina no dia seguinte\nQuer que eu te explique como funciona?"
     },
     {
