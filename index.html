@@ -4701,6 +4701,29 @@ function comIndicadorDeSalvamento(fn) {
   };
 }
 
+// Versão nova publicada com o sistema aberto (celular e abas que ficam abertas): avisa para atualizar.
+// Só avisa, não recarrega sozinho, para não perder o que estiver sendo digitado.
+(function () {
+  if (!/^https?:$/.test(location.protocol)) return;
+  let atual = null, ultima = 0;
+  const ver = async () => {
+    if (document.visibilityState !== 'visible' || Date.now() - ultima < 60000 || document.getElementById('versaoNova')) return;
+    ultima = Date.now();
+    try {
+      const r = await fetch('/', { method: 'HEAD', cache: 'no-store' }), v = r.ok && r.headers.get('etag');
+      if (!v) return;
+      if (!atual) { atual = v; return; }
+      if (v === atual) return;
+      const b = document.createElement('button');
+      b.id = 'versaoNova'; b.textContent = 'Sistema atualizado · toque para carregar';
+      b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9500;background:#1e8e3e;color:#fff;border:0;border-radius:20px;padding:10px 18px;font:600 13px var(--sans);box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer;white-space:nowrap;';
+      b.onclick = () => location.reload();
+      document.body.appendChild(b);
+    } catch (_) { /* sem internet: tenta na próxima */ }
+  };
+  ver(); setInterval(ver, 5 * 60000);
+  document.addEventListener('visibilitychange', ver);
+})();
 function toast(msg, kind) {
   const el = document.getElementById('toast');
   el.textContent = msg;
@@ -21298,7 +21321,8 @@ const MKT_CFG_KEY = 'config:marketing';
 const MKT_HORA_INI = 8, MKT_HORA_FIM = 21; // não envia antes das 8h nem depois das 21h
 const mkt = { leads: [], carregado: false, cfg: null, aba: 'funil', busca: '', periodo: 'mes', _orcCache: {} };
 
-const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || MKT_ETAPAS[0];
+// Etapa que esta tela não conhece (aba aberta antes de uma atualização) mostra o próprio nome, nunca "Novo contato"
+const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || (id ? { id, nome: String(id).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), temp: 'morno' } : MKT_ETAPAS[0]);
 const mktTemp = l => MKT_TEMP[mktEtapa(l.etapa).temp];
 const mktDig = f => String(f || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
