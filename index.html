@@ -20117,31 +20117,31 @@ async function solImgRender() {
 }
 
 // Convênio com a clínica de radiologia Fenelon (rodapé dos pedidos de imagem).
-// Unidades conferidas uma a uma em fenelon.com.br/unidades em 22/12/2026: [região, unidade, endereço]
+// Unidades conforme o Bloco de Pedidos da Fenelon (o mais atualizado, segundo o usuário, 22/12/2026): [região, unidade, endereço]
 const FENELON = {
   desconto: '20%', telefone: '(61) 3030-5400', whatsapp: '(61) 99619-2026',
   unidades: [
     ['Asa Norte', 'Liberty Mall – Torre A', 'SCN Quadra 2, Bloco D, 3º andar, sala 315'],
     ['Asa Norte', 'Liberty Mall – Torre B', 'SCN Quadra 2, Bloco D, 6º andar, sala 607'],
-    ['Asa Norte', 'Conjunto Nacional', 'SDN, Torre Vermelha, 6º andar, sala 6042'],
+    ['Região Central', 'Conjunto Nacional', 'SDN, 6º andar: Torre Vermelha, sala 6042, e Torre Verde, sala 6009'],
     ['Asa Norte', 'Centro Empresarial Norte', 'SRTVN 701, Bloco A, 1º andar, sala 101'],
     ['Asa Norte', 'Ed. Dr. Crispim', 'SMHN Quadra 2, Bloco C, salas 1406/1407'],
     ['Final da Asa Norte', 'Ed. Jaime Leal', 'Setor Terminal Norte, Bloco N, sala 223'],
     ['Asa Sul', 'Centro Empresarial Brasília', 'SRTVS Quadra 701, Bloco C, sala 219'],
-    ['Asa Sul', 'Ed. Via Brasil', 'SEPS 710/910, Torre A, 4º andar, sala 405'],
-    ['Asa Sul', 'Ed. Via Brasil – Kids', 'SEPS 710/910, 4º andar, sala 414'],
+    ['Asa Sul', 'Ed. Via Brasil', 'SEPS 710/910, Via W4 Sul, 4º andar, sala 405'],
+    ['Asa Sul', 'Ed. Via Brasil – Kids', 'SEPS 710/910, Via W4 Sul, 4º andar, sala 414'],
     ['Lago Sul', 'Centro Clínico do Lago', 'SHIS QI 9, Bloco E1, sala 113'],
     ['Sudoeste', 'Centro Clínico Sudoeste', 'SHCSW, Lotes 3/4/5, sala 153'],
     ['Águas Claras', 'Águas Claras Shopping', 'Av. das Araucárias, 1885/2005, 5º andar, sala 564'],
-    ['Águas Claras', 'DF Plaza Shopping', 'Rua Copaíba, 1, Bloco B, Ed. Century Plaza, sala 111'],
-    ['Taguatinga Norte', 'Praça do DI', 'CNA 1, Ed. Jarnalo, sala 203'],
+    ['Águas Claras', 'DF Plaza Shopping', 'Rua Copaíba, Lote 1, Bloco B, Ed. Century Plaza, sala 111'],
+    ['Taguatinga Norte', 'Praça do DI', 'CNA 1, Lote 11, Ed. Jarnalo, sala 203'],
     ['Taguatinga Sul', 'Alameda Shopping', 'CSB 2, Lotes 1/4, Torre B, 5º andar, sala 517'],
-    ['Ceilândia', 'Ceilândia Centro', 'QNM 17, Conjunto A, 2º andar'],
+    ['Ceilândia', 'Ceilândia Centro', 'QNM 17, Conjunto B, Lote 2, 2º andar, sala 201'],
     ['Samambaia', 'Arena Mall', 'QS 406, Conjunto E, Lote 3, sala 7'],
     ['Guará I', 'Centro Clínico Guará', 'QE 1, Área Especial F, Bloco E, sala 304'],
     ['Guará I', 'Guará Office Center', 'QE 11, Área Especial L, sala 229'],
     ['São Sebastião', 'Centro', 'Av. Comercial, 2081, sala 101'],
-    ['Jardim Botânico', 'Botanic Mall', 'Quadra 2, Lote 128, sala 1B'],
+    ['Jardim Botânico', 'Botanic Mall', 'Av. Dom Bosco, Quadra 2, Lote 128, sala 1B'],
     ['Sobradinho I', 'Ed. Rembrandt', 'Quadra 6, CL 14, sala 101'],
     ['Planaltina', 'Ed. Agenor Teixeira', 'Av. Independência, Quadra 2, Bloco C, sala 201'],
     ['Recanto das Emas', 'Centro Empresarial 104', 'Av. Recanto, Quadra 104, lojas 5/6, térreo'],
