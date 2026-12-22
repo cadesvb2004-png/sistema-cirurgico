@@ -1,0 +1,25 @@
+{
+  "ligado": false,
+  "entrada": "",
+  "noturno": false,
+  "perguntas": [
+    { "id": "regiao", "texto": "Olá! Tudo bem?\nPara te ajudar mais rápido, são só algumas perguntas. É só tocar no botão. 👇\n\nVocê mora no Distrito Federal ou no entorno?", "opcoes": [
+      { "t": "Moro no DF", "ir": "quando" }, { "t": "Moro no entorno", "ir": "quando" }, { "t": "Outro lugar", "ir": "nao" }] },
+    { "id": "quando", "texto": "Quando você pretende começar o tratamento?", "opcoes": [
+      { "t": "Quero começar logo", "ir": "pagamento" }, { "t": "Próximos meses", "ir": "pagamento" }, { "t": "Só pesquisando", "ir": "nao" }] },
+    { "id": "pagamento", "texto": "Como você prefere pagar?", "opcoes": [
+      { "t": "Pix ou dinheiro", "ir": "ok" }, { "t": "Cartão de crédito", "ir": "entrada_cartao" }, { "t": "Boleto", "ir": "entrada_boleto" }] },
+    { "id": "entrada_cartao", "texto": "Você consegue dar uma entrada de {entrada}?", "opcoes": [
+      { "t": "Sim", "ir": "ok" }, { "t": "Não", "ir": "nao" }] },
+    { "id": "entrada_boleto", "texto": "Você consegue dar uma entrada de {entrada}?", "opcoes": [
+      { "t": "Sim", "ir": "restricao" }, { "t": "Não", "ir": "nao" }] },
+    { "id": "restricao", "texto": "O boleto passa por análise de crédito. Você tem alguma restrição no nome?", "opcoes": [
+      { "t": "Não", "ir": "ok" }, { "t": "Sim", "ir": "avalista" }] },
+    { "id": "avalista", "texto": "Você tem um avalista sem restrição no nome?", "opcoes": [
+      { "t": "Sim", "ir": "ok" }, { "t": "Não", "ir": "nao" }] }
+  ],
+  "fim": {
+    "ok": "Perfeito, obrigado! Já vamos continuar o seu atendimento por aqui.",
+    "nao": "Obrigado por responder! No momento não conseguimos te atender nessas condições. Se algo mudar, é só escrever aqui."
+  }
+}

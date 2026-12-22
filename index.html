@@ -1130,6 +1130,8 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-st.falhou { color:#ea0038; font-weight:600; }
 .mkt-wa-anuncio { display:block; background:rgba(11,20,26,.05); border-left:4px solid var(--wa-verde); border-radius:6px; padding:5px 8px; margin:0 0 5px; font-size:12.5px; color:var(--wa-sec); }
 .mkt-wa-anuncio img { display:block; width:220px; height:275px; max-width:100%; object-fit:cover; border-radius:6px; margin:2px 0 6px; }
+.mkt-wa-botoes { display:flex; flex-wrap:wrap; gap:4px; margin:6px 0 2px; }
+.mkt-wa-botoes i { font-style:normal; font-size:12.5px; color:#027eb5; background:rgba(255,255,255,.6); border-radius:12px; padding:3px 10px; }
 .mkt-wa-anuncio b { display:block; color:#027eb5; font-weight:500; }
 .mkt-wa-img { max-width:280px; max-height:300px; border-radius:6px; display:block; margin:-3px -4px 4px -6px; }
 .mkt-wa-resp { position:absolute; top:50%; right:-38px; transform:translateY(-50%); width:30px; height:30px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.75); color:var(--wa-icone); opacity:.6; cursor:pointer; display:flex; align-items:center; justify-content:center; }
@@ -21138,12 +21140,14 @@ document.getElementById('addFioBtn')?.addEventListener('click', () => { execStat
 const MKT_ETAPAS = [
   { id: 'novo', nome: 'Novo contato', temp: 'frio' },
   { id: 'sem_resposta', nome: 'Não respondeu', temp: 'frio' },
+  { id: 'qualificado', nome: 'Qualificado', temp: 'quente' }, // passou nas perguntas do filtro (api/whatsapp.js)
   { id: 'conversa', nome: 'Em conversa / pediu preço', temp: 'morno' },
   { id: 'agendado', nome: 'Avaliação agendada', temp: 'quente' },
   { id: 'confirmado', nome: 'Confirmado', temp: 'quente' },
   { id: 'faltou', nome: 'Faltou', temp: 'morno' },
   { id: 'pensando', nome: 'Avaliado, pensando', temp: 'quente' },
   { id: 'fechou', nome: 'Fechou / em tratamento', temp: 'paciente' },
+  { id: 'fora_perfil', nome: 'Fora do perfil', temp: 'arquivo' },
   { id: 'perdido', nome: 'Perdido', temp: 'arquivo' }
 ];
 const MKT_TEMP = {
@@ -21153,6 +21157,7 @@ const MKT_TEMP = {
   paciente: { nome: 'Paciente', cor: '#1e8e3e' },
   arquivo: { nome: 'Arquivo', cor: '#6b6560' }
 };
+const MKT_FILTRO_ROTULO = { entrada_cartao: 'Dá a entrada', entrada_boleto: 'Dá a entrada', restricao: 'Restrição no nome', avalista: 'Avalista' };
 const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
 const MKT_ORIGENS_PADRAO = [
   { id: 'meta', nome: 'Anúncio Meta (Instagram/Facebook)', frase: 'Olá! Vi o anúncio de implantes e quero saber mais.' },
@@ -21215,6 +21220,15 @@ const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || MKT_ETAPAS[0];
 const mktTemp = l => MKT_TEMP[mktEtapa(l.etapa).temp];
 const mktDig = f => String(f || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
 const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
+// Filtro de leads: perguntas padrão em /filtro-leads.json, com o que foi editado na Régua por cima
+function mktFiltroCfg(c = {}) {
+  const p = mkt.filtroPadrao;
+  if (!p) return null;
+  const t = c.textos || {};
+  const f = { ligado: !!(c.ligado ?? p.ligado), noturno: !!(c.noturno ?? p.noturno), entrada: String(c.entrada ?? p.entrada).trim(),
+    perguntas: p.perguntas.map(q => ({ ...q, texto: t[q.id] || q.texto })), fim: { ok: t.ok || p.fim.ok, nao: t.nao || p.fim.nao } };
+  return { ...f, ativo: f.ligado && !!f.entrada };
+}
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
@@ -21223,6 +21237,7 @@ function mktCfg() {
   const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};
   return {
     auto,
+    filtro: mktFiltroCfg(c.filtro),
     numero: c.numero || '(61) 99168-4191', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
     origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
     regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}), ...daAuto }, gastos: c.gastos || {},
@@ -21268,6 +21283,7 @@ const MktDB = {
   },
   async carregarCfg() {
     if (!mkt.autoPadrao) { try { const r = await fetch('/regua-auto.json'); if (r.ok) mkt.autoPadrao = await r.json(); } catch (_) { /* sem o padrão, o bloco automático aparece desligado */ } }
+    if (!mkt.filtroPadrao) { try { const r = await fetch('/filtro-leads.json'); if (r.ok) mkt.filtroPadrao = await r.json(); } catch (_) { /* sem o arquivo, o bloco do filtro não aparece */ } }
     try { const raw = await DB.getXray(MKT_CFG_KEY); mkt.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { mkt.cfg = {}; }
     return mkt.cfg;
   },
@@ -21285,7 +21301,7 @@ function mktSetEtapa(l, etapa, txt, quando) {
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
   const m = l.marcos, t = new Date(l.etapaEm).toISOString();
-  if (['conversa', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa) && !m.respondeu) m.respondeu = t;
+  if (['qualificado', 'conversa', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa) && !m.respondeu) m.respondeu = t;
   if (['agendado', 'confirmado', 'pensando', 'fechou'].includes(etapa) && !m.agendou) m.agendou = t;
   if (['pensando', 'fechou'].includes(etapa) && !m.compareceu) m.compareceu = t;
   if (etapa === 'fechou' && !m.fechou) m.fechou = t;
@@ -21646,6 +21662,7 @@ function mktAbrirLead(id) {
       <div><label class="form-label" for="mktLdEt">Etapa</label><select class="form-select" id="mktLdEt" onchange="if(this.value==='perdido'){mktPerder('${l.id}');this.value='${l.etapa}';}else mktMover('${l.id}',this.value).then(()=>mktAbrirLead('${l.id}'))">${MKT_ETAPAS.map(e => `<option value="${e.id}" ${e.id === l.etapa ? 'selected' : ''}>${e.nome}</option>`).join('')}</select></div>
     </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
+    ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${a ? `<div class="mkt-ag" onclick="document.getElementById('mktLead').remove();abrirFluxo().then(()=>fluxoAbrirDetalhe('${a.id}'))">Agenda: <b>${a.data ? `${fluxoDiaSemana(a.data)}, ${formatDate(a.data)}` : 'sem data'}${a.hora ? ' · ' + a.hora : ''}</b> · ${fluxoChipStatus(a)}</div>` : ''}
     <div style="margin-top:12px;" data-keep-case><label class="form-label" for="mktLdNotas">Anotações</label><textarea class="form-input" id="mktLdNotas" rows="3" placeholder="Quantos dentes, há quanto tempo perdeu, objeções, preferência de horário...">${escapeHtml(l.notas || '')}</textarea></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
@@ -21855,14 +21872,15 @@ function mktHtmlRegua() {
     <div style="max-width:720px;">${mktWaProntasHtml()}</div>
     <button onclick="mktWaProntaForm()" style="${PF_BTN_SEC}padding:7px 12px;">+ Criar nova mensagem</button>
   </div>
-  ${mktHtmlAuto(c.auto)}
+  ${mktHtmlFiltro(c.filtro, c.auto)}
+  ${mktHtmlAuto(c.auto, c.filtro)}
   <div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
       Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
     <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — entra na mensagem de quem pergunta valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário sai por R$ X no Pix ou em até 12x no cartão."' })}
       <button onclick="mktSalvarPreco()" style="${PF_BTN_SEC}margin-top:8px;">Salvar frase de preço</button></div>
   </div>
-  ${MKT_ETAPAS.filter(e => e.id !== 'perdido' && !(c.auto.ativo && ['novo', 'sem_resposta'].includes(e.id))).map(e => {
+  ${MKT_ETAPAS.filter(e => !['perdido', 'fora_perfil'].includes(e.id) && !(c.auto.ativo && ['novo', 'sem_resposta'].includes(e.id))).map(e => {
     const passos = c.regua[e.id] || [];
     return `<div class="mkt-bloco" data-keep-case>
       <div class="fx-sub" style="color:${MKT_TEMP[e.temp].cor};">${e.nome}</div>
@@ -21890,14 +21908,45 @@ function mktHtmlRegua() {
   </div>`;
 }
 // Mensagens que o sistema manda sozinho para o lead novo (o envio é do api/whatsapp.js)
-function mktHtmlAuto(a) {
+function mktHtmlFiltro(f, a) {
+  if (!f) return '';
+  const nomes = Object.fromEntries(f.perguntas.map((q, i) => [q.id, `pergunta ${i + 1}`]));
+  const vai = ir => ir === 'ok' ? 'qualificado' : ir === 'nao' ? 'fora do perfil' : nomes[ir];
+  const st = f.ativo && a.ativo ? '<span style="color:#2e7d32;">ligado</span>' : '<span style="color:var(--text-dim);">desligado</span>';
+  const falta = f.ligado && !f.entrada ? 'Falta o valor da entrada: sem ele o filtro não funciona.' : f.ligado && !a.ativo ? 'O filtro usa o envio automático: ligue também as Mensagens automáticas.' : '';
+  return `<div class="mkt-bloco" id="mktFiltro" data-keep-case>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="fx-sub">Filtro de leads · ${st}</div>
+      <button onclick="mktFiltroSalvar(c => { c.ligado = ${!f.ligado}; })" style="${f.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${f.ligado ? 'Desligar' : 'Ligar'}</button>
+    </div>
+    ${falta ? `<div class="fx-aviso" style="margin-bottom:10px;">${falta}</div>` : ''}
+    <div class="form-hint" style="margin-bottom:10px;">O lead novo responde tocando nos botões. Quem passa vai para “Qualificado” e avisa no seu celular; os outros vão para “Fora do perfil”, sem aviso. Se ele escrever algo que o sistema não entende, você é avisado. Quando você responde, o filtro para.</div>
+    <div style="max-width:260px;margin-bottom:12px;"><label class="form-label" for="mktFiltroEntrada">Entrada mínima</label>
+      <input class="form-input" id="mktFiltroEntrada" value="${escapeHtml(f.entrada)}" placeholder="Ex.: R$ 500" onchange="mktFiltroSalvar(c => { c.entrada = document.getElementById('mktFiltroEntrada').value.trim(); })"></div>
+    ${f.perguntas.map((q, i) => `<div class="mkt-passo">
+      <div class="mkt-passo-cab"><b>Pergunta ${i + 1}</b></div>
+      <textarea class="form-input" rows="${q.texto.length > 90 ? 4 : 2}" onchange="mktFiltroTexto('${q.id}', this.value)">${escapeHtml(q.texto)}</textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${q.opcoes.map(o => `<span class="fx-chip" style="--c:${o.ir === 'ok' ? '#2e7d32' : o.ir === 'nao' ? 'var(--danger)' : 'var(--champagne)'}">${escapeHtml(o.t)} → ${vai(o.ir)}</span>`).join('')}</div></div>`).join('')}
+    <div class="mkt-passo"><div class="mkt-passo-cab"><b>Mensagem para quem passou</b></div><textarea class="form-input" rows="2" onchange="mktFiltroTexto('ok', this.value)">${escapeHtml(f.fim.ok)}</textarea></div>
+    <div class="mkt-passo"><div class="mkt-passo-cab"><b>Mensagem para quem ficou fora do perfil</b></div><textarea class="form-input" rows="2" onchange="mktFiltroTexto('nao', this.value)">${escapeHtml(f.fim.nao)}</textarea></div>
+  </div>`;
+}
+async function mktFiltroSalvar(muda) {
+  if (await mktSalvarCfgParcial(c => { const f = { ...(c.filtro || {}) }; muda(f); c.filtro = f; })) mktRender();
+}
+async function mktFiltroTexto(id, valor) {
+  valor = String(valor).trim();
+  if (!valor) { toast('O texto não pode ficar vazio', 'warning'); mktRender(); return; }
+  await mktFiltroSalvar(c => { c.textos = { ...(c.textos || {}), [id]: valor }; });
+}
+function mktHtmlAuto(a, f) {
   if (!a.passos.length) return '';
   return `<div class="mkt-bloco" id="mktAuto" data-keep-case>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
       <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
       <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
-    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem. Use <code>{nome}</code> onde quiser o nome.</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem. Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
@@ -22334,7 +22383,7 @@ function mktHtmlWaChat(c) {
       ${podeResp ? `<button class="mkt-wa-resp" onclick="mktWaResponder(this.parentElement.dataset.id)" title="Responder esta mensagem" aria-label="Responder esta mensagem">${MKT_WA_IC.responder}</button>` : ''}
       ${m.resp ? `<div class="mkt-wa-cit" data-ir="${escapeHtml(m.resp.id || '')}" onclick="mktWaIrPara(this.dataset.ir)">${mktWaHtmlCitacao(m.resp, l, c)}</div>` : ''}
       ${m.anuncio ? mktWaHtmlAnuncio(m.anuncio) : ''}
-      ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${m.auto ? 'automática · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
+      ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}${m.botoes ? `<span class="mkt-wa-botoes">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${m.auto ? 'automática · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
     return h;
   }).join('');
   const sub = [c.fone || c.wa, l ? mktEtapa(l.etapa).nome : '', c.nome && l?.nome !== c.nome ? 'perfil: ' + c.nome : ''].filter(Boolean).join(' · ');

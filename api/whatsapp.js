@@ -11,6 +11,7 @@
 // WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_SISTEMA_CHAVE.
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
+const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -97,6 +98,82 @@ function setEtapa(l, etapa, txt) {
   hist(l, txt);
 }
 
+// ---------- Filtro de leads: perguntas com botões ----------
+// O caminho é sempre refeito a partir das respostas gravadas na conversa (botao "f|pergunta|opção"): se ele tocar
+// de novo numa pergunta anterior, vale a última resposta. conv.filtro.st: andamento, duvida, qualificado, separado, manual, erro.
+function filtroCfg(cfg) {
+  const c = cfg?.filtro || {}, t = c.textos || {};
+  const entrada = String(c.entrada ?? FILTRO_PADRAO.entrada).trim();
+  const comEntrada = x => String(x).replace(/\{entrada\}/g, entrada);
+  return {
+    ativo: !!(c.ligado ?? FILTRO_PADRAO.ligado) && !!entrada, noturno: !!(c.noturno ?? FILTRO_PADRAO.noturno),
+    perguntas: FILTRO_PADRAO.perguntas.map(q => ({ ...q, texto: comEntrada(t[q.id] || q.texto) })),
+    fim: { ok: t.ok || FILTRO_PADRAO.fim.ok, nao: t.nao || FILTRO_PADRAO.fim.nao }
+  };
+}
+function filtroCaminho(conv, f) {
+  let ir = f.perguntas[0].id;
+  const respostas = [];
+  while (ir !== 'ok' && ir !== 'nao') {
+    const q = f.perguntas.find(x => x.id === ir);
+    const m = [...(conv.msgs || [])].reverse().find(x => x.de === 'paciente' && String(x.botao || '').startsWith(`f|${q.id}|`));
+    const op = m && q.opcoes[Number(m.botao.split('|')[2])];
+    if (!op) return { pergunta: q, respostas };
+    respostas.push({ q: q.id, t: op.t });
+    ir = op.ir;
+  }
+  return { fim: ir, respostas };
+}
+// Resposta digitada em vez do botão: só vale quando não há dúvida; pergunta ou frase longa vai para uma pessoa
+function filtroEntender(q, texto) {
+  const n = norm(texto).replace(/[.!,]/g, '').trim();
+  if (!n || n.length > 40 || n.includes('?')) return -1;
+  const ts = q.opcoes.map(o => norm(o.t));
+  const exata = ts.indexOf(n);
+  if (exata >= 0) return exata;
+  if (/^[1-3]$/.test(n)) return Number(n) <= ts.length ? Number(n) - 1 : -1;
+  const pal = n.split(' ');
+  if (ts.includes('sim')) return pal[0] === 'sim' ? ts.indexOf('sim') : pal[0] === 'nao' ? ts.indexOf('nao') : -1;
+  if (pal.includes('nao')) return -1;
+  const bate = ts.map((t, i) => t.split(' ').some(w => w.length > 3 && pal.includes(w)) ? i : -1).filter(i => i >= 0);
+  return bate.length === 1 ? bate[0] : -1;
+}
+const filtroAssumido = conv => (conv.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && m.em > conv.filtro.em);
+const FILTRO_ROTULO = { entrada_cartao: 'Entrada: ', entrada_boleto: 'Entrada: ', restricao: 'Restrição: ', avalista: 'Avalista: ' };
+const filtroResumo = r => r.map(x => (FILTRO_ROTULO[x.q] || '') + x.t).join(' · ');
+// Manda o que o filtro pede agora: a próxima pergunta ou a mensagem final
+async function filtroMandar(conv, f, leadId) {
+  const c = filtroCaminho(conv, f);
+  if (c.fim) return enviar({ para: conv.wa, texto: f.fim[c.fim], leadId, auto: true });
+  return enviar({ para: conv.wa, leadId, auto: true, interativo: { texto: c.pergunta.texto, botoes: c.pergunta.opcoes.map((o, i) => ({ id: `f|${c.pergunta.id}|${i}`, t: o.t })) } });
+}
+// Mensagem do paciente com o filtro em curso: atualiza conversa, lead e aviso. Devolve true se há algo para mandar
+function filtroReceber(conv, l, msg, aviso, f) {
+  if (['qualificado', 'manual', 'erro'].includes(conv.filtro.st) || l.optout || !['novo', 'sem_resposta', 'conversa', 'fora_perfil'].includes(l.etapa)) return false;
+  if (filtroAssumido(conv)) { conv.filtro.st = 'manual'; return false; }
+  const perguntou = conv.msgs.some(m => m.de === 'clinica' && m.auto && m.botoes);
+  if (!perguntou) { aviso.mudo = true; return false; } // escreveu de novo antes da primeira pergunta sair
+  const antes = conv.filtro.st;
+  if (!/^f\|/.test(msg.botao || '')) {
+    const atual = filtroCaminho(conv, f).pergunta;
+    const i = atual ? filtroEntender(atual, msg.texto) : -1;
+    if (i < 0) { if (antes === 'separado') aviso.mudo = true; else conv.filtro.st = 'duvida'; return false; }
+    msg.botao = `f|${atual.id}|${i}`;
+  }
+  const c = filtroCaminho(conv, f);
+  conv.filtro.st = c.fim === 'ok' ? 'qualificado' : c.fim === 'nao' ? 'separado' : 'andamento';
+  l.filtro = { st: conv.filtro.st, r: c.respostas };
+  if (c.fim === 'ok') {
+    setEtapa(l, 'qualificado', 'Passou no filtro: ' + filtroResumo(c.respostas));
+    aviso.titulo = '✅ Lead qualificado: ' + (conv.nome || conv.fone); aviso.texto = filtroResumo(c.respostas);
+  } else {
+    aviso.mudo = true;
+    if (c.fim === 'nao') setEtapa(l, 'fora_perfil', 'Fora do perfil: ' + filtroResumo(c.respostas));
+    else setEtapa(l, 'novo', 'Respondendo às perguntas do filtro');
+  }
+  return !(antes === 'separado' && c.fim === 'nao'); // não repete a despedida
+}
+
 // A Meta manda "entregue" e "lida" quase juntos, em chamadas paralelas: uma podia sobrescrever a outra
 // (o "lida" se perdia e o tique ficava cinza). Grava, confere depois e refaz se outra chamada passou por cima.
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
@@ -169,14 +246,25 @@ function autoTexto(txt, nome, cfg) {
 function autoDecidir(st, conv, a, agora) {
   if (!conv) return { fim: 'conversa apagada' };
   const daClinica = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed');
+  if (st.filtro) {
+    if (!conv.filtro || filtroAssumido(conv) || ['manual', 'duvida', 'erro'].includes(conv.filtro.st)) return { fim: 'uma pessoa assumiu' };
+    if (st.pend) { // resposta que chegou fora do horário: continua às 6h
+      if (agora - (conv.ultimaRecebidaEm || st.desde) > JANELA_META) return { fim: 'passou das 24 h' };
+      return autoNaJanela(a, agora) ? { pend: true } : { espera: true };
+    }
+    if (conv.filtro.st !== 'andamento') return { fim: conv.filtro.st };
+    const ult = daClinica[daClinica.length - 1];
+    if (ult && conv.msgs.some(m => m.de === 'paciente' && m.em > ult.em)) return { espera: true }; // o webhook está respondendo
+    if (st.noite && st.passo === 0 && !autoNaJanela(a, agora)) return { espera: true };
+  }
   const passo = daClinica.length ? Math.max(1, st.passo) : st.passo;
-  if (daClinica.length && conv.msgs.some(m => m.de === 'paciente' && m.em > daClinica[0].em)) return { fim: 'respondeu' };
+  if (!st.filtro && daClinica.length && conv.msgs.some(m => m.de === 'paciente' && m.em > daClinica[0].em)) return { fim: 'respondeu' };
   const p = a.passos[passo];
   if (!p || !String(p.texto || '').trim()) return { fim: 'terminou' };
   if (agora - (conv.ultimaRecebidaEm || st.desde) > JANELA_META) return { fim: 'passou das 24 h' };
   if (passo > 0 && !daClinica.length) return { espera: true }; // chamou de madrugada: espera a resposta manual
   const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
-  if (agora < base + p.min * 60000) return { espera: true };
+  if (!(st.noite && passo === 0) && agora < base + p.min * 60000) return { espera: true };
   // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
   if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
   return { passo };
@@ -201,15 +289,21 @@ async function autoLinha(row, cfg, a) {
   if (d.fim) { await apagar(); return false; }
   if (d.espera) return false;
   const l = await ler(`lead:${st.leadId}`);
-  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) { await apagar(); return false; }
+  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
   // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
-    body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.passo + 1, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+    body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.pend ? 1 : d.passo + 1, pend: false, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou || !reservou.length) return false;
-  const p = a.passos[d.passo];
+  const f = filtroCfg(cfg), pergunta = st.filtro && (d.pend || d.passo === 0);
+  if (d.pend) { await filtroMandar(conv, f, st.leadId); return true; }
+  const p = pergunta ? { ...a.passos[0], titulo: 'Primeira pergunta do filtro' } : a.passos[d.passo];
   let falha = '';
-  try { await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true }); }
+  try { if (pergunta) await filtroMandar(conv, f, st.leadId); else await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true }); }
   catch (e) { falha = e.message; }
+  if (falha && pergunta) { // o filtro não começou: volta a ser um lead comum, com aviso
+    await atualizarConv(`wa:conv:${st.wa}`, c => { if (c.filtro) c.filtro.st = 'erro'; }, c => c.filtro?.st === 'erro').catch(() => {});
+    await avisarAparelhos({ titulo: '🆕 Novo lead: ' + (conv.nome || conv.fone), texto: 'A primeira pergunta não saiu. Responda pelo sistema.', wa: conv.wa, tag: 'wa-' + st.wa + '-filtro', grupo: 'wa-' + st.wa }).catch(() => {});
+  }
   const la = await ler(`lead:${st.leadId}`);
   if (la) {
     if (!falha && d.passo > 0 && (la.etapa === 'novo' || la.etapa === 'conversa')) setEtapa(la, 'sem_resposta', 'Etapa: Não respondeu');
@@ -229,6 +323,7 @@ async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
   const cfg = await ler('config:marketing').catch(() => null);
+  const f = filtroCfg(cfg), aCfg = autoCfg(cfg);
   let leads = null, autoNovo = false, autoEspera = 0;
   for (const m of value.messages || []) {
     const wa = m.from;
@@ -252,6 +347,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
+    let filtroManda = false;
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
     if (!l) {
@@ -265,17 +361,21 @@ async function receber(value) {
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
       // De madrugada a primeira resposta é manual: a linha já começa no passo 1 e espera a clínica escrever
-      const a = autoCfg(cfg);
+      const a = aCfg;
       if (a.ativo) {
         const naJanela = autoNaJanela(a, agora);
+        const filtro = f.ativo && (naJanela || f.noturno);
+        if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
         autoNovo = autoNovo || naJanela;
-        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela ? 0 : 1, desde: agora }).catch(e => console.error('auto', e.message));
+        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || filtro ? 0 : 1, desde: agora, ...(filtro ? { filtro: true, noite: !naJanela } : {}) }).catch(e => console.error('auto', e.message));
         if (naJanela) autoEspera = Number(a.passos[0].min) * 60000;
       }
     } else {
       if (!l.wa) l.wa = wa;
+      if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
+      const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
       if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
-      else if (l.etapa === 'novo' || l.etapa === 'sem_resposta') setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
+      else if (!noFiltro && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
@@ -285,11 +385,21 @@ async function receber(value) {
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
+    if (filtroManda && !l.optout) {
+      const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };
+      if (!autoNaJanela(aCfg, Date.now())) await gravar(`auto:${linha.wa}`, { ...linha, pend: true });
+      else {
+        try {
+          await filtroMandar(conv, f, l.id);
+          if (conv.filtro.st === 'andamento') await gravar(`auto:${linha.wa}`, linha); // lembretes contam desta pergunta
+        } catch (e) { console.error('filtro', e.message); aviso.mudo = false; aviso.texto = 'A próxima pergunta não saiu. Responda pelo sistema.'; }
+      }
+    }
   }
   if (autoNovo) depoisDeResponder(async () => { await espera(Math.min(autoEspera + 500, 50000)); await tick(); });
   await avisarTelas(avisos.map(a => a.wa));
   // Aviso no celular/computador (som e vibração do próprio aparelho)
-  for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
+  for (const a of avisos) if (!a.mudo) await avisarAparelhos(a).catch(e => console.error('push', e.message));
   // Por último, para não atrasar a mensagem nem o aviso
   for (const m of value.messages || []) if (m.referral) await guardarImagemAnuncio(m.referral).catch(e => console.error('anuncio', e.message));
   // Entregue / lida / falhou das mensagens enviadas
@@ -379,6 +489,11 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id, ...(m.mime === 'audio/ogg' ? { voice: true } : {}) } };
     const onda = Array.isArray(b.audio.onda) ? b.audio.onda.slice(0, 64).map(v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)))) : null;
     resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}), ...(onda && onda.length ? { onda } : {}) };
+  } else if (b.interativo) {
+    const botoes = b.interativo.botoes.slice(0, 3); // limites da Meta: 3 botões, 20 letras cada
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'button', body: { text: String(b.interativo.texto).slice(0, 1024) },
+      action: { buttons: botoes.map(x => ({ type: 'reply', reply: { id: x.id, title: String(x.t).slice(0, 20) } })) } } };
+    resumo = { texto: b.interativo.texto, botoes: botoes.map(x => x.t) };
   } else if (b.documento && b.documento.b64) {
     const m = await subirPdf(b.documento), legenda = String(b.texto || '').trim().slice(0, 1024);
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'document', document: { id: m.id, filename: m.nome, ...(legenda ? { caption: legenda } : {}) } };
@@ -453,6 +568,7 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
     await espera(300 + Math.random() * 300);
     const d = await ler(ck);
     if (!d || d.msgs?.some(x => x.id === msgId)) return;
+    if (conv.filtro) d.filtro = conv.filtro;
     d.msgs.push(nova); d.msgs.sort((a, b) => a.em - b.em);
     if (d.msgs.length > MAX_MSGS) d.msgs = d.msgs.slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
