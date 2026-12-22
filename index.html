@@ -16361,9 +16361,33 @@ async function salvarAvulsoFinanceiro() {
     if (!d.venc) { toast('Informe o 1º vencimento', 'warning'); return; }
     const t = { id: uidAv('avt_'), descricao: d.descricao, valor: d.valor, qtd: d.qtd, primeiroVencimento: d.venc, obs: d.obs, em: new Date().toISOString() };
     orcCalcBoleto(t);
+    if (asaasAtivo() && String(boletoPagador(p, null).cpf).replace(/\D/g, '').length !== 11) { toast('Falta o CPF no cadastro do paciente para emitir o boleto', 'warning'); return; }
+    // A janela do PDF abre já no clique, para o navegador não bloquear
+    const janela = abrirJanelaPdf(asaasAtivo() ? 'Emitindo os boletos no Asaas...' : 'Gerando os boletos...');
     fin.titulos.push(t);
-    if (await finSalvar(p, `${d.qtd} boleto${d.qtd > 1 ? 's' : ''} lançado${d.qtd > 1 ? 's' : ''} em aberto`)) document.getElementById('finAvulsoOverlay')?.remove();
-    else fin.titulos = fin.titulos.filter(x => x.id !== t.id);
+    try { await SaveOverlay.durante('Salvando...', () => DB.savePatient(p)); }
+    catch (e) { fin.titulos = fin.titulos.filter(x => x.id !== t.id); if (janela && !janela.closed) janela.close(); toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+    document.getElementById('finAvulsoOverlay')?.remove();
+    // Gera os boletos na hora (no Asaas quando está ligado; senão, a simulação)
+    const novos = finCobrancas(p).filter(c => c.tituloId === t.id);
+    const cfg = await carregarConfigBoleto();
+    const nome = `Boletos - ${t.descricao} - ${p.name || 'paciente'}`;
+    if (asaasAtivo()) {
+      try {
+        const itens = await SaveOverlay.durante('Emitindo no Asaas...', () => asaasEmitir(p, novos));
+        await DB.savePatient(p);
+        recarregarAba('financeiro');
+        toast(`${novos.length} boleto${novos.length > 1 ? 's' : ''} emitido${novos.length > 1 ? 's' : ''} no Asaas`);
+        await mostrarPdf(janela, gerarHtmlCarne(p, itens, cfg), nome, asaasTeste() ? { marca: 'TESTE' } : {});
+      } catch (e) {
+        if (janela && !janela.closed) janela.close();
+        recarregarAba('financeiro');
+        toast('Lançamento salvo, mas o Asaas recusou: ' + e.message + '. Use Gerar boleto na linha.', 'danger');
+      }
+    } else {
+      recarregarAba('financeiro');
+      await mostrarPdf(janela, gerarHtmlCarne(p, novos, cfg), nome, { marca: 'SIMULAÇÃO' });
+    }
     return;
   }
   if (!d.data) { toast('Informe a data do pagamento', 'warning'); return; }
