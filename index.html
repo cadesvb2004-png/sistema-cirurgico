@@ -18965,8 +18965,8 @@ async function salvarOrcamento(gerarContrato) {
   }
 }
 
-// ── Orçamento avulso: para um lead, sem cadastro de paciente; o PDF vai direto para a conversa ──
-// O último orçamento gerado fica só na ficha do lead (l.orcAvulso), para poder ser editado e enviado de novo.
+// ── Orçamento avulso: para um lead, sem cadastro de paciente; gera, confere o PDF na tela e envia na conversa ──
+// O último orçamento enviado fica só na ficha do lead (l.orcAvulso), para poder ser editado e enviado de novo.
 // window._avulso guarda o que está sendo digitado (voltar aos dentes não apaga os valores)
 function orcAvulsoIniciar(leadId) {
   const l = mkt.leads.find(x => x.id === leadId);
@@ -19032,17 +19032,17 @@ function orcAvulsoAbrirForm() {
         <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">${av.editando ? 'Editar orçamento avulso' : 'Orçamento avulso'}</div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:4px;">Fica guardado só na ficha do lead, sem criar cadastro de paciente.</div>
       </div>
-      <button onclick="fecharFormOrcamento()" style="background:transparent;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;">×</button>
+      <button onclick="fecharFormOrcamento()${av.editando ? ';orcAvulsoSair()' : ''}" style="background:transparent;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;">×</button>
     </div>
     <div style="margin-top:18px;">${orcCampo('Nome no orçamento', 'orcPacNome', av.nome, { req: true, attrs: 'oninput="_avulso.nome=this.value"' })}</div>
     <div style="${ORC_SEC}">Procedimentos</div>
     <div id="orcItens"></div>
     ${orcHtmlPagamento()}
     <div id="orcErro" style="display:none;margin-top:18px;padding:10px 14px;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:12px;"></div>
-    <div class="form-hint" style="margin-top:18px;">Ao clicar em "Imprimir orçamento", o PDF vai direto para a conversa do WhatsApp deste lead.</div>
+    <div class="form-hint" style="margin-top:18px;">Na próxima tela você confere o orçamento impresso. Só depois ele é enviado ao paciente.</div>
     <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:flex-end;">
       <button onclick="fecharFormOrcamento()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Voltar aos dentes</button>
-      <button id="orcAvulsoBtn" onclick="orcAvulsoEnviar()" style="${PF_BTN_PRI}">Imprimir orçamento</button>
+      <button id="orcAvulsoBtn" onclick="orcAvulsoVer()" style="${PF_BTN_PRI}">Visualizar orçamento</button>
     </div>
   </div>`;
   document.body.appendChild(overlay);
@@ -19064,7 +19064,8 @@ function orcAvulsoRenderItens() {
   orcRecalcularPartes();
 }
 
-async function orcAvulsoEnviar() {
+// Confere os campos, gera o PDF e mostra como o paciente vai receber
+async function orcAvulsoVer() {
   const av = window._avulso, b = document.getElementById('orcAvulsoBtn');
   if (!av || b.disabled) return;
   const d = orcLerFormulario();
@@ -19077,33 +19078,86 @@ async function orcAvulsoEnviar() {
   orcMostrarErros(erros);
   if (erros.length) return;
   b.disabled = true;
-  const hoje = orcHojeISO(), nomeArq = `Orçamento prévio - ${d.paciente.nome}`.replace(/[\\/:*?"<>|]/g, '') + '.pdf';
   try {
+    const hoje = orcHojeISO();
+    const blob = await SaveOverlay.durante('Gerando o orçamento...', () => gerarPdfDocA4(gerarHtmlOrcamento(d, hoje, 'avulso')));
     const l = mkt.leads.find(x => x.id === av.leadId);
     const c = l && ((mktWaAtiva() && mktWaConvDoLead(l)) || await fluxoConversaDe(l.fone));
-    if (!mktWaJanelaAberta(c)) {
-      await mostrarPdf(null, gerarHtmlOrcamento(d, hoje, 'avulso'), nomeArq.slice(0, -4));
-      await orcAvulsoGuardar(av, d, false);
-      toast(c ? 'Passaram 24 h da última mensagem dele e a Meta não deixa enviar. O PDF foi baixado.' : 'Este lead não tem conversa aberta no WhatsApp. O PDF foi baixado.', 'warning');
-      b.disabled = false;
-      return;
+    av.pdf = { d, hoje, blob, url: URL.createObjectURL(blob), wa: mktWaJanelaAberta(c) ? c.wa : null,
+      nome: `Orçamento prévio - ${d.paciente.nome}`.replace(/[\\/:*?"<>|]/g, '') + '.pdf' };
+    // Ainda sem nenhum enviado: guarda já, para não perder se a janela for fechada (não troca um que o paciente já recebeu)
+    if (!l?.orcAvulso?.enviado) await orcAvulsoGuardar(av, d, false);
+    orcAvulsoPrevia(c);
+  } catch (e) {
+    console.error('orçamento avulso:', e);
+    toast('Erro ao gerar o orçamento: ' + (e.message || e), 'danger');
+  } finally { b.disabled = false; }
+}
+
+async function orcAvulsoPrevia(c) {
+  const x = window._avulso.pdf;
+  const aviso = x.wa ? '' : `<div class="fx-aviso" style="margin-bottom:12px;">${c ? 'Passaram 24 h da última mensagem deste lead e a Meta não deixa enviar por aqui.' : 'Este lead não tem conversa aberta no WhatsApp do sistema.'} Você pode baixar o PDF.</div>`;
+  const ov = finOverlay('orcAvulsoPrevia', 'Confira o orçamento', `${aviso}
+    <div id="orcPreviaPags" style="background:#e9e6e0;border:1px solid var(--border);padding:10px;"><div class="loading">Abrindo...</div></div>`,
+    `<button onclick="orcAvulsoBaixar()" style="${x.wa ? PF_BTN_SEC : PF_BTN_PRI}">Baixar PDF</button>
+     ${x.wa ? `<button id="orcAvulsoEnviarBtn" onclick="orcAvulsoEnviar()" style="${PF_BTN_PRI}">Enviar pelo WhatsApp</button>` : ''}`);
+  const cx = ov.firstElementChild;
+  cx.style.maxWidth = '820px';
+  cx.style.display = 'flex'; cx.style.flexDirection = 'column'; cx.style.overflow = 'hidden';
+  const pags = document.getElementById('orcPreviaPags');
+  pags.style.overflowY = 'auto'; pags.style.minHeight = '0';
+  cx.lastElementChild.style.flexWrap = 'wrap';
+  cx.lastElementChild.firstElementChild.textContent = 'Voltar e corrigir';
+  try {
+    const pdfjs = await carregarPdfJs();
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await x.blob.arrayBuffer()) }).promise;
+    const telas = [];
+    for (let n = 1; n <= pdf.numPages; n++) {
+      const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 2 });
+      const cv = document.createElement('canvas');
+      cv.width = vp.width; cv.height = vp.height;
+      cv.style.cssText = 'display:block;width:100%;height:auto;background:#fff;' + (n > 1 ? 'margin-top:10px;' : '');
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      telas.push(cv);
     }
-    const val = new Date(hoje + 'T12:00:00'); val.setDate(val.getDate() + 7);
-    const texto = `Segue o seu orçamento prévio${av.editando ? ' atualizado' : ''}. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${orcDataBR(fluxoISO(val))}).`;
-    const { j, blob } = await SaveOverlay.durante('Enviando o orçamento...', async () => {
-      const blob = await gerarPdfDocA4(gerarHtmlOrcamento(d, hoje, 'avulso'));
-      const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(blob); });
-      return { blob, j: await mktWaEnviar({ para: c.wa, documento: { b64, nome: nomeArq }, texto, leadId: l.id, nome: c.nome }) };
+    pags.replaceChildren(...telas);
+  } catch (e) {
+    console.error('prévia:', e);
+    pags.innerHTML = `<div style="padding:20px;font-size:13px;">Não consegui mostrar aqui. <a href="${x.url}" target="_blank" rel="noopener">Abrir o PDF</a></div>`;
+  }
+}
+
+async function orcAvulsoBaixar() {
+  const av = window._avulso, x = av.pdf, a = document.createElement('a');
+  a.href = x.url; a.download = x.nome;
+  document.body.appendChild(a); a.click(); a.remove();
+  // Fora da conversa, baixar é a forma de entregar: guarda esta versão na ficha
+  if (!x.wa) await orcAvulsoGuardar(av, x.d, false);
+  toast('PDF baixado');
+}
+
+async function orcAvulsoEnviar() {
+  const av = window._avulso, x = av?.pdf, b = document.getElementById('orcAvulsoEnviarBtn');
+  if (!x?.wa || b.disabled) return;
+  b.disabled = true;
+  try {
+    const l = mkt.leads.find(i => i.id === av.leadId), c = mktWa.convs.find(i => i.wa === x.wa);
+    const val = new Date(x.hoje + 'T12:00:00'); val.setDate(val.getDate() + 7);
+    const texto = `Segue o seu orçamento prévio${l?.orcAvulso?.enviado ? ' atualizado' : ''}. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${orcDataBR(fluxoISO(val))}).`;
+    const j = await SaveOverlay.durante('Enviando o orçamento...', async () => {
+      const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(x.blob); });
+      return mktWaEnviar({ para: x.wa, documento: { b64, nome: x.nome }, texto, leadId: av.leadId, nome: c?.nome });
     });
-    mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq, localUrl: URL.createObjectURL(blob), status: 'sent' });
-    const guardou = await orcAvulsoGuardar(av, d, true);
+    mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: x.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq: x.nome, localUrl: x.url, status: 'sent' });
+    const guardou = await orcAvulsoGuardar(av, x.d, true);
+    document.getElementById('orcAvulsoPrevia')?.remove();
     fecharFormOrcamento();
     mkt.aba = 'conversas';
-    mktWa.aberta = c.wa;
+    mktWa.aberta = x.wa;
     orcAvulsoSair();
-    mktWaAbrir(c.wa);
+    mktWaAbrir(x.wa);
     mktWaAtualizarConversa();
-    if (guardou) toast('Orçamento enviado na conversa');
+    if (guardou) toast('Orçamento enviado e guardado na ficha do lead');
     else toast('Orçamento enviado, mas não consegui guardar na ficha do lead para editar depois', 'warning');
   } catch (e) {
     console.error('orçamento avulso:', e);
@@ -21975,10 +22029,10 @@ function mktAbrirLead(id) {
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
     </div>
-    ${l.orcAvulso ? `<div style="${ORC_SEC}">Orçamento avulso</div>
+    ${l.orcAvulso ? `<div style="${ORC_SEC}">Orçamento gerado</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-      <div style="font-family:var(--sans);font-size:13px;color:var(--text);"><b>${orcFmtBRL(l.orcAvulso.total)}</b> · ${l.orcAvulso.itens.filter(i => i.incluir).length} procedimento(s)<br><span style="font-size:12px;color:var(--text-dim);">${l.orcAvulso.enviado ? 'Enviado' : 'Gerado'} em ${mktWaHora(l.orcAvulso.em)}</span></div>
-      ${B('Editar orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
+      <div style="font-family:var(--sans);font-size:13px;color:var(--text);"><b>${orcFmtBRL(l.orcAvulso.total)}</b> · ${l.orcAvulso.itens.filter(i => i.incluir).length} procedimento${l.orcAvulso.itens.filter(i => i.incluir).length === 1 ? '' : 's'}<br><span style="font-size:12px;color:var(--text-dim);">${l.orcAvulso.enviado ? 'Enviado pelo WhatsApp em' : 'Ainda não enviado, gerado em'} ${new Date(l.orcAvulso.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
+      ${B('Abrir e editar orçamento', `orcAvulsoIniciar('${l.id}')`, true)}
     </div>` : ''}
     <div style="${ORC_SEC}">Régua · ${mktEtapa(l.etapa).nome}</div>
     ${passos.length ? passos.map(p => {
