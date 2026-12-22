@@ -16981,9 +16981,11 @@ function finGeralGraficos() {
   const chipG = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${finGeral.periodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
   const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
   const esc = escapeHtml;
-  const pizza = (fatias, total, titulo, cores) => {
+  const pizza = (fatias0, total, titulo, cores) => {
     const R = 120, r0 = 62, cx = 150, cy = 150;
-    const vis = fatias.map((f, i) => ({ ...f, cor: cores[i] })).filter(f => f.v > 0.004);
+    // Regra do usuário: sempre do maior para o menor (a cor continua presa a cada item)
+    const fatias = fatias0.map((f, i) => ({ ...f, cor: cores[i] })).sort((a, b) => b.v - a.v);
+    const vis = fatias.filter(f => f.v > 0.004);
     let ang = -Math.PI / 2;
     const pt = (a, rr) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
     const arcos = vis.length === 1
@@ -16995,7 +16997,7 @@ function finGeralGraficos() {
         return `<path d="M${x0} ${y0}A${R} ${R} 0 ${g} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${g} 0 ${x3} ${y3}Z" fill="${f.cor}" stroke="#fff" stroke-width="2" data-tip="${esc(f.rot)}: ${fmt(f.v)} (${pct(f.v, total)})"/>`;
       }).join('');
     const leg = fatias.map((f, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;${f.v > 0.004 ? '' : 'opacity:0.45;'}">
-        <span style="width:12px;height:12px;border-radius:3px;background:${cores[i]};flex:none;"></span>
+        <span style="width:12px;height:12px;border-radius:3px;background:${f.cor};flex:none;"></span>
         <span style="flex:1;">${esc(f.rot)}</span><b style="font-variant-numeric:tabular-nums;">${fmt(f.v)}</b>
         <span style="width:56px;text-align:right;color:var(--text-dim);font-variant-numeric:tabular-nums;">${pct(f.v, total)}</span></div>`).join('');
     return `<div class="fg-graf-card"><div class="fg-graf-tit">${titulo}</div>
