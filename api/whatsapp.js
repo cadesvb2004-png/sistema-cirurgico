@@ -235,6 +235,22 @@ async function subirAudio(a) {
   return { id: j.id, mime };
 }
 
+// Sobe um PDF feito no sistema (ex.: pedido de PAN) para a Meta e devolve o id da mídia
+async function subirPdf(d) {
+  const buf = Buffer.from(String(d.b64 || ''), 'base64');
+  if (buf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new Error('O arquivo não é um PDF');
+  if (buf.length > 3 * 1024 * 1024) throw new Error('PDF grande demais (máximo 3 MB)');
+  const nome = String(d.nome || 'documento.pdf').replace(/[\\/:*?"<>|\r\n]/g, '').slice(0, 120);
+  const fd = new FormData();
+  fd.append('messaging_product', 'whatsapp');
+  fd.append('type', 'application/pdf');
+  fd.append('file', new Blob([buf], { type: 'application/pdf' }), 'documento.pdf');
+  const r = await fetch(`${GRAPH}/${WA_PHONE_ID}/media`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) throw new Error(erroMeta(j, r.status));
+  return { id: j.id, nome };
+}
+
 async function enviar(b) {
   const para = digitos(b.para);
   if (para.length < 10) throw new Error('Número inválido');
@@ -251,6 +267,10 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id, ...(m.mime === 'audio/ogg' ? { voice: true } : {}) } };
     const onda = Array.isArray(b.audio.onda) ? b.audio.onda.slice(0, 64).map(v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)))) : null;
     resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}), ...(onda && onda.length ? { onda } : {}) };
+  } else if (b.documento && b.documento.b64) {
+    const m = await subirPdf(b.documento), legenda = String(b.texto || '').trim().slice(0, 1024);
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'document', document: { id: m.id, filename: m.nome, ...(legenda ? { caption: legenda } : {}) } };
+    resumo = { texto: legenda, midia: { id: m.id, tipo: 'document', mime: 'application/pdf', nome: m.nome } };
   } else {
     const texto = String(b.texto || '').trim();
     if (!texto) throw new Error('Mensagem vazia');
