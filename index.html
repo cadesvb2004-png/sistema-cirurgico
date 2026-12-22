@@ -16038,11 +16038,15 @@ function renderAbaFinanceiro(p, el) {
     if (novos) { try { await DB.savePatient(p); toast(`${novos} pagamento${novos === 1 ? '' : 's'} recebido${novos === 1 ? '' : 's'} pelo Asaas`); } catch (e) { console.error(e); } }
     if (state.fichaAba !== 'financeiro') return;
     el.innerHTML = htmlAbaFinanceiro(p);
-    // Confere sozinho no Asaas os boletos emitidos (no máximo uma vez por minuto por paciente)
-    window._asaasConferido = window._asaasConferido || {};
-    if (asaasAtivo() && Date.now() - (window._asaasConferido[p.id] || 0) > 60000) {
-      window._asaasConferido[p.id] = Date.now();
+    // Confere no Asaas toda vez que a aba abre e, com ela aberta, a cada 30 segundos
+    if (asaasAtivo()) {
       buscarPagamentosAsaas(true);
+      clearInterval(window._asaasTimer);
+      window._asaasTimer = setInterval(() => {
+        const aberta = state.fichaAba === 'financeiro' && state.currentPatient?.id === p.id && document.getElementById('asaasUltimaConf') && !document.hidden;
+        if (!aberta) { if (state.currentPatient?.id !== p.id || state.fichaAba !== 'financeiro') clearInterval(window._asaasTimer); return; }
+        if (!document.querySelector('.fin-overlay, [id$="Overlay"]')) buscarPagamentosAsaas(true);
+      }, 30000);
     }
   });
 }
@@ -16132,7 +16136,7 @@ function htmlAbaFinanceiro(p) {
     <div style="${ORC_SEC}margin-top:0;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;">
       <span>Parcelas em aberto</span>
       <span style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${asaasAtivo() && abertas.some(c => fin.boletos?.[c.id]?.id) ? `<button onclick="buscarPagamentosAsaas()" style="${PF_BTN_SEC}padding:8px 14px;">Buscar pagamentos no Asaas</button>` : ''}
+        ${asaasAtivo() && abertas.some(c => fin.boletos?.[c.id]?.id) ? `<span id="asaasUltimaConf" style="font-family:var(--sans);font-size:11px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--text-dim);align-self:center;">${asaasUltimaTexto(p)}</span><button onclick="buscarPagamentosAsaas()" style="${PF_BTN_SEC}padding:8px 14px;">Buscar pagamentos no Asaas</button>` : ''}
         ${finBoletosAbertos(p).length ? `<button onclick="abrirGerarBoletos()" style="${PF_BTN_PRI}padding:8px 14px;">Gerar todos os boletos em aberto</button>` : ''}
       </span>
     </div>
@@ -16561,15 +16565,26 @@ async function asaasEmitir(p, itens) {
 }
 
 // Baixa automática: boletos pagos no Asaas viram pagamentos, com o líquido já conferido
+function asaasUltimaTexto(p) {
+  const d = window._asaasUltima?.[p?.id];
+  return d ? `Conferido no Asaas às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')} · confere sozinho a cada 30 s` : 'Conferindo no Asaas...';
+}
 async function buscarPagamentosAsaas(silencioso = false) {
-  const p = state.currentPatient;
-  const fin = finDados(p);
-  const abertos = finCobrancas(p).filter(c => !c.baixa && fin.boletos?.[c.id]?.id);
-  if (!abertos.length) { if (!silencioso) toast('Nenhum boleto emitido em aberto para conferir', 'warning'); return; }
+  const p0 = state.currentPatient;
+  if (!p0) return;
+  const fin0 = finDados(p0);
+  const ids = finCobrancas(p0).filter(c => !c.baixa && fin0.boletos?.[c.id]?.id).map(c => fin0.boletos[c.id].id);
+  if (!ids.length) { if (!silencioso) toast('Nenhum boleto emitido em aberto para conferir', 'warning'); return; }
   try {
-    const pedido = () => asaasPedido({ acao: 'consultar', ids: abertos.map(c => fin.boletos[c.id].id) });
+    const pedido = () => asaasPedido({ acao: 'consultar', ids });
     const j = silencioso ? await pedido() : await SaveOverlay.durante('Consultando o Asaas...', pedido);
-    if (state.currentPatient !== p) return;
+    // A ficha pode ter sido recarregada enquanto o Asaas respondia: aplica na versão atual do mesmo paciente
+    const p = state.currentPatient;
+    if (!p || p.id !== p0.id) return;
+    const fin = finDados(p);
+    const abertos = finCobrancas(p).filter(c => !c.baixa && fin.boletos?.[c.id]?.id);
+    window._asaasUltima = window._asaasUltima || {};
+    window._asaasUltima[p.id] = new Date();
     let pagos = 0;
     j.boletos.forEach(b => {
       const c = abertos.find(x => fin.boletos[x.id].id === b.id);
@@ -16582,7 +16597,7 @@ async function buscarPagamentosAsaas(silencioso = false) {
         pagos++;
       }
     });
-    if (silencioso && !pagos) return;
+    if (silencioso && !pagos) { const el = document.getElementById('asaasUltimaConf'); if (el) el.textContent = asaasUltimaTexto(p); return; }
     await finSalvar(p, pagos ? `${pagos} pagamento${pagos === 1 ? '' : 's'} recebido${pagos === 1 ? '' : 's'} pelo Asaas` : 'Nenhum boleto novo pago no Asaas');
   } catch (e) { if (!silencioso) toast('Erro no Asaas: ' + e.message, 'danger'); else console.warn('Asaas:', e.message); }
 }
