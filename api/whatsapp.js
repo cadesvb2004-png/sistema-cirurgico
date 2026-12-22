@@ -11,6 +11,7 @@
 // WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_SISTEMA_CHAVE.
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
+const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
@@ -334,6 +335,32 @@ function depoisDeResponder(tarefa) {
   if (ctx?.waitUntil) ctx.waitUntil(tarefa().catch(e => console.error('depois', e.message)));
 }
 
+// Paciente respondeu nome completo e/ou nascimento: grava na ficha do lead sem ninguém clicar. Se a conversa
+// fala da panorâmica e os dois estão certos, marca o pedido como pronto (a tela mostra a faixa) e avisa no celular.
+// Lê tudo de novo do banco: nome e data costumam chegar em duas mensagens ao mesmo tempo.
+async function guardarDadosPaciente(ck, leadId, avisos) {
+  const conv = await ler(ck), d = conv && dadosDaConversa(conv.msgs);
+  if (!d || (!d.nome && !d.nascimento)) return;
+  const l = await ler(`lead:${leadId}`);
+  if (!l || l.pid) return; // já é paciente: vale o cadastro
+  const lido = l.dadosLidos || {}, novo = {};
+  // Só o que mudou desde a última leitura: o que a clínica corrigir à mão não é desfeito
+  if (d.nome && d.nome !== lido.nome) novo.nome = d.nome;
+  if (d.nascimento && d.nascimento !== lido.nascimento) novo.nascimento = d.nascimento;
+  if (!Object.keys(novo).length) return;
+  const antes = l.nome;
+  Object.assign(l, novo);
+  l.dadosLidos = { ...lido, ...novo, em: Date.now() };
+  const partes = [novo.nome && `nome ${novo.nome}${antes && antes !== novo.nome ? ` (antes: ${antes})` : ''}`, novo.nascimento && `nascimento ${novo.nascimento.split('-').reverse().join('/')}`].filter(Boolean);
+  hist(l, `Lido da conversa: ${partes.join(' e ')}`);
+  if (d.pan && l.dadosLidos.nome && l.dadosLidos.nascimento && !l.pan?.enviadoEm) {
+    l.panPronta = { em: Date.now() };
+    const g = 'wa-' + digitos(conv.wa);
+    avisos.push({ titulo: '🦷 Panorâmica pronta: ' + l.nome, texto: 'Nome e nascimento salvos. Toque para conferir e enviar o pedido.', wa: conv.wa, tag: g + '-pan', grupo: g });
+  }
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+}
+
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
@@ -400,6 +427,7 @@ async function receber(value) {
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
+    if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     if (filtroManda && !l.optout) {
       const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };
       if (!autoNaJanela(aCfg, Date.now())) await gravar(`auto:${linha.wa}`, { ...linha, pend: true });

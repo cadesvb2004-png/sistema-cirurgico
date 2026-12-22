@@ -1109,6 +1109,8 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-icbtn { background:none; border:0; padding:8px; border-radius:50%; cursor:pointer; color:var(--wa-icone); display:flex; align-items:center; justify-content:center; }
 .mkt-wa-icbtn:hover { background:rgba(11,20,26,.06); }
 .mkt-wa-voltar { display:none; }
+.mkt-wa-pan { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; padding:10px 16px; background:#fff8e6; border-bottom:1px solid #e6d3a3; font-size:13px; line-height:1.45; color:#1a1a1a; }
+.mkt-wa-pan > div { flex:1 1 200px; min-width:0; }
 .mkt-wa-msgs { flex:1; overflow-y:auto; padding:16px 7% 8px; display:flex; flex-direction:column;
   background-color:var(--wa-fundo);
   background-image:radial-gradient(rgba(84,101,111,.07) 1.2px, transparent 1.3px), radial-gradient(rgba(84,101,111,.05) 1.2px, transparent 1.3px);
@@ -13768,7 +13770,7 @@ async function fluxoConversaDe(fone) {
   return iguais.find(c => c.wa === mktWa.aberta) || iguais[0] || null;
 }
 // tela: dados digitados no agendamento que ainda não foi salvo (valem mais que os do item)
-async function fluxoPedidoPan(id, tela) {
+async function fluxoPedidoPan(id, tela, direto) {
   const item = id ? fluxo.itens.find(x => x.id === id) : null;
   if (!item && !tela) return;
   const a = { ...(item || {}), ...(tela || {}) };
@@ -13780,6 +13782,7 @@ async function fluxoPedidoPan(id, tela) {
   const url = URL.createObjectURL(blob);
   const conv = await fluxoConversaDe(a.fone), naConversa = !!conv && mktWaJanelaAberta(conv);
   window._fxPan = { id: item?.id || null, leadId: tela?.leadId || null, a, arquivo, url, nome, original: { arquivo, url, nome }, assinado: false, wa: naConversa ? conv.wa : null };
+  if (direto && naConversa) return fluxoPanNaConversa();
   fluxoPanTela();
 }
 // Janela do pedido: assinar no gov.br (opcional), escolher o PDF assinado e enviar ao paciente
@@ -22048,6 +22051,7 @@ function mktAbrirLead(id) {
     ${l.primeiraMsg ? `<div class="form-hint" style="margin-top:8px;">Primeira mensagem: “${escapeHtml(l.primeiraMsg)}”</div>` : ''}`,
     `${B('Excluir', `mktExcluir('${l.id}')`, false, 'margin-right:auto;border-color:var(--border);color:var(--text-faint);')}
      <button onclick="mktSalvarLead('${l.id}')" style="${PF_BTN_PRI}">Salvar</button>`);
+  ov.dataset.lead = l.id;
   ov.querySelector('div').style.maxWidth = '640px';
 }
 async function mktSalvarLead(id) {
@@ -22736,6 +22740,49 @@ function mktWaHtmlArquivo(url, nome, mime) {
   return `<a href="${url}" target="_blank" class="mkt-wa-arq" title="Abrir"><i class="${ext === 'PDF' ? 'pdf' : ''}">${escapeHtml(ext)}</i>
     <span><b>${escapeHtml(nome || 'Arquivo')}</b><small>${ext === 'PDF' ? 'Arquivo PDF' : 'Arquivo'} · toque para abrir</small></span></a>`;
 }
+// Faixa "Panorâmica pronta": aparece quando o servidor leu nome e nascimento na conversa (l.panPronta)
+function mktWaHtmlPanPronta(l) {
+  if (!l?.panPronta || l.pan?.enviadoEm || l.pid) return '';
+  return `<div class="mkt-wa-pan"><div><b>Panorâmica pronta para enviar</b><br>${escapeHtml(l.nome || '')} · ${l.nascimento ? formatDate(l.nascimento) : 'sem data de nascimento'}</div>
+    <button onclick="mktPanPronta('${l.id}',true)" style="${PF_BTN_PRI}padding:9px 14px;">Enviar pedido</button>
+    <button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_SEC}padding:9px 14px;">Assinar antes</button>
+    <button onclick="mktPanDispensar('${l.id}')" title="Dispensar" aria-label="Dispensar" style="background:none;border:none;font-size:20px;line-height:1;color:var(--text-dim);cursor:pointer;padding:6px;">×</button></div>`;
+}
+// direto: gera e manda na conversa; senão abre a janela de assinar no gov.br
+let _mktPanIndo = false;
+async function mktPanPronta(id, direto) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || _mktPanIndo) return;
+  if (!l.nome || !l.nascimento) return mktAbrirLead(id);
+  _mktPanIndo = true;
+  try {
+    const item = l.agendaId && (fluxo.itens || []).find(x => x.id === l.agendaId);
+    await fluxoPedidoPan(item ? item.id : null, { pid: null, nome: l.nome, fone: l.fone, nascimento: l.nascimento, leadId: l.id }, direto);
+  } finally { _mktPanIndo = false; mktWaFaixaAtualizar(); }
+}
+async function mktPanDispensar(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  delete l.panPronta;
+  mktWaFaixaAtualizar();
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
+}
+// Os leads foram lidos de novo: atualiza a faixa, o nome no topo e a ficha aberta (sem mexer no que está sendo digitado)
+function mktWaFaixaAtualizar() {
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta), l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  const el = document.getElementById('mktWaPan');
+  if (el && l) {
+    const h = mktWaHtmlPanPronta(l);
+    if (el._h !== h) { el.innerHTML = h; el._h = h; }
+    const n = document.querySelector('.mkt-wa-cab-nome');
+    if (n && l.nome && n.textContent !== l.nome) { n.textContent = l.nome; if (document.getElementById('mktWaItens')) mktWaListaAtualizar(); }
+  }
+  const ov = document.getElementById('mktLead'), lf = ov && mkt.leads.find(x => x.id === ov.dataset.lead);
+  if (lf?.dadosLidos) for (const [id, v] of [['mktLdNome', lf.nome], ['mktLdNasc', lf.nascimento]]) {
+    const i = document.getElementById(id);
+    if (i && v && i !== document.activeElement && i.value === i.defaultValue && i.value !== v) { i.value = v; i.defaultValue = v; }
+  }
+}
 function mktHtmlWaChat(c) {
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   const aberta = mktWaJanelaAberta(c);
@@ -22776,6 +22823,7 @@ function mktHtmlWaChat(c) {
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
+    <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
     <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
     <div class="mkt-wa-envio" id="mktWaEnvio">
@@ -23307,6 +23355,7 @@ async function mktWaAtualizarConversa() {
 async function mktWaAtualizar(forcar) {
   const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
   try { await Promise.all([mktWaCarregar(), MktDB.carregar()]); } catch (_) { return; }
+  mktWaFaixaAtualizar();
   const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
   if (!forcar && antes === depois) return;
   if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); }
@@ -23371,6 +23420,7 @@ async function mktAtualizarLeadsSilencioso() {
   const sig = () => JSON.stringify(mkt.leads.map(l => [l.id, l.etapa, l.atualizadoEm || 0, l.ultimaMsgEm || 0])) + mktWa.convs.map(c => c.ultimaEm).join();
   const antes = sig();
   try { await Promise.all([MktDB.carregar(), mktWaCarregar()]); } catch (_) { return; }
+  mktWaFaixaAtualizar();
   if (sig() === antes) return;
   if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
   mktRender();
