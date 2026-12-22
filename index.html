@@ -16962,17 +16962,16 @@ function finGeralLancamentos() {
   (finGeral.pacientes || []).forEach(p => {
     const fin = finDados(p);
     finCobrancas(p).forEach(c => {
-      if (c.baixa) lanc.push({ p, data: c.baixa.data, desc: `${c.contrato}${c.parcela ? ' · parcela ' + c.parcela : c.papel ? ' · ' + c.papel : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, parcela: c.parcela, valor: c.baixa.valor || 0, taxa: c.baixa.taxa || 0, conferido: c.baixa.conferido, asaas: !!c.baixa.asaasId });
+      if (c.baixa) lanc.push({ p, data: c.baixa.data, desc: `${c.contrato}${c.parcela ? ' · parcela ' + c.parcela : c.papel ? ' · ' + c.papel : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, parcela: c.parcela, venc: c.venc, contrato: !c.avulso || !!c.orcId, valor: c.baixa.valor || 0, taxa: c.baixa.taxa || 0, conferido: c.baixa.conferido, asaas: !!c.baixa.asaasId });
       else if (!c.cancelado) abertas.push({ p, c });
     });
-    fin.avulsos.forEach(a => lanc.push({ p, data: a.data, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor || 0, taxa: a.taxa || 0, conferido: a.conferido }));
+    fin.avulsos.forEach(a => lanc.push({ p, data: a.data, avulsoPago: true, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor || 0, taxa: a.taxa || 0, conferido: a.conferido }));
   });
   return { lanc, abertas };
 }
 
 // Gráficos do Financeiro geral em tela cheia: pizza do faturamento por forma, pizza das taxas e barras por dia
 const FG_CORES_FORMA = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']; // Pix, dinheiro, crédito, débito, bol. à vista, bol. parcelados
-const FG_CORES_DIA = { bruto: '#6a4ce2', taxa: '#ec4647', liq: '#008a17' };
 function finGeralGraficos() {
   const D = window._fgDados;
   if (!D) return;
@@ -17007,45 +17006,29 @@ function finGeralGraficos() {
         <div style="flex:1;min-width:240px;font-family:var(--sans);font-size:13px;color:var(--text);">${leg}</div>
       </div></div>`;
   };
-  const barras = () => {
-    // Período longo (mais de 62 dias): uma barra por mês
-    const porMes = (new Date(finGeral.ate) - new Date(finGeral.de)) / 86400000 > 62;
-    let dias = D.dias;
-    if (porMes) {
-      const m = {};
-      dias.forEach(x => { const k = x.d.slice(0, 7); const a = m[k] = m[k] || { d: k, bruto: 0, taxa: 0, liq: 0 }; a.bruto += x.bruto; a.taxa += x.taxa; a.liq += x.liq; });
-      dias = Object.values(m).sort((a, b) => a.d.localeCompare(b.d)).map(a => ({ ...a, bruto: orcR2(a.bruto), taxa: orcR2(a.taxa), liq: orcR2(a.liq) }));
-    }
-    const rotulo = d => porMes ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : orcDataBR(d);
-    const curto = d => porMes ? rotulo(d) : orcDataBR(d).slice(0, 5);
-    const tit = porMes ? 'Faturamento por mês' : 'Faturamento por dia';
-    if (!dias.length) return `<div class="fg-graf-card"><div class="fg-graf-tit">${tit}</div><div style="color:var(--text-dim);font-family:var(--sans);font-size:13px;">Nenhum pagamento no período.</div></div>`;
-    const series = [['bruto', 'Faturamento bruto'], ['taxa', 'Taxas'], ['liq', 'Faturamento líquido']];
-    const max = Math.max(...dias.map(d => d.bruto), 1);
-    const passo = (() => { const b = Math.pow(10, Math.floor(Math.log10(max))); return [1, 2, 2.5, 5, 10].map(m => m * b).find(x => max / x <= 5) || b * 10; })();
-    const topo = Math.ceil(max / passo) * passo;
-    const W = Math.max(1100, 78 + dias.length * 54 + 10);
-    const H = 300, esq = 78, base = H + 20, grupoW = (W - esq - 10) / dias.length, barW = Math.min(34, (grupoW - 14) / 3);
-    const y = v => base - v / topo * H;
-    let grade = '';
-    for (let v = 0; v <= topo + 0.001; v += passo) grade += `<line x1="${esq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#ece8e0' : '#b9b2a5'}" stroke-width="1"/><text x="${esq - 8}" y="${y(v) + 4}" text-anchor="end" style="font:11px var(--sans);fill:var(--text-dim);font-variant-numeric:tabular-nums;">${v.toLocaleString('pt-BR')}</text>`;
-    const rot = dias.length > 12;
-    const grupos = dias.map((d, i) => {
-      const x0 = esq + i * grupoW + (grupoW - barW * 3 - 4) / 2;
-      const bs = series.map(([k, nome], j) => {
-        const v = d[k], h = Math.max(0, base - y(v)), x = x0 + j * (barW + 2);
-        const rr = Math.min(4, barW / 2, h);
-        const path = h <= 0 ? '' : `M${x} ${base}V${base - h + rr}Q${x} ${base - h} ${x + rr} ${base - h}H${x + barW - rr}Q${x + barW} ${base - h} ${x + barW} ${base - h + rr}V${base}Z`;
-        return `<rect x="${x - 1}" y="${base - H}" width="${barW + 2}" height="${H}" fill="transparent" data-tip="${rotulo(d.d)} · ${nome}: ${fmt(v)}"/>${path ? `<path d="${path}" fill="${FG_CORES_DIA[k]}" pointer-events="none"/>` : ''}`;
-      }).join('');
-      const lx = esq + i * grupoW + grupoW / 2;
-      return bs + `<text x="${lx}" y="${base + 16}" text-anchor="${rot ? 'end' : 'middle'}" ${rot ? `transform="rotate(-40 ${lx} ${base + 16})"` : ''} style="font:11px var(--sans);fill:var(--text-dim);">${curto(d.d)}</text>`;
-    }).join('');
-    const leg = series.map(([k, nome]) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:18px;"><span style="width:12px;height:12px;border-radius:3px;background:${FG_CORES_DIA[k]};"></span>${nome}</span>`).join('');
-    return `<div class="fg-graf-card" style="grid-column:1/-1;"><div class="fg-graf-tit">${tit}</div>
-      <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:8px;">${leg}</div>
-      <div style="overflow-x:auto;"><svg viewBox="0 0 ${W} ${base + (rot ? 50 : 30)}" style="width:${W > 1100 ? W + 'px' : '100%'};height:auto;display:block;">${grade}${grupos}</svg></div></div>`;
-  };
+  const somaL = (arr, f) => orcR2(arr.reduce((t, x) => t + (Number(f(x)) || 0), 0));
+  const L = D.lanc || [];
+  const CINZA = '#b9b2a5';
+  // Crédito por número de parcelas
+  const cred = L.filter(x => x.forma === 'credito');
+  const faixasCred = [['À vista (1x)', 1, 1], ['2x a 6x', 2, 6], ['7x a 12x', 7, 12], ['13x a 18x', 13, 18]].map(([r, a, b]) => ({ rot: r, v: somaL(cred.filter(x => (x.parcelas || 1) >= a && (x.parcelas || 1) <= b), x => x.valor) }));
+  // Pagamentos em dia x com atraso (só parcelas com vencimento)
+  const comVenc = L.filter(x => x.venc && !x.avulsoPago);
+  const emDia = [{ rot: 'Pagos em dia', v: somaL(comVenc.filter(x => x.data <= x.venc), x => x.valor) }, { rot: 'Pagos com atraso', v: somaL(comVenc.filter(x => x.data > x.venc), x => x.valor) }];
+  // Contratos x avulsos
+  const origem = [{ rot: 'Contratos', v: somaL(L.filter(x => x.contrato && !x.avulsoPago), x => x.valor) }, { rot: 'Lançamentos avulsos', v: somaL(L.filter(x => x.avulsoPago || !x.contrato), x => x.valor) }];
+  // Por paciente: os 5 maiores + outros
+  const porPac = {};
+  L.forEach(x => { const k = x.p.id; (porPac[k] = porPac[k] || { rot: x.p.name || 'Paciente', v: 0 }).v += x.valor; });
+  const pacs = Object.values(porPac).sort((a, b) => b.v - a.v);
+  const topPac = pacs.slice(0, 5).map(x => ({ rot: x.rot, v: orcR2(x.v) }));
+  if (pacs.length > 5) topPac.push({ rot: `Outros (${pacs.length - 5})`, v: somaL(pacs.slice(5), x => x.v) });
+  // A receber (parcelas em aberto de todos os pacientes)
+  const ab = D.abertas || [], hojeG = orcHojeISO();
+  const em30 = finSomarDias(hojeG, 30);
+  const receber = [{ rot: 'Vence nos próximos 30 dias', v: somaL(ab.filter(x => x.c.venc >= hojeG && x.c.venc <= em30), x => x.c.valor) }, { rot: 'Atrasado', v: somaL(ab.filter(x => x.c.venc && x.c.venc < hojeG), x => x.c.valor) }, { rot: 'Vence depois de 30 dias', v: somaL(ab.filter(x => !x.c.venc || x.c.venc > em30), x => x.c.valor) }];
+  const totalDe = arr => somaL(arr, x => x.v);
+  const C = FG_CORES_FORMA;
   const ov = document.createElement('div');
   ov.id = 'fgGrafOverlay';
   ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--bg);overflow:auto;padding:24px 28px;';
@@ -17067,7 +17050,12 @@ function finGeralGraficos() {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px;">
       ${pizza(D.formas, D.bruto, 'Faturamento bruto por forma de pagamento', FG_CORES_FORMA)}
       ${pizza(D.tiposTaxa, D.taxas, 'Taxas pagas', [FG_CORES_FORMA[2], FG_CORES_FORMA[3], FG_CORES_FORMA[0], FG_CORES_FORMA[4]])}
-      ${barras()}
+      ${pizza([{ rot: 'Faturamento líquido', v: orcR2(D.bruto - D.taxas) }, { rot: 'Taxas', v: D.taxas }], D.bruto, 'Faturamento bruto: líquido x taxas', [C[5], '#ec4647'])}
+      ${pizza(faixasCred, totalDe(faixasCred), 'Cartão de crédito por número de parcelas', [C[0], C[1], C[2], C[3]])}
+      ${pizza(emDia, totalDe(emDia), 'Parcelas pagas em dia x com atraso', [C[5], '#ec4647'])}
+      ${pizza(origem, totalDe(origem), 'Contratos x lançamentos avulsos', [C[0], C[1]])}
+      ${pizza(topPac, totalDe(topPac), 'Faturamento por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
+      ${pizza(receber, totalDe(receber), 'A receber (todos os pacientes)', [C[0], '#ec4647', C[2]])}
     </div><div id="fgGrafTip"></div>`;
   document.body.appendChild(ov);
   ov.scrollTop = scroll;
@@ -17137,7 +17125,7 @@ function renderFinanceiroGeral() {
       const linha = cards => `<div style="display:grid;grid-template-columns:1.3fr repeat(6,1fr);gap:10px;margin-bottom:10px;" class="fg-linha">${cards}</div>`;
       const formas = [['Pix', ['pix']], ['Dinheiro', ['dinheiro']], ['Cartão de crédito', ['credito']], ['Cartão de débito', ['debito']], ['Boletos à vista', ['bol_vista']], ['Boletos parcelados', ['bol_parc']]];
       const tiposTaxa = [['Taxas do cartão de crédito', ['credito']], ['Taxas do cartão de débito', ['debito']], ['Taxas do Pix', ['pix']], ['Taxas dos boletos', ['bol_vista', 'bol_parc']]];
-      window._fgDados = { titulo, bruto, taxas,
+      window._fgDados = { titulo, bruto, taxas, lanc: doPeriodo, abertas, vencendo, atrasadas,
         formas: formas.map(([r, ks]) => ({ rot: r, v: somaCat(ks, x => x.valor) })),
         tiposTaxa: tiposTaxa.map(([r, ks]) => ({ rot: (t => t[0].toUpperCase() + t.slice(1))(r.replace(/^Taxas d[oa]s? /, '')), v: somaCat(ks, x => x.taxa) })),
         dias: Object.keys(dias).sort().map(d => ({ d, bruto: orcR2(dias[d].valor), liq: orcR2(dias[d].liq), taxa: orcR2(dias[d].valor - dias[d].liq) })) };
