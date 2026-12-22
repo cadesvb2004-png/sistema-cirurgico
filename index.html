@@ -7179,8 +7179,9 @@ function gerarReceituario(alergias = [], respostas = {}) {
   return itens;
 }
 
-// Endereço provisório de atendimento (trocar quando houver o local definitivo)
-const ENDERECO_ATENDIMENTO = 'DF Plaza Shopping, Rua Copaíba, Lote 1, Águas Claras, Brasília/DF';
+// Endereço de atendimento: sai nos receituários e solicitações e é o padrão das mensagens da agenda
+const ENDERECO_ATENDIMENTO = 'Edifício Liberty Mall, SCN Quadra 2, Bloco D, Asa Norte, Brasília/DF, CEP 70712-904';
+const MAPA_ATENDIMENTO = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Liberty Mall, SCN Quadra 2 Bloco D, Asa Norte, Brasília DF');
 
 /* Gera o HTML do receituário para PDF */
 // Aviso no rodapé de todo receituário (pedido do usuário). Texto fiel à lei: a Lei 14.063/2020 dá validade
@@ -7258,7 +7259,7 @@ async function gerarHtmlReceituario(paciente, receituario) {
         <p>Implantodontista · CRO-DF 9547</p>
       </div>
     </div>
-    <div class="header-right">
+    <div class="header-right" style="max-width:300px;">
       CPF: 002.907.051-18<br>
       ${enderecoCirurgiao}<br>
       ${hoje}
@@ -7409,7 +7410,7 @@ function gerarHtmlRecomendacoes(paciente) {
         <p>Implantodontista · CRO-DF 9547</p>
       </div>
     </div>
-    <div class="header-right">Brasília/DF<br>${hoje}</div>
+    <div class="header-right" style="max-width:300px;">${escapeHtml(ENDERECO_ATENDIMENTO)}<br>${hoje}</div>
   </div>
 
   <div style="font-size:22px; font-weight:300; letter-spacing:0.05em; margin-bottom:16px;">RECOMENDAÇÕES</div>
@@ -13578,6 +13579,10 @@ const FluxoDB = {
   },
   async carregarCfg() {
     try { const raw = await DB.getXray(FLUXO_CFG_KEY); fluxo.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { fluxo.cfg = {}; }
+    // Sem endereço salvo (ou ainda com o antigo, do DF Plaza), vale o endereço de atendimento atual
+    if ((!fluxo.cfg.endereco && !fluxo.cfg.mapa) || /DF (CENTURY )?PLAZA/i.test(fluxo.cfg.endereco || '')) {
+      fluxo.cfg = { ...fluxo.cfg, endereco: ENDERECO_ATENDIMENTO, mapa: MAPA_ATENDIMENTO };
+    }
     return fluxo.cfg;
   }
 };
@@ -19748,7 +19753,7 @@ function solCabecalho(dataBR) {
   return `<div class="header">
     <div class="logo"><div class="logo-box">CV</div>
       <div class="logo-text"><h1>${escapeHtml(D.nome)}</h1><p>Implantodontista · ${escapeHtml(D.cro)}</p></div></div>
-    <div class="header-right">CPF: ${escapeHtml(D.cpf)}<br>${escapeHtml(ENDERECO_ATENDIMENTO)}<br>Tel.: ${escapeHtml(D.whatsapp)}<br>${dataBR}</div>
+    <div class="header-right" style="max-width:300px;">CPF: ${escapeHtml(D.cpf)}<br>${escapeHtml(ENDERECO_ATENDIMENTO)}<br>Tel.: ${escapeHtml(D.whatsapp)}<br>${dataBR}</div>
   </div>`;
 }
 
@@ -20623,7 +20628,7 @@ function gerarHtmlEncaminhamento(paciente, dados) {
         <div style="font-family:'Montserrat',sans-serif;font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:#c9a96e;margin-top:3px;">Implantodontista · CRO-DF 9547</div>
       </div>
     </div>
-    <div style="text-align:right;font-family:'Montserrat',sans-serif;font-size:11px;color:#888;">Data: ${hoje}</div>
+    <div style="text-align:right;font-family:'Montserrat',sans-serif;font-size:11px;color:#888;max-width:300px;">${escapeHtml(ENDERECO_ATENDIMENTO)}<br>Data: ${hoje}</div>
   </div>
 
   <div class="doc-title">Encaminhamento Médico</div>
