@@ -9,7 +9,8 @@
 //   ASAAS_AMBIENTE  "producao" para cobrar de verdade; qualquer outro valor (ou vazio) usa o sandbox
 //
 // Pedidos (POST JSON):
-//   { acao: 'emitir', pagador: {nome, cpf, email, telefone, cep, endereco}, boletos: [{ref, valor, vencimento, descricao, id?}] }
+//   { acao: 'emitir', pagador: {nome, cpf, email, telefone, cep, endereco}, boletos: [{ref, valor, desconto, vencimento, descricao, id?}] }
+//   desconto = desconto de pontualidade em R$ (vale até o vencimento)
 //   { acao: 'consultar', ids: ['pay_...'] }
 // GET ?status=1 -> diz se a chave está configurada e em qual ambiente.
 //
@@ -96,7 +97,7 @@ async function resumo(pay) {
     try { linha = await asaas(`/payments/${pay.id}/identificationField`); } catch (_) {}
   }
   return {
-    id: pay.id, ref: pay.externalReference || null, status: pay.status, valor: pay.value, liquido: pay.netValue,
+    id: pay.id, ref: pay.externalReference || null, status: pay.status, valor: pay.value, desconto: pay.discount?.value || 0, liquido: pay.netValue,
     vencimento: pay.dueDate, pagoEm: pay.clientPaymentDate || pay.paymentDate || null, creditoEm: pay.creditDate || null,
     url: pay.bankSlipUrl || null, fatura: pay.invoiceUrl || null, nossoNumero: linha?.nossoNumero || pay.nossoNumero || null,
     linha: linha?.identificationField || null, barras: linha?.barCode || null
@@ -113,27 +114,29 @@ async function emitir(b) {
     if (!(valor >= 5)) throw new Error(`Valor inválido (${it.valor}): o Asaas aceita boletos a partir de R$ 5,00`);
     if (!dataOk(it.vencimento)) throw new Error('Vencimento inválido');
     const ref = String(it.ref || '').slice(0, 100);
+    const desconto = Math.max(0, Math.round(Number(it.desconto || 0) * 100) / 100);
+    const descontoBody = desconto > 0 && desconto < valor ? { value: desconto, dueDateLimitDays: 0, type: 'FIXED' } : { value: 0, dueDateLimitDays: 0, type: 'FIXED' };
     let pay = null;
     // Já emitido antes: reaproveita (e muda vencimento/valor quando é um boleto avulso com nova data)
     if (it.id && /^pay_[\w]+$/.test(it.id)) {
       try { pay = await asaas(`/payments/${it.id}`); } catch (_) { pay = null; }
       if (pay && (pay.deleted || !['PENDING', 'OVERDUE'].includes(pay.status))) { if (pay.deleted) pay = null; }
-      else if (pay && (pay.dueDate !== it.vencimento || Math.abs(pay.value - valor) > 0.004)) {
-        pay = await asaas(`/payments/${pay.id}`, { method: 'POST', body: { dueDate: it.vencimento, value: valor, description: it.descricao || undefined } });
+      else if (pay && (pay.dueDate !== it.vencimento || Math.abs(pay.value - valor) > 0.004 || Math.abs((pay.discount?.value || 0) - descontoBody.value) > 0.004)) {
+        pay = await asaas(`/payments/${pay.id}`, { method: 'POST', body: { dueDate: it.vencimento, value: valor, description: it.descricao || undefined, discount: descontoBody } });
       }
     }
     if (!pay && ref) {
       const ach = await asaas(`/payments?externalReference=${encodeURIComponent(ref)}&limit=10`);
       pay = (ach?.data || []).find(x => !x.deleted && ['PENDING', 'OVERDUE'].includes(x.status) && x.customer === customer) || null;
-      if (pay && (pay.dueDate !== it.vencimento || Math.abs(pay.value - valor) > 0.004)) {
-        pay = await asaas(`/payments/${pay.id}`, { method: 'POST', body: { dueDate: it.vencimento, value: valor, description: it.descricao || undefined } });
+      if (pay && (pay.dueDate !== it.vencimento || Math.abs(pay.value - valor) > 0.004 || Math.abs((pay.discount?.value || 0) - descontoBody.value) > 0.004)) {
+        pay = await asaas(`/payments/${pay.id}`, { method: 'POST', body: { dueDate: it.vencimento, value: valor, description: it.descricao || undefined, discount: descontoBody } });
       }
     }
     if (!pay) {
       pay = await asaas('/payments', { method: 'POST', body: {
         customer, billingType: 'BOLETO', value: valor, dueDate: it.vencimento,
         description: String(it.descricao || '').slice(0, 500) || undefined, externalReference: ref || undefined,
-        fine: { value: MULTA_PCT, type: 'PERCENTAGE' }, interest: { value: JUROS_MES_PCT }
+        fine: { value: MULTA_PCT, type: 'PERCENTAGE' }, interest: { value: JUROS_MES_PCT }, discount: descontoBody
       } });
     }
     saida.push(await resumo(pay));

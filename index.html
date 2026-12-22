@@ -15890,7 +15890,7 @@ const FIN_PARCELAS_CREDITO = 18;
 // Taxas padrão da maquininha, Visa/Master (valem até serem alteradas no botão Taxas).
 // Já incluem a antecipação: o valor cai de uma vez na conta.
 const FIN_TAXAS_PADRAO = {
-  pix: 0, dinheiro: 0, debito: 0.58, boleto: 2.15,
+  pix: 0, dinheiro: 0, debito: 0.58, boleto: 2.15, pontualidade: 25,
   credito: { 1: 0.58, 2: 3.98, 3: 3.98, 4: 4.98, 5: 5.98, 6: 6.98, 7: 7.98, 8: 7.98, 9: 7.98, 10: 7.98, 11: 7.98, 12: 7.98,
     13: 13.39, 14: 13.39, 15: 13.39, 16: 13.39, 17: 13.39, 18: 13.39 }
 };
@@ -16543,6 +16543,7 @@ const finOrcDaCobranca = (p, c) => (p.orcamentos || []).find(o => c.id.startsWit
 
 // Emite (ou atualiza) no Asaas e guarda o resultado em p.financeiro.boletos[cobId]
 async function asaasEmitir(p, itens) {
+  itens = itens.map(boletoPreparar);
   const fin = finDados(p);
   if (!fin.boletos) fin.boletos = {};
   const grupos = {};
@@ -16551,7 +16552,7 @@ async function asaasEmitir(p, itens) {
     const pagador = boletoPagador(p, o);
     if (String(pagador.cpf).replace(/\D/g, '').length !== 11) throw new Error(o ? `Falta o CPF de ${pagador.nome || 'pagador'} no orçamento do contrato ${o.contratoNumero || ''}` : `Falta o CPF de ${pagador.nome || 'paciente'} no cadastro`);
     const j = await asaasPedido({ acao: 'emitir', pagador, boletos: its.map(c => ({
-      ref: c.id, id: fin.boletos[c.id]?.id, valor: c.valorBoleto ?? c.valor, vencimento: c.vencBoleto || c.venc,
+      ref: c.id, id: fin.boletos[c.id]?.id, valor: c.valorBoleto ?? c.valor, desconto: c.desconto || 0, vencimento: c.vencBoleto || c.venc,
       descricao: `${c.parcela ? 'Parcela ' + c.parcela : 'Boleto à vista'} ${c.avulso ? '· ' + c.contrato : 'do contrato ' + (o?.contratoNumero || '')}${c.encargos ? ` (com multa e juros desde ${orcDataBR(c.venc)})` : ''}`
     })) });
     j.boletos.forEach((b, i) => { fin.boletos[its[i].id] = { ...b, ambiente: j.ambiente, em: new Date().toISOString() }; });
@@ -16575,7 +16576,7 @@ async function buscarPagamentosAsaas(silencioso = false) {
       if (!c || b.erro) return;
       Object.assign(fin.boletos[c.id], b);
       if (['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(b.status)) {
-        const valor = orcR2(b.valor), liq = orcR2(b.liquido ?? b.valor);
+        const liq = orcR2(b.liquido ?? b.valor), valor = b.liquido != null ? orcR2(liq + ((window._taxas || FIN_TAXAS_PADRAO).boleto || 0)) : orcR2(b.valor);
         fin.baixas[c.id] = { data: (b.pagoEm || orcHojeISO()).slice(0, 10), forma: 'boleto', valor, taxa: orcR2(valor - liq), conferido: liq,
           obs: 'Baixa automática pelo Asaas', asaasId: b.id, em: new Date().toISOString() };
         pagos++;
@@ -16608,11 +16609,21 @@ function boletoLinhaFormatada(l) {
 
 // Multa de 2% e juros de 1% ao mês (proporcional aos dias) quando o novo vencimento passa do original
 const BOLETO_MULTA = 0.02, BOLETO_JUROS_MES = 0.01;
+// Desconto de pontualidade: todo boleto sai com este valor a mais, que o paciente não paga se pagar até o vencimento
+const boletoPontualidade = () => Number((window._taxas || FIN_TAXAS_PADRAO).pontualidade ?? 25) || 0;
+function boletoPreparar(c) {
+  if (c.valorBoleto != null) return c; // já calculado (boleto com nova data)
+  const pont = boletoPontualidade();
+  return { ...c, desconto: pont, valorBoleto: orcR2(c.valor + pont) };
+}
+// Com atraso: perde o desconto (os R$ de pontualidade entram) e paga multa e juros sobre esse valor
 function boletoEncargos(valor, vencOriginal, novoVenc) {
   const dias = Math.max(0, Math.round((new Date(novoVenc + 'T12:00:00') - new Date(vencOriginal + 'T12:00:00')) / 86400000));
-  const multa = dias > 0 ? orcR2(valor * BOLETO_MULTA) : 0;
-  const juros = orcR2(valor * BOLETO_JUROS_MES * dias / 30);
-  return { dias, multa, juros, total: orcR2(valor + multa + juros) };
+  const pont = boletoPontualidade();
+  const base = orcR2(valor + pont);
+  const multa = dias > 0 ? orcR2(base * BOLETO_MULTA) : 0;
+  const juros = orcR2(base * BOLETO_JUROS_MES * dias / 30);
+  return { dias, pont, multa, juros, total: orcR2(base + multa + juros), desconto: dias > 0 ? 0 : pont };
 }
 
 async function abrirBoletoAvulso(cobId) {
@@ -16646,8 +16657,8 @@ function boletoAvulsoCalcular(cobId) {
   if (!venc) { el.innerHTML = ''; return; }
   const enc = boletoEncargos(c.valor, c.venc, venc);
   el.innerHTML = enc.dias > 0
-    ? `Valor da parcela: ${orcFmtBRL(c.valor)}<br>Multa (2%): ${orcFmtBRL(enc.multa)}<br>Juros (1% ao mês, ${enc.dias} dia${enc.dias === 1 ? '' : 's'}): ${orcFmtBRL(enc.juros)}<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(enc.total)}</span></b>`
-    : `Sem atraso até essa data: sem multa e sem juros.<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(c.valor)}</span></b>`;
+    ? `Valor da parcela: ${orcFmtBRL(c.valor)}<br>Perde o desconto de pontualidade: + ${orcFmtBRL(enc.pont)}<br>Multa (2%): ${orcFmtBRL(enc.multa)}<br>Juros (1% ao mês, ${enc.dias} dia${enc.dias === 1 ? '' : 's'}): ${orcFmtBRL(enc.juros)}<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(enc.total)}</span></b>`
+    : `Sem atraso até essa data: sem multa e sem juros.<br><b>Valor do boleto: <span style="color:var(--champagne);font-size:14px;">${orcFmtBRL(enc.total)}</span></b>${enc.desconto ? ` · pagando até o vencimento, desconto de ${orcFmtBRL(enc.desconto)} (fica ${orcFmtBRL(c.valor)})` : ''}`;
 }
 
 async function gerarBoletoAvulso(cobId) {
@@ -16658,7 +16669,7 @@ async function gerarBoletoAvulso(cobId) {
   if (!venc) { toast('Escolha o novo vencimento', 'warning'); return; }
   if (venc < orcHojeISO()) { toast('O vencimento não pode ser antes de hoje', 'warning'); return; }
   const enc = boletoEncargos(c.valor, c.venc, venc);
-  const item = { ...c, vencBoleto: venc, valorBoleto: enc.total, encargos: enc.dias > 0 ? enc : null };
+  const item = { ...c, vencBoleto: venc, valorBoleto: enc.total, desconto: enc.desconto, encargos: enc.dias > 0 ? enc : null };
   const janela = abrirJanelaPdf('Gerando o boleto...');
   document.getElementById('boletoAvulsoOverlay')?.remove();
   const cfg = await carregarConfigBoleto();
@@ -16687,6 +16698,7 @@ function boletoBarrasFicticias(semente) {
 }
 
 function gerarHtmlCarne(p, lista, cfg) {
+  lista = lista.map(boletoPreparar);
   const e = escapeHtml;
   const hoje = orcHojeISO();
   const orcs = p.orcamentos || [];
@@ -16718,7 +16730,7 @@ function gerarHtmlCarne(p, lista, cfg) {
         ${cel('Local de pagamento', A ? (teste ? 'Ambiente de testes do Asaas: não pague este boleto' : 'Pagável em qualquer banco, lotérica ou app até o vencimento') : 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(vencA), 'r')}
         ${cel('Beneficiário', A ? `${e(contaAsaas.nome || cfg.nome)}${contaAsaas.cpfCnpj || cfg.cpf ? ' · CPF/CNPJ ' + e(contaAsaas.cpfCnpj || cfg.cpf) : ''}` : `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${A ? cel('Emitido por', 'Asaas', 'r') : cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
         ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(A ? (A.nossoNumero || '') : nossoNumero), 'r')}
-        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} ${c.avulso ? `· ${e(c.contrato)}` : `do contrato ${e(o.contratoNumero || '')}`}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
+        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} ${c.avulso ? `· ${e(c.contrato)}` : `do contrato ${e(o.contratoNumero || '')}`}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + ${orcFmtBRL(c.encargos.pont || 0)} (sem desconto de pontualidade) + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}${c.desconto ? `<br><b>Pagando até o vencimento, desconto de ${orcFmtBRL(c.desconto)}: pague ${orcFmtBRL((c.valorBoleto ?? c.valor) - c.desconto)}.</b>` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
       </div>
       <div class="bol-c" style="border-left:1px solid #ccc;"><div class="bol-l">Pagador${o.avalista?.nome ? ' (avalista)' : ''}</div><div class="bol-v">${e(pagNome)}${pag.cpf ? ' · CPF ' + e(pag.cpf) : ''}${pag.endereco ? '<br>' + e(pag.endereco) : ''}${pag.cep ? ' · CEP ' + e(pag.cep) : ''}</div></div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
@@ -16762,7 +16774,8 @@ function asaasAplicarAvisos(p, avisos) {
     if (b && b.id && b.id !== a.id) return; // aviso de um boleto antigo, já substituído
     if (b) Object.assign(b, { status: a.status });
     if (ASAAS_PAGO.includes(a.status) && !fin.baixas[a.ref]) {
-      const valor = orcR2(a.valor), liq = orcR2(a.liquido ?? a.valor);
+      // Valor pago = o que caiu + a taxa do boleto (com o desconto de pontualidade o paciente paga menos que o valor do boleto)
+      const liq = orcR2(a.liquido ?? a.valor), valor = a.liquido != null ? orcR2(liq + ((window._taxas || FIN_TAXAS_PADRAO).boleto || 0)) : orcR2(a.valor);
       fin.baixas[a.ref] = { data: String(a.pagoEm || a.em || orcHojeISO()).slice(0, 10), forma: 'boleto', valor, taxa: orcR2(valor - liq), conferido: liq,
         obs: 'Baixa automática pelo Asaas', asaasId: a.id, em: new Date().toISOString() };
       n++;
@@ -16922,6 +16935,7 @@ async function abrirTabelaTaxas() {
       <div><label class="form-label" for="taxaDebito">Débito (%)</label>${pct('taxaDebito', t.debito)}</div>
       <div><label class="form-label" for="taxaPix">Pix (%)</label>${pct('taxaPix', t.pix)}</div>
       <div><label class="form-label" for="taxaBoleto">Boleto (R$ por boleto pago)</label><input class="form-input campo-reais" id="taxaBoleto" value="${orcValorInput(t.boleto)}" inputmode="decimal" placeholder="0,00" style="padding:9px;text-align:right;"></div>
+      <div><label class="form-label" for="taxaPont">Desconto de pontualidade (R$ por boleto)</label><input class="form-input campo-reais" id="taxaPont" value="${orcValorInput(t.pontualidade)}" inputmode="decimal" placeholder="0,00" style="padding:9px;text-align:right;"></div>
     </div>
     <div style="${ORC_SEC}margin-top:0;">Crédito (% por número de parcelas)</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;">${linhasCredito}</div>`,
@@ -16936,6 +16950,7 @@ async function salvarTabelaTaxas() {
   comparar('taxa_debito', num('taxaDebito'), t.debito);
   comparar('taxa_pix', num('taxaPix'), t.pix);
   comparar('taxa_boleto', orcR2(orcParseValor(document.getElementById('taxaBoleto')?.value)), t.boleto);
+  comparar('taxa_pontualidade', orcR2(orcParseValor(document.getElementById('taxaPont')?.value)), t.pontualidade);
   for (let n = 1; n <= FIN_PARCELAS_CREDITO; n++) comparar(`taxa_credito_${n}`, num(`taxaCred_${n}`), t.credito[n]);
   if (mudou.some(([, v]) => v < 0 || v > 100)) { toast('Confira as taxas: use valores entre 0 e 100', 'warning'); return; }
   try {
