@@ -115,6 +115,8 @@ function marcarLidasAte(conv, ate) {
   for (const x of conv.msgs || []) if (x.de === 'clinica' && x.em <= ate && x.status !== 'failed' && ORDEM_ST.indexOf(x.status || 'enviada') < 3) x.status = 'read';
 }
 
+const previaMsg = x => x.texto ? String(x.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[x.tipo] || 'Nova mensagem');
+
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
@@ -135,8 +137,13 @@ async function receber(value) {
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
     marcarLidasAte(conv, quando);
-    const previa = r.texto ? String(r.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[m.type] || 'Nova mensagem');
-    const aviso = { titulo: conv.nome || foneBonito(wa), texto: previa, wa: conv.wa || wa, tag: 'wa-' + digitos(wa) };
+    // Uma notificação por lead, com todas as mensagens que ele mandou desde a última resposta da clínica
+    const seq = [];
+    for (let i = conv.msgs.length - 1; i >= 0 && conv.msgs[i].de === 'paciente'; i--) seq.unshift(conv.msgs[i]);
+    const linhas = seq.map(previaMsg);
+    const nomeAviso = conv.nome || foneBonito(wa);
+    const aviso = { titulo: nomeAviso + (seq.length > 1 ? ` (${seq.length} mensagens)` : ''), texto: linhas.slice(-6).join('\n').slice(0, 600), wa: conv.wa || wa, tag: 'wa-' + digitos(wa) };
+    for (let i = avisos.length - 1; i >= 0; i--) if (avisos[i].tag === aviso.tag) avisos.splice(i, 1);
     avisos.push(aviso);
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
@@ -149,7 +156,7 @@ async function receber(value) {
       l = { id: 'ld_' + uid(), nome: semAcento(nomePerfil).toUpperCase(), fone: foneBonito(wa), wa, origem, indicadoPor: '', primeiraMsg: r.texto,
         etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
       if (m.referral) l.anuncio = { titulo: m.referral.headline || '', id: m.referral.source_id || '', tipo: m.referral.source_type || '', url: m.referral.source_url || '', ctwaClid: m.referral.ctwa_clid || '' };
-      aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa));
+      aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa)) + (seq.length > 1 ? ` (${seq.length} mensagens)` : '');
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
@@ -168,7 +175,7 @@ async function receber(value) {
     await gravarConvComMsg(ck, conv, m.id, quando);
   }
   // Aviso no celular/computador (som e vibração do próprio aparelho)
-  if (avisos.length) await avisarAparelhos(avisos.length === 1 ? avisos[0] : { ...avisos[avisos.length - 1], texto: avisos.length + ' mensagens novas' }).catch(e => console.error('push', e.message));
+  for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
   // Entregue / lida / falhou das mensagens enviadas
   for (const s of value.statuses || []) {
     const ck = `wa:conv:${digitos(s.recipient_id)}`;

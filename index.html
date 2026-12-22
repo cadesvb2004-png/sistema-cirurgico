@@ -21075,7 +21075,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && 'abrirWa' in ev.data) mktAbrirConversaDoAviso(ev.data.abrirWa); });
 }
 (() => { const wa = new URLSearchParams(location.search).get('wa'); if (wa) { sessionStorage.setItem('mkt_abrir_wa', wa); history.replaceState(null, '', location.pathname + location.hash); } })();
+function mktWaFecharAvisos(wa) {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.getRegistration('/').then(reg => reg && reg.getNotifications({ tag: 'wa-' + String(wa).replace(/\D/g, '') })).then(ns => (ns || []).forEach(n => n.close())).catch(() => {});
+}
 function mktWaAbrir(wa) {
+  mktWaFecharAvisos(wa);
   mktWa.aberta = wa;
   const c = mktWa.convs.find(x => x.wa === wa);
   if (c) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
