@@ -13296,6 +13296,7 @@ async function abrirFichaPaciente(pid) {
   const p = await DB.getPatient(pid);
   if (!p) return;
   const mesmoPaciente = state.fichaPacienteId === pid;
+  window._pfPerfilVisivel = null;
   state.fichaPacienteId = pid;
   state.currentPatient = p;
   esconderViewsAntigas();
@@ -17487,15 +17488,22 @@ function pfRenderPerfilFin(p) {
   if (!el) return;
   const r = finPerfilPaciente(p);
   if (!r) { el.innerHTML = ''; return; }
+  // Informação delicada: vem oculta e só aparece no olhinho (volta a ocultar ao abrir outra ficha)
+  const olho = aberto => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>${aberto ? '' : '<path d="M3 3l18 18"/>'}</svg>`;
+  if (window._pfPerfilVisivel !== p.id) {
+    el.innerHTML = `<button onclick="window._pfPerfilVisivel='${escapeHtml(p.id)}';pfRenderPerfilFin(state.currentPatient)" title="Mostrar a classificação financeira" style="display:inline-flex;align-items:center;gap:8px;margin:-4px 0 12px;background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:6px 12px;cursor:pointer;">${olho(false)} Classificação financeira</button>`;
+    return;
+  }
   const fmt = orcFmtBRL;
   const itens = [
     r.saldo < -0.004 ? `<b style="color:#c0392b;">Recebeu procedimento a mais: ${fmt(-r.saldo)}</b>` : r.adiantado ? `<b style="color:#2e7d4f;">Pagou adiantado: ${fmt(r.saldo)}</b>` : 'Pagamento cobre o que foi executado',
     r.nAtraso ? `<b style="color:#c0392b;">Em atraso: ${fmt(r.valorAtraso)} · ${r.nAtraso} parcela${r.nAtraso === 1 ? '' : 's'} · ${r.maxDias} dia${r.maxDias === 1 ? '' : 's'}</b>` : 'Sem parcela em atraso',
     r.pont == null ? 'Ainda sem parcelas pagas com vencimento' : `${r.emDia} paga${r.emDia === 1 ? '' : 's'} em dia · ${r.comAtraso} com atraso (pontualidade ${Math.round(r.pont)}%)`
   ];
-  el.innerHTML = `<div onclick="pfIrFinanceiro()" title="Clique para abrir o financeiro. Critérios: vermelho = atraso acima de 30 dias, ou procedimento entregue a mais com atraso; laranja = procedimento entregue a mais ou parcela em atraso; amarelo = pontualidade abaixo de 90%; verde = em dia e pontual." style="cursor:pointer;display:flex;gap:12px;align-items:stretch;margin:-4px 0 12px;border:1px solid ${r.cor};border-left:6px solid ${r.cor};background:var(--bg);max-width:720px;">
+  el.innerHTML = `<div style="display:flex;gap:8px;align-items:flex-start;"><div onclick="pfIrFinanceiro()" title="Clique para abrir o financeiro. Critérios: vermelho = atraso acima de 30 dias, ou procedimento entregue a mais com atraso; laranja = procedimento entregue a mais ou parcela em atraso; amarelo = pontualidade abaixo de 90%; verde = em dia e pontual." style="cursor:pointer;display:flex;gap:12px;align-items:stretch;margin:-4px 0 12px;border:1px solid ${r.cor};border-left:6px solid ${r.cor};background:var(--bg);max-width:720px;">
     <div style="background:${r.cor};color:#fff;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:8px 12px;display:flex;align-items:center;">${r.rot}</div>
-    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);padding:6px 10px 6px 0;line-height:1.6;">${itens.join(' · ')}<div style="color:var(--text);">${r.dica}</div></div></div>`;
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);padding:6px 10px 6px 0;line-height:1.6;">${itens.join(' · ')}<div style="color:var(--text);">${r.dica}</div></div></div>
+    <button onclick="window._pfPerfilVisivel=null;pfRenderPerfilFin(state.currentPatient)" title="Ocultar" style="margin-top:-4px;background:transparent;border:1px solid var(--border);color:var(--text-dim);padding:6px 8px;cursor:pointer;display:flex;">${olho(true)}</button></div>`;
 }
 
 function finGeralGraficos() {
