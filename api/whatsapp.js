@@ -125,6 +125,13 @@ async function avisarTelas(was) {
 }
 const previaMsg = x => x.texto ? String(x.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[x.tipo] || 'Nova mensagem');
 
+// Mensagem citada numa resposta: guarda um resumo junto, para mostrar mesmo se a original sair da conversa
+function citacao(conv, id) {
+  if (!id) return null;
+  const q = (conv.msgs || []).find(x => x.id === id);
+  return q ? { id, de: q.de, tipo: q.tipo || '', texto: String(q.texto || '').slice(0, 200) } : { id };
+}
+
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
@@ -140,7 +147,8 @@ async function receber(value) {
     const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: nomePerfil, msgs: [], criadoEm: Date.now() };
     if (conv.msgs.some(x => x.id === m.id)) continue; // a Meta às vezes reenvia
     conv.nome = nomePerfil || conv.nome;
-    conv.msgs.push({ id: m.id, de: 'paciente', em: quando, tipo: m.type, ...r, ...(m.referral ? { anuncio: { titulo: m.referral.headline || '', id: m.referral.source_id || '', url: m.referral.source_url || '' } } : {}) });
+    const cit = m.type === 'reaction' ? null : citacao(conv, m.context?.id); // paciente respondeu a uma mensagem específica
+    conv.msgs.push({ id: m.id, de: 'paciente', em: quando, tipo: m.type, ...r, ...(cit ? { resp: cit } : {}), ...(m.referral ? { anuncio: { titulo: m.referral.headline || '', id: m.referral.source_id || '', url: m.referral.source_url || '' } } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
@@ -277,6 +285,8 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'text', text: { body: texto.slice(0, 4096), preview_url: true } };
     resumo = { texto };
   }
+  const citada = /^wamid\./.test(String(b.responder || '')) ? String(b.responder).slice(0, 300) : '';
+  if (citada) corpo.context = { message_id: citada };
   const t0 = Date.now();
   const j = await graph(`/${WA_PHONE_ID}/messages`, corpo);
   const msMeta = Date.now() - t0;
@@ -286,7 +296,8 @@ async function enviar(b) {
   let ck = `wa:conv:${waReal}`, conv = await ler(ck);
   if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(b.passo ? { passo: b.passo } : {}) });
+  const cit = citacao(conv, citada);
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}) });
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
