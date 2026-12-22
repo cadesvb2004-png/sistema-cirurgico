@@ -287,7 +287,7 @@ async function autoLinha(row, cfg, a) {
   const conv = await ler(`wa:conv:${st.wa}`);
   const d = autoDecidir(st, conv, a, agora);
   if (d.fim) { await apagar(); return false; }
-  if (d.espera) return false;
+  if (d.espera) { await autoNaoRespondeu(row, st, conv, agora); return false; }
   const l = await ler(`lead:${st.leadId}`);
   if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
   // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
@@ -312,6 +312,21 @@ async function autoLinha(row, cfg, a) {
     await gravar(`lead:${la.id}`, la, la.criadoEmMs);
   }
   return !falha;
+}
+// "Novo contato" é só para quem ainda não recebeu nada: 1 minuto depois da primeira mensagem automática sem resposta,
+// o lead vai para "Não respondeu" (se responder depois, o webhook passa para "Em conversa")
+const SEM_RESPOSTA_MS = 60000;
+async function autoNaoRespondeu(row, st, conv, agora) {
+  if (st.nr) return;
+  const ult = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop();
+  if (!ult || !ult.auto || agora - ult.em < SEM_RESPOSTA_MS || conv.msgs.some(m => m.de === 'paciente' && m.em > ult.em)) return;
+  const marcou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
+    body: JSON.stringify({ data: JSON.stringify({ ...st, nr: true }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+  if (!marcou || !marcou.length) return;
+  const l = await ler(`lead:${st.leadId}`);
+  if (!l || l.etapa !== 'novo') return;
+  setEtapa(l, 'sem_resposta', 'Etapa: Não respondeu');
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
 }
 // Deixa um trabalho rodando depois de responder à Meta (waitUntil da Vercel). Sem isso, o agendador manda no minuto seguinte
 function depoisDeResponder(tarefa) {
@@ -375,7 +390,7 @@ async function receber(value) {
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
       if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
-      else if (!noFiltro && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
+      else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
