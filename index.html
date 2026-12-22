@@ -13733,7 +13733,7 @@ async function fluxoPedidoPanHtml(a) {
       <div><span class="label">Nascimento:</span> ${formatDate(a.nascimento) || '—'}</div>
       <div><span class="label">Telefone:</span> ${escapeHtml(a.fone || '—')}</div>
     </div>`;
-  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [{ titulo: 'Radiografia panorâmica', detalhe: '' }],
+  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [{ titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica }],
     'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(false), dados || null);
 }
 // Conversa do paciente no WhatsApp do sistema (mesmo DDD e mesmos 8 números finais, com ou sem o 9)
@@ -20390,6 +20390,8 @@ async function solImgRender() {
 // Convênio com a clínica de radiologia Fenelon (rodapé dos pedidos de imagem).
 // Unidades conforme o Bloco de Pedidos da Fenelon (o mais atualizado, segundo o usuário, 22/12/2026): [região, unidade, endereço]
 const FENELON = {
+  // Valores que o paciente paga na Fenelon, combinados com a clínica (22/12/2026)
+  precos: { panoramica: 85, arcada: 180, arcadas: 360 },
   desconto: '30%', telefone: '(61) 3030-5400', whatsapp: '(61) 99619-2026',
   unidades: [
     ['Asa Norte', 'Liberty Mall – Torre A', 'SCN Quadra 2, Bloco D, 3º andar, sala 315'],
@@ -20435,8 +20437,10 @@ function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs, dadosHtml) {
     <div class="doc-title">Solicitação de Exames de Imagem</div>
     ${dadosHtml || solDadosPaciente(p)}
     <p>Solicito a realização dos seguintes exames:</p>
-    ${itens.map((it, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(it.titulo)}</b></span></div>
+    ${itens.map((it, i) => `<div class="item"><div class="item-top"><span>${i + 1}. <b>${escapeHtml(it.titulo)}</b></span>${it.custo ? `<span style="white-space:nowrap;margin-left:12px;">Custo: <b>${orcFmtBRL(it.custo)}</b></span>` : ''}</div>
       ${it.detalhe ? `<div class="item-pos">${escapeHtml(it.detalhe)}</div>` : ''}</div>`).join('')}
+    ${itens.every(it => it.custo) ? `<div style="text-align:right;margin-top:8px;font-size:14px;line-height:1.5;">Custo total: <b>${orcFmtBRL(itens.reduce((t, it) => t + it.custo, 0))}</b>
+      <div style="font-size:11.5px;color:#666;">Valores combinados com a clínica Fenelon para nossos pacientes.</div></div>` : ''}
     ${finalidade ? `<p style="margin-top:14px;"><b>Finalidade do exame:</b> ${escapeHtml(finalidade)}</p>` : ''}
     ${obs ? `<p style="margin-top:6px;"><b>Observações:</b><br>${escapeHtml(obs).replace(/\n/g, '<br>')}</p>` : ''}
     <p style="margin-top:10px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
@@ -20449,15 +20453,15 @@ async function gerarSolicitacaoImagem() {
   const r = window._solImg;
   const TC = 'Tomografia computadorizada de feixe cônico (TCFC)';
   const itens = [];
-  if (g('solImgAmbas').checked) itens.push({ titulo: `${TC} — Maxila e mandíbula total`, detalhe: 'Região: maxila total e mandíbula total.', });
-  if (g('solImgMax').checked) itens.push({ titulo: `${TC} — Maxila total`, detalhe: 'Região: maxila total (arcada superior).', });
-  if (g('solImgMand').checked) itens.push({ titulo: `${TC} — Mandíbula total`, detalhe: 'Região: mandíbula total (arcada inferior).', });
+  if (g('solImgAmbas').checked) itens.push({ titulo: `${TC} — Maxila e mandíbula total`, detalhe: 'Região: maxila total e mandíbula total.', custo: FENELON.precos.arcadas });
+  if (g('solImgMax').checked) itens.push({ titulo: `${TC} — Maxila total`, detalhe: 'Região: maxila total (arcada superior).', custo: FENELON.precos.arcada });
+  if (g('solImgMand').checked) itens.push({ titulo: `${TC} — Mandíbula total`, detalhe: 'Região: mandíbula total (arcada inferior).', custo: FENELON.precos.arcada });
   if (g('solImgDentes').checked) {
     if (!r.dentes.length) { toast('Marque os dentes no odontograma', 'danger'); return; }
     const ds = ordenarDentes(r.dentes);
     itens.push({ titulo: `${TC} — Dentes / regiões assinalados`, detalhe: `${ds.length === 1 ? 'Dente' : 'Dentes'}: ${ds.join(', ')}.`, dentes: ds });
   }
-  if (g('solImgPano').checked) itens.push({ titulo: 'Radiografia panorâmica', detalhe: '' });
+  if (g('solImgPano').checked) itens.push({ titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica });
   if (!itens.length) { toast('Escolha pelo menos um exame', 'danger'); return; }
   const p = state.currentPatient;
   const janela = abrirJanelaPdf('Gerando a solicitação...');
