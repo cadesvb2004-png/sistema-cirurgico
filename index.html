@@ -17493,7 +17493,7 @@ function pfRenderPerfilFin(p) {
     r.nAtraso ? `<b style="color:#c0392b;">Em atraso: ${fmt(r.valorAtraso)} · ${r.nAtraso} parcela${r.nAtraso === 1 ? '' : 's'} · ${r.maxDias} dia${r.maxDias === 1 ? '' : 's'}</b>` : 'Sem parcela em atraso',
     r.pont == null ? 'Ainda sem parcelas pagas com vencimento' : `${r.emDia} paga${r.emDia === 1 ? '' : 's'} em dia · ${r.comAtraso} com atraso (pontualidade ${Math.round(r.pont)}%)`
   ];
-  el.innerHTML = `<div onclick="pfIrFinanceiro()" title="Abrir o financeiro" style="cursor:pointer;display:flex;gap:12px;align-items:stretch;margin:-4px 0 12px;border:1px solid ${r.cor};border-left:6px solid ${r.cor};background:var(--bg);max-width:720px;">
+  el.innerHTML = `<div onclick="pfIrFinanceiro()" title="Clique para abrir o financeiro. Critérios: vermelho = atraso acima de 30 dias, ou procedimento entregue a mais com atraso; laranja = procedimento entregue a mais ou parcela em atraso; amarelo = pontualidade abaixo de 90%; verde = em dia e pontual." style="cursor:pointer;display:flex;gap:12px;align-items:stretch;margin:-4px 0 12px;border:1px solid ${r.cor};border-left:6px solid ${r.cor};background:var(--bg);max-width:720px;">
     <div style="background:${r.cor};color:#fff;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:8px 12px;display:flex;align-items:center;">${r.rot}</div>
     <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);padding:6px 10px 6px 0;line-height:1.6;">${itens.join(' · ')}<div style="color:var(--text);">${r.dica}</div></div></div>`;
 }
