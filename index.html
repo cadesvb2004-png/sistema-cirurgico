@@ -21727,10 +21727,15 @@ function mktHtmlLinks() {
     <button onclick="mktOrigemNova()" style="${PF_BTN_SEC}margin-top:10px;">+ Canal (ex.: outdoor EPTG, parceria academia)</button>
   </div>`;
 }
+// Lê a configuração do banco antes de gravar, para não apagar o que foi salvo em outro aparelho
 async function mktSalvarCfgParcial(mudar) {
-  const c = { ...(mkt.cfg || {}) };
-  mudar(c);
-  try { await MktDB.salvarCfg(c); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
+  try {
+    const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent(MKT_CFG_KEY)}&limit=1`);
+    const d = rows?.[0]?.data;
+    const c = { ...((d ? (typeof d === 'string' ? JSON.parse(d) : d) : mkt.cfg) || {}) };
+    mudar(c);
+    await MktDB.salvarCfg(c);
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
   return true;
 }
 async function mktSalvarNumero() {
@@ -21811,7 +21816,13 @@ function mktQrBaixar(nome) {
 /* ---------- Régua (textos editáveis) ---------- */
 function mktHtmlRegua() {
   const c = mktCfg();
-  return `<div class="mkt-bloco" data-keep-case>
+  return `<div class="mkt-bloco" id="mktMinhas">
+    <div class="fx-sub">Minhas mensagens</div>
+    <div class="form-hint" style="margin-bottom:10px;">As que você criou no “+” das Conversas. Não saem sozinhas: você escolhe no “+” quando quiser usar.</div>
+    <div style="max-width:720px;">${mktWaProntasHtml()}</div>
+    <button onclick="mktWaProntaForm()" style="${PF_BTN_SEC}padding:7px 12px;">+ Criar nova mensagem</button>
+  </div>
+  <div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
       Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
     <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — entra na mensagem de quem pergunta valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário sai por R$ X no Pix ou em até 12x no cartão."' })}
@@ -22455,13 +22466,7 @@ function mktWaProntaForm(id) {
   </div>`, `<button id="mktWaProntaSalvar" onclick="mktWaProntaSalvar('${p ? p.id : ''}')" style="${PF_BTN_PRI}">Salvar</button>`);
   setTimeout(() => document.getElementById('mktWaProntaTexto')?.focus(), 50);
 }
-// Lê a lista do banco antes de gravar, para não apagar o que foi salvo em outro aparelho
 async function mktWaProntasGravar(mudar) {
-  try {
-    const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent(MKT_CFG_KEY)}&limit=1`);
-    const d = rows?.[0]?.data;
-    if (d) mkt.cfg = typeof d === 'string' ? JSON.parse(d) : d;
-  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
   if (!await mktSalvarCfgParcial(c => { c.prontas = mudar(Array.isArray(c.prontas) ? c.prontas : []); })) return false;
   // Refaz só a lista do "+", sem mexer no que está sendo digitado na conversa
   const sel = document.getElementById('mktWaMaisSel'), c = mktWa.convs.find(x => x.wa === mktWa.aberta);
@@ -22469,6 +22474,7 @@ async function mktWaProntasGravar(mudar) {
     sel.innerHTML = mktWaMaisOpcoes(mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa)), mktWaJanelaAberta(c));
     sel.selectedIndex = -1;
   }
+  if (mkt.aba === 'regua') mktRender();
   return true;
 }
 async function mktWaProntaSalvar(id) {
@@ -22481,20 +22487,24 @@ async function mktWaProntaSalvar(id) {
   document.getElementById('mktWaProntaOv')?.remove();
   toast('Mensagem salva. Ela já aparece no "+"');
 }
-function mktWaProntasLista() {
-  finOverlay('mktWaProntasOv', 'Minhas mensagens', mktCfg().prontas.map(p => `<div style="border:1px solid var(--border);padding:12px;margin-bottom:10px;">
+function mktWaProntasHtml() {
+  return mktCfg().prontas.map(p => `<div style="border:1px solid var(--border);padding:12px;margin-bottom:10px;">
       <div style="white-space:pre-wrap;font-size:13px;color:var(--text);overflow-wrap:anywhere;">${escapeHtml(p.texto)}</div>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
         <button onclick="mktWaProntaApagar(this,'${p.id}')" style="${PF_BTN_SEC}">Apagar</button>
         <button onclick="mktWaProntaForm('${p.id}')" style="${PF_BTN_SEC}">Editar</button>
-      </div></div>`).join('') || '<div class="form-hint">Nenhuma mensagem criada ainda.</div>',
-    `<button onclick="mktWaProntaForm()" style="${PF_BTN_PRI}">Criar nova</button>`);
+      </div></div>`).join('') || '<div class="form-hint" style="margin-bottom:10px;">Nenhuma mensagem criada ainda.</div>';
+}
+function mktWaProntasLista() {
+  finOverlay('mktWaProntasOv', 'Minhas mensagens', mktWaProntasHtml(), `<button onclick="mktWaProntaForm()" style="${PF_BTN_PRI}">Criar nova</button>`);
 }
 // Dois toques para apagar: o primeiro só pergunta
 async function mktWaProntaApagar(b, id) {
   if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Apagar mesmo?'; b.style.color = '#c0392b'; return; }
   b.disabled = true;
-  if (await mktWaProntasGravar(ls => ls.filter(x => x.id !== id))) mktWaProntasLista(); else b.disabled = false;
+  const naJanela = !!b.closest('#mktWaProntasOv');
+  if (!await mktWaProntasGravar(ls => ls.filter(x => x.id !== id))) b.disabled = false;
+  else if (naJanela) mktWaProntasLista();
 }
 // ---------- Nova conversa (número qualquer, sem criar lead no funil) e apagar conversa ----------
 function mktWaNovaConversa() {
