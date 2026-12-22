@@ -96,6 +96,25 @@ function setEtapa(l, etapa, txt) {
   hist(l, txt);
 }
 
+// A Meta manda "entregue" e "lida" quase juntos, em chamadas paralelas: uma podia sobrescrever a outra
+// (o "lida" se perdia e o tique ficava cinza). Grava, confere depois e refaz se outra chamada passou por cima.
+const espera = ms => new Promise(ok => setTimeout(ok, ms));
+async function atualizarConv(ck, aplicar, confere) {
+  for (let i = 0; i < 4; i++) {
+    const conv = await ler(ck);
+    if (!conv || aplicar(conv) === false) return;
+    await gravar(ck, conv, conv.criadoEm);
+    await espera(300 + Math.random() * 300);
+    const depois = await ler(ck);
+    if (!depois || confere(depois)) return;
+  }
+}
+const ORDEM_ST = ['enviada', 'sent', 'delivered', 'read'];
+// Paciente respondeu: tudo que a clínica mandou antes dessa mensagem foi lido (é o que o WhatsApp mostra)
+function marcarLidasAte(conv, ate) {
+  for (const x of conv.msgs || []) if (x.de === 'clinica' && x.em <= ate && x.status !== 'failed' && ORDEM_ST.indexOf(x.status || 'enviada') < 3) x.status = 'read';
+}
+
 async function receber(value) {
   const contatos = value.contacts || [];
   const cfg = await ler('config:marketing').catch(() => null);
@@ -114,8 +133,9 @@ async function receber(value) {
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
+    marcarLidasAte(conv, quando);
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
-    if (conv.semFunil && !conv.leadId) { await gravar(ck, conv, conv.criadoEm); continue; }
+    if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
@@ -140,19 +160,25 @@ async function receber(value) {
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-    await gravar(ck, conv, conv.criadoEm);
+    await gravarConvComMsg(ck, conv, m.id, quando);
   }
   // Entregue / lida / falhou das mensagens enviadas
   for (const s of value.statuses || []) {
     const ck = `wa:conv:${digitos(s.recipient_id)}`;
-    const conv = await ler(ck);
-    const msg = conv?.msgs?.find(x => x.id === s.id);
-    if (!msg) continue;
-    const ordem = ['enviada', 'sent', 'delivered', 'read'];
-    if (s.status === 'failed') { msg.status = 'failed'; msg.erro = (s.errors || []).map(e => e.title || e.message).join('; ').slice(0, 200); }
-    else if (ordem.indexOf(s.status) > ordem.indexOf(msg.status || 'enviada')) msg.status = s.status;
-    await gravar(ck, conv, conv.criadoEm);
+    const quer = s.status === 'failed' ? 'failed' : s.status;
+    await atualizarConv(ck, conv => {
+      const msg = conv.msgs?.find(x => x.id === s.id);
+      if (!msg) return false;
+      if (quer === 'failed') { msg.status = 'failed'; msg.erro = (s.errors || []).map(e => e.title || e.message).join('; ').slice(0, 200); return; }
+      if (ORDEM_ST.indexOf(quer) <= ORDEM_ST.indexOf(msg.status || 'enviada')) return false;
+      msg.status = quer;
+      if (quer === 'read') marcarLidasAte(conv, msg.em);
+    }, conv => {
+      const msg = conv.msgs?.find(x => x.id === s.id);
+      return !msg || msg.status === 'failed' || ORDEM_ST.indexOf(msg.status || 'enviada') >= ORDEM_ST.indexOf(quer);
+    });
   }
+
 }
 
 async function graph(path, body) {
@@ -256,6 +282,22 @@ async function salvarPerfil(p) {
   }
   const perfil = await lerPerfil();
   return { perfil, avisoFoto };
+}
+
+// Grava a conversa com a mensagem recebida; se outra chamada gravou por cima, junta de novo
+async function gravarConvComMsg(ck, conv, msgId, quando) {
+  await gravar(ck, conv, conv.criadoEm);
+  const nova = conv.msgs.find(x => x.id === msgId);
+  for (let i = 0; i < 3; i++) {
+    await espera(300 + Math.random() * 300);
+    const d = await ler(ck);
+    if (!d || d.msgs?.some(x => x.id === msgId)) return;
+    d.msgs.push(nova); d.msgs.sort((a, b) => a.em - b.em);
+    if (d.msgs.length > MAX_MSGS) d.msgs = d.msgs.slice(-MAX_MSGS);
+    d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
+    d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);
+    await gravar(ck, d, d.criadoEm);
+  }
 }
 
 function lerCorpo(req) {
