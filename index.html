@@ -21217,10 +21217,15 @@ const mktDig = f => String(f || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$
 const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
 function mktCfg() {
   const c = mkt.cfg || {};
+  const auto = { ligado: false, ini: 8, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
+  auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
+  // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual
+  const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};
   return {
+    auto,
     numero: c.numero || '(61) 99168-4191', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
     origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
-    regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}) }, gastos: c.gastos || {},
+    regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}), ...daAuto }, gastos: c.gastos || {},
     prontas: Array.isArray(c.prontas) ? c.prontas : []
   };
 }
@@ -21262,6 +21267,7 @@ const MktDB = {
     mkt.leads = mkt.leads.filter(x => x.id !== id);
   },
   async carregarCfg() {
+    if (!mkt.autoPadrao) { try { const r = await fetch('/regua-auto.json'); if (r.ok) mkt.autoPadrao = await r.json(); } catch (_) { /* sem o padrão, o bloco automático aparece desligado */ } }
     try { const raw = await DB.getXray(MKT_CFG_KEY); mkt.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { mkt.cfg = {}; }
     return mkt.cfg;
   },
@@ -21350,7 +21356,10 @@ async function mktVincularAgendamento(a) {
 }
 
 /* ---------- Régua ---------- */
-function mktPassos(l) { return (mktCfg().regua[l.etapa] || []).filter(p => p && p.texto); }
+function mktPassos(l) {
+  if (l.etapa === 'sem_resposta' && mktCfg().auto.ativo) return []; // estes saem sozinhos (api/whatsapp.js)
+  return (mktCfg().regua[l.etapa] || []).filter(p => p && p.texto);
+}
 function mktJanelaAberta(d = new Date()) { const h = d.getHours(); return h >= MKT_HORA_INI && h < MKT_HORA_FIM; }
 // Passo para enviar agora (o mais recente que já venceu; os anteriores atrasados são pulados) e o próximo
 function mktPassoAtual(l, agora = Date.now()) {
@@ -21846,13 +21855,14 @@ function mktHtmlRegua() {
     <div style="max-width:720px;">${mktWaProntasHtml()}</div>
     <button onclick="mktWaProntaForm()" style="${PF_BTN_SEC}padding:7px 12px;">+ Criar nova mensagem</button>
   </div>
+  ${mktHtmlAuto(c.auto)}
   <div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
       Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
     <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — entra na mensagem de quem pergunta valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário sai por R$ X no Pix ou em até 12x no cartão."' })}
       <button onclick="mktSalvarPreco()" style="${PF_BTN_SEC}margin-top:8px;">Salvar frase de preço</button></div>
   </div>
-  ${MKT_ETAPAS.filter(e => e.id !== 'perdido').map(e => {
+  ${MKT_ETAPAS.filter(e => e.id !== 'perdido' && !(c.auto.ativo && ['novo', 'sem_resposta'].includes(e.id))).map(e => {
     const passos = c.regua[e.id] || [];
     return `<div class="mkt-bloco" data-keep-case>
       <div class="fx-sub" style="color:${MKT_TEMP[e.temp].cor};">${e.nome}</div>
@@ -21878,6 +21888,40 @@ function mktHtmlRegua() {
       Respostas rápidas (Ferramentas → Respostas rápidas): <b>/endereco</b>, <b>/preco</b>, <b>/avaliacao</b>, <b>/pagamento</b> com os textos acima.<br>
       Mensagem de ausência: “Olá! Recebemos sua mensagem e respondemos das 8h às 21h. Já já falamos com você. 😊”</div>
   </div>`;
+}
+// Mensagens que o sistema manda sozinho para o lead novo (o envio é do api/whatsapp.js)
+function mktHtmlAuto(a) {
+  if (!a.passos.length) return '';
+  return `<div class="mkt-bloco" id="mktAuto" data-keep-case>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
+      <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
+    </div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem. Use <code>{nome}</code> onde quiser o nome.</div>
+    ${a.passos.map((p, i) => `<div class="mkt-passo">
+      <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
+        ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
+      : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta</label>`}</div>
+      <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea></div>`).join('')}
+  </div>`;
+}
+async function mktAutoSalvar(muda) {
+  const { ativo, ...a } = mktCfg().auto;
+  a.passos = a.passos.map(p => ({ ...p }));
+  muda(a);
+  if (await mktSalvarCfgParcial(c => { c.auto = a; })) mktRender();
+}
+async function mktAutoLigar(sim) { await mktAutoSalvar(a => { a.ligado = sim; }); }
+async function mktAutoCampo(i, campo, valor) {
+  if (campo === 'min') {
+    const h = Number(String(valor).replace(',', '.'));
+    if (!(h > 0)) { toast('Informe as horas', 'warning'); mktRender(); return; }
+    valor = Math.round(h * 60);
+  } else {
+    valor = String(valor).trim();
+    if (!valor) { toast('O texto não pode ficar vazio. Para parar os envios, use Desligar.', 'warning'); mktRender(); return; }
+  }
+  await mktAutoSalvar(a => { a.passos[i][campo] = valor; });
 }
 async function mktSalvarPreco() {
   const preco = document.getElementById('mktPreco')?.value.trim() || '';
@@ -22290,7 +22334,7 @@ function mktHtmlWaChat(c) {
       ${podeResp ? `<button class="mkt-wa-resp" onclick="mktWaResponder(this.parentElement.dataset.id)" title="Responder esta mensagem" aria-label="Responder esta mensagem">${MKT_WA_IC.responder}</button>` : ''}
       ${m.resp ? `<div class="mkt-wa-cit" data-ir="${escapeHtml(m.resp.id || '')}" onclick="mktWaIrPara(this.dataset.ir)">${mktWaHtmlCitacao(m.resp, l, c)}</div>` : ''}
       ${m.anuncio ? mktWaHtmlAnuncio(m.anuncio) : ''}
-      ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
+      ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${m.auto ? 'automática · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
     return h;
   }).join('');
   const sub = [c.fone || c.wa, l ? mktEtapa(l.etapa).nome : '', c.nome && l?.nome !== c.nome ? 'perfil: ' + c.nome : ''].filter(Boolean).join(' · ');

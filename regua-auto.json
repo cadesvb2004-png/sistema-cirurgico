@@ -1,0 +1,11 @@
+{
+  "ligado": true,
+  "ini": 8,
+  "fim": 22,
+  "passos": [
+    { "id": "a0", "titulo": "Primeira resposta", "min": 0.5, "texto": "" },
+    { "id": "a1", "titulo": "Sem resposta 1", "min": 60, "texto": "" },
+    { "id": "a2", "titulo": "Sem resposta 2", "min": 240, "texto": "" },
+    { "id": "a3", "titulo": "Sem resposta 3", "min": 240, "texto": "" }
+  ]
+}

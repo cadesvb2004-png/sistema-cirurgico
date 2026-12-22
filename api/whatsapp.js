@@ -11,6 +11,7 @@
 // WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_SISTEMA_CHAVE.
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
+const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -148,11 +149,87 @@ function citacao(conv, id) {
   return q ? { id, de: q.de, tipo: q.tipo || '', texto: String(q.texto || '').slice(0, 200) } : { id };
 }
 
+// ---------- Mensagens automáticas para quem não respondeu ----------
+// Cada lead novo ganha uma linha auto:<numero> { passo, desde }. Quem manda é a conversa: o próximo passo conta
+// a partir da última mensagem da clínica, e acaba quando o paciente responde. Quem chama tick() é o próprio
+// webhook (primeira resposta) e o agendador do Supabase (pg_cron, a cada minuto).
+const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
+function autoCfg(cfg) {
+  const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}) };
+  return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
+}
+const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
+const autoNaJanela = (a, t) => { const h = horaBrasilia(t); return h >= a.ini && h < a.fim; };
+function autoTexto(txt, nome, cfg) {
+  const p = String(nome || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '');
+  const n = p.length > 1 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
+  return String(txt || '').replace(/(,?\s*)\{nome\}/g, (m, antes) => n ? antes + n : '').replace(/\{doutor\}/g, cfg?.doutor || 'Dr. Cádes Viana').replace(/\{preco\}/g, cfg?.preco || '').trim();
+}
+// Decide o que fazer com uma linha agora: { fim } acabou, { espera } ainda não, { passo } mandar este passo
+function autoDecidir(st, conv, a, agora) {
+  if (!conv) return { fim: 'conversa apagada' };
+  const daClinica = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed');
+  const passo = daClinica.length ? Math.max(1, st.passo) : st.passo;
+  if (daClinica.length && conv.msgs.some(m => m.de === 'paciente' && m.em > daClinica[0].em)) return { fim: 'respondeu' };
+  const p = a.passos[passo];
+  if (!p || !String(p.texto || '').trim()) return { fim: 'terminou' };
+  if (agora - (conv.ultimaRecebidaEm || st.desde) > JANELA_META) return { fim: 'passou das 24 h' };
+  if (passo > 0 && !daClinica.length) return { espera: true }; // chamou de madrugada: espera a resposta manual
+  const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
+  if (agora < base + p.min * 60000) return { espera: true };
+  // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
+  if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
+  return { passo };
+}
+async function tick() {
+  const cfg = await ler('config:marketing');
+  const a = autoCfg(cfg);
+  if (!a.ativo) return { ativo: false };
+  const rows = await supa(`/images?select=key,data,created_at&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || [];
+  let enviadas = 0;
+  for (const row of rows) {
+    try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
+  }
+  return { ativo: true, enviadas };
+}
+async function autoLinha(row, cfg, a) {
+  const st = parse(row.data), agora = Date.now();
+  if (!st) return false;
+  const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
+  const conv = await ler(`wa:conv:${st.wa}`);
+  const d = autoDecidir(st, conv, a, agora);
+  if (d.fim) { await apagar(); return false; }
+  if (d.espera) return false;
+  const l = await ler(`lead:${st.leadId}`);
+  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) { await apagar(); return false; }
+  // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
+  const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
+    body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.passo + 1, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+  if (!reservou || !reservou.length) return false;
+  const p = a.passos[d.passo];
+  let falha = '';
+  try { await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true }); }
+  catch (e) { falha = e.message; }
+  const la = await ler(`lead:${st.leadId}`);
+  if (la) {
+    if (!falha && d.passo > 0 && (la.etapa === 'novo' || la.etapa === 'conversa')) setEtapa(la, 'sem_resposta', 'Etapa: Não respondeu');
+    if (!falha && d.passo === 0) { if (!la.regua || la.regua.etapa !== la.etapa) la.regua = { etapa: la.etapa, enviados: {} }; la.regua.enviados[p.id] = new Date().toISOString(); }
+    hist(la, falha ? `Mensagem automática não saiu (${p.titulo}): ${falha}` : `Mensagem automática enviada: ${p.titulo}`);
+    await gravar(`lead:${la.id}`, la, la.criadoEmMs);
+  }
+  return !falha;
+}
+// Deixa um trabalho rodando depois de responder à Meta (waitUntil da Vercel). Sem isso, o agendador manda no minuto seguinte
+function depoisDeResponder(tarefa) {
+  const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+  if (ctx?.waitUntil) ctx.waitUntil(tarefa().catch(e => console.error('depois', e.message)));
+}
+
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
   const cfg = await ler('config:marketing').catch(() => null);
-  let leads = null;
+  let leads = null, autoNovo = false, autoEspera = 0;
   for (const m of value.messages || []) {
     const wa = m.from;
     const nomePerfil = contatos.find(c => c.wa_id === wa)?.profile?.name || '';
@@ -187,6 +264,14 @@ async function receber(value) {
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
+      // De madrugada a primeira resposta é manual: a linha já começa no passo 1 e espera a clínica escrever
+      const a = autoCfg(cfg);
+      if (a.ativo) {
+        const naJanela = autoNaJanela(a, agora);
+        autoNovo = autoNovo || naJanela;
+        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela ? 0 : 1, desde: agora }).catch(e => console.error('auto', e.message));
+        if (naJanela) autoEspera = Number(a.passos[0].min) * 60000;
+      }
     } else {
       if (!l.wa) l.wa = wa;
       if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
@@ -201,6 +286,7 @@ async function receber(value) {
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
   }
+  if (autoNovo) depoisDeResponder(async () => { await espera(Math.min(autoEspera + 500, 50000)); await tick(); });
   await avisarTelas(avisos.map(a => a.wa));
   // Aviso no celular/computador (som e vibração do próprio aparelho)
   for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
@@ -315,7 +401,7 @@ async function enviar(b) {
   if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   const cit = citacao(conv, citada);
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}) });
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}) });
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
@@ -470,6 +556,11 @@ module.exports = async (req, res) => {
         catch (e) { numero = { erro: e.message }; }
       }
       return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero });
+    }
+    // Agendador (Supabase, a cada minuto). Sem chave de propósito: só manda o que já está vencido, nunca duas vezes, e não devolve dado de ninguém
+    if (req.method === 'GET' && q.tick !== undefined) {
+      await tick();
+      return res.status(200).json({ ok: true });
     }
     if (req.method === 'GET' && q.vapid !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });

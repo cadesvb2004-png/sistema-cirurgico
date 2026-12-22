@@ -1,0 +1,1 @@
+{ "functions": { "api/whatsapp.js": { "maxDuration": 60 } } }
