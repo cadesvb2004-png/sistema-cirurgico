@@ -20874,6 +20874,7 @@ async function mktWaGravParar(enviar) {
     if (g.opus) { blob = g.ogg; if (!blob || !blob.size) throw new Error('a gravação veio vazia'); }
     else { blob = new Blob(g.partes, { type: g.tipo.split(';')[0] }); if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer()); }
     p.localUrl = URL.createObjectURL(blob);
+    mktSomEnviado(); mktHaptico();
     mktWa.pendentes.push(p);
     if (mktWa.aberta === g.wa) { mktRender(); mktWaRedesenharMsgs(true); }
     const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
@@ -21112,6 +21113,7 @@ async function mktWaEnviarTexto() {
   // Como no app: a mensagem aparece na hora (com o reloginho) e vai sendo enviada por trás
   const p = { id: 'tmp_' + Date.now() + Math.random().toString(36).slice(2, 6), wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'text', texto, status: 'enviando' };
   mktWa.pendentes.push(p);
+  mktSomEnviado(); mktHaptico();
   t.value = ''; mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus();
   mktWaRedesenharMsgs(true);
   try {
@@ -21123,6 +21125,30 @@ async function mktWaEnviarTexto() {
   catch (e) { p.status = 'erro'; p.erro = e.message; toast('Não enviou: ' + e.message, 'danger'); }
   mktWaRedesenharMsgs();
   mktWaAtualizarConversa();
+}
+// Vibraçãozinha (no iPhone: truque do botão "switch" do iOS 18+, que dá o tique do aparelho) e som de enviado
+function mktHaptico() {
+  try {
+    if (navigator.vibrate && !mktEhIOS()) { navigator.vibrate(12); return; }
+    let lb = document.getElementById('mktHapLb');
+    if (!lb) {
+      lb = document.createElement('label'); lb.id = 'mktHapLb'; lb.setAttribute('aria-hidden', 'true');
+      lb.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;';
+      lb.innerHTML = '<input type="checkbox" switch tabindex="-1">'; document.body.appendChild(lb);
+    }
+    lb.click();
+  } catch (_) {}
+}
+function mktSomEnviado() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient'; // respeita a chave de silencioso do iPhone
+    const ctx = mktWa._somCtx || (mktWa._somCtx = new (window.AudioContext || window.webkitAudioContext)());
+    if (ctx.state === 'suspended') ctx.resume();
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(880, t); o.frequency.exponentialRampToValueAtTime(1320, t + 0.07);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.13);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.15);
+  } catch (_) {}
 }
 // Refaz só a área das mensagens (não mexe no que está sendo digitado)
 function mktWaRedesenharMsgs(rolar) {
