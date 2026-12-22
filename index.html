@@ -20771,7 +20771,8 @@ async function mktWaPerfil() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
       <div><label class="form-label">Site ou Instagram</label><input class="form-input" id="mktWaPerfSite" value="${escapeHtml((p.websites || [])[0] || '')}" placeholder="https://instagram.com/..."></div>
       <div><label class="form-label">Categoria</label><select class="form-select" id="mktWaPerfVert">${Object.entries(V).map(([k, n]) => `<option value="${k}" ${p.vertical === k || (!p.vertical && k === 'HEALTH') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
-    </div></div>`,
+    </div>
+    <div id="mktWaPerfErro" style="display:none;margin-top:12px;padding:10px 12px;border:1px solid #ea0038;color:#ea0038;font-size:13px;line-height:1.4;"></div></div>`,
     `<button onclick="mktWaPerfilSalvar()" style="${PF_BTN_PRI}">Salvar no WhatsApp</button>`);
 }
 function mktWaPerfilFoto(inp) {
@@ -20797,11 +20798,14 @@ async function mktWaPerfilSalvar() {
       const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ perfil }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); return j;
     });
-    mktWa.perfil = j.perfil || mktWa.perfil; mktWa._perfFoto = null;
+    mktWa.perfil = j.perfil || mktWa.perfil;
+    if (j.avisoFoto) { mktWaPerfErro('Os textos foram salvos, mas a Meta recusou a foto. Resposta da Meta: ' + j.avisoFoto); return; }
+    mktWa._perfFoto = null;
     document.getElementById('mktWaPerfilOv')?.remove();
     toast('Perfil do WhatsApp atualizado'); mktRender();
-  } catch (e) { toast('Não salvou: ' + e.message, 'danger'); }
+  } catch (e) { mktWaPerfErro('Não salvou. Resposta da Meta: ' + e.message); }
 }
+function mktWaPerfErro(msg) { const el = document.getElementById('mktWaPerfErro'); if (el) { el.textContent = msg; el.style.display = 'block'; } else toast(msg, 'danger'); }
 function mktWaAutoAltura(t) { t.style.height = '20px'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
 function mktWaUsarPasso(leadId, v) {
   const l = mkt.leads.find(x => x.id === leadId);

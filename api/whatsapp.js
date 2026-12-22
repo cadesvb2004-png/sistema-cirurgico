@@ -158,8 +158,15 @@ async function receber(value) {
 async function graph(path, body) {
   const r = await fetch(`${GRAPH}${path}`, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${WA_TOKEN}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j?.error?.error_data?.details || j?.error?.message || `Meta ${r.status}`);
+  if (!r.ok) throw new Error(erroMeta(j, r.status));
   return j;
+}
+// Erro da Meta legível, com o código (o "Something went wrong" sozinho não diz nada)
+function erroMeta(j, st) {
+  const e = j?.error || {};
+  const txt = e.error_user_msg || e.error_data?.details || e.message || `Meta ${st}`;
+  const cod = [e.code, e.error_subcode].filter(x => x !== undefined && x !== null).join('/');
+  return cod ? `${txt} (código ${cod})` : txt;
 }
 
 // Sobe um áudio gravado no sistema para a Meta e devolve o id da mídia
@@ -225,22 +232,30 @@ async function lerPerfil() {
 }
 async function salvarPerfil(p) {
   const corpo = { messaging_product: 'whatsapp' };
-  for (const k of ['about', 'address', 'description', 'email', 'vertical']) if (typeof p[k] === 'string') corpo[k] = p[k].trim();
-  if (Array.isArray(p.websites)) corpo.websites = p.websites.map(String).map(x => x.trim()).filter(Boolean).slice(0, 2);
-  if (p.foto && p.foto.b64) {
-    const buf = Buffer.from(String(p.foto.b64), 'base64'), tipo = p.foto.mime === 'image/png' ? 'image/png' : 'image/jpeg';
-    if (buf.length > 3 * 1024 * 1024) throw new Error('Foto grande demais');
-    // Upload "retomável" da Meta: abre a sessão no app e manda os bytes; devolve o handle da foto
-    const r1 = await fetch(`${GRAPH}/${APP_ID}/uploads?file_name=perfil.${tipo === 'image/png' ? 'png' : 'jpg'}&file_length=${buf.length}&file_type=${encodeURIComponent(tipo)}`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` } });
-    const j1 = await r1.json().catch(() => ({}));
-    if (!r1.ok || !j1.id) throw new Error(j1?.error?.message || `Meta ${r1.status} ao abrir o envio da foto`);
-    const r2 = await fetch(`${GRAPH}/${j1.id}`, { method: 'POST', headers: { Authorization: `OAuth ${WA_TOKEN}`, file_offset: '0', 'Content-Type': tipo }, body: buf });
-    const j2 = await r2.json().catch(() => ({}));
-    if (!r2.ok || !j2.h) throw new Error(j2?.error?.message || `Meta ${r2.status} ao enviar a foto`);
-    corpo.profile_picture_handle = j2.h;
+  // Só manda o que tem conteúdo: campo vazio ou lista vazia a Meta às vezes recusa
+  for (const k of ['about', 'address', 'description', 'email', 'vertical']) if (typeof p[k] === 'string' && p[k].trim()) corpo[k] = p[k].trim();
+  if (Array.isArray(p.websites)) { const w = p.websites.map(String).map(x => x.trim()).filter(Boolean).slice(0, 2); if (w.length) corpo.websites = w; }
+  if (Object.keys(corpo).length > 1) {
+    try { await graph(`/${WA_PHONE_ID}/whatsapp_business_profile`, corpo); } catch (e) { throw new Error('Textos do perfil: ' + e.message); }
   }
-  await graph(`/${WA_PHONE_ID}/whatsapp_business_profile`, corpo);
-  return lerPerfil();
+  let avisoFoto = '';
+  if (p.foto && p.foto.b64) {
+    try {
+      const buf = Buffer.from(String(p.foto.b64), 'base64'), tipo = p.foto.mime === 'image/png' ? 'image/png' : 'image/jpeg';
+      if (buf.length > 3 * 1024 * 1024) throw new Error('Foto grande demais');
+      // Upload "retomável" da Meta: abre a sessão no app e manda os bytes; devolve o handle da foto
+      const r1 = await fetch(`${GRAPH}/${APP_ID}/uploads?file_name=perfil.${tipo === 'image/png' ? 'png' : 'jpg'}&file_length=${buf.length}&file_type=${encodeURIComponent(tipo)}&access_token=${encodeURIComponent(WA_TOKEN)}`, { method: 'POST' });
+      const j1 = await r1.json().catch(() => ({}));
+      if (!r1.ok || !j1.id) throw new Error('abrir envio: ' + erroMeta(j1, r1.status));
+      const r2 = await fetch(`${GRAPH}/${j1.id}`, { method: 'POST', headers: { Authorization: `OAuth ${WA_TOKEN}`, file_offset: '0' }, body: buf });
+      const j2 = await r2.json().catch(() => ({}));
+      if (!r2.ok || !j2.h) throw new Error('enviar arquivo: ' + erroMeta(j2, r2.status));
+      try { await graph(`/${WA_PHONE_ID}/whatsapp_business_profile`, { messaging_product: 'whatsapp', profile_picture_handle: j2.h }); }
+      catch (e) { throw new Error('trocar foto: ' + e.message); }
+    } catch (e) { avisoFoto = e.message; console.error('Foto do perfil:', e.message); }
+  }
+  const perfil = await lerPerfil();
+  return { perfil, avisoFoto };
 }
 
 function lerCorpo(req) {
@@ -304,7 +319,7 @@ module.exports = async (req, res) => {
         await supa(`/images?key=eq.${encodeURIComponent('wa:conv:' + d)}`, { method: 'DELETE' });
         return res.status(200).json({ ok: true });
       }
-      if (b.perfil) return res.status(200).json({ ok: true, perfil: await salvarPerfil(b.perfil) });
+      if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
       return res.status(200).json({ ok: true, ...(await enviar(b)) });
     }
     // Webhook da Meta: confere a assinatura antes de gravar qualquer coisa
