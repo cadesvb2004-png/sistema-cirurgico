@@ -2002,18 +2002,18 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <button onclick="showHome();abrirModuloPacientes();" style="background:transparent;border:1px solid var(--border);color:var(--text-dim);font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.1em;padding:8px 16px;cursor:pointer;">← Voltar</button>
     </div>
     <div style="display:flex;border-bottom:1px solid var(--border);background:var(--bg-card);overflow-x:auto;" id="pfTabsBar">
-      <button class="pf-tab active" onclick="abrirAbaPaciente('cadastro',this)">Cadastro</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('agendamentos',this)">Agendamentos</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('diagnostico',this)">Planejamento</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('orcamentos',this)">Orçamentos</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('financeiro',this)">Financeiro</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('pre-cirurgicas',this)">Pré-Cirúrgicas</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('atendimentos',this)">Prontuário</button>
-      <!-- Aba Cirurgias Planejadas oculta a pedido do usuário (pode voltar): <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-plan',this)">Cirurgias Planejadas</button> -->
-      <button class="pf-tab" onclick="abrirAbaPaciente('cirurgias-exec',this)">Cirurgias</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('documentos-aba',this)">Documentos</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('fotos',this)">Fotos</button>
-      <button class="pf-tab" onclick="abrirAbaPaciente('solicitacoes',this)">Solicitações</button>
+      <button class="pf-tab active" onclick="pfTrocarAba('cadastro',this)">Cadastro</button>
+      <button class="pf-tab" onclick="pfTrocarAba('agendamentos',this)">Agendamentos</button>
+      <button class="pf-tab" onclick="pfTrocarAba('diagnostico',this)">Planejamento</button>
+      <button class="pf-tab" onclick="pfTrocarAba('orcamentos',this)">Orçamentos</button>
+      <button class="pf-tab" onclick="pfTrocarAba('financeiro',this)">Financeiro</button>
+      <button class="pf-tab" onclick="pfTrocarAba('pre-cirurgicas',this)">Pré-Cirúrgicas</button>
+      <button class="pf-tab" onclick="pfTrocarAba('atendimentos',this)">Prontuário</button>
+      <!-- Aba Cirurgias Planejadas oculta a pedido do usuário (pode voltar): <button class="pf-tab" onclick="pfTrocarAba('cirurgias-plan',this)">Cirurgias Planejadas</button> -->
+      <button class="pf-tab" onclick="pfTrocarAba('cirurgias-exec',this)">Cirurgias</button>
+      <button class="pf-tab" onclick="pfTrocarAba('documentos-aba',this)">Documentos</button>
+      <button class="pf-tab" onclick="pfTrocarAba('fotos',this)">Fotos</button>
+      <button class="pf-tab" onclick="pfTrocarAba('solicitacoes',this)">Solicitações</button>
     </div>
     <div style="padding:18px 24px;" id="pfContent"></div>
   </div>
@@ -4392,7 +4392,12 @@ const DB = {
     objs.forEach(o => { if (mapa[o.ref]) o.data = mapa[o.ref]; });
   },
 
-  async savePatient(p) {
+  savePatient(p) {
+    const pr = this._savePatient(p);
+    this._ultimoSave = pr.catch(() => {});
+    return pr;
+  },
+  async _savePatient(p) {
     try {
       const row = this._patientToRow(p);
       await this._externalizarArquivos(p, row);
@@ -5207,6 +5212,7 @@ function marcarNav(name) {
 }
 
 function setView(name) {
+  atualizarCachesNavegacao();
   // Lista e detalhe antigos foram substituídos pelo novo módulo de pacientes
   if (name === 'list') {
     state.currentView = name;
@@ -11543,7 +11549,8 @@ async function abrirAlmoxarifado() {
   setView('almox');
   const el = document.getElementById('almoxContent');
   if (el && !almox.carregado) el.innerHTML = '<div class="loading">Carregando estoque...</div>';
-  await almoxGarantirCarregado();
+  // Sempre lê o estoque de novo do banco ao entrar no almoxarifado
+  try { await AlmoxDB.carregar(); } catch (e) { console.error('almox', e); }
   renderAlmox();
 }
 
@@ -13139,6 +13146,7 @@ function toastEmDesenv(modulo) {
 
 // Logo com o nome no topo = botão Início (de qualquer tela)
 function irParaHome() {
+  atualizarCachesNavegacao();
   document.querySelectorAll('[id$="Overlay"], #fluxoForm, #fluxoDetalhe').forEach(e => e.remove());
   fluxoFecharFilaCelular();
   showHome();
@@ -13344,6 +13352,44 @@ async function abrirFichaPaciente(pid) {
   let btnAba = document.querySelector(`#pfTabsBar .pf-tab[onclick*="'${abaAlvo}'"]`);
   if (!btnAba) { abaAlvo = 'cadastro'; btnAba = document.querySelector('#pfTabsBar .pf-tab'); }
   abrirAbaPaciente(abaAlvo, btnAba);
+}
+
+// Ao trocar de aba na ficha, busca o paciente de novo no banco (pega o que mudou em outra tela,
+// no celular ou pelo Asaas). Fotos e documentos já carregados são reaproveitados.
+async function pfAtualizarPaciente() {
+  const velho = state.currentPatient;
+  if (!velho?.id) return;
+  try {
+    if (DB._ultimoSave) await DB._ultimoSave;
+    const cols = Object.keys(DB._patientToRow(velho)).filter(k => k !== 'photo_data');
+    const rows = await supaFetch(`/patients?id=eq.${encodeURIComponent(velho.id)}&limit=1&select=${cols.join(',')}`);
+    if (!rows?.length || state.currentPatient !== velho) return;
+    const novo = DB._rowToPatient(rows[0]);
+    const cache = {};
+    DB._coletarArquivos({ a: velho.fotos, b: velho.documentosCadastrais, c: velho.orcamentos, d: velho.conditions })
+      .forEach(o => { if (o.ref && DB._ehDataUrl(o.data)) cache[o.ref] = o.data; });
+    DB._coletarArquivos({ a: novo.fotos, b: novo.documentosCadastrais, c: novo.orcamentos, d: novo.conditions })
+      .forEach(o => { if (o.ref && cache[o.ref]) o.data = cache[o.ref]; });
+    await DB._carregarArquivos(novo); // só busca os arquivos novos
+    Object.keys(velho).forEach(k => { if (k.startsWith('_') && !(k in novo)) novo[k] = velho[k]; });
+    if (state.currentPatient !== velho) return;
+    state.currentPatient = novo;
+    const nm = document.getElementById('pfNome'); if (nm) nm.textContent = novo.name || '—';
+  } catch (e) { console.warn('atualizar paciente:', e.message); }
+}
+async function pfTrocarAba(aba, btn) {
+  document.querySelectorAll('#pfTabsBar .pf-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  state.fichaAba = aba;
+  atualizarCachesNavegacao();
+  // Se o banco demorar, mostra a aba com o que já está na tela e não trava
+  await Promise.race([pfAtualizarPaciente(), new Promise(r => setTimeout(r, 4000))]);
+  if (state.fichaAba === aba) abrirAbaPaciente(aba, btn);
+}
+// Esquece o que estava guardado em memória para a próxima tela ler do banco de novo
+function atualizarCachesNavegacao() {
+  window._taxas = null;
+  window._cfgBoleto = null;
 }
 
 function abrirAbaPaciente(aba, btn) {
