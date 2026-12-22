@@ -117,6 +117,7 @@ function marcarLidasAte(conv, ate) {
 
 async function receber(value) {
   const contatos = value.contacts || [];
+  const avisos = [];
   const cfg = await ler('config:marketing').catch(() => null);
   let leads = null;
   for (const m of value.messages || []) {
@@ -134,6 +135,9 @@ async function receber(value) {
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
     marcarLidasAte(conv, quando);
+    const previa = r.texto ? String(r.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[m.type] || 'Nova mensagem');
+    const aviso = { titulo: conv.nome || foneBonito(wa), texto: previa, wa: conv.wa || wa, tag: 'wa-' + digitos(wa) };
+    avisos.push(aviso);
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
@@ -145,6 +149,7 @@ async function receber(value) {
       l = { id: 'ld_' + uid(), nome: semAcento(nomePerfil).toUpperCase(), fone: foneBonito(wa), wa, origem, indicadoPor: '', primeiraMsg: r.texto,
         etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
       if (m.referral) l.anuncio = { titulo: m.referral.headline || '', id: m.referral.source_id || '', tipo: m.referral.source_type || '', url: m.referral.source_url || '', ctwaClid: m.referral.ctwa_clid || '' };
+      aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa));
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
@@ -162,6 +167,8 @@ async function receber(value) {
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
   }
+  // Aviso no celular/computador (som e vibração do próprio aparelho)
+  if (avisos.length) await avisarAparelhos(avisos.length === 1 ? avisos[0] : { ...avisos[avisos.length - 1], texto: avisos.length + ' mensagens novas' }).catch(e => console.error('push', e.message));
   // Entregue / lida / falhou das mensagens enviadas
   for (const s of value.statuses || []) {
     const ck = `wa:conv:${digitos(s.recipient_id)}`;
@@ -301,6 +308,68 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
   }
 }
 
+// ---------- Notificações no celular (Web Push, padrão aberto, sem custo) ----------
+// As chaves VAPID são criadas na primeira vez e ficam no Supabase (config:vapid), nunca no código.
+const b64u = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64u = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+let vapidCache = null;
+async function vapid() {
+  if (vapidCache) return vapidCache;
+  let v = await ler('config:vapid');
+  if (!v || !v.jwk) {
+    const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    const jwk = privateKey.export({ format: 'jwk' });
+    v = { jwk, criadoEm: new Date().toISOString() };
+    await gravar('config:vapid', v);
+    v = (await ler('config:vapid')) || v; // se duas chamadas criaram ao mesmo tempo, fica a que foi gravada
+  }
+  const pub = Buffer.concat([Buffer.from([4]), deB64u(v.jwk.x), deB64u(v.jwk.y)]);
+  vapidCache = { chave: crypto.createPrivateKey({ key: v.jwk, format: 'jwk' }), publica: b64u(pub) };
+  return vapidCache;
+}
+function jwtVapid(aud, chave) {
+  const cab = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
+  const corpo = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://project-7ewt0.vercel.app' }));
+  const assin = crypto.sign('sha256', Buffer.from(`${cab}.${corpo}`), { key: chave, dsaEncoding: 'ieee-p1363' });
+  return `${cab}.${corpo}.${b64u(assin)}`;
+}
+// Criptografia do conteúdo (RFC 8291, aes128gcm)
+function cifrarPush(sub, texto) {
+  const uaPub = deB64u(sub.keys.p256dh), auth = deB64u(sub.keys.auth);
+  const ecdh = crypto.createECDH('prime256v1'); ecdh.generateKeys();
+  const asPub = ecdh.getPublicKey(), seg = ecdh.computeSecret(uaPub);
+  const hmac = (k, d) => crypto.createHmac('sha256', k).update(d).digest();
+  const prkKey = hmac(auth, seg);
+  const ikm = hmac(prkKey, Buffer.concat([Buffer.from('WebPush: info\0'), uaPub, asPub, Buffer.from([1])]));
+  const sal = crypto.randomBytes(16), prk = hmac(sal, ikm);
+  const cek = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: aes128gcm\0'), Buffer.from([1])])).subarray(0, 16);
+  const nonce = hmac(prk, Buffer.concat([Buffer.from('Content-Encoding: nonce\0'), Buffer.from([1])])).subarray(0, 12);
+  const c = crypto.createCipheriv('aes-128-gcm', cek, nonce);
+  const cifrado = Buffer.concat([c.update(Buffer.concat([Buffer.from(texto), Buffer.from([2])])), c.final(), c.getAuthTag()]);
+  const rs = Buffer.alloc(4); rs.writeUInt32BE(4096);
+  return Buffer.concat([sal, rs, Buffer.from([asPub.length]), asPub, cifrado]);
+}
+async function mandarPush(sub, dados) {
+  const v = await vapid(), aud = new URL(sub.endpoint).origin;
+  const r = await fetch(sub.endpoint, { method: 'POST', body: cifrarPush(sub, JSON.stringify(dados)),
+    headers: { 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high',
+      Authorization: `vapid t=${jwtVapid(aud, v.chave)}, k=${v.publica}` } });
+  return r.status;
+}
+const pushChave = endpoint => 'push:sub:' + crypto.createHash('sha256').update(String(endpoint)).digest('hex').slice(0, 24);
+// Manda para todos os aparelhos cadastrados; aparelho que saiu (404/410) é apagado
+async function avisarAparelhos(dados) {
+  const subs = await lerPrefixo('push:sub:').catch(() => []);
+  const st = await Promise.all(subs.map(async s => {
+    try {
+      const code = await mandarPush(s, dados);
+      if (code === 404 || code === 410) await supa(`/images?key=eq.${encodeURIComponent(pushChave(s.endpoint))}`, { method: 'DELETE' }).catch(() => {});
+      return code;
+    } catch (e) { console.error('push', e.message); return 0; }
+  }));
+  return { aparelhos: subs.length, resultados: st };
+}
+
 function lerCorpo(req) {
   return new Promise((ok, erro) => {
     const partes = [];
@@ -333,6 +402,10 @@ module.exports = async (req, res) => {
       }
       return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero });
     }
+    if (req.method === 'GET' && q.vapid !== undefined) {
+      if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
+      return res.status(200).json({ ok: true, chave: (await vapid()).publica });
+    }
     if (req.method === 'GET' && q.perfil !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       return res.status(200).json({ ok: true, perfil: await lerPerfil() });
@@ -363,6 +436,18 @@ module.exports = async (req, res) => {
         return res.status(200).json({ ok: true });
       }
       if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
+      if (b.push) {
+        const p = b.push;
+        if (p.inscrever) {
+          const sub = p.inscrever;
+          if (!/^https:\/\//.test(sub?.endpoint || '') || !sub.keys?.p256dh || !sub.keys?.auth) return res.status(400).json({ erro: 'Inscrição inválida' });
+          await gravar(pushChave(sub.endpoint), { endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, aparelho: String(p.aparelho || '').slice(0, 80), em: new Date().toISOString() });
+          return res.status(200).json({ ok: true });
+        }
+        if (p.remover) { await supa(`/images?key=eq.${encodeURIComponent(pushChave(p.remover))}`, { method: 'DELETE' }); return res.status(200).json({ ok: true }); }
+        if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste' })) });
+        return res.status(400).json({ erro: 'Pedido inválido' });
+      }
       return res.status(200).json({ ok: true, ...(await enviar(b)) });
     }
     // Webhook da Meta: confere a assinatura antes de gravar qualquer coisa

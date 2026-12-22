@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dr. Cádes">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icones/icone-180.png">
 <title>Sistema Cirúrgico — Dr. Cádes Viana</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -13051,6 +13054,8 @@ function entrarNoSistema(user) {
   if (hu) hu.textContent = user.nome;
   railMontar();
   fluxoAoEntrar();
+  const abrirWa = sessionStorage.getItem('mkt_abrir_wa');
+  if (abrirWa) setTimeout(() => mktAbrirConversaDoAviso(abrirWa), 300);
 }
 
 // ── Barra lateral direita com os módulos (os mesmos cards da tela inicial) ──
@@ -20526,6 +20531,7 @@ const MKT_WA_IC = {
   lixo: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.1v13.8c0 .8.9 1.3 1.5.8l10.4-6.9c.6-.4.6-1.2 0-1.6L9.5 4.3C8.9 3.8 8 4.3 8 5.1z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>',
+  sino: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>',
   nova: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19 2H5a2 2 0 0 0-2 2v18l4-4h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 9h-4v4h-2v-4H7V9h4V5h2v4h4v2z"/></svg>',
   relogio: '<svg viewBox="0 0 16 15" width="15" height="14"><path fill="currentColor" d="M8 1.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10.8a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6zM8.5 4H7.3v3.8l3 1.8.6-1-2.4-1.4z"/></svg>'
 };
@@ -20642,7 +20648,7 @@ function mktHtmlConversas() {
   return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
-        <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
+        <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaAvisos()" title="Avisos no celular (som e vibração)">${MKT_WA_IC.sino}</button><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
         <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
           <button class="mkt-wa-filtro ${mktWa.filtro !== 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='';mktWaListaAtualizar()">Tudo</button>
@@ -20985,6 +20991,90 @@ async function mktWaApagarConversa(wa) {
     toast('Conversa apagada'); mktRender();
   } catch (e) { toast('Não apagou: ' + e.message, 'danger'); }
 }
+// ---------- Avisos no celular: Web Push (o iPhone toca o som e vibra como qualquer notificação) ----------
+const mktPushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const mktEhIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mktEhApp = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function mktWaAvisos() {
+  let chave = '', erro = '';
+  try {
+    const r = await fetch(`${MKT_WA_API}?vapid=1`, { headers: { 'x-sistema-chave': mktWaChave() } });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); chave = j.chave;
+  } catch (e) { erro = e.message; }
+  mktWa._vapid = chave;
+  const reg = mktPushOk() ? await navigator.serviceWorker.getRegistration('/').catch(() => null) : null;
+  const sub = reg ? await reg.pushManager.getSubscription().catch(() => null) : null;
+  const perm = 'Notification' in window ? Notification.permission : 'indisponivel';
+  let corpo;
+  if (mktEhIOS() && !mktEhApp()) {
+    corpo = `<p style="margin:0 0 10px;">No iPhone, a Apple só deixa um site avisar (com som e vibração) quando ele está instalado na Tela de Início. É uma vez só:</p>
+      <ol style="margin:0 0 10px 18px;padding:0;line-height:1.7;">
+        <li>Aqui no Safari, toque em <b>Compartilhar</b> (o quadrado com a seta para cima).</li>
+        <li>Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.</li>
+        <li>Abra o sistema pelo ícone <b>Dr. Cádes</b> que apareceu na tela, entre, vá em Marketing › Conversas e toque no sino de novo.</li>
+      </ol>
+      <p class="form-hint" style="margin:0;">Se o ícone pedir as chaves do sistema, use o "📱 Conectar celular" no computador e leia o QR pela câmera do iPhone.</p>`;
+  } else if (!mktPushOk()) {
+    corpo = '<p>Este navegador não aceita notificações. Use o Chrome, o Edge, ou no iPhone o ícone na Tela de Início (iOS 16.4 ou mais novo).</p>';
+  } else {
+    corpo = `<p style="margin:0 0 10px;">Avisa quando chegar <b>lead novo</b> ou <b>mensagem nova</b>, mesmo com o sistema fechado. O som e a vibração são os do próprio aparelho: no iPhone, em Ajustes › Notificações › Dr. Cádes.</p>
+      <div style="padding:10px 12px;background:#f0f2f5;margin-bottom:10px;">Neste aparelho: <b>${sub && perm === 'granted' ? '✓ avisos ligados' : perm === 'denied' ? 'bloqueado' : 'desligado'}</b></div>
+      ${perm === 'denied' ? '<p class="form-hint">As notificações deste site foram bloqueadas. Libere nos ajustes do navegador (no iPhone: Ajustes › Notificações › Dr. Cádes) e tente de novo.</p>' : ''}
+      ${erro ? `<p style="color:#ea0038;">Não consegui falar com o servidor: ${escapeHtml(erro)}</p>` : ''}`;
+  }
+  const podeLigar = mktPushOk() && !(mktEhIOS() && !mktEhApp()) && chave;
+  finOverlay('mktWaAvisosOv', 'Avisos no celular', `<div data-keep-case>${corpo}<div id="mktWaAvisosMsg" class="form-hint" style="margin-top:8px;"></div></div>`,
+    podeLigar ? (sub && perm === 'granted'
+      ? `<button onclick="mktWaAvisosDesligar()" style="${PF_BTN_SEC}">Desligar aqui</button><button onclick="mktWaAvisosTestar()" style="${PF_BTN_PRI}">Mandar teste</button>`
+      : `<button onclick="mktWaAvisosLigar()" style="${PF_BTN_PRI}">Ligar avisos neste aparelho</button>`) : '');
+}
+function mktWaAvisosMsg(t, erro) { const el = document.getElementById('mktWaAvisosMsg'); if (el) { el.textContent = t; el.style.color = erro ? '#ea0038' : ''; } }
+async function mktWaAvisosLigar() {
+  // Pedir a permissão logo no toque (o iPhone exige)
+  let perm;
+  try { perm = await Notification.requestPermission(); } catch (e) { perm = 'default'; }
+  if (perm !== 'granted') { mktWaAvisosMsg('Sem permissão para avisar. Toque em "Permitir" quando o aparelho perguntar.', true); return; }
+  try {
+    const reg = (await navigator.serviceWorker.getRegistration('/')) || (await navigator.serviceWorker.register('/sw.js', { scope: '/' }));
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: mktB64uParaBytes(mktWa._vapid) });
+    const aparelho = mktEhIOS() ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : /Windows/.test(navigator.userAgent) ? 'Windows' : /Mac/.test(navigator.userAgent) ? 'Mac' : 'Outro';
+    await mktWaPushPost({ inscrever: sub.toJSON(), aparelho });
+    const j = await mktWaPushPost({ testar: true });
+    toast('Avisos ligados neste aparelho');
+    document.getElementById('mktWaAvisosOv')?.remove();
+    if (!j.aparelhos) toast('Ligou, mas o servidor não achou o aparelho. Tente de novo.', 'danger');
+  } catch (e) { mktWaAvisosMsg('Não consegui ligar: ' + e.message, true); }
+}
+async function mktWaAvisosTestar() {
+  try { const j = await mktWaPushPost({ testar: true }); mktWaAvisosMsg(`Teste enviado para ${j.aparelhos} aparelho(s). Deve chegar em alguns segundos.`); }
+  catch (e) { mktWaAvisosMsg('Não enviou: ' + e.message, true); }
+}
+async function mktWaAvisosDesligar() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/'), sub = reg && await reg.pushManager.getSubscription();
+    if (sub) { await mktWaPushPost({ remover: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+    toast('Avisos desligados neste aparelho'); document.getElementById('mktWaAvisosOv')?.remove();
+  } catch (e) { mktWaAvisosMsg('Não consegui desligar: ' + e.message, true); }
+}
+async function mktWaPushPost(push) {
+  const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ push }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); return j;
+}
+function mktB64uParaBytes(s) { const b = atob(String(s).replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+// Toque na notificação: abre a conversa (com o sistema aberto, ou logo depois de entrar)
+async function mktAbrirConversaDoAviso(wa) {
+  if (!authCurrentUser) { sessionStorage.setItem('mkt_abrir_wa', wa || '-'); return; }
+  sessionStorage.removeItem('mkt_abrir_wa');
+  await abrirMarketing('conversas');
+  if (wa && wa !== '-') { const c = mktWa.convs.find(x => x.wa === wa || mktMesmoFone(x.wa, wa)); if (c) mktWaAbrir(c.wa); }
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+  navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && 'abrirWa' in ev.data) mktAbrirConversaDoAviso(ev.data.abrirWa); });
+}
+(() => { const wa = new URLSearchParams(location.search).get('wa'); if (wa) { sessionStorage.setItem('mkt_abrir_wa', wa); history.replaceState(null, '', location.pathname + location.hash); } })();
 function mktWaAbrir(wa) {
   mktWa.aberta = wa;
   const c = mktWa.convs.find(x => x.wa === wa);
