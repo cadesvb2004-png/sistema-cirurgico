@@ -21217,7 +21217,7 @@ const mktDig = f => String(f || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$
 const mktMesmoFone = (a, b) => { const x = mktDig(a), y = mktDig(b); return x.length >= 8 && y.length >= 8 && x.slice(-8) === y.slice(-8); };
 function mktCfg() {
   const c = mkt.cfg || {};
-  const auto = { ligado: false, ini: 8, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
+  const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
   auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
   // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual
   const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};

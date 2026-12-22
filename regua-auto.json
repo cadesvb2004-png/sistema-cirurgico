@@ -1,11 +1,31 @@
 {
   "ligado": true,
-  "ini": 8,
+  "ini": 6,
   "fim": 22,
   "passos": [
-    { "id": "a0", "titulo": "Primeira resposta", "min": 0.5, "texto": "" },
-    { "id": "a1", "titulo": "Sem resposta 1", "min": 60, "texto": "" },
-    { "id": "a2", "titulo": "Sem resposta 2", "min": 240, "texto": "" },
-    { "id": "a3", "titulo": "Sem resposta 3", "min": 240, "texto": "" }
+    {
+      "id": "a0",
+      "titulo": "Primeira resposta",
+      "min": 0.5,
+      "texto": "Olá! Tudo bem?\nComo posso te ajudar?"
+    },
+    {
+      "id": "a1",
+      "titulo": "Sem resposta 1",
+      "min": 60,
+      "texto": "Oi...\nConseguiu ver minha mensagem? Estou por aqui para tirar qualquer dúvida sobre implantes"
+    },
+    {
+      "id": "a2",
+      "titulo": "Sem resposta 2",
+      "min": 240,
+      "texto": "Uma dúvida que muita gente tem: implante dói?\nA cirurgia é feita com anestesia local e dura cerca de 1 hora\nA maioria dos pacientes volta à rotina no dia seguinte\nQuer que eu te explique como funciona?"
+    },
+    {
+      "id": "a3",
+      "titulo": "Sem resposta 3",
+      "min": 240,
+      "texto": "Ainda posso te ajudar com seus implantes? É só me responder aqui. 🙂"
+    }
   ]
 }
