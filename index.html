@@ -4259,7 +4259,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length || Object.keys(p.financeiro.boletos || {}).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length || Object.keys(p.financeiro.boletos || {}).length || (p.financeiro.titulos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -15934,6 +15934,7 @@ function finDados(p) {
   if (!p.financeiro) p.financeiro = { baixas: {}, avulsos: [] };
   if (!p.financeiro.baixas) p.financeiro.baixas = {};
   if (!p.financeiro.avulsos) p.financeiro.avulsos = [];
+  if (!p.financeiro.titulos) p.financeiro.titulos = [];
   return p.financeiro;
 }
 
@@ -15960,6 +15961,14 @@ function finCobrancas(p) {
         lista.push({ ...base, id: `${o.id}:${i}:0`, venc: pt.data || dataContrato, valor: pt.valor || 0 });
       }
     });
+  });
+  // Boletos lançados avulsos (fora de contrato): ficam em aberto até o Asaas dar baixa
+  (finDados(p).titulos || []).forEach(t => {
+    const n = t.qtd || 1;
+    for (let k = 0; k < n; k++) {
+      lista.push({ contrato: `Avulso: ${t.descricao || 'lançamento'}`, avulso: true, tituloId: t.id, cancelado: false, papel: '', forma: 'boleto',
+        id: `${t.id}:0:${k}`, venc: finSomarMeses(t.primeiroVencimento, k), valor: k === n - 1 ? t.valorUltimo : t.valorParcela, parcela: n > 1 ? `${k + 1}/${n}` : null });
+    }
   });
   const fin = finDados(p);
   const hoje = orcHojeISO();
@@ -16049,7 +16058,7 @@ function htmlAbaFinanceiro(p) {
   ].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
 
   const soma = (arr, f) => orcR2(arr.reduce((s, x) => s + (Number(f(x)) || 0), 0));
-  const totalContratos = soma(ativas, c => c.valor);
+  const totalContratos = soma(ativas.filter(c => !c.avulso), c => c.valor);
   const recebido = soma(pagos, x => x.valor);
   const taxas = soma(pagos, x => x.taxa);
   const emAberto = soma(abertas, c => c.valor);
@@ -16066,7 +16075,7 @@ function htmlAbaFinanceiro(p) {
   const liqRecebido = orcR2(recebido - taxas + difConf);
   // Saldo: o que o paciente já pagou dos contratos menos o que já foi executado
   const exec = finExecucao(p);
-  const pagoContratos = soma(ativas.filter(c => c.baixa), c => c.baixa.valor);
+  const pagoContratos = soma(ativas.filter(c => c.baixa && !c.avulso), c => c.baixa.valor);
   const saldo = orcR2(pagoContratos - exec.executado);
 
   const linhaAberta = c => {
@@ -16079,7 +16088,7 @@ function htmlAbaFinanceiro(p) {
       <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${tx ? '− ' + orcFmtBRL(tx) : '—'}</td>
       <td style="${FIN_TD}${FIN_NUM}font-weight:700;">${orcFmtBRL(c.valor - tx)}</td>
       <td style="${FIN_TD}">${finChip(c.situacao)}</td>
-      <td style="${FIN_TD}text-align:right;white-space:nowrap;">${c.forma === 'boleto' || c.forma === 'boleto_vista' ? `<button onclick="abrirBoletoAvulso('${c.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Gerar boleto</button> ` : ''}<button onclick="abrirBaixaFinanceiro('${c.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Dar baixa</button></td>
+      <td style="${FIN_TD}text-align:right;white-space:nowrap;">${c.forma === 'boleto' || c.forma === 'boleto_vista' ? `<button onclick="abrirBoletoAvulso('${c.id}')" style="${PF_BTN_SEC}padding:7px 12px;">Gerar boleto</button> ` : ''}<button onclick="abrirBaixaFinanceiro('${c.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Dar baixa</button>${c.avulso ? ` <button onclick="excluirTituloAvulso('${c.tituloId}')" title="Excluir lançamento avulso" style="${PF_BTN_SEC}padding:7px 10px;border-color:var(--danger);color:var(--danger);">✕</button>` : ''}</td>
     </tr>`;
   };
   const linhaPaga = x => `<tr>
@@ -16285,27 +16294,98 @@ async function desfazerBaixaFinanceiro(tipo, id) {
   if (!(await finSalvar(p, tipo === 'avulso' ? 'Lançamento excluído' : 'Pagamento desfeito'))) p.financeiro = JSON.parse(antes);
 }
 
+// Lançamento avulso (fora de contrato). Pix, dinheiro, débito e crédito: pago na hora (baixa).
+// Boleto (1 ou vários): vira título em aberto; a baixa vem do Asaas quando o paciente pagar.
+const FORMAS_AVULSO = { pix: 'Pix', dinheiro: 'Dinheiro / espécie', debito: 'Cartão de débito', credito: 'Cartão de crédito', boleto: 'Boleto' };
 async function abrirAvulsoFinanceiro() {
   await carregarTaxas();
   finOverlay('finAvulsoOverlay', 'Lançamento avulso',
     `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-bottom:14px;">Um pagamento que não está em nenhum contrato (por exemplo, uma consulta ou um procedimento extra).</div>
     <div style="margin-bottom:12px;">${orcCampo('Descrição', 'finADesc', '', { req: true, attrs: 'placeholder="Ex.: Consulta de avaliação"' })}</div>
-    ${finCamposPagamento('finA', 'pix', 0)}`,
+    <div style="${ORC_GRID}">
+      <div>
+        <label class="form-label" for="finAForma">Forma <span class="required">*</span></label>
+        <select class="form-input" id="finAForma" onchange="finAvulsoAtualizar()">${Object.entries(FORMAS_AVULSO).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+      </div>
+      ${orcCampo('Valor (R$)', 'finAValor', '', { req: true, cls: 'campo-reais', attrs: 'inputmode="decimal" placeholder="0,00" oninput="finAvulsoAtualizar()"' })}
+      <div id="finADataBox">${orcCampo('Data do pagamento', 'finAData', orcHojeISO(), { type: 'date', req: true })}</div>
+      <div id="finAParcBox" style="display:none;">${orcCampo('Parcelas', 'finAParc', 1, { type: 'number', attrs: `min="1" max="${FIN_PARCELAS_CREDITO}" oninput="finAvulsoAtualizar()"` })}</div>
+      <div id="finAQtdBox" style="display:none;">${orcCampo('Quantidade de boletos', 'finAQtd', 1, { type: 'number', attrs: 'min="1" max="60" oninput="finAvulsoAtualizar()"' })}</div>
+      <div id="finAVencBox" style="display:none;">${orcCampo('1º vencimento', 'finAVenc', finSomarDias(orcHojeISO(), 7), { type: 'date', req: true, attrs: `min="${orcHojeISO()}"` })}</div>
+    </div>
+    <div id="finAInfo" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin-top:12px;line-height:1.6;"></div>
+    <div style="margin-top:12px;">${orcCampo('Observação', 'finAObs', '', { attrs: 'placeholder="Opcional"' })}</div>`,
     `<button onclick="salvarAvulsoFinanceiro()" style="${PF_BTN_PRI}">Salvar lançamento</button>`);
-  finAtualizarLiquido('finA');
+  finAvulsoAtualizar();
+}
+
+function finAvulsoLer() {
+  const forma = document.getElementById('finAForma').value;
+  const valor = orcR2(orcParseValor(document.getElementById('finAValor').value));
+  const parcelas = forma === 'credito' ? Math.min(FIN_PARCELAS_CREDITO, Math.max(1, parseInt(document.getElementById('finAParc').value) || 1)) : undefined;
+  const qtd = forma === 'boleto' ? Math.min(60, Math.max(1, parseInt(document.getElementById('finAQtd').value) || 1)) : undefined;
+  return { forma, valor, parcelas, qtd, data: document.getElementById('finAData').value, venc: document.getElementById('finAVenc').value,
+    obs: document.getElementById('finAObs').value.trim(), descricao: document.getElementById('finADesc').value.trim() };
+}
+
+function finAvulsoAtualizar() {
+  const d = finAvulsoLer();
+  const bol = d.forma === 'boleto';
+  document.getElementById('finADataBox').style.display = bol ? 'none' : '';
+  document.getElementById('finAParcBox').style.display = d.forma === 'credito' ? '' : 'none';
+  document.getElementById('finAQtdBox').style.display = bol ? '' : 'none';
+  document.getElementById('finAVencBox').style.display = bol ? '' : 'none';
+  const el = document.getElementById('finAInfo');
+  if (bol) {
+    const t = { valor: d.valor, qtd: d.qtd };
+    orcCalcBoleto(t);
+    const tx = (window._taxas || FIN_TAXAS_PADRAO).boleto || 0;
+    el.innerHTML = d.valor > 0
+      ? `${d.qtd > 1 && t.valorUltimo !== t.valorParcela ? `<b style="color:var(--text);">${d.qtd - 1} boleto${d.qtd > 2 ? 's' : ''} de ${orcFmtBRL(t.valorParcela)} e o último de ${orcFmtBRL(t.valorUltimo)}</b>` : `<b style="color:var(--text);">${d.qtd} boleto${d.qtd > 1 ? 's' : ''} de ${orcFmtBRL(t.valorParcela)}</b>`}, um por mês a partir do 1º vencimento.<br>Ficam em aberto e a baixa é feita pelo Asaas quando o paciente pagar (taxa de ${orcFmtBRL(tx)} por boleto pago).`
+      : 'Ficam em aberto e a baixa é feita pelo Asaas quando o paciente pagar.';
+  } else {
+    const tx = finTaxa(d.forma, d.valor, d.parcelas);
+    el.innerHTML = `Pago na hora: entra em Pagamentos realizados.${d.forma === 'credito' && d.parcelas > 1 && d.valor > 0 ? ` ${d.parcelas}x de ${orcFmtBRL(d.valor / d.parcelas)}.` : ''}<br>Taxa: <strong>${orcFmtBRL(tx)}</strong> · Líquido que cai na conta: <strong style="color:var(--champagne);">${orcFmtBRL(d.valor - tx)}</strong>`;
+  }
 }
 
 async function salvarAvulsoFinanceiro() {
   const p = state.currentPatient;
-  const d = finLerPagamento('finA');
-  const descricao = document.getElementById('finADesc').value.trim();
-  if (!descricao) { toast('Informe a descrição', 'warning'); return; }
+  const d = finAvulsoLer();
+  if (!d.descricao) { toast('Informe a descrição', 'warning'); return; }
+  if (!(d.valor > 0)) { toast('Informe o valor', 'warning'); return; }
+  const fin = finDados(p);
+  const uidAv = pre => pre + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  if (d.forma === 'boleto') {
+    if (!d.venc) { toast('Informe o 1º vencimento', 'warning'); return; }
+    const t = { id: uidAv('avt_'), descricao: d.descricao, valor: d.valor, qtd: d.qtd, primeiroVencimento: d.venc, obs: d.obs, em: new Date().toISOString() };
+    orcCalcBoleto(t);
+    fin.titulos.push(t);
+    if (await finSalvar(p, `${d.qtd} boleto${d.qtd > 1 ? 's' : ''} lançado${d.qtd > 1 ? 's' : ''} em aberto`)) document.getElementById('finAvulsoOverlay')?.remove();
+    else fin.titulos = fin.titulos.filter(x => x.id !== t.id);
+    return;
+  }
   if (!d.data) { toast('Informe a data do pagamento', 'warning'); return; }
-  if (!(d.valor > 0)) { toast('Informe o valor pago', 'warning'); return; }
-  const item = { id: 'avl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), descricao, ...d, em: new Date().toISOString() };
-  finDados(p).avulsos.push(item);
+  const item = { id: uidAv('avl_'), descricao: d.descricao, data: d.data, forma: d.forma, parcelas: d.parcelas, valor: d.valor,
+    taxa: finTaxa(d.forma, d.valor, d.parcelas), conferido: null, obs: d.obs, em: new Date().toISOString() };
+  fin.avulsos.push(item);
   if (await finSalvar(p, 'Lançamento salvo')) document.getElementById('finAvulsoOverlay')?.remove();
-  else finDados(p).avulsos = finDados(p).avulsos.filter(a => a.id !== item.id);
+  else fin.avulsos = fin.avulsos.filter(a => a.id !== item.id);
+}
+
+async function excluirTituloAvulso(tid) {
+  const p = state.currentPatient;
+  const fin = finDados(p);
+  const t = fin.titulos.find(x => x.id === tid);
+  if (!t) return;
+  const ids = Array.from({ length: t.qtd || 1 }, (_, k) => `${tid}:0:${k}`);
+  if (ids.some(id => fin.baixas[id])) { toast('Este lançamento já tem boleto pago: desfaça o pagamento antes de excluir', 'warning'); return; }
+  const emitidos = ids.filter(id => fin.boletos?.[id]?.id).length;
+  if (!confirm(`Excluir o lançamento avulso "${t.descricao}" (${t.qtd || 1} boleto${(t.qtd || 1) > 1 ? 's' : ''})?${emitidos ? `\n\n${emitidos} boleto${emitidos > 1 ? 's já foram emitidos' : ' já foi emitido'} no Asaas: cancele lá também, para o paciente não pagar.` : ''}`)) return;
+  const antes = JSON.stringify(fin);
+  fin.titulos = fin.titulos.filter(x => x.id !== tid);
+  ids.forEach(id => { if (fin.boletos) delete fin.boletos[id]; });
+  if (!(await finSalvar(p, 'Lançamento excluído'))) p.financeiro = JSON.parse(antes);
 }
 
 // ── Boletos: carnê em PDF (simulação, ainda sem banco ligado) ──
@@ -16430,7 +16510,9 @@ async function asaasPedido(corpo) {
 // Pagador de um contrato: o avalista, quando houver (como diz o contrato), senão o paciente
 function boletoPagador(p, o) {
   const pg = o?.avalista?.nome ? o.avalista : (o?.paciente || {});
-  return { nome: pg.nome || p.name || '', cpf: pg.cpf || '', telefone: pg.telefone || '', cep: pg.cep || '', endereco: pg.endereco || '', email: p.particular?.email || '' };
+  const cad = p.particular || {};
+  return { nome: pg.nome || p.name || '', cpf: pg.cpf || cad.cpf || '', telefone: pg.telefone || cad.whatsapp || '', cep: pg.cep || cad.address?.cep || '',
+    endereco: pg.endereco || orcEnderecoPaciente(p) || '', email: cad.email || '' };
 }
 const finOrcDaCobranca = (p, c) => (p.orcamentos || []).find(o => c.id.startsWith(o.id + ':')) || null;
 
@@ -16442,10 +16524,10 @@ async function asaasEmitir(p, itens) {
   itens.forEach(c => { const o = finOrcDaCobranca(p, c); const k = o?.id || '-'; (grupos[k] = grupos[k] || { o, itens: [] }).itens.push(c); });
   for (const { o, itens: its } of Object.values(grupos)) {
     const pagador = boletoPagador(p, o);
-    if (String(pagador.cpf).replace(/\D/g, '').length !== 11) throw new Error(`Falta o CPF de ${pagador.nome || 'pagador'} no orçamento do contrato ${o?.contratoNumero || ''}`);
+    if (String(pagador.cpf).replace(/\D/g, '').length !== 11) throw new Error(o ? `Falta o CPF de ${pagador.nome || 'pagador'} no orçamento do contrato ${o.contratoNumero || ''}` : `Falta o CPF de ${pagador.nome || 'paciente'} no cadastro`);
     const j = await asaasPedido({ acao: 'emitir', pagador, boletos: its.map(c => ({
       ref: c.id, id: fin.boletos[c.id]?.id, valor: c.valorBoleto ?? c.valor, vencimento: c.vencBoleto || c.venc,
-      descricao: `${c.parcela ? 'Parcela ' + c.parcela : 'Boleto à vista'} do contrato ${o?.contratoNumero || ''}${c.encargos ? ` (com multa e juros desde ${orcDataBR(c.venc)})` : ''}`
+      descricao: `${c.parcela ? 'Parcela ' + c.parcela : 'Boleto à vista'} ${c.avulso ? '· ' + c.contrato : 'do contrato ' + (o?.contratoNumero || '')}${c.encargos ? ` (com multa e juros desde ${orcDataBR(c.venc)})` : ''}`
     })) });
     j.boletos.forEach((b, i) => { fin.boletos[its[i].id] = { ...b, ambiente: j.ambiente, em: new Date().toISOString() }; });
   }
@@ -16595,10 +16677,10 @@ function gerarHtmlCarne(p, lista, cfg) {
     .doc-a4 .bol-sim{font-size:9px;font-weight:700;letter-spacing:0.14em;color:#c0392b;text-transform:uppercase;}`;
   const slip = (c, idx) => {
     const o = orcs.find(x => c.id.startsWith(x.id + ':')) || {};
-    const pag = o.avalista?.nome ? o.avalista : (o.paciente || {});
+    const pag = boletoPagador(p, o.id ? o : null);
     const pagNome = pag.nome || p.name || '';
     const nossoNumero = `${String(o.contratoNumero || '').replace(/\D/g, '')}${String(idx + 1).padStart(3, '0')}`;
-    const docNum = `${o.contratoNumero || ''}${c.parcela ? '/' + c.parcela.split('/')[0] : ''}`;
+    const docNum = `${c.avulso ? 'AV-' + String(c.tituloId || '').slice(4, 12) : (o.contratoNumero || '')}${c.parcela ? '/' + c.parcela.split('/')[0] : ''}`;
     const cel = (l, v, cls = '') => `<div class="bol-c"><div class="bol-l">${l}</div><div class="bol-v ${cls}">${v}</div></div>`;
     const A = c.asaas?.linha && c.asaas?.barras ? c.asaas : null;
     const teste = A && A.ambiente !== 'producao';
@@ -16611,7 +16693,7 @@ function gerarHtmlCarne(p, lista, cfg) {
         ${cel('Local de pagamento', A ? (teste ? 'Ambiente de testes do Asaas: não pague este boleto' : 'Pagável em qualquer banco, lotérica ou app até o vencimento') : 'Simulação: este boleto não pode ser pago')}${cel('Vencimento', orcDataBR(vencA), 'r')}
         ${cel('Beneficiário', A ? `${e(contaAsaas.nome || cfg.nome)}${contaAsaas.cpfCnpj || cfg.cpf ? ' · CPF/CNPJ ' + e(contaAsaas.cpfCnpj || cfg.cpf) : ''}` : `${e(cfg.nome)} · CPF ${e(cfg.cpf)}`)}${A ? cel('Emitido por', 'Asaas', 'r') : cel('Agência / Conta', `${e(cfg.agencia)} / ${e(cfg.conta)}`, 'r')}
         ${cel('Data do documento · Nº do documento', `${orcDataBR(hoje)} · ${e(docNum)}`)}${cel('Nosso número', e(A ? (A.nossoNumero || '') : nossoNumero), 'r')}
-        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} do contrato ${e(o.contratoNumero || '')}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
+        ${cel('Instruções', `${c.parcela ? `Parcela ${e(c.parcela)}` : 'Boleto à vista'} ${c.avulso ? `· ${e(c.contrato)}` : `do contrato ${e(o.contratoNumero || '')}`}.${c.encargos ? `<br>Vencimento original ${orcDataBR(c.venc)}: valor ${orcFmtBRL(c.valor)} + multa ${orcFmtBRL(c.encargos.multa)} + juros ${orcFmtBRL(c.encargos.juros)} (${c.encargos.dias} dia${c.encargos.dias === 1 ? '' : 's'}).` : ''}<br>Após o vencimento, cobrar multa de 2% e juros de 1% ao mês.`)}${cel('Valor do documento', orcFmtBRL(c.valorBoleto ?? c.valor), 'r')}
       </div>
       <div class="bol-c" style="border-left:1px solid #ccc;"><div class="bol-l">Pagador${o.avalista?.nome ? ' (avalista)' : ''}</div><div class="bol-v">${e(pagNome)}${pag.cpf ? ' · CPF ' + e(pag.cpf) : ''}${pag.endereco ? '<br>' + e(pag.endereco) : ''}${pag.cep ? ' · CEP ' + e(pag.cep) : ''}</div></div>
       <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
@@ -16644,7 +16726,7 @@ async function asaasCarregarAvisos(forcar = false) {
 }
 // Dá baixa nas parcelas do paciente que o Asaas avisou como pagas. Devolve quantas mudaram.
 function asaasAplicarAvisos(p, avisos) {
-  const orcIds = new Set((p.orcamentos || []).map(o => o.id));
+  const orcIds = new Set([...(p.orcamentos || []).map(o => o.id), ...(finDados(p).titulos || []).map(t => t.id)]);
   const meus = (avisos || []).filter(a => orcIds.has(String(a.ref).split(':')[0]));
   if (!meus.length) return 0;
   const fin = finDados(p);

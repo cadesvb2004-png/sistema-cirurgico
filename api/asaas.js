@@ -43,8 +43,8 @@ async function webhook(req, res) {
   if (!SUPA_URL || !SUPA_KEY) return res.status(500).json({ erro: 'Falta SUPABASE_URL ou SUPABASE_SERVICE_KEY na Vercel' });
   const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const pay = b.payment;
-  // Só cobranças criadas pelo sistema (têm o identificador externo orc...:parte:parcela)
-  if (!pay || !/^orc_[\w]+:\d+:\d+$/.test(pay.externalReference || '')) return res.status(200).json({ ok: true, ignorado: true });
+  // Só cobranças criadas pelo sistema (identificador externo orc_...:parte:parcela ou avt_... dos avulsos)
+  if (!pay || !/^(orc|avt)_[\w]+:\d+:\d+$/.test(pay.externalReference || '')) return res.status(200).json({ ok: true, ignorado: true });
   await gravarAviso(`asaas:pag:${pay.externalReference}`, {
     id: pay.id, ref: pay.externalReference, evento: String(b.event || ''), status: pay.status, valor: pay.value, liquido: pay.netValue,
     vencimento: pay.dueDate, pagoEm: pay.clientPaymentDate || pay.paymentDate || null, creditoEm: pay.creditDate || null,
