@@ -228,7 +228,8 @@ async function enviar(b) {
     const m = await subirAudio(b.audio);
     // Ogg/Opus vai como MENSAGEM DE VOZ (foto do perfil + microfone + ondinha, como gravado na hora)
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id, ...(m.mime === 'audio/ogg' ? { voice: true } : {}) } };
-    resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}) };
+    const onda = Array.isArray(b.audio.onda) ? b.audio.onda.slice(0, 64).map(v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)))) : null;
+    resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}), ...(onda && onda.length ? { onda } : {}) };
   } else {
     const texto = String(b.texto || '').trim();
     if (!texto) throw new Error('Mensagem vazia');

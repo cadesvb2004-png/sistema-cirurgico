@@ -20554,6 +20554,14 @@ function mktWaOnda(id, n = 36) {
   const r = () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000) / 1000; };
   return Array.from({ length: n }, (_, i) => { const env = Math.sin(Math.PI * (i + 0.5) / n) * 0.55 + 0.45; return Math.max(0.12, Math.min(1, (0.25 + r() * 0.75) * env)); });
 }
+// Reduz os picos gravados a 36 barrinhas (0-100), em escala que parece com a do WhatsApp
+function mktWaOndaDosPicos(p, n = 36) {
+  if (!p || p.length < 4) return undefined;
+  const out = [];
+  for (let i = 0; i < n; i++) { const a = Math.floor(i * p.length / n), b = Math.max(a + 1, Math.floor((i + 1) * p.length / n)); let m = 0; for (let j = a; j < b && j < p.length; j++) m = Math.max(m, p[j]); out.push(m); }
+  const top = Math.max(...out) || 1;
+  return out.map(v => Math.round(Math.max(0.08, Math.sqrt(v / top)) * 100));
+}
 function mktWaTempo(s) { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
 function mktWaHtmlAudio(m, src, c, l) {
   const id = 'au' + String(m.id).replace(/[^a-zA-Z0-9]/g, '').slice(-24);
@@ -20562,7 +20570,7 @@ function mktWaHtmlAudio(m, src, c, l) {
   // Como no WhatsApp: enquanto toca, a foto dá lugar ao botão de velocidade (1× / 1,5× / 2×)
   const av = `<div class="mkt-wa-au-av">${foto ? `<img src="${escapeHtml(foto)}">` : MKT_WA_IC.av}<span class="mkt-wa-au-mic">${MKT_WA_IC.mic}</span>
     <button class="mkt-wa-au-vel" onclick="mktWaAudioVel(event)" title="Velocidade">${mktWaVelTxt()}</button></div>`;
-  const barras = mktWaOnda(m.id).map(v => `<i style="height:${Math.round(v * 100)}%"></i>`).join('');
+  const barras = (Array.isArray(m.onda) && m.onda.length ? m.onda.map(v => Math.max(0.08, Math.min(1, Number(v) / 100))) : mktWaOnda(m.id)).map(v => `<i style="height:${Math.round(v * 100)}%"></i>`).join('');
   return `<div class="mkt-wa-au ${eu ? 'eu' : ''}" id="${id}" data-dur="${m.dur || 0}">
     ${eu ? '' : av}
     <button class="mkt-wa-au-play" onclick="mktWaAudioTocar('${id}')" title="Ouvir">${MKT_WA_IC.play}</button>
@@ -20777,12 +20785,28 @@ async function mktWaGravar() {
   if (window.Recorder && Recorder.isRecordingSupported && Recorder.isRecordingSupported()) {
     // Qualidade de áudio de voz do WhatsApp: Opus mono 48 kHz, ~28 kbps, codificação no máximo de qualidade.
     // Sem o "cancelamento de eco" do navegador: no iPhone ele liga o modo de chamada telefônica (som abafado, de ligação).
+    // Volume: compressor (sobe a voz baixa) + ganho (~2×) + limitador (não estoura), como o WhatsApp faz no celular.
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } }); }
+    catch (e) { try { ctx.close(); } catch (_) {} toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
+    try { await ctx.resume(); } catch (_) {}
+    const src = ctx.createMediaStreamSource(stream);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -32; comp.knee.value = 12; comp.ratio.value = 3.5; comp.attack.value = 0.005; comp.release.value = 0.2;
+    const ganho = ctx.createGain(); ganho.gain.value = 2.2;
+    const lim = ctx.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.08;
+    src.connect(comp); comp.connect(ganho); ganho.connect(lim);
+    // Ondinha de verdade: guarda o pico de volume a cada ~80 ms
+    const an = ctx.createAnalyser(); an.fftSize = 2048; lim.connect(an);
+    const buf = new Float32Array(an.fftSize), picos = [];
     const rec = new Recorder({ encoderPath: '/vendor/opus-recorder/encoderWorker.min.js', numberOfChannels: 1, encoderApplication: 2049, encoderBitRate: 28000, encoderSampleRate: 48000,
-      encoderComplexity: 10, resampleQuality: 10,
-      mediaTrackConstraints: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
-    const g = { opus: rec, inicio: Date.now(), wa: mktWa.aberta, ogg: null };
+      encoderComplexity: 10, resampleQuality: 10, sourceNode: lim });
+    const g = { opus: rec, ctx, stream, picos, inicio: Date.now(), wa: mktWa.aberta, ogg: null };
     rec.ondataavailable = arr => { g.ogg = new Blob([arr], { type: 'audio/ogg' }); };
-    try { await rec.start(); } catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
+    try { await rec.start(); } catch (e) { stream.getTracks().forEach(t => t.stop()); try { ctx.close(); } catch (_) {} toast('Não consegui iniciar a gravação: ' + e.message, 'danger'); return; }
+    g.amostra = setInterval(() => { an.getFloatTimeDomainData(buf); let m = 0; for (let i = 0; i < buf.length; i++) { const v = Math.abs(buf[i]); if (v > m) m = v; } picos.push(m); }, 80);
     mktWa.grav = g; g.inicio = Date.now();
     g.timer = setInterval(() => {
       const s = Math.floor((Date.now() - g.inicio) / 1000), el = document.getElementById('mktWaGravTempo');
@@ -20822,6 +20846,9 @@ async function mktWaGravParar(enviar) {
     await new Promise(ok => { let parou = false; g.opus.onstop = () => { parou = true; }; try { g.opus.stop(); } catch (_) { ok(); }
       const t0 = Date.now(), ver = setInterval(() => { if ((parou && g.ogg) || Date.now() - t0 > 8000) { clearInterval(ver); ok(); } }, 50); });
     try { g.opus.close(); } catch (_) {}
+    clearInterval(g.amostra);
+    if (g.stream) g.stream.getTracks().forEach(t => t.stop());
+    if (g.ctx) { try { g.ctx.close(); } catch (_) {} }
   } else {
     await new Promise(ok => { g.rec.onstop = ok; try { g.rec.stop(); } catch (_) { ok(); } });
     g.stream.getTracks().forEach(t => t.stop());
@@ -20835,7 +20862,7 @@ async function mktWaGravParar(enviar) {
     else { blob = new Blob(g.partes, { type: g.tipo.split(';')[0] }); if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer()); }
     const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
     const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-    await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur }, leadId: l?.id, nome: c?.nome });
+    await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur, onda: mktWaOndaDosPicos(g.picos) }, leadId: l?.id, nome: c?.nome });
     if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas (áudio)'); await MktDB.salvar(l); }
   } catch (e) { toast('Áudio não enviado: ' + e.message, 'danger'); }
   await mktWaAtualizar(true);
