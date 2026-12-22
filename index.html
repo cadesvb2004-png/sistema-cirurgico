@@ -16934,14 +16934,27 @@ function finGeralPeriodo(tipo) {
   else if (tipo === 'semana') { const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7)); finGeral.de = iso(s); finGeral.ate = hoje; }
   else if (tipo === 'mes') { finGeral.de = hoje.slice(0, 8) + '01'; finGeral.ate = hoje; }
   else if (tipo === 'mespassado') { const a = new Date(d.getFullYear(), d.getMonth() - 1, 1), b = new Date(d.getFullYear(), d.getMonth(), 0); finGeral.de = iso(a); finGeral.ate = iso(b); }
+  else if (tipo === 'ano') { finGeral.de = hoje.slice(0, 4) + '-01-01'; finGeral.ate = hoje; }
   renderFinanceiroGeral();
+  finGeral.periodo = tipo;
+  if (document.getElementById('fgGrafOverlay')) finGeralGraficos();
 }
 function finGeralDatas() {
   const de = document.getElementById('fgDe')?.value, ate = document.getElementById('fgAte')?.value;
   if (de) finGeral.de = de;
   if (ate) finGeral.ate = ate;
   if (finGeral.de > finGeral.ate) [finGeral.de, finGeral.ate] = [finGeral.ate, finGeral.de];
+  finGeral.periodo = null;
   renderFinanceiroGeral();
+}
+// Período escolhido dentro da tela dos gráficos
+function finGeralGrafAplicar() {
+  const de = document.getElementById('fgGDe')?.value, ate = document.getElementById('fgGAte')?.value;
+  if (!de || !ate) { toast('Escolha a data de início e a de fim', 'warning'); return; }
+  finGeral.de = de < ate ? de : ate; finGeral.ate = de < ate ? ate : de;
+  finGeral.periodo = null;
+  renderFinanceiroGeral();
+  finGeralGraficos();
 }
 
 function finGeralLancamentos() {
@@ -16963,8 +16976,10 @@ const FG_CORES_DIA = { bruto: '#6a4ce2', taxa: '#ec4647', liq: '#008a17' };
 function finGeralGraficos() {
   const D = window._fgDados;
   if (!D) return;
+  const scroll = document.getElementById('fgGrafOverlay')?.scrollTop || 0;
   document.getElementById('fgGrafOverlay')?.remove();
   const fmt = v => orcFmtBRL(v);
+  const chipG = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${finGeral.periodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
   const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
   const esc = escapeHtml;
   const pizza = (fatias, total, titulo, cores) => {
@@ -16993,8 +17008,18 @@ function finGeralGraficos() {
       </div></div>`;
   };
   const barras = () => {
-    const dias = D.dias;
-    if (!dias.length) return `<div class="fg-graf-card"><div class="fg-graf-tit">Faturamento por dia</div><div style="color:var(--text-dim);font-family:var(--sans);font-size:13px;">Nenhum pagamento no período.</div></div>`;
+    // Período longo (mais de 62 dias): uma barra por mês
+    const porMes = (new Date(finGeral.ate) - new Date(finGeral.de)) / 86400000 > 62;
+    let dias = D.dias;
+    if (porMes) {
+      const m = {};
+      dias.forEach(x => { const k = x.d.slice(0, 7); const a = m[k] = m[k] || { d: k, bruto: 0, taxa: 0, liq: 0 }; a.bruto += x.bruto; a.taxa += x.taxa; a.liq += x.liq; });
+      dias = Object.values(m).sort((a, b) => a.d.localeCompare(b.d)).map(a => ({ ...a, bruto: orcR2(a.bruto), taxa: orcR2(a.taxa), liq: orcR2(a.liq) }));
+    }
+    const rotulo = d => porMes ? `${d.slice(5, 7)}/${d.slice(0, 4)}` : orcDataBR(d);
+    const curto = d => porMes ? rotulo(d) : orcDataBR(d).slice(0, 5);
+    const tit = porMes ? 'Faturamento por mês' : 'Faturamento por dia';
+    if (!dias.length) return `<div class="fg-graf-card"><div class="fg-graf-tit">${tit}</div><div style="color:var(--text-dim);font-family:var(--sans);font-size:13px;">Nenhum pagamento no período.</div></div>`;
     const series = [['bruto', 'Faturamento bruto'], ['taxa', 'Taxas'], ['liq', 'Faturamento líquido']];
     const max = Math.max(...dias.map(d => d.bruto), 1);
     const passo = (() => { const b = Math.pow(10, Math.floor(Math.log10(max))); return [1, 2, 2.5, 5, 10].map(m => m * b).find(x => max / x <= 5) || b * 10; })();
@@ -17011,13 +17036,13 @@ function finGeralGraficos() {
         const v = d[k], h = Math.max(0, base - y(v)), x = x0 + j * (barW + 2);
         const rr = Math.min(4, barW / 2, h);
         const path = h <= 0 ? '' : `M${x} ${base}V${base - h + rr}Q${x} ${base - h} ${x + rr} ${base - h}H${x + barW - rr}Q${x + barW} ${base - h} ${x + barW} ${base - h + rr}V${base}Z`;
-        return `<rect x="${x - 1}" y="${base - H}" width="${barW + 2}" height="${H}" fill="transparent" data-tip="${orcDataBR(d.d)} · ${nome}: ${fmt(v)}"/>${path ? `<path d="${path}" fill="${FG_CORES_DIA[k]}" pointer-events="none"/>` : ''}`;
+        return `<rect x="${x - 1}" y="${base - H}" width="${barW + 2}" height="${H}" fill="transparent" data-tip="${rotulo(d.d)} · ${nome}: ${fmt(v)}"/>${path ? `<path d="${path}" fill="${FG_CORES_DIA[k]}" pointer-events="none"/>` : ''}`;
       }).join('');
       const lx = esq + i * grupoW + grupoW / 2;
-      return bs + `<text x="${lx}" y="${base + 16}" text-anchor="${rot ? 'end' : 'middle'}" ${rot ? `transform="rotate(-40 ${lx} ${base + 16})"` : ''} style="font:11px var(--sans);fill:var(--text-dim);">${orcDataBR(d.d).slice(0, 5)}</text>`;
+      return bs + `<text x="${lx}" y="${base + 16}" text-anchor="${rot ? 'end' : 'middle'}" ${rot ? `transform="rotate(-40 ${lx} ${base + 16})"` : ''} style="font:11px var(--sans);fill:var(--text-dim);">${curto(d.d)}</text>`;
     }).join('');
     const leg = series.map(([k, nome]) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:18px;"><span style="width:12px;height:12px;border-radius:3px;background:${FG_CORES_DIA[k]};"></span>${nome}</span>`).join('');
-    return `<div class="fg-graf-card" style="grid-column:1/-1;"><div class="fg-graf-tit">Faturamento por dia</div>
+    return `<div class="fg-graf-card" style="grid-column:1/-1;"><div class="fg-graf-tit">${tit}</div>
       <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:8px;">${leg}</div>
       <div style="overflow-x:auto;"><svg viewBox="0 0 ${W} ${base + (rot ? 50 : 30)}" style="width:${W > 1100 ? W + 'px' : '100%'};height:auto;display:block;">${grade}${grupos}</svg></div></div>`;
   };
@@ -17031,12 +17056,21 @@ function finGeralGraficos() {
       <div><h1 class="page-title" style="margin-bottom:4px;">Gráficos do financeiro</h1><p class="page-sub" style="margin:0;">${esc(D.titulo)} · bruto ${fmt(D.bruto)} · taxas ${fmt(D.taxas)} · líquido ${fmt(D.bruto - D.taxas)}</p></div>
       <button onclick="document.getElementById('fgGrafOverlay').remove()" style="${PF_BTN_PRI}padding:9px 16px;">✕ Fechar</button>
     </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+      ${chipG('hoje', 'Hoje')}${chipG('ontem', 'Ontem')}${chipG('semana', 'Esta semana')}${chipG('mes', 'Este mês')}${chipG('mespassado', 'Mês passado')}${chipG('ano', 'Este ano')}
+      <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-left:10px;">De</span>
+      <input type="date" id="fgGDe" class="form-input" value="${finGeral.de}" style="padding:7px 8px;width:auto;">
+      <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">até</span>
+      <input type="date" id="fgGAte" class="form-input" value="${finGeral.ate}" style="padding:7px 8px;width:auto;">
+      <button onclick="finGeralGrafAplicar()" style="${PF_BTN_PRI}padding:7px 14px;">Ver período</button>
+    </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px;">
       ${pizza(D.formas, D.bruto, 'Faturamento bruto por forma de pagamento', FG_CORES_FORMA)}
       ${pizza(D.tiposTaxa, D.taxas, 'Taxas pagas', [FG_CORES_FORMA[2], FG_CORES_FORMA[3], FG_CORES_FORMA[0], FG_CORES_FORMA[4]])}
       ${barras()}
     </div><div id="fgGrafTip"></div>`;
   document.body.appendChild(ov);
+  ov.scrollTop = scroll;
   const tip = ov.querySelector('#fgGrafTip');
   ov.addEventListener('mousemove', e => {
     const t = e.target.closest('[data-tip]');
@@ -17046,8 +17080,7 @@ function finGeralGraficos() {
     tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
     tip.style.top = (e.clientY + 14) + 'px';
   });
-  const esc2 = e => { if (e.key === 'Escape') { ov.remove(); document.removeEventListener('keydown', esc2); } };
-  document.addEventListener('keydown', esc2);
+  if (!window._fgEscOk) { window._fgEscOk = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('fgGrafOverlay')?.remove(); }); }
 }
 
 function renderFinanceiroGeral() {
@@ -17079,7 +17112,7 @@ function renderFinanceiroGeral() {
         <p class="page-sub" style="margin:0;">Tudo que entrou: ${escapeHtml(titulo)}</p>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;">
-        ${chip('hoje', 'Hoje')}${chip('ontem', 'Ontem')}${chip('semana', 'Esta semana')}${chip('mes', 'Este mês')}${chip('mespassado', 'Mês passado')}
+        ${chip('hoje', 'Hoje')}${chip('ontem', 'Ontem')}${chip('semana', 'Esta semana')}${chip('mes', 'Este mês')}${chip('mespassado', 'Mês passado')}${chip('ano', 'Este ano')}
         <input type="date" id="fgDe" class="form-input" value="${de}" onchange="finGeralDatas()" style="padding:7px 8px;width:auto;">
         <input type="date" id="fgAte" class="form-input" value="${ate}" onchange="finGeralDatas()" style="padding:7px 8px;width:auto;">
         <button onclick="abrirFinanceiroGeral()" title="Atualizar" style="${PF_BTN_SEC}padding:7px 12px;">↻</button>
