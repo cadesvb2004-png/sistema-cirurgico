@@ -21229,13 +21229,13 @@ function mktCfg() {
     prontas: Array.isArray(c.prontas) ? c.prontas : []
   };
 }
-// Rede do clique no anúncio, pelo endereço que a Meta manda. O link curto fb.me serve às duas redes,
-// então não vira "Facebook" por palpite.
+// Rede do clique no anúncio, pelo endereço que a Meta manda: instagram.com ou o link curto fb.me.
+// Conferido em 22/12/2026 com o Gerenciador: 15 leads instagram.com x 14 conversas do Instagram, 9 fb.me x 7 do Facebook.
 function mktRedeAnuncio(a) {
   let host = '';
   try { host = new URL(a?.url || '').hostname.toLowerCase(); } catch (_) { return ''; }
   if (/(^|\.)instagram\.com$/.test(host)) return 'Instagram';
-  if (/(^|\.)facebook\.com$/.test(host)) return 'Facebook';
+  if (/(^|\.)facebook\.com$/.test(host) || host === 'fb.me') return 'Facebook';
   return '';
 }
 function mktOrigemLead(l) {
