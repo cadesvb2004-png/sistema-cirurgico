@@ -16013,7 +16013,16 @@ function finCard(rotulo, valor, cor, sub) {
 
 function renderAbaFinanceiro(p, el) {
   el.innerHTML = `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">Carregando...</div>`;
-  Promise.all([carregarTaxas(), carregarAsaas()]).then(() => { if (state.fichaAba === 'financeiro') el.innerHTML = htmlAbaFinanceiro(p); });
+  Promise.all([carregarTaxas(), carregarAsaas()]).then(() => {
+    if (state.fichaAba !== 'financeiro') return;
+    el.innerHTML = htmlAbaFinanceiro(p);
+    // Confere sozinho no Asaas os boletos emitidos (no máximo uma vez por minuto por paciente)
+    window._asaasConferido = window._asaasConferido || {};
+    if (asaasAtivo() && Date.now() - (window._asaasConferido[p.id] || 0) > 60000) {
+      window._asaasConferido[p.id] = Date.now();
+      buscarPagamentosAsaas(true);
+    }
+  });
 }
 
 function htmlAbaFinanceiro(p) {
@@ -16430,13 +16439,15 @@ async function asaasEmitir(p, itens) {
 }
 
 // Baixa automática: boletos pagos no Asaas viram pagamentos, com o líquido já conferido
-async function buscarPagamentosAsaas() {
+async function buscarPagamentosAsaas(silencioso = false) {
   const p = state.currentPatient;
   const fin = finDados(p);
   const abertos = finCobrancas(p).filter(c => !c.baixa && fin.boletos?.[c.id]?.id);
-  if (!abertos.length) { toast('Nenhum boleto emitido em aberto para conferir', 'warning'); return; }
+  if (!abertos.length) { if (!silencioso) toast('Nenhum boleto emitido em aberto para conferir', 'warning'); return; }
   try {
-    const j = await SaveOverlay.durante('Consultando o Asaas...', () => asaasPedido({ acao: 'consultar', ids: abertos.map(c => fin.boletos[c.id].id) }));
+    const pedido = () => asaasPedido({ acao: 'consultar', ids: abertos.map(c => fin.boletos[c.id].id) });
+    const j = silencioso ? await pedido() : await SaveOverlay.durante('Consultando o Asaas...', pedido);
+    if (state.currentPatient !== p) return;
     let pagos = 0;
     j.boletos.forEach(b => {
       const c = abertos.find(x => fin.boletos[x.id].id === b.id);
@@ -16449,8 +16460,9 @@ async function buscarPagamentosAsaas() {
         pagos++;
       }
     });
-    await finSalvar(p, pagos ? `${pagos} pagamento${pagos === 1 ? '' : 's'} encontrado${pagos === 1 ? '' : 's'} no Asaas` : 'Nenhum boleto novo pago no Asaas');
-  } catch (e) { toast('Erro no Asaas: ' + e.message, 'danger'); }
+    if (silencioso && !pagos) return;
+    await finSalvar(p, pagos ? `${pagos} pagamento${pagos === 1 ? '' : 's'} recebido${pagos === 1 ? '' : 's'} pelo Asaas` : 'Nenhum boleto novo pago no Asaas');
+  } catch (e) { if (!silencioso) toast('Erro no Asaas: ' + e.message, 'danger'); else console.warn('Asaas:', e.message); }
 }
 
 // Código de barras do boleto (Intercalado 2 de 5, 44 dígitos)
