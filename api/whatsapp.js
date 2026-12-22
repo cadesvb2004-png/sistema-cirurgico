@@ -137,13 +137,8 @@ async function receber(value) {
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
     marcarLidasAte(conv, quando);
-    // Uma notificação por lead, com todas as mensagens que ele mandou desde a última resposta da clínica
-    const seq = [];
-    for (let i = conv.msgs.length - 1; i >= 0 && conv.msgs[i].de === 'paciente'; i--) seq.unshift(conv.msgs[i]);
-    const linhas = seq.map(previaMsg);
-    const nomeAviso = conv.nome || foneBonito(wa);
-    const aviso = { titulo: nomeAviso + (seq.length > 1 ? ` (${seq.length} mensagens)` : ''), texto: linhas.slice(-6).join('\n').slice(0, 600), wa: conv.wa || wa, tag: 'wa-' + digitos(wa) };
-    for (let i = avisos.length - 1; i >= 0; i--) if (avisos[i].tag === aviso.tag) avisos.splice(i, 1);
+    // Como o WhatsApp: uma notificação para cada mensagem, com o nome do lead no título
+    const aviso = { titulo: conv.nome || foneBonito(wa), texto: previaMsg(conv.msgs[conv.msgs.length - 1] || {}), wa: conv.wa || wa, tag: 'wa-' + digitos(wa) + '-' + String(m.id).slice(-12), grupo: 'wa-' + digitos(wa) };
     avisos.push(aviso);
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
@@ -156,7 +151,7 @@ async function receber(value) {
       l = { id: 'ld_' + uid(), nome: semAcento(nomePerfil).toUpperCase(), fone: foneBonito(wa), wa, origem, indicadoPor: '', primeiraMsg: r.texto,
         etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
       if (m.referral) l.anuncio = { titulo: m.referral.headline || '', id: m.referral.source_id || '', tipo: m.referral.source_type || '', url: m.referral.source_url || '', ctwaClid: m.referral.ctwa_clid || '' };
-      aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa)) + (seq.length > 1 ? ` (${seq.length} mensagens)` : '');
+      aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa));
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);

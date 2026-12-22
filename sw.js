@@ -6,9 +6,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Nova mensagem', texto: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
-    // Mesmo lead: troca a notificação anterior pela nova (que já traz todas as mensagens dele).
-    // Lead diferente: notificação separada.
-    if (d.tag) { const velhas = await self.registration.getNotifications({ tag: d.tag }).catch(() => []); velhas.forEach(n => n.close()); }
+    // Uma notificação por mensagem (tag única por mensagem), como o WhatsApp
     await self.registration.showNotification(d.titulo || 'Nova mensagem no WhatsApp', {
     body: d.texto || '',
     tag: d.tag || undefined,
@@ -16,7 +14,7 @@ self.addEventListener('push', e => {
     icon: '/icones/icone-192.png',
     badge: '/icones/icone-192.png',
     vibrate: [200, 100, 200],
-    data: { wa: d.wa || '' }
+    data: { wa: d.wa || '', grupo: d.grupo || '' }
     });
   })());
 });

@@ -21077,7 +21077,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
 (() => { const wa = new URLSearchParams(location.search).get('wa'); if (wa) { sessionStorage.setItem('mkt_abrir_wa', wa); history.replaceState(null, '', location.pathname + location.hash); } })();
 function mktWaFecharAvisos(wa) {
   if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.getRegistration('/').then(reg => reg && reg.getNotifications({ tag: 'wa-' + String(wa).replace(/\D/g, '') })).then(ns => (ns || []).forEach(n => n.close())).catch(() => {});
+  const g = 'wa-' + String(wa).replace(/\D/g, '');
+  navigator.serviceWorker.getRegistration('/').then(reg => reg && reg.getNotifications()).then(ns => (ns || []).forEach(n => { if (n.data?.grupo === g || n.tag === g) n.close(); })).catch(() => {});
 }
 function mktWaAbrir(wa) {
   mktWaFecharAvisos(wa);
