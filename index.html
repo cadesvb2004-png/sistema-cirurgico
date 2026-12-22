@@ -4641,7 +4641,7 @@ const SaveOverlay = (() => {
 // Todas as gravações e exclusões passam pelo DB — o indicador é aplicado aqui, uma única vez
 (function aplicarIndicadorNoDB() {
   const operacoes = {
-    savePatient: 'Salvando...', saveClinic: 'Salvando...', saveXray: 'Salvando imagem...',
+    savePatient: 'Salvando...', saveClinic: 'Salvando...', saveXray: 'Salvando...',
     deletePatient: 'Excluindo...', deleteClinic: 'Excluindo...', deleteXray: 'Excluindo imagem...'
   };
   Object.entries(operacoes).forEach(([nome, msg]) => {
@@ -21034,7 +21034,8 @@ function mktCfg() {
   return {
     numero: c.numero || '(61) 99168-4191', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
     origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
-    regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}) }, gastos: c.gastos || {}
+    regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}) }, gastos: c.gastos || {},
+    prontas: Array.isArray(c.prontas) ? c.prontas : []
   };
 }
 const mktOrigem = id => mktCfg().origens.find(o => o.id === id) || { id: id || 'outros', nome: id ? id : 'Outros / não sei', frase: '' };
@@ -21264,6 +21265,7 @@ function mktRender() {
     </div>
     <div id="mktCorpo">${corpo()}</div>`;
   const b = el.querySelector('.mkt-board'); if (b) b.scrollLeft = scroll;
+  const mais = document.getElementById('mktWaMaisSel'); if (mais) mais.selectedIndex = -1;
   if (mkt.aba === 'funil' && mkt.busca) { const i = document.getElementById('mktBusca'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }
 }
 function mktRenderBoard() { const c = document.getElementById('mktCorpo'); if (c && mkt.aba === 'funil') { const s = c.querySelector('.mkt-board')?.scrollLeft || 0; c.innerHTML = mktHtmlFunil(); const b = c.querySelector('.mkt-board'); if (b) b.scrollLeft = s; } }
@@ -22005,9 +22007,8 @@ function mktHtmlWaChat(c) {
     </div>
     <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
     <div class="mkt-wa-envio" id="mktWaEnvio">
-      ${l ? `<div class="mkt-wa-mais" title="Usar um texto da régua"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
-        <select onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'}>
-        <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select></div>` : ''}
+      <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
+        <select id="mktWaMaisSel" onpointerdown="this.selectedIndex=-1" onfocus="this.selectedIndex=-1" aria-label="Mensagens prontas" onchange="const v=this.value;this.selectedIndex=-1;mktWaMaisEscolher('${l ? l.id : ''}',v)">${mktWaMaisOpcoes(l, aberta)}</select></div>
       <div class="mkt-wa-caixa"><textarea id="mktWaTexto" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
         onfocus="mktWaAquecer()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
@@ -22243,6 +22244,76 @@ function mktWaUsarPasso(leadId, v) {
   const p = (mktCfg().regua[et] || []).find(x => x.id === pid);
   const t = document.getElementById('mktWaTexto');
   if (l && p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus(); }
+}
+// ---------- Mensagens prontas do "+" (criadas pelo usuário, ficam em config:marketing.prontas) ----------
+// A lista fica sem nada selecionado (selectedIndex -1): assim "Criar nova mensagem" é a primeira linha e o toque nela funciona
+function mktWaMaisOpcoes(l, aberta) {
+  const cfg = mktCfg(), des = aberta ? '' : 'disabled'; // fora das 24 h dá para criar, mas não para usar
+  const curto = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 58) + '…' : x; };
+  const minhas = cfg.prontas.map(p => `<option value="pronta|${escapeHtml(p.id)}" ${des}>${escapeHtml(curto(p.texto))}</option>`).join('');
+  const regua = l ? MKT_ETAPAS.flatMap(e => (cfg.regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}" ${des}>${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('') : '';
+  return `<option value="criar">＋ Criar nova mensagem</option>${minhas ? `<option value="editar">Editar ou apagar as minhas</option><optgroup label="Minhas mensagens">${minhas}</optgroup>` : ''}${regua ? `<optgroup label="Textos da régua">${regua}</optgroup>` : ''}`;
+}
+function mktWaMaisEscolher(leadId, v) {
+  if (!v) return;
+  if (v === 'criar') return mktWaProntaForm();
+  if (v === 'editar') return mktWaProntasLista();
+  if (!v.startsWith('pronta|')) return mktWaUsarPasso(leadId, v);
+  const p = mktCfg().prontas.find(x => x.id === v.slice(7)), t = document.getElementById('mktWaTexto');
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta);
+  const l = mkt.leads.find(x => x.id === leadId) || { nome: c?.nome || '' };
+  if (p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus(); }
+}
+function mktWaProntaForm(id) {
+  const p = id ? mktCfg().prontas.find(x => x.id === id) : null;
+  document.getElementById('mktWaProntasOv')?.remove();
+  finOverlay('mktWaProntaOv', p ? 'Editar mensagem' : 'Criar nova mensagem', `<div data-keep-case>
+    <label class="form-label" for="mktWaProntaTexto">Texto da mensagem</label>
+    <textarea class="form-input" id="mktWaProntaTexto" rows="7" style="font-size:16px;" placeholder="Digite aqui a mensagem">${escapeHtml(p?.texto || '')}</textarea>
+    <div class="form-hint" style="margin-top:8px;">Se quiser, escreva {nome} no lugar do nome: o sistema troca pelo primeiro nome da pessoa.</div>
+  </div>`, `<button id="mktWaProntaSalvar" onclick="mktWaProntaSalvar('${p ? p.id : ''}')" style="${PF_BTN_PRI}">Salvar</button>`);
+  setTimeout(() => document.getElementById('mktWaProntaTexto')?.focus(), 50);
+}
+// Lê a lista do banco antes de gravar, para não apagar o que foi salvo em outro aparelho
+async function mktWaProntasGravar(mudar) {
+  try {
+    const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent(MKT_CFG_KEY)}&limit=1`);
+    const d = rows?.[0]?.data;
+    if (d) mkt.cfg = typeof d === 'string' ? JSON.parse(d) : d;
+  } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
+  if (!await mktSalvarCfgParcial(c => { c.prontas = mudar(Array.isArray(c.prontas) ? c.prontas : []); })) return false;
+  // Refaz só a lista do "+", sem mexer no que está sendo digitado na conversa
+  const sel = document.getElementById('mktWaMaisSel'), c = mktWa.convs.find(x => x.wa === mktWa.aberta);
+  if (sel && c) {
+    sel.innerHTML = mktWaMaisOpcoes(mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa)), mktWaJanelaAberta(c));
+    sel.selectedIndex = -1;
+  }
+  return true;
+}
+async function mktWaProntaSalvar(id) {
+  const texto = document.getElementById('mktWaProntaTexto')?.value.trim();
+  if (!texto) { toast('Digite o texto da mensagem', 'danger'); return; }
+  const b = document.getElementById('mktWaProntaSalvar'); if (b) b.disabled = true;
+  const novo = { id: id || 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), texto };
+  const ok = await mktWaProntasGravar(ls => ls.some(x => x.id === novo.id) ? ls.map(x => x.id === novo.id ? { ...x, texto } : x) : [...ls, novo]);
+  if (!ok) { if (b) b.disabled = false; return; }
+  document.getElementById('mktWaProntaOv')?.remove();
+  toast('Mensagem salva. Ela já aparece no "+"');
+}
+function mktWaProntasLista() {
+  finOverlay('mktWaProntasOv', 'Minhas mensagens', mktCfg().prontas.map(p => `<div style="border:1px solid var(--border);padding:12px;margin-bottom:10px;">
+      <div style="white-space:pre-wrap;font-size:13px;color:var(--text);overflow-wrap:anywhere;">${escapeHtml(p.texto)}</div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+        <button onclick="mktWaProntaApagar(this,'${p.id}')" style="${PF_BTN_SEC}">Apagar</button>
+        <button onclick="mktWaProntaForm('${p.id}')" style="${PF_BTN_SEC}">Editar</button>
+      </div></div>`).join('') || '<div class="form-hint">Nenhuma mensagem criada ainda.</div>',
+    `<button onclick="mktWaProntaForm()" style="${PF_BTN_PRI}">Criar nova</button>`);
+}
+// Dois toques para apagar: o primeiro só pergunta
+async function mktWaProntaApagar(b, id) {
+  if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'Apagar mesmo?'; b.style.color = '#c0392b'; return; }
+  b.disabled = true;
+  if (await mktWaProntasGravar(ls => ls.filter(x => x.id !== id))) mktWaProntasLista(); else b.disabled = false;
 }
 // ---------- Nova conversa (número qualquer, sem criar lead no funil) e apagar conversa ----------
 function mktWaNovaConversa() {
