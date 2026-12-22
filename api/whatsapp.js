@@ -114,6 +114,8 @@ async function receber(value) {
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
+    // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
+    if (conv.semFunil && !conv.leadId) { await gravar(ck, conv, conv.criadoEm); continue; }
     // Lead no funil
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
@@ -202,14 +204,17 @@ async function enviar(b) {
   }
   const j = await graph(`/${WA_PHONE_ID}/messages`, corpo);
   const id = j.messages?.[0]?.id || 'out_' + uid();
-  const ck = `wa:conv:${digitos(wa)}`;
-  const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: b.nome || '', msgs: [], criadoEm: Date.now() };
+  // A Meta devolve o número como o WhatsApp conhece (no Brasil às vezes sem o 9): a conversa fica nesse número
+  const waReal = digitos(j.contacts?.[0]?.wa_id || wa);
+  let ck = `wa:conv:${waReal}`, conv = await ler(ck);
+  if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
+  if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(b.passo ? { passo: b.passo } : {}) });
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
   await gravar(ck, conv, conv.criadoEm);
-  return { id, wa: j.contacts?.[0]?.wa_id || wa };
+  return { id, wa: conv.wa };
 }
 
 // Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
@@ -293,6 +298,12 @@ module.exports = async (req, res) => {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       if (!WA_TOKEN || !WA_PHONE_ID) return res.status(500).json({ erro: 'Falta WHATSAPP_TOKEN ou WHATSAPP_PHONE_ID na Vercel' });
       const b = parse(bruto.toString('utf8')) || {};
+      if (b.apagarConversa) {
+        const d = digitos(b.apagarConversa);
+        if (d.length < 10) return res.status(400).json({ erro: 'Número inválido' });
+        await supa(`/images?key=eq.${encodeURIComponent('wa:conv:' + d)}`, { method: 'DELETE' });
+        return res.status(200).json({ ok: true });
+      }
       if (b.perfil) return res.status(200).json({ ok: true, perfil: await salvarPerfil(b.perfil) });
       return res.status(200).json({ ok: true, ...(await enviar(b)) });
     }

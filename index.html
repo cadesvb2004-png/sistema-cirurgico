@@ -20481,9 +20481,9 @@ async function mktWaVerStatus(forcar) {
   mktWa._statusEm = Date.now();
   return mktWa.status;
 }
-async function mktWaEnviar({ para, texto, template, audio, leadId, nome, passo }) {
+async function mktWaEnviar({ para, texto, template, audio, leadId, nome, passo, semFunil }) {
   const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() },
-    body: JSON.stringify({ para, texto, template, audio, leadId, nome, passo }) });
+    body: JSON.stringify({ para, texto, template, audio, leadId, nome, passo, semFunil }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
   return j;
@@ -20505,12 +20505,13 @@ const MKT_WA_IC = {
   check2: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2zM15.1.7 14.2 0 8.4 7.3l-.9-.8-.8 1 1.8 1.6z"/></svg>',
   mic: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5.3-3c0 3-2.5 5.1-5.3 5.1S6.7 15 6.7 12H5c0 3.4 2.7 6.2 6 6.7V22h2v-3.3c3.3-.5 6-3.3 6-6.7h-1.7z"/></svg>',
   lixo: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+  nova: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M19 2H5a2 2 0 0 0-2 2v18l4-4h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm-2 9h-4v4h-2v-4H7V9h4V5h2v4h4v2z"/></svg>',
   relogio: '<svg viewBox="0 0 16 15" width="15" height="14"><path fill="currentColor" d="M8 1.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zm0 10.8a4.8 4.8 0 1 1 0-9.6 4.8 4.8 0 0 1 0 9.6zM8.5 4H7.3v3.8l3 1.8.6-1-2.4-1.4z"/></svg>'
 };
 function mktWaAvatar(peq) { return `<div class="mkt-wa-av ${peq ? 'p' : ''}">${MKT_WA_IC.av}</div>`; }
 function mktWaTick(m) {
   if (m.de !== 'clinica') return '';
-  if (m.status === 'failed') return `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não entregue</span>`;
+  if (m.status === 'failed') return `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">${/re-?engagement|24 hours/i.test(m.erro || '') ? 'não entregue: fora das 24h (só com modelo aprovado)' : 'não entregue'}</span>`;
   if (m.status === 'read') return `<span class="mkt-wa-st lida">${MKT_WA_IC.check2}</span>`;
   if (m.status === 'delivered') return `<span class="mkt-wa-st">${MKT_WA_IC.check2}</span>`;
   if (m.status === 'sent') return `<span class="mkt-wa-st">${MKT_WA_IC.check1}</span>`;
@@ -20533,7 +20534,7 @@ function mktHtmlConversas() {
   return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
-        <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></div>
+        <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
         <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
           <button class="mkt-wa-filtro ${mktWa.filtro !== 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='';mktWaListaAtualizar()">Tudo</button>
@@ -20600,8 +20601,9 @@ function mktHtmlWaChat(c) {
       ${mktWaAvatar(true)}
       <div class="mkt-wa-cab-txt"><div class="mkt-wa-cab-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</div><div class="mkt-wa-cab-sub">${escapeHtml(sub)}</div></div>
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
+      <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
-    <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">Passaram 24 horas da última mensagem dele. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
+    <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
     <div class="mkt-wa-envio" id="mktWaEnvio">
       ${l ? `<div class="mkt-wa-mais" title="Usar um texto da régua"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'}>
@@ -20807,6 +20809,47 @@ function mktWaUsarPasso(leadId, v) {
   const p = (mktCfg().regua[et] || []).find(x => x.id === pid);
   const t = document.getElementById('mktWaTexto');
   if (l && p && t) { t.value = mktTexto(l, p); mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus(); }
+}
+// ---------- Nova conversa (número qualquer, sem criar lead no funil) e apagar conversa ----------
+function mktWaNovaConversa() {
+  finOverlay('mktWaNovaOv', 'Nova conversa', `<div data-keep-case>
+    <label class="form-label">Número do WhatsApp (com DDD)</label>
+    <input class="form-input" id="mktWaNovaFone" inputmode="tel" placeholder="(61) 99999-9999" style="margin-bottom:10px;" oninput="this.value=this.value.replace(/[^0-9()+ -]/g,'')">
+    <label class="form-label">Nome (opcional)</label>
+    <input class="form-input" id="mktWaNovaNome" style="margin-bottom:10px;">
+    <label class="form-label">Mensagem</label>
+    <textarea class="form-input" id="mktWaNovaTexto" rows="4" placeholder="Olá! Aqui é do consultório do Dr. Cádes Viana..."></textarea>
+    <div class="form-hint" style="margin-top:8px;">Não entra no funil. Regra do WhatsApp: mensagem livre só chega se a pessoa escreveu para o consultório nas últimas 24 horas. Para quem nunca escreveu, a Meta só entrega modelos aprovados.</div>
+  </div>`, `<button onclick="mktWaNovaEnviar()" style="${PF_BTN_PRI}">Enviar</button>`);
+  setTimeout(() => document.getElementById('mktWaNovaFone')?.focus(), 50);
+}
+async function mktWaNovaEnviar() {
+  const v = id => document.getElementById(id)?.value.trim() || '';
+  let d = v('mktWaNovaFone').replace(/\D/g, '');
+  const texto = v('mktWaNovaTexto'), nome = v('mktWaNovaNome');
+  if (d.length < 10) { toast('Digite o número com DDD', 'danger'); return; }
+  if (!texto) { toast('Escreva a mensagem', 'danger'); return; }
+  if (d.length <= 11) d = '55' + d;
+  try {
+    const j = await SaveOverlay.durante('Enviando...', () => mktWaEnviar({ para: d, texto, nome, semFunil: true }));
+    document.getElementById('mktWaNovaOv')?.remove();
+    await mktWaCarregar().catch(() => {});
+    const wa = mktWa.convs.find(c => c.wa === j.wa) ? j.wa : (mktWa.convs.find(c => mktMesmoFone(c.wa, d))?.wa || j.wa);
+    mktWaAbrir(wa);
+  } catch (e) { toast('Não enviou: ' + e.message, 'danger'); }
+}
+async function mktWaApagarConversa(wa) {
+  const c = mktWa.convs.find(x => x.wa === wa); if (!c) return;
+  if (!confirm(`Apagar a conversa com ${c.nome || c.fone || wa}?\n\nSome do sistema. O lead no funil continua. Não apaga nada no celular do paciente.`)) return;
+  try {
+    await SaveOverlay.durante('Apagando...', async () => {
+      const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ apagarConversa: wa }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    });
+    mktWa.convs = mktWa.convs.filter(x => x.wa !== wa); localStorage.removeItem('mkt_wa_lida:' + wa);
+    if (mktWa.aberta === wa) mktWa.aberta = null;
+    toast('Conversa apagada'); mktRender();
+  } catch (e) { toast('Não apagou: ' + e.message, 'danger'); }
 }
 function mktWaAbrir(wa) {
   mktWa.aberta = wa;
