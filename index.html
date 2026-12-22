@@ -16957,6 +16957,99 @@ function finGeralLancamentos() {
   return { lanc, abertas };
 }
 
+// Gráficos do Financeiro geral em tela cheia: pizza do faturamento por forma, pizza das taxas e barras por dia
+const FG_CORES_FORMA = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']; // Pix, dinheiro, crédito, débito, bol. à vista, bol. parcelados
+const FG_CORES_DIA = { bruto: '#6a4ce2', taxa: '#ec4647', liq: '#008a17' };
+function finGeralGraficos() {
+  const D = window._fgDados;
+  if (!D) return;
+  document.getElementById('fgGrafOverlay')?.remove();
+  const fmt = v => orcFmtBRL(v);
+  const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
+  const esc = escapeHtml;
+  const pizza = (fatias, total, titulo, cores) => {
+    const R = 120, r0 = 62, cx = 150, cy = 150;
+    const vis = fatias.map((f, i) => ({ ...f, cor: cores[i] })).filter(f => f.v > 0.004);
+    let ang = -Math.PI / 2;
+    const pt = (a, rr) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
+    const arcos = vis.length === 1
+      ? `<circle cx="${cx}" cy="${cy}" r="${(R + r0) / 2}" fill="none" stroke="${vis[0].cor}" stroke-width="${R - r0}" data-tip="${esc(vis[0].rot)}: ${fmt(vis[0].v)} (100%)"/>`
+      : vis.map(f => {
+        const a0 = ang, a1 = ang + f.v / total * Math.PI * 2; ang = a1;
+        const g = a1 - a0 > Math.PI ? 1 : 0;
+        const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R), [x2, y2] = pt(a1, r0), [x3, y3] = pt(a0, r0);
+        return `<path d="M${x0} ${y0}A${R} ${R} 0 ${g} 1 ${x1} ${y1}L${x2} ${y2}A${r0} ${r0} 0 ${g} 0 ${x3} ${y3}Z" fill="${f.cor}" stroke="#fff" stroke-width="2" data-tip="${esc(f.rot)}: ${fmt(f.v)} (${pct(f.v, total)})"/>`;
+      }).join('');
+    const leg = fatias.map((f, i) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;${f.v > 0.004 ? '' : 'opacity:0.45;'}">
+        <span style="width:12px;height:12px;border-radius:3px;background:${cores[i]};flex:none;"></span>
+        <span style="flex:1;">${esc(f.rot)}</span><b style="font-variant-numeric:tabular-nums;">${fmt(f.v)}</b>
+        <span style="width:56px;text-align:right;color:var(--text-dim);font-variant-numeric:tabular-nums;">${pct(f.v, total)}</span></div>`).join('');
+    return `<div class="fg-graf-card"><div class="fg-graf-tit">${titulo}</div>
+      <div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+        <svg viewBox="0 0 300 300" style="width:280px;max-width:100%;flex:none;">${total > 0.004 ? arcos : `<circle cx="150" cy="150" r="91" fill="none" stroke="var(--border)" stroke-width="58"/>`}
+          <text x="150" y="146" text-anchor="middle" style="font:600 11px var(--sans);fill:var(--text-dim);letter-spacing:0.1em;">TOTAL</text>
+          <text x="150" y="168" text-anchor="middle" style="font:700 17px var(--sans);fill:var(--text);">${fmt(total)}</text></svg>
+        <div style="flex:1;min-width:240px;font-family:var(--sans);font-size:13px;color:var(--text);">${leg}</div>
+      </div></div>`;
+  };
+  const barras = () => {
+    const dias = D.dias;
+    if (!dias.length) return `<div class="fg-graf-card"><div class="fg-graf-tit">Faturamento por dia</div><div style="color:var(--text-dim);font-family:var(--sans);font-size:13px;">Nenhum pagamento no período.</div></div>`;
+    const series = [['bruto', 'Faturamento bruto'], ['taxa', 'Taxas'], ['liq', 'Faturamento líquido']];
+    const max = Math.max(...dias.map(d => d.bruto), 1);
+    const passo = (() => { const b = Math.pow(10, Math.floor(Math.log10(max))); return [1, 2, 2.5, 5, 10].map(m => m * b).find(x => max / x <= 5) || b * 10; })();
+    const topo = Math.ceil(max / passo) * passo;
+    const W = Math.max(1100, 78 + dias.length * 54 + 10);
+    const H = 300, esq = 78, base = H + 20, grupoW = (W - esq - 10) / dias.length, barW = Math.min(34, (grupoW - 14) / 3);
+    const y = v => base - v / topo * H;
+    let grade = '';
+    for (let v = 0; v <= topo + 0.001; v += passo) grade += `<line x1="${esq}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${v ? '#ece8e0' : '#b9b2a5'}" stroke-width="1"/><text x="${esq - 8}" y="${y(v) + 4}" text-anchor="end" style="font:11px var(--sans);fill:var(--text-dim);font-variant-numeric:tabular-nums;">${v.toLocaleString('pt-BR')}</text>`;
+    const rot = dias.length > 12;
+    const grupos = dias.map((d, i) => {
+      const x0 = esq + i * grupoW + (grupoW - barW * 3 - 4) / 2;
+      const bs = series.map(([k, nome], j) => {
+        const v = d[k], h = Math.max(0, base - y(v)), x = x0 + j * (barW + 2);
+        const rr = Math.min(4, barW / 2, h);
+        const path = h <= 0 ? '' : `M${x} ${base}V${base - h + rr}Q${x} ${base - h} ${x + rr} ${base - h}H${x + barW - rr}Q${x + barW} ${base - h} ${x + barW} ${base - h + rr}V${base}Z`;
+        return `<rect x="${x - 1}" y="${base - H}" width="${barW + 2}" height="${H}" fill="transparent" data-tip="${orcDataBR(d.d)} · ${nome}: ${fmt(v)}"/>${path ? `<path d="${path}" fill="${FG_CORES_DIA[k]}" pointer-events="none"/>` : ''}`;
+      }).join('');
+      const lx = esq + i * grupoW + grupoW / 2;
+      return bs + `<text x="${lx}" y="${base + 16}" text-anchor="${rot ? 'end' : 'middle'}" ${rot ? `transform="rotate(-40 ${lx} ${base + 16})"` : ''} style="font:11px var(--sans);fill:var(--text-dim);">${orcDataBR(d.d).slice(0, 5)}</text>`;
+    }).join('');
+    const leg = series.map(([k, nome]) => `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:18px;"><span style="width:12px;height:12px;border-radius:3px;background:${FG_CORES_DIA[k]};"></span>${nome}</span>`).join('');
+    return `<div class="fg-graf-card" style="grid-column:1/-1;"><div class="fg-graf-tit">Faturamento por dia</div>
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text);margin-bottom:8px;">${leg}</div>
+      <div style="overflow-x:auto;"><svg viewBox="0 0 ${W} ${base + (rot ? 50 : 30)}" style="width:${W > 1100 ? W + 'px' : '100%'};height:auto;display:block;">${grade}${grupos}</svg></div></div>`;
+  };
+  const ov = document.createElement('div');
+  ov.id = 'fgGrafOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--bg);overflow:auto;padding:24px 28px;';
+  ov.innerHTML = `<style>#fgGrafOverlay .fg-graf-card{background:var(--bg-card);border:1px solid var(--border);padding:18px 20px;}
+    #fgGrafOverlay .fg-graf-tit{font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:14px;}
+    #fgGrafTip{position:fixed;pointer-events:none;background:#191919;color:#fff;font:12px var(--sans);padding:6px 10px;border-radius:4px;display:none;z-index:9600;white-space:nowrap;}</style>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div><h1 class="page-title" style="margin-bottom:4px;">Gráficos do financeiro</h1><p class="page-sub" style="margin:0;">${esc(D.titulo)} · bruto ${fmt(D.bruto)} · taxas ${fmt(D.taxas)} · líquido ${fmt(D.bruto - D.taxas)}</p></div>
+      <button onclick="document.getElementById('fgGrafOverlay').remove()" style="${PF_BTN_PRI}padding:9px 16px;">✕ Fechar</button>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px;">
+      ${pizza(D.formas, D.bruto, 'Faturamento bruto por forma de pagamento', FG_CORES_FORMA)}
+      ${pizza(D.tiposTaxa, D.taxas, 'Taxas pagas', [FG_CORES_FORMA[2], FG_CORES_FORMA[3], FG_CORES_FORMA[0], FG_CORES_FORMA[4]])}
+      ${barras()}
+    </div><div id="fgGrafTip"></div>`;
+  document.body.appendChild(ov);
+  const tip = ov.querySelector('#fgGrafTip');
+  ov.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.getAttribute('data-tip');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+  });
+  const esc2 = e => { if (e.key === 'Escape') { ov.remove(); document.removeEventListener('keydown', esc2); } };
+  document.addEventListener('keydown', esc2);
+}
+
 function renderFinanceiroGeral() {
   const el = document.getElementById('finGeralContent');
   if (!el) return;
@@ -17011,9 +17104,14 @@ function renderFinanceiroGeral() {
       const linha = cards => `<div style="display:grid;grid-template-columns:1.3fr repeat(6,1fr);gap:10px;margin-bottom:10px;" class="fg-linha">${cards}</div>`;
       const formas = [['Pix', ['pix']], ['Dinheiro', ['dinheiro']], ['Cartão de crédito', ['credito']], ['Cartão de débito', ['debito']], ['Boletos à vista', ['bol_vista']], ['Boletos parcelados', ['bol_parc']]];
       const tiposTaxa = [['Taxas do cartão de crédito', ['credito']], ['Taxas do cartão de débito', ['debito']], ['Taxas do Pix', ['pix']], ['Taxas dos boletos', ['bol_vista', 'bol_parc']]];
+      window._fgDados = { titulo, bruto, taxas,
+        formas: formas.map(([r, ks]) => ({ rot: r, v: somaCat(ks, x => x.valor) })),
+        tiposTaxa: tiposTaxa.map(([r, ks]) => ({ rot: (t => t[0].toUpperCase() + t.slice(1))(r.replace(/^Taxas d[oa]s? /, '')), v: somaCat(ks, x => x.taxa) })),
+        dias: Object.keys(dias).sort().map(d => ({ d, bruto: orcR2(dias[d].valor), liq: orcR2(dias[d].liq), taxa: orcR2(dias[d].valor - dias[d].liq) })) };
       return `<style>@media (max-width:1100px){.fg-linha{grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) !important;}}</style>
         ${linha(grande('Faturamento bruto', bruto, 'var(--success)', `${doPeriodo.length} pagamento${doPeriodo.length === 1 ? '' : 's'} · 100%`) + formas.map(([r, ks]) => mini(r, somaCat(ks, x => x.valor), bruto, nCat(ks))).join(''))}
-        ${linha(grande('Taxas (total)', taxas, 'var(--danger)', `${pct(taxas, bruto)} do faturamento bruto`) + tiposTaxa.map(([r, ks]) => mini(r, somaCat(ks, x => x.taxa), taxas)).join(''))}
+        ${linha(grande('Taxas (total)', taxas, 'var(--danger)', `${pct(taxas, bruto)} do faturamento bruto`) + tiposTaxa.map(([r, ks]) => mini(r, somaCat(ks, x => x.taxa), taxas)).join('')
+          + `<button onclick="finGeralGraficos()" style="grid-column:span 2;background:var(--bg-card);border:1px dashed var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;min-height:90px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><rect x="5" y="11" width="3" height="7"/><rect x="10.5" y="6" width="3" height="12"/><rect x="16" y="9" width="3" height="9"/></svg>Ver gráficos</button>`)}
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:22px;">
           ${grande('Faturamento líquido', bruto - taxas, 'var(--champagne)', `bruto − taxas${Math.abs(difConf) >= 0.005 ? ` · na conferência: <strong style="color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '−' : '+'} ${orcFmtBRL(Math.abs(difConf))}</strong>` : ''} · ${conferidos.length} de ${doPeriodo.length} conferido${conferidos.length === 1 ? '' : 's'}`)}
           ${finCard('Vencendo no período', soma(vencendo, x => x.c.valor), 'var(--text)', `${vencendo.length} parcela${vencendo.length === 1 ? '' : 's'} em aberto`)}
