@@ -125,6 +125,22 @@ async function avisarTelas(was) {
 }
 const previaMsg = x => x.texto ? String(x.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[x.tipo] || 'Nova mensagem');
 
+// Imagem do anúncio que o lead clicou: o endereço que a Meta manda pode vencer, então guarda uma cópia (uma por anúncio)
+const chaveAnuncio = ref => /^\d{5,30}$/.test(String(ref?.source_id || '')) ? `anuncio:${ref.source_id}` : null;
+async function guardarImagemAnuncio(ref) {
+  const key = chaveAnuncio(ref);
+  const url = ref?.image_url || ref?.thumbnail_url;
+  if (!key || !/^https:\/\//.test(url || '')) return;
+  const tem = await supa(`/images?select=key&key=eq.${encodeURIComponent(key)}&limit=1`);
+  if (tem && tem.length) return;
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const mime = (r.headers.get('content-type') || '').split(';')[0];
+  if (!r.ok || !/^image\/(jpeg|png|webp)$/.test(mime)) throw new Error(`imagem do anúncio ${r.status} ${mime}`);
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > 3e6) throw new Error('imagem do anúncio grande demais');
+  await gravar(key, { mime, b64: buf.toString('base64') });
+}
+
 // Mensagem citada numa resposta: guarda um resumo junto, para mostrar mesmo se a original sair da conversa
 function citacao(conv, id) {
   if (!id) return null;
@@ -188,6 +204,8 @@ async function receber(value) {
   await avisarTelas(avisos.map(a => a.wa));
   // Aviso no celular/computador (som e vibração do próprio aparelho)
   for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
+  // Por último, para não atrasar a mensagem nem o aviso
+  for (const m of value.messages || []) if (m.referral) await guardarImagemAnuncio(m.referral).catch(e => console.error('anuncio', e.message));
   // Entregue / lida / falhou das mensagens enviadas
   const mudaram = [];
   for (const s of value.statuses || []) {
@@ -460,6 +478,17 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && q.perfil !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       return res.status(200).json({ ok: true, perfil: await lerPerfil() });
+    }
+    // Imagem do anúncio que o lead clicou (cópia guardada; sem cópia, a arte publicada em /anuncios)
+    if (req.method === 'GET' && q.anuncio) {
+      if (!sistema) return res.status(401).send('Chave do sistema errada');
+      const id = String(q.anuncio);
+      if (!/^\d{5,30}$/.test(id)) return res.status(400).send('Anúncio inválido');
+      const img = await ler(`anuncio:${id}`);
+      if (!img?.b64) { res.setHeader('Location', `/anuncios/${id}.jpg`); return res.status(302).send(''); }
+      res.setHeader('Content-Type', img.mime);
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      return res.status(200).send(Buffer.from(img.b64, 'base64'));
     }
     // Foto/áudio/documento recebido (o sistema mostra pela Vercel, porque precisa do token)
     if (req.method === 'GET' && q.midia) {

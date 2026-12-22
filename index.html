@@ -1129,6 +1129,7 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-st.lida { color:var(--wa-azul); }
 .mkt-wa-st.falhou { color:#ea0038; font-weight:600; }
 .mkt-wa-anuncio { display:block; background:rgba(11,20,26,.05); border-left:4px solid var(--wa-verde); border-radius:6px; padding:5px 8px; margin:0 0 5px; font-size:12.5px; color:var(--wa-sec); }
+.mkt-wa-anuncio img { display:block; width:220px; height:275px; max-width:100%; object-fit:cover; border-radius:6px; margin:2px 0 6px; }
 .mkt-wa-anuncio b { display:block; color:#027eb5; font-weight:500; }
 .mkt-wa-img { max-width:280px; max-height:300px; border-radius:6px; display:block; margin:-3px -4px 4px -6px; }
 .mkt-wa-resp { position:absolute; top:50%; right:-38px; transform:translateY(-50%); width:30px; height:30px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.75); color:var(--wa-icone); opacity:.6; cursor:pointer; display:flex; align-items:center; justify-content:center; }
@@ -21223,6 +21224,19 @@ function mktCfg() {
     prontas: Array.isArray(c.prontas) ? c.prontas : []
   };
 }
+// Rede do clique no anúncio, pelo endereço que a Meta manda. O link curto fb.me serve às duas redes,
+// então não vira "Facebook" por palpite.
+function mktRedeAnuncio(a) {
+  let host = '';
+  try { host = new URL(a?.url || '').hostname.toLowerCase(); } catch (_) { return ''; }
+  if (/(^|\.)instagram\.com$/.test(host)) return 'Instagram';
+  if (/(^|\.)facebook\.com$/.test(host)) return 'Facebook';
+  return '';
+}
+function mktOrigemLead(l) {
+  const rede = l.origem === 'meta' ? mktRedeAnuncio(l.anuncio) : '';
+  return rede ? `Anúncio ${rede}` : mktOrigem(l.origem).nome;
+}
 const mktOrigem = id => mktCfg().origens.find(o => o.id === id) || { id: id || 'outros', nome: id ? id : 'Outros / não sei', frase: '' };
 
 const MktDB = {
@@ -21482,13 +21496,12 @@ function mktHtmlFunil() {
       <div class="mkt-col-temp" style="--c:${t.cor}">${t.nome}</div>
       <div class="mkt-col-corpo">${doEt.map(l => {
         const s = mktPassoAtual(l, agora);
-        const o = mktOrigem(l.origem);
         const reg = s.vencido ? `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
           : s.proximo ? `<div class="mkt-card-reg">Próxima: ${escapeHtml(s.proximo.titulo)} ${mktQuandoTxt(s.proximo.quando)}</div>`
           : s.optout ? `<div class="mkt-card-reg fim">Pediu para não receber mensagens</div>` : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
         return `<div class="mkt-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${l.id}')" onclick="mktAbrirLead('${l.id}')" style="--c:${t.cor}">
           <div class="mkt-card-nome">${escapeHtml(fluxoNomeCurto(l.nome) || l.fone || 'Sem nome')}</div>
-          <div class="mkt-card-sub"><span class="mkt-orig">${escapeHtml(o.nome)}</span><span>${mktDiasTxt(l.etapaEm || l.criadoEmMs)}</span></div>
+          <div class="mkt-card-sub"><span class="mkt-orig">${escapeHtml(mktOrigemLead(l))}</span><span>${mktDiasTxt(l.etapaEm || l.criadoEmMs)}</span></div>
           ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : reg}
         </div>`;
       }).join('') || '<div class="mkt-col-vazia">—</div>'}
@@ -21614,7 +21627,7 @@ function mktAbrirLead(id) {
   const B = (txt, fn, pri, extra = '') => `<button onclick="${fn}" style="${pri ? PF_BTN_PRI : PF_BTN_SEC}${extra}">${txt}</button>`;
   const ov = finOverlay('mktLead', escapeHtml(l.nome || l.fone || 'Lead'), `
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
-      <span class="fx-st" style="--c:${t.cor}">${t.nome}</span><span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(mktOrigem(l.origem).nome)}</span>
+      <span class="fx-st" style="--c:${t.cor}">${t.nome}</span><span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(mktOrigemLead(l))}</span>
       ${l.indicadoPor ? `<span style="font-size:12px;color:var(--text-dim);">indicado por ${escapeHtml(l.indicadoPor)}</span>` : ''}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -21699,7 +21712,7 @@ function mktHtmlEnviar() {
     <div class="fx-sub">Mensagens da régua para enviar hoje${pend.length ? ` (${pend.length})` : ''}</div>
     ${!janela && pend.length ? `<div class="fx-aviso">Fora do horário de envio (${MKT_HORA_INI}h às ${MKT_HORA_FIM}h). Elas continuam aqui para amanhã cedo.</div>` : ''}
     ${pend.map(({ l, s }) => `<div class="fx-msg">
-      <div style="flex:1;min-width:200px;"><b onclick="mktAbrirLead('${l.id}')" style="cursor:pointer;">${escapeHtml(l.nome || l.fone)}</b> · ${mktEtapa(l.etapa).nome} · ${escapeHtml(mktOrigem(l.origem).nome)}
+      <div style="flex:1;min-width:200px;"><b onclick="mktAbrirLead('${l.id}')" style="cursor:pointer;">${escapeHtml(l.nome || l.fone)}</b> · ${mktEtapa(l.etapa).nome} · ${escapeHtml(mktOrigemLead(l))}
         <div class="fx-msg-q">${escapeHtml(s.vencido.titulo)} — <span style="color:var(--text-dim);">${escapeHtml(mktTexto(l, s.vencido).slice(0, 110))}${mktTexto(l, s.vencido).length > 110 ? '…' : ''}</span></div></div>
       <button onclick="mktPularPasso('${l.id}','${s.vencido.id}')" style="${PF_BTN_SEC}padding:7px 10px;border-color:var(--border);color:var(--text-dim);">Pular</button>
       <button onclick="mktEnviarPasso('${l.id}','${s.vencido.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Enviar no WhatsApp</button>
@@ -21941,8 +21954,21 @@ function mktHtmlRelatorio() {
       <thead><tr><th>Origem</th><th>Leads</th><th>Agendaram</th><th>Compareceram</th><th>Fecharam</th>${gastos ? '<th>Investido no mês</th><th>Custo por lead</th><th>Custo por avaliação</th><th>Custo por contrato</th>' : ''}</tr></thead>
       <tbody>${linhasTabela.map(r => linha(r)).join('')}${linha(tot, true)}</tbody></table></div>
     <div class="form-hint" style="margin-top:6px;">Percentuais: agendaram sobre leads, compareceram sobre agendados, fecharam sobre quem compareceu. ${gastos ? '* Custo por contrato fechado; digite quanto foi gasto em cada canal no mês.' : 'Escolha "Este mês" ou "Mês passado" para digitar o investimento e ver o custo por lead e por contrato.'}</div>
+    ${mktHtmlRedes(leads)}
     <div class="fx-sub" style="margin-top:20px;">Motivos de perda (${per.nome.toLowerCase()})</div>
     ${Object.keys(motivos).length ? `<table class="mkt-tab" style="max-width:520px;"><tbody>${Object.entries(motivos).sort((a, b) => b[1] - a[1]).map(([m, n]) => `<tr><td>${escapeHtml(m)}</td><td>${n}</td></tr>`).join('')}</tbody></table>` : '<div class="form-hint">Nenhum lead perdido no período.</div>'}`;
+}
+// Leads de anúncio separados por rede
+function mktHtmlRedes(leads) {
+  const ls = leads.filter(l => l.origem === 'meta');
+  if (!ls.length) return '';
+  const linhas = [['Instagram', 'Instagram'], ['Facebook', 'Facebook'], ['', 'Rede não informada']].map(([r, nome]) => {
+    const x = ls.filter(l => mktRedeAnuncio(l.anuncio) === r);
+    const n = k => x.filter(l => l.marcos?.[k]).length;
+    return `<tr><td>${nome}</td><td>${x.length}</td><td>${n('agendou')}</td><td>${n('compareceu')}</td><td>${n('fechou')}</td></tr>`;
+  }).join('');
+  return `<div class="fx-sub" style="margin-top:20px;">Anúncios da Meta por rede</div>
+    <div style="overflow-x:auto;"><table class="mkt-tab" style="max-width:640px;"><thead><tr><th>Rede</th><th>Leads</th><th>Agendaram</th><th>Compareceram</th><th>Fecharam</th></tr></thead><tbody>${linhas}</tbody></table></div>`;
 }
 async function mktSalvarGasto(inp) {
   const per = mktPeriodo();
@@ -22224,6 +22250,12 @@ function mktWaIrPara(id) {
   el.classList.add('destaque'); setTimeout(() => el.classList.remove('destaque'), 1500);
 }
 // Arquivo (PDF etc.) como no WhatsApp: cartão com ícone, nome e tipo; o toque abre
+// Anúncio que o lead clicou: a imagem, o título e a rede (quando a Meta informa)
+function mktWaHtmlAnuncio(a) {
+  const src = /^\d+$/.test(a.id || '') ? `${MKT_WA_API}?anuncio=${a.id}&k=${encodeURIComponent(mktWaChave())}` : '';
+  const rede = mktRedeAnuncio(a);
+  return `<span class="mkt-wa-anuncio">${src ? `<a href="${src}" target="_blank"><img src="${src}" alt="Imagem do anúncio" onerror="this.parentElement.remove()"></a>` : ''}<b>Anúncio${a.titulo ? ': ' + escapeHtml(a.titulo) : ''}</b>${rede ? `Clicou no ${rede}` : 'Clicou em um anúncio da Meta (rede não informada)'}</span>`;
+}
 function mktWaHtmlArquivo(url, nome, mime) {
   const ext = (/\.([a-z0-9]{2,5})$/i.exec(nome || '')?.[1] || (/pdf/.test(mime || '') ? 'pdf' : 'arq')).toUpperCase();
   return `<a href="${url}" target="_blank" class="mkt-wa-arq" title="Abrir"><i class="${ext === 'PDF' ? 'pdf' : ''}">${escapeHtml(ext)}</i>
@@ -22257,7 +22289,7 @@ function mktHtmlWaChat(c) {
     h += `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}">
       ${podeResp ? `<button class="mkt-wa-resp" onclick="mktWaResponder(this.parentElement.dataset.id)" title="Responder esta mensagem" aria-label="Responder esta mensagem">${MKT_WA_IC.responder}</button>` : ''}
       ${m.resp ? `<div class="mkt-wa-cit" data-ir="${escapeHtml(m.resp.id || '')}" onclick="mktWaIrPara(this.dataset.ir)">${mktWaHtmlCitacao(m.resp, l, c)}</div>` : ''}
-      ${m.anuncio ? `<span class="mkt-wa-anuncio"><b>Anúncio${m.anuncio.titulo ? ': ' + escapeHtml(m.anuncio.titulo) : ''}</b>Veio de um anúncio da Meta</span>` : ''}
+      ${m.anuncio ? mktWaHtmlAnuncio(m.anuncio) : ''}
       ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
     return h;
   }).join('');
