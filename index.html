@@ -20478,7 +20478,7 @@ async function mktSalvarGasto(inp) {
 // Lidas ficam só neste aparelho (localStorage), para o sistema nunca regravar a conversa
 // e perder uma mensagem que acabou de chegar.
 const MKT_WA_API = '/api/whatsapp';
-const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0, busca: '', filtro: '' };
+const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0, busca: '', filtro: '', pendentes: [] };
 const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
 // A chave fica também no banco (quem lê o banco já tem acesso total), para não ser pedida em cada aparelho
 const MKT_WA_CHAVE_KEY = 'config:wa_sistema';
@@ -20625,6 +20625,7 @@ function mktWaAudioPular(ev, id) {
 }
 function mktWaTick(m) {
   if (m.de !== 'clinica') return '';
+  if (m.status === 'erro') return `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">não enviou</span>`;
   if (m.status === 'failed') return `<span class="mkt-wa-st falhou" title="${escapeHtml(m.erro || '')}">${/re-?engagement|24 hours/i.test(m.erro || '') ? 'não entregue: fora das 24h (só com modelo aprovado)' : 'não entregue'}</span>`;
   if (m.status === 'read') return `<span class="mkt-wa-st lida">${MKT_WA_IC.check2}</span>`;
   if (m.status === 'delivered') return `<span class="mkt-wa-st">${MKT_WA_IC.check2}</span>`;
@@ -20689,6 +20690,7 @@ function mktHtmlWaChat(c) {
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   const aberta = mktWaJanelaAberta(c);
   const midia = m => {
+    if (m.localUrl && m.tipo === 'audio') return mktWaHtmlAudio(m, m.localUrl, c, l);
     if (!m.midia?.id) return '';
     const src = `${MKT_WA_API}?midia=${encodeURIComponent(m.midia.id)}&k=${encodeURIComponent(mktWaChave())}`;
     if (m.midia.tipo === 'image' || m.midia.tipo === 'sticker') return `<a href="${src}" target="_blank"><img src="${src}" class="mkt-wa-img" alt="foto" loading="lazy"></a>`;
@@ -20697,7 +20699,10 @@ function mktHtmlWaChat(c) {
     return `<a href="${src}" target="_blank">📄 ${escapeHtml(m.midia.nome || 'Abrir arquivo')}</a>`;
   };
   let diaAnt = '', deAnt = '';
-  const msgs = (c.msgs || []).map(m => {
+  const reais = new Set((c.msgs || []).map(m => m.id));
+  mktWa.pendentes = mktWa.pendentes.filter(p => !(p.realId && reais.has(p.realId)));
+  const pend = mktWa.pendentes.filter(p => p.wa === c.wa);
+  const msgs = [...(c.msgs || []), ...pend].map(m => {
     const dia = new Date(m.em).toDateString();
     let h = '';
     if (dia !== diaAnt) { h += `<div class="mkt-wa-dia">${mktWaQuando(m.em)}</div>`; deAnt = ''; }
@@ -20861,17 +20866,24 @@ async function mktWaGravParar(enviar) {
   }
   if (!enviar || dur < 1) { mktRender(); return; }
   const c = mktWa.convs.find(x => x.wa === g.wa);
-  const el = document.getElementById('mktWaEnvio'); if (el) el.innerHTML = '<div class="mkt-wa-grav"><span class="mkt-wa-grav-txt">Enviando áudio…</span></div>';
+  // O áudio aparece na conversa na hora (dá para ouvir) e sobe por trás; a barra de digitação volta logo
+  const onda = mktWaOndaDosPicos(g.picos);
+  const p = { id: 'tmp_' + Date.now() + Math.random().toString(36).slice(2, 6), wa: g.wa, de: 'clinica', em: Date.now(), tipo: 'audio', dur, onda, status: 'enviando' };
   try {
     let blob;
     if (g.opus) { blob = g.ogg; if (!blob || !blob.size) throw new Error('a gravação veio vazia'); }
     else { blob = new Blob(g.partes, { type: g.tipo.split(';')[0] }); if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer()); }
+    p.localUrl = URL.createObjectURL(blob);
+    mktWa.pendentes.push(p);
+    if (mktWa.aberta === g.wa) { mktRender(); mktWaRedesenharMsgs(true); }
     const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
     const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-    await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur, onda: mktWaOndaDosPicos(g.picos) }, leadId: l?.id, nome: c?.nome });
-    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas (áudio)'); await MktDB.salvar(l); }
-  } catch (e) { toast('Áudio não enviado: ' + e.message, 'danger'); }
-  await mktWaAtualizar(true);
+    const j = await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur, onda }, leadId: l?.id, nome: c?.nome });
+    p.realId = j.id; p.status = 'sent';
+    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas (áudio)'); MktDB.salvar(l).catch(() => {}); }
+  } catch (e) { p.status = 'erro'; p.erro = e.message; if (!mktWa.pendentes.includes(p)) mktRender(); toast('Áudio não enviado: ' + e.message, 'danger'); }
+  mktWaRedesenharMsgs();
+  mktWaAtualizarConversa();
 }
 // Mostra o microfone com a caixa vazia e a seta quando há texto (como no WhatsApp)
 function mktWaTrocarBotao(t) {
@@ -21097,15 +21109,44 @@ async function mktWaEnviarTexto() {
   const texto = t?.value.trim();
   if (!c || !texto) return;
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-  t.disabled = true;
+  // Como no app: a mensagem aparece na hora (com o reloginho) e vai sendo enviada por trás
+  const p = { id: 'tmp_' + Date.now() + Math.random().toString(36).slice(2, 6), wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'text', texto, status: 'enviando' };
+  mktWa.pendentes.push(p);
+  t.value = ''; mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus();
+  mktWaRedesenharMsgs(true);
   try {
-    await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome }); t.value = ''; mktWaAutoAltura(t); mktWaTrocarBotao(t);
+    const j = await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome });
+    p.realId = j.id; p.status = 'sent';
     // Paciente escreveu e a clínica respondeu: sai de "Novo contato" para "Em conversa"
-    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); await MktDB.salvar(l); }
+    if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); MktDB.salvar(l).catch(() => {}); }
   }
-  catch (e) { toast('Não enviou: ' + e.message, 'danger'); }
-  t.disabled = false;
-  await mktWaAtualizar(true);
+  catch (e) { p.status = 'erro'; p.erro = e.message; toast('Não enviou: ' + e.message, 'danger'); }
+  mktWaRedesenharMsgs();
+  mktWaAtualizarConversa();
+}
+// Refaz só a área das mensagens (não mexe no que está sendo digitado)
+function mktWaRedesenharMsgs(rolar) {
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta), box = document.getElementById('mktWaMsgs');
+  if (!c || !box || mktWa.tocando) return;
+  const noFim = rolar || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  const tmp = document.createElement('div'); tmp.innerHTML = mktHtmlWaChat(c);
+  const novo = tmp.querySelector('#mktWaMsgs');
+  if (novo && novo.innerHTML !== box.innerHTML) box.innerHTML = novo.innerHTML;
+  if (noFim) box.scrollTop = box.scrollHeight;
+}
+// Busca só a conversa aberta (rápido) e redesenha se mudou
+async function mktWaAtualizarConversa() {
+  const wa = mktWa.aberta; if (!wa) return;
+  let rows; try { rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('wa:conv:' + wa)}&limit=1`); } catch (_) { return; }
+  const d = rows?.[0]?.data; if (!d) return;
+  let c; try { c = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
+  const i = mktWa.convs.findIndex(x => x.wa === wa);
+  const sig = x => x ? (x.msgs || []).map(m => m.id + (m.status || '')).join() : '';
+  if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
+  if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
+  if (mktWa.aberta === wa) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
+  mktWaRedesenharMsgs();
+  mktWaListaAtualizar();
 }
 // Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
 async function mktWaAtualizar(forcar) {
@@ -21123,6 +21164,11 @@ async function mktWaAtualizar(forcar) {
 }
 function mktWaIniciarPoll() {
   if (mktWa._poll) return;
+  // Conversa aberta: confere a cada 2,5 s só ela (mensagem nova e tiques aparecem quase na hora)
+  mktWa._pollRapido = setInterval(() => {
+    if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva() || mkt.aba !== 'conversas' || !mktWa.aberta || mktWa.grav || mktWa.tocando) return;
+    mktWaAtualizarConversa();
+  }, 2500);
   mktWa._poll = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
     if (mkt.aba !== 'conversas') { if (++mktWa._ciclo % 2 === 0) mktAtualizarLeadsSilencioso(); return; }
