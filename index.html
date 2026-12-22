@@ -21712,6 +21712,7 @@ function mktAbrirLead(id) {
   if (!l) return;
   const c = mktCfg(), t = mktTemp(l), s = mktPassoAtual(l);
   const a = l.agendaId ? (fluxo.itens || []).find(x => x.id === l.agendaId) : null;
+  const panEm = l.pan?.enviadoEm || a?.pan?.enviadoEm;
   const passos = mktPassos(l);
   const env = (l.regua && l.regua.etapa === l.etapa ? l.regua.enviados : null) || {};
   const base = l.etapaEm || l.criadoEmMs;
@@ -21729,7 +21730,7 @@ function mktAbrirLead(id) {
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:12px;">
       ${l.pid ? '<div><label class="form-label">Data de nascimento</label><div class="form-hint" style="padding:12px 0;">Usa a do cadastro do paciente</div></div>' : orcCampo('Data de nascimento', 'mktLdNasc', l.nascimento || '', { type: 'date', attrs: `min="1900-01-01" max="${fluxoHoje()}"` })}
-      <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;" title="Gera o pedido de radiografia panorâmica para assinar e enviar">Solicitar PAN${l.pan?.enviadoEm ? ' ✓' : ''}</button>
+      <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;${panEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}" title="${panEm ? 'Pedido de PAN enviado: ' + mktWaHora(new Date(panEm).getTime()) + '. Clique para enviar de novo' : 'Gera o pedido de radiografia panorâmica para assinar e enviar'}">${panEm ? '✓ ' : ''}Solicitar PAN</button>
     </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
