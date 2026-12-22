@@ -4259,7 +4259,7 @@ const DB = {
       type: p.type || 'particular',
       particular: p.particular || null,
       terceiros: p.terceiros || null,
-      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length || Object.keys(p.financeiro.boletos || {}).length || (p.financeiro.titulos || []).length || Object.keys(p.financeiro.renegociadas || {}).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
+      conditions: { ...(p.conditions||{}), _documentos: p.documentos || undefined, _orcamentos: p.orcamentos?.length ? p.orcamentos : undefined, _planejamentos: p.planejamentos?.length ? p.planejamentos : undefined, _financeiro: (p.financeiro && (Object.keys(p.financeiro.baixas || {}).length || (p.financeiro.avulsos || []).length || Object.keys(p.financeiro.boletos || {}).length || (p.financeiro.titulos || []).length || Object.keys(p.financeiro.renegociadas || {}).length || (p.financeiro.cobrancaContatos || []).length)) ? p.financeiro : undefined, _retornos: p.retornos?.length ? p.retornos : undefined, _agendamentos: p.agendamentos?.length ? p.agendamentos : undefined, _atendimentos: p.atendimentos?.length ? p.atendimentos : undefined, _fotos: Object.keys(p.fotos||{}).length ? p.fotos : undefined, _docsCadastrais: Object.keys(p.documentosCadastrais||{}).length ? p.documentosCadastrais : undefined },
       anamneses: p.anamneses || [],
       surgeries: p.surgeries || [],
       planejamento: p.planejamento || null,
@@ -16912,7 +16912,7 @@ const finGeral = { de: null, ate: null, pacientes: null, aba: 'recebido', rde: n
 // Abas do Financeiro geral: Recebido (o que entrou) e A receber (recebíveis)
 function finGeralAbas() {
   const b = (id, rot) => `<button onclick="finGeral.aba='${id}';renderFinanceiroGeral()" style="background:none;border:none;border-bottom:2px solid ${finGeral.aba === id ? 'var(--champagne)' : 'transparent'};color:${finGeral.aba === id ? 'var(--champagne)' : 'var(--text-dim)'};font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;padding:10px 4px;margin-right:22px;cursor:pointer;">${rot}</button>`;
-  return `<div style="border-bottom:1px solid var(--border);margin-bottom:18px;">${b('recebido', 'Recebido')}${b('receber', 'A receber')}</div>`;
+  return `<div style="border-bottom:1px solid var(--border);margin-bottom:18px;">${b('recebido', 'Recebido')}${b('receber', 'A receber')}${b('inadimplencia', 'Inadimplência')}${b('entregue', 'Entregue x recebido')}</div>`;
 }
 async function abrirFinanceiroGeral() {
   setView('financeiro');
@@ -17194,6 +17194,252 @@ function finReceberGraficos() {
      ${fgPizza(carteira, tot(carteira), 'Carteira total (todos os pacientes)', ['#ec4647', C[0], C[2]])}`);
 }
 
+// ── Inadimplência ──
+// Régua de cobrança (sugestão pelo maior atraso do paciente)
+const INAD_REGUA = [
+  { id: 'lembrete', de: 1, ate: 4, rot: 'Lembrete amigável', cor: '#257de0',
+    texto: (n, x) => `Olá, ${n}! Tudo bem? Aqui é do consultório do Dr. Cádes Viana. Passando para lembrar que ${x.qtdTxt} venceu ${x.vencTxt}, no valor de ${x.valorTxt}. Se já pagou, pode desconsiderar esta mensagem. Se precisar da 2ª via do boleto, é só me avisar por aqui. 😊` },
+  { id: 'aviso2', de: 5, ate: 14, rot: '2º aviso', cor: '#f2a600',
+    texto: (n, x) => `Olá, ${n}. Ainda não identificamos o pagamento de ${x.qtdTxt} (${x.valorTxt}), vencido ${x.vencTxt}. Posso te enviar um boleto atualizado com nova data? Fico no aguardo.` },
+  { id: 'proposta', de: 15, ate: 29, rot: 'Proposta de acerto', cor: '#f47230',
+    texto: (n, x) => `Olá, ${n}. Seguimos com ${x.qtdTxt} em aberto (${x.valorTxt}; com multa e juros do contrato, ${x.atualTxt} hoje). Queremos te ajudar a regularizar: posso gerar um novo boleto ou parcelar o valor em aberto. Qual opção fica melhor para você?` },
+  { id: 'formal', de: 30, ate: 99999, rot: 'Aviso formal', cor: '#ec4647',
+    texto: (n, x) => `Olá, ${n}. ${x.qtdTxt[0].toUpperCase() + x.qtdTxt.slice(1)} do seu contrato está em aberto há mais de 30 dias (${x.atualTxt} atualizado). Conforme a cláusula 6 do contrato, após 30 dias de atraso o débito pode ser enviado aos órgãos de proteção ao crédito. Gostaríamos de resolver antes disso: responda esta mensagem para combinarmos o pagamento.` }
+];
+function inadEtapa(dias) { return INAD_REGUA.find(r => dias >= r.de && dias <= r.ate) || null; }
+function inadDias(venc, hoje) { return Math.max(0, Math.round((new Date(hoje + 'T12:00:00') - new Date(venc + 'T12:00:00')) / 86400000)); }
+function finInadDados() {
+  const hoje = orcHojeISO();
+  const pacs = [];
+  (finGeral.pacientes || []).forEach(p => {
+    const cobs = finCobrancas(p).filter(c => !c.cancelado);
+    const atras = cobs.filter(c => !c.baixa && c.venc && c.venc < hoje).map(c => {
+      const dias = inadDias(c.venc, hoje);
+      const enc = boletoEncargos(c.valor, c.venc, hoje, !(c.forma === 'boleto' || c.forma === 'boleto_vista'));
+      return { c, dias, atual: enc.total, emitido: !!finDados(p).boletos?.[c.id]?.id };
+    }).sort((a, b) => b.dias - a.dias);
+    const pagas = cobs.filter(c => c.baixa && c.venc);
+    const emDia = pagas.filter(c => c.baixa.data <= c.venc).length;
+    const comAtraso = pagas.length - emDia;
+    const diasMedAtraso = comAtraso ? Math.round(pagas.filter(c => c.baixa.data > c.venc).reduce((t, c) => t + inadDias(c.venc, c.baixa.data), 0) / comAtraso) : 0;
+    const vencidas = cobs.filter(c => c.venc && c.venc < hoje).length;
+    if (!atras.length && !comAtraso) return;
+    const pont = pagas.length ? emDia / pagas.length * 100 : null;
+    const perfil = pont == null ? 'Sem histórico' : pont >= 90 ? 'Bom pagador' : pont >= 60 ? 'Atrasa às vezes' : 'Costuma atrasar';
+    const contatos = finDados(p).cobrancaContatos || [];
+    pacs.push({ p, atras, valor: orcR2(atras.reduce((t, x) => t + x.c.valor, 0)), atual: orcR2(atras.reduce((t, x) => t + x.atual, 0)),
+      maxDias: atras[0]?.dias || 0, pagas: pagas.length, emDia, comAtraso, diasMedAtraso, pont, perfil, vencidas, ultimo: contatos[contatos.length - 1] || null, contatos });
+  });
+  const inad = pacs.filter(x => x.atras.length).sort((a, b) => b.valor - a.valor);
+  const todasAtr = inad.flatMap(x => x.atras.map(a => ({ ...a, p: x.p })));
+  // Taxa geral: de tudo que já venceu (todos os pacientes), quanto não foi pago
+  let venceu = 0;
+  (finGeral.pacientes || []).forEach(p => finCobrancas(p).filter(c => !c.cancelado && c.venc && c.venc < hoje).forEach(c => { venceu += c.valor; }));
+  const FAIXAS = [['1 a 15 dias', 1, 15], ['16 a 30 dias', 16, 30], ['31 a 60 dias', 31, 60], ['61 a 90 dias', 61, 90], ['Mais de 90 dias', 91, 99999]];
+  const faixas = FAIXAS.map(([rot, a, b]) => { const xs = todasAtr.filter(x => x.dias >= a && x.dias <= b); return { rot, v: orcR2(xs.reduce((t, x) => t + x.c.valor, 0)), n: xs.length }; });
+  const total = orcR2(todasAtr.reduce((t, x) => t + x.c.valor, 0));
+  return { hoje, pacs, inad, todasAtr, faixas, total, atual: orcR2(todasAtr.reduce((t, x) => t + x.atual, 0)), venceu: orcR2(venceu),
+    taxa: venceu > 0.004 ? total / venceu * 100 : 0, mediaDias: todasAtr.length ? Math.round(todasAtr.reduce((t, x) => t + x.dias, 0) / todasAtr.length) : 0,
+    historico: pacs.filter(x => !x.atras.length).sort((a, b) => b.comAtraso - a.comAtraso) };
+}
+function renderFinInadimplencia() {
+  const el = document.getElementById('finGeralContent');
+  if (!el) return;
+  const D = finInadDados();
+  const fmt = orcFmtBRL, esc = escapeHtml;
+  const pct = (v, t) => t > 0.004 ? `${(v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : '0%';
+  const card = (rot, val, cor, sub) => `<div style="background:var(--bg-card);border:1px solid ${cor === 'var(--text)' ? 'var(--border)' : cor};padding:12px 14px;">
+      <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${cor === 'var(--text)' ? 'var(--text-dim)' : cor};">${rot}</div>
+      <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor};margin-top:4px;">${val}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">${sub}</div></div>`;
+  const TD = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12px;color:var(--text);vertical-align:top;';
+  const TH = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);text-align:left;';
+  const corPerfil = { 'Bom pagador': 'var(--success)', 'Atrasa às vezes': '#c98a00', 'Costuma atrasar': 'var(--danger)', 'Sem histórico': 'var(--text-dim)' };
+  const chipPerfil = pf => `<span style="display:inline-block;border:1px solid ${corPerfil[pf]};color:${corPerfil[pf]};font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:3px 7px;white-space:nowrap;">${pf}</span>`;
+  const abrirPac = p => `onclick="finGeralAbrirPaciente('${esc(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
+  const linhaPac = (x, i) => {
+    const et = inadEtapa(x.maxDias);
+    const fone = x.p.particular?.whatsapp || '';
+    return `<tr>
+      <td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span><div style="font-size:11px;color:var(--text-dim);">${fone ? esc(fone) : 'sem WhatsApp'}</div></td>
+      <td style="${TD}text-align:right;">${x.atras.length}</td>
+      <td style="${TD}text-align:right;white-space:nowrap;"><b>${fmt(x.valor)}</b><div style="font-size:11px;color:var(--danger);">${fmt(x.atual)} hoje</div></td>
+      <td style="${TD}text-align:right;white-space:nowrap;color:${x.maxDias > 30 ? 'var(--danger)' : 'var(--text)'};font-weight:700;">${x.maxDias} dia${x.maxDias === 1 ? '' : 's'}</td>
+      <td style="${TD}white-space:nowrap;">${x.pagas ? `<span style="color:var(--success);">${x.emDia} em dia</span> · <span style="color:var(--danger);">${x.comAtraso} com atraso</span><div style="font-size:11px;color:var(--text-dim);">pontualidade ${Math.round(x.pont)}%${x.comAtraso ? ` · atraso médio ${x.diasMedAtraso} dia${x.diasMedAtraso === 1 ? '' : 's'}` : ''}</div>` : '<span style="color:var(--text-dim);">nenhuma parcela paga ainda</span>'}</td>
+      <td style="${TD}">${chipPerfil(x.perfil)}</td>
+      <td style="${TD}white-space:nowrap;">${x.ultimo ? `${orcDataBR(x.ultimo.em.slice(0, 10))}<div style="font-size:11px;color:var(--text-dim);">${esc(INAD_REGUA.find(r => r.id === x.ultimo.etapa)?.rot || x.ultimo.etapa)} · ${x.contatos.length} contato${x.contatos.length === 1 ? '' : 's'}</div>` : '<span style="color:var(--text-dim);">nenhum</span>'}</td>
+      <td style="${TD}">${et ? `<span style="color:${et.cor};font-weight:700;">${et.rot}</span>` : '—'}</td>
+      <td style="${TD}text-align:right;white-space:nowrap;">
+        <button onclick="inadWhatsApp('${esc(x.p.id)}')" style="${PF_BTN_PRI}padding:7px 10px;">WhatsApp</button>
+        <button onclick="inadToggle(${i})" style="${PF_BTN_SEC}padding:7px 10px;">Parcelas</button>
+        <button onclick="finGeralAbrirPaciente('${esc(x.p.id)}')" title="Abrir o financeiro do paciente para gerar boleto atualizado ou dar baixa" style="${PF_BTN_SEC}padding:7px 10px;">Financeiro</button>
+      </td></tr>
+      <tr id="inadDet${i}" style="display:none;"><td colspan="9" style="padding:0 12px 12px 28px;border-bottom:1px solid var(--border);background:var(--bg);">
+        <table style="width:100%;border-collapse:collapse;margin-top:8px;">
+          <tr><th style="${TH}">Vencimento</th><th style="${TH}">Contrato</th><th style="${TH}">Forma</th><th style="${TH}">Boleto</th><th style="${TH}text-align:right;">Dias</th><th style="${TH}text-align:right;">Valor</th><th style="${TH}text-align:right;">Atualizado hoje</th></tr>
+          ${x.atras.map(a => `<tr><td style="${TD}color:var(--danger);">${orcDataBR(a.c.venc)}</td><td style="${TD}">${esc(a.c.contrato)}</td><td style="${TD}">${esc(finDescricao(a.c))}</td><td style="${TD}">${a.c.forma === 'boleto' || a.c.forma === 'boleto_vista' ? (a.emitido ? 'Emitido' : 'Não emitido') : '—'}</td><td style="${TD}text-align:right;">${a.dias}</td><td style="${TD}text-align:right;">${fmt(a.c.valor)}</td><td style="${TD}text-align:right;font-weight:700;">${fmt(a.atual)}</td></tr>`).join('')}
+        </table></td></tr>`;
+  };
+  const npac = D.inad.length;
+  el.innerHTML = `${finGeralAbas()}
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div><h1 class="page-title" style="margin-bottom:4px;">Inadimplência</h1><p class="page-sub" style="margin:0;">Parcelas vencidas e não pagas até hoje, ${orcDataBR(D.hoje)}</p></div>
+      <div style="display:flex;gap:6px;"><button onclick="finInadGraficos()" style="${PF_BTN_SEC}padding:7px 12px;">Ver gráficos</button><button onclick="abrirFinanceiroGeral()" title="Atualizar" style="${PF_BTN_SEC}padding:7px 12px;">↻</button></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:10px;">
+      ${card('Total em atraso', fmt(D.total), D.total > 0.004 ? 'var(--danger)' : 'var(--text-dim)', `${D.todasAtr.length} parcela${D.todasAtr.length === 1 ? '' : 's'} · valor original`)}
+      ${card('Atualizado hoje', fmt(D.atual), 'var(--text)', 'com multa de 2%, juros de 1% ao mês e sem o desconto de pontualidade')}
+      ${card('Pacientes inadimplentes', String(npac), 'var(--text)', `${npac === 1 ? 'paciente' : 'pacientes'} com parcela vencida`)}
+      ${card('Taxa de inadimplência', `${D.taxa.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`, D.taxa > 5 ? 'var(--danger)' : 'var(--text)', `${fmt(D.total)} de ${fmt(D.venceu)} que já venceu (desde o início)`)}
+      ${card('Atraso médio', `${D.mediaDias} dia${D.mediaDias === 1 ? '' : 's'}`, 'var(--text)', 'das parcelas em atraso hoje')}
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px;" class="fg-linha">
+      ${D.faixas.map(f => `<div style="background:var(--bg-card);border:1px solid var(--border);padding:12px 14px;">
+        <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">Atraso de ${f.rot}</div>
+        <div style="font-family:var(--sans);font-size:17px;font-weight:700;color:${f.v > 0.004 ? 'var(--text)' : 'var(--text-faint)'};margin-top:4px;">${fmt(f.v)}</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);"><strong style="color:var(--champagne);">${pct(f.v, D.total)}</strong> · ${f.n} parcela${f.n === 1 ? '' : 's'}</div></div>`).join('')}
+    </div>
+    <div style="${ORC_SEC}margin-top:0;">Pacientes em atraso</div>
+    <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:22px;">
+      ${npac ? `<table style="width:100%;border-collapse:collapse;min-width:1100px;">
+        <tr><th style="${TH}">Paciente</th><th style="${TH}text-align:right;">Parcelas</th><th style="${TH}text-align:right;">Em atraso</th><th style="${TH}text-align:right;">Maior atraso</th><th style="${TH}">Histórico de pagamento</th><th style="${TH}">Perfil</th><th style="${TH}">Último contato</th><th style="${TH}">Próxima etapa</th><th style="${TH}"></th></tr>
+        ${D.inad.map(linhaPac).join('')}
+      </table>` : `<div style="padding:24px;text-align:center;font-family:var(--sans);font-size:12px;color:var(--text-dim);">Nenhum paciente em atraso. 🎉</div>`}
+    </div>
+    ${D.historico.length ? `<div style="${ORC_SEC}margin-top:0;">Em dia hoje, mas já pagaram com atraso</div>
+      <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:22px;"><table style="width:100%;border-collapse:collapse;min-width:640px;">
+        <tr><th style="${TH}">Paciente</th><th style="${TH}">Histórico de pagamento</th><th style="${TH}">Perfil</th></tr>
+        ${D.historico.map(x => `<tr><td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span></td><td style="${TD}"><span style="color:var(--success);">${x.emDia} em dia</span> · <span style="color:var(--danger);">${x.comAtraso} com atraso</span> · pontualidade ${Math.round(x.pont)}% · atraso médio ${x.diasMedAtraso} dia${x.diasMedAtraso === 1 ? '' : 's'}</td><td style="${TD}">${chipPerfil(x.perfil)}</td></tr>`).join('')}
+      </table></div>` : ''}
+    <div style="${ORC_SEC}margin-top:0;">Régua de cobrança</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:10px;">
+      ${INAD_REGUA.map(r => `<div style="background:var(--bg-card);border:1px solid var(--border);border-top:3px solid ${r.cor};padding:12px 14px;font-family:var(--sans);">
+        <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">${r.ate > 9999 ? `${r.de}+ dias` : `${r.de} a ${r.ate} dias`} de atraso</div>
+        <div style="font-size:14px;font-weight:700;color:var(--text);margin:4px 0 6px;">${r.rot}</div>
+        <div style="font-size:11px;color:var(--text-dim);line-height:1.5;">${esc(r.texto('Fulano', { qtdTxt: 'a parcela', vencTxt: 'em 10/12', valorTxt: 'R$ 500,00', atualTxt: 'R$ 525,00' }))}</div></div>`).join('')}
+    </div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:22px;line-height:1.6;">O botão WhatsApp abre a conversa com a mensagem da etapa certa já escrita e registra o contato na ficha do paciente. Quando o paciente paga, a parcela sai daqui e vai para Recebido. Mais adiante a régua pode ser enviada sozinha pelo WhatsApp da clínica (mensagens fora da janela de 24 h precisam de modelo aprovado pela Meta e de forma de pagamento cadastrada na conta do WhatsApp).</div>`;
+}
+function inadToggle(i) { const r = document.getElementById('inadDet' + i); if (r) r.style.display = r.style.display === 'none' ? '' : 'none'; }
+async function inadWhatsApp(pid) {
+  const D = finInadDados();
+  const x = D.inad.find(y => y.p.id === pid);
+  if (!x) return;
+  const fone = digitsOnly(x.p.particular?.whatsapp || '');
+  if (!fone) { toast('Este paciente não tem WhatsApp no cadastro', 'warning'); return; }
+  const et = inadEtapa(x.maxDias) || INAD_REGUA[0];
+  const nome = String(x.p.name || '').split(' ')[0].toLowerCase().replace(/^./, c => c.toUpperCase());
+  const n = x.atras.length;
+  const vencs = x.atras.map(a => orcDataBR(a.c.venc)).reverse();
+  const texto = et.texto(nome, { qtdTxt: n === 1 ? 'a parcela' : `as ${n} parcelas`, vencTxt: n === 1 ? `em ${vencs[0]}` : `em ${vencs.slice(0, -1).join(', ')} e ${vencs[vencs.length - 1]}`, valorTxt: orcFmtBRL(x.valor), atualTxt: orcFmtBRL(x.atual) });
+  window.open(`https://wa.me/${fone.startsWith('55') ? fone : '55' + fone}?text=${encodeURIComponent(texto)}`, '_blank');
+  // Registra o contato na ficha (histórico da régua)
+  const fin = finDados(x.p);
+  fin.cobrancaContatos = [...(fin.cobrancaContatos || []), { em: new Date().toISOString(), etapa: et.id, canal: 'whatsapp', valor: x.valor, dias: x.maxDias }];
+  try { await DB.savePatient(x.p); renderFinInadimplencia(); toast('Contato registrado'); } catch (e) { toast('Não consegui registrar o contato: ' + e.message, 'warning'); }
+}
+function finInadGraficos() {
+  const D = finInadDados();
+  const C = FG_CORES_FORMA, CINZA = '#b9b2a5';
+  const tot = arr => orcR2(arr.reduce((t, x) => t + x.v, 0));
+  const top = D.inad.slice(0, 5).map(x => ({ rot: x.p.name || 'Paciente', v: x.valor }));
+  if (D.inad.length > 5) top.push({ rot: `Outros (${D.inad.length - 5})`, v: orcR2(D.inad.slice(5).reduce((t, x) => t + x.valor, 0)) });
+  const perfis = ['Costuma atrasar', 'Atrasa às vezes', 'Sem histórico', 'Bom pagador'].map(pf => ({ rot: pf, v: orcR2(D.inad.filter(x => x.perfil === pf).reduce((t, x) => t + x.valor, 0)) }));
+  const bol = D.todasAtr.filter(a => a.c.forma === 'boleto' || a.c.forma === 'boleto_vista');
+  const formas = [{ rot: 'Boleto emitido', v: orcR2(bol.filter(a => a.emitido).reduce((t, a) => t + a.c.valor, 0)) }, { rot: 'Boleto não emitido', v: orcR2(bol.filter(a => !a.emitido).reduce((t, a) => t + a.c.valor, 0)) },
+    { rot: 'Pix / dinheiro combinado', v: orcR2(D.todasAtr.filter(a => a.c.forma === 'pix' || a.c.forma === 'dinheiro').reduce((t, a) => t + a.c.valor, 0)) }, { rot: 'Cartão', v: orcR2(D.todasAtr.filter(a => a.c.forma === 'credito' || a.c.forma === 'debito').reduce((t, a) => t + a.c.valor, 0)) }];
+  const etapas = INAD_REGUA.map(r => ({ rot: r.rot, v: orcR2(D.inad.filter(x => inadEtapa(x.maxDias)?.id === r.id).reduce((t, x) => t + x.valor, 0)) }));
+  const geral = [{ rot: 'Pago', v: orcR2(D.venceu - D.total) }, { rot: 'Em atraso', v: D.total }];
+  fgMostrarGraficos('Gráficos da inadimplência', `Hoje, ${orcDataBR(D.hoje)} · em atraso ${orcFmtBRL(D.total)} · ${D.taxa.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% do que já venceu`, '',
+    `${fgPizza(D.faixas.map(f => ({ rot: f.rot, v: f.v })), D.total, 'Em atraso por tempo de atraso', ['#257de0', '#f2a600', '#f47230', '#ec4647', '#6a4ce2'])}
+     ${fgPizza(geral, tot(geral), 'Tudo que já venceu: pago x em atraso', [C[5], '#ec4647'])}
+     ${fgPizza(top, tot(top), 'Em atraso por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
+     ${fgPizza(perfis, tot(perfis), 'Em atraso por perfil do paciente', ['#ec4647', '#f2a600', CINZA, C[5]])}
+     ${fgPizza(formas, tot(formas), 'Em atraso por forma', [C[0], C[1], C[2], C[3]])}
+     ${fgPizza(etapas, tot(etapas), 'Em atraso por etapa da régua', INAD_REGUA.map(r => r.cor))}`);
+}
+
+// ── Entregue x recebido: procedimentos executados contra o que o paciente já pagou ──
+function finEntregueDados() {
+  const hoje = orcHojeISO();
+  const lista = [];
+  (finGeral.pacientes || []).forEach(p => {
+    const ativos = (p.orcamentos || []).filter(o => o.status === 'aprovado' && o.contratoId);
+    if (!ativos.length) return;
+    let contratado = 0, executado = 0, pago = 0;
+    ativos.forEach(o => {
+      const f = orcSituacaoFinanceira(p, o);
+      contratado += (o.itens || []).reduce((t, it, k) => t + (it.incluir === false ? 0 : f.valorItem(k)), 0);
+      executado += f.executado; pago += f.pago;
+    });
+    const abertas = finCobrancas(p).filter(c => !c.cancelado && !c.baixa && (ativos.some(o => c.id.startsWith(o.id + ':')) || ativos.some(o => o.id === c.orcId)));
+    const atrasado = orcR2(abertas.filter(c => c.venc && c.venc < hoje).reduce((t, c) => t + c.valor, 0));
+    const aVencer = orcR2(abertas.filter(c => !c.venc || c.venc >= hoje).reduce((t, c) => t + c.valor, 0));
+    lista.push({ p, contratado: orcR2(contratado), executado: orcR2(executado), pago: orcR2(pago), saldo: orcR2(pago - executado), atrasado, aVencer });
+  });
+  const soma = (arr, f) => orcR2(arr.reduce((t, x) => t + f(x), 0));
+  const descobertos = lista.filter(x => x.saldo < -0.004).sort((a, b) => a.saldo - b.saldo);
+  const antecipados = lista.filter(x => x.saldo > 0.004).sort((a, b) => b.saldo - a.saldo);
+  const entregue = soma(lista, x => x.executado), recebido = soma(lista, x => x.pago);
+  return { lista, descobertos, antecipados, entregue, recebido, exposicao: soma(descobertos, x => -x.saldo), antecipado: soma(antecipados, x => x.saldo),
+    contratado: soma(lista, x => x.contratado), cobertoEntregue: soma(lista, x => Math.min(x.pago, x.executado)) };
+}
+function renderFinEntregue() {
+  const el = document.getElementById('finGeralContent');
+  if (!el) return;
+  const D = finEntregueDados();
+  const fmt = orcFmtBRL, esc = escapeHtml;
+  const card = (rot, val, cor, sub) => `<div style="background:var(--bg-card);border:1px solid ${cor === 'var(--text)' ? 'var(--border)' : cor};padding:12px 14px;">
+      <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${cor === 'var(--text)' ? 'var(--text-dim)' : cor};">${rot}</div>
+      <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor};margin-top:4px;">${val}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">${sub}</div></div>`;
+  const TD = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12px;color:var(--text);';
+  const TH = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);text-align:left;';
+  const dif = orcR2(D.recebido - D.entregue);
+  const cobertura = D.entregue > 0.004 ? D.recebido / D.entregue * 100 : 100;
+  const pctTxt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+  const abrirPac = p => `onclick="finGeralAbrirPaciente('${esc(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
+  const tabela = (arr, vazio, neg) => arr.length ? `<table style="width:100%;border-collapse:collapse;min-width:900px;">
+      <tr><th style="${TH}">Paciente</th><th style="${TH}text-align:right;">Contratado</th><th style="${TH}text-align:right;">Executado (entregue)</th><th style="${TH}text-align:right;">Pago (recebido)</th><th style="${TH}text-align:right;">${neg ? 'Entregue a mais' : 'Pago a mais'}</th><th style="${TH}text-align:right;">Em atraso</th><th style="${TH}text-align:right;">A vencer</th><th style="${TH}"></th></tr>
+      ${arr.map(x => `<tr><td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span></td><td style="${TD}text-align:right;">${fmt(x.contratado)}</td><td style="${TD}text-align:right;">${fmt(x.executado)}</td><td style="${TD}text-align:right;">${fmt(x.pago)}</td>
+        <td style="${TD}text-align:right;font-weight:700;color:${neg ? 'var(--danger)' : 'var(--success)'};">${fmt(Math.abs(x.saldo))}</td>
+        <td style="${TD}text-align:right;color:${x.atrasado > 0.004 ? 'var(--danger)' : 'var(--text-dim)'};">${fmt(x.atrasado)}</td><td style="${TD}text-align:right;">${fmt(x.aVencer)}</td>
+        <td style="${TD}text-align:right;"><button onclick="finGeralAbrirPaciente('${esc(x.p.id)}')" style="${PF_BTN_SEC}padding:7px 10px;">Financeiro</button></td></tr>`).join('')}
+    </table>` : `<div style="padding:24px;text-align:center;font-family:var(--sans);font-size:12px;color:var(--text-dim);">${vazio}</div>`;
+  el.innerHTML = `${finGeralAbas()}
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div><h1 class="page-title" style="margin-bottom:4px;">Entregue x recebido</h1><p class="page-sub" style="margin:0;">Procedimentos já executados comparados com o que cada paciente já pagou (contratos ativos)</p></div>
+      <div style="display:flex;gap:6px;"><button onclick="finEntregueGraficos()" style="${PF_BTN_SEC}padding:7px 12px;">Ver gráficos</button><button onclick="abrirFinanceiroGeral()" title="Atualizar" style="${PF_BTN_SEC}padding:7px 12px;">↻</button></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:22px;">
+      ${card('Entregue (executado)', fmt(D.entregue), 'var(--text)', `de ${fmt(D.contratado)} contratados`)}
+      ${card('Recebido dos contratos', fmt(D.recebido), 'var(--text)', `cobre ${pctTxt(cobertura)} do que já foi entregue`)}
+      ${card('Diferença geral', (dif < 0 ? '− ' : '+ ') + fmt(Math.abs(dif)), dif < -0.004 ? 'var(--danger)' : 'var(--success)', dif < -0.004 ? 'entregou mais do que recebeu' : 'recebeu mais do que entregou')}
+      ${card('Exposição (risco)', fmt(D.exposicao), D.exposicao > 0.004 ? 'var(--danger)' : 'var(--text-dim)', `procedimento entregue sem pagamento · ${D.descobertos.length} paciente${D.descobertos.length === 1 ? '' : 's'}`)}
+      ${card('Recebido antecipado', fmt(D.antecipado), 'var(--success)', `pago e ainda não executado · ${D.antecipados.length} paciente${D.antecipados.length === 1 ? '' : 's'}`)}
+    </div>
+    <div style="${ORC_SEC}margin-top:0;color:var(--danger);">Entregou mais do que recebeu</div>
+    <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:8px;">${tabela(D.descobertos, 'Nenhum paciente recebeu mais procedimento do que pagou. 👍', true)}</div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-bottom:22px;line-height:1.6;">Antes de executar o próximo procedimento desses pacientes, vale receber a diferença. A tela de execução já avisa quando o saldo não cobre o procedimento e pede CONFIRMO.</div>
+    <div style="${ORC_SEC}margin-top:0;">Pagou mais do que recebeu de procedimento (crédito do paciente)</div>
+    <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:22px;">${tabela(D.antecipados, 'Nenhum paciente com pagamento antecipado.', false)}</div>`;
+}
+function finEntregueGraficos() {
+  const D = finEntregueDados();
+  const C = FG_CORES_FORMA, CINZA = '#b9b2a5';
+  const tot = arr => orcR2(arr.reduce((t, x) => t + x.v, 0));
+  const cob = [{ rot: 'Entregue e já pago', v: D.cobertoEntregue }, { rot: 'Entregue sem pagamento (exposição)', v: D.exposicao }];
+  const top = D.descobertos.slice(0, 5).map(x => ({ rot: x.p.name || 'Paciente', v: -x.saldo }));
+  if (D.descobertos.length > 5) top.push({ rot: `Outros (${D.descobertos.length - 5})`, v: orcR2(D.descobertos.slice(5).reduce((t, x) => t - x.saldo, 0)) });
+  const contr = [{ rot: 'Já executado', v: D.entregue }, { rot: 'A executar', v: orcR2(Math.max(0, D.contratado - D.entregue)) }];
+  const pag = [{ rot: 'Já pago', v: D.recebido }, { rot: 'Falta pagar', v: orcR2(Math.max(0, D.contratado - D.recebido)) }];
+  fgMostrarGraficos('Gráficos: entregue x recebido', `Entregue ${orcFmtBRL(D.entregue)} · recebido ${orcFmtBRL(D.recebido)} · exposição ${orcFmtBRL(D.exposicao)}`, '',
+    `${fgPizza(cob, tot(cob), 'O que já foi entregue: pago x sem pagamento', [C[5], '#ec4647'])}
+     ${fgPizza(top, tot(top), 'Exposição por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
+     ${fgPizza(contr, tot(contr), 'Contratos: executado x a executar', [C[0], C[2]])}
+     ${fgPizza(pag, tot(pag), 'Contratos: pago x falta pagar', [C[5], C[1]])}`);
+}
+
 function finGeralGraficos() {
   const D = window._fgDados;
   if (!D) return;
@@ -17249,6 +17495,8 @@ function renderFinanceiroGeral() {
   const el = document.getElementById('finGeralContent');
   if (!el) return;
   if (finGeral.aba === 'receber') return renderFinReceber();
+  if (finGeral.aba === 'inadimplencia') return renderFinInadimplencia();
+  if (finGeral.aba === 'entregue') return renderFinEntregue();
   const { de, ate } = finGeral;
   const { lanc, abertas, todas } = finGeralLancamentos();
   const inad = finGeralInadimplencia(todas, de, ate);
