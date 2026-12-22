@@ -18472,7 +18472,7 @@ function orcRenderItens() {
       return `<div style="display:grid;grid-template-columns:${COLS};gap:8px;align-items:center;margin-bottom:8px;opacity:${it.incluir ? 1 : 0.45};">
       <input type="checkbox" id="orcInc_${i}" ${it.incluir ? 'checked' : ''} onchange="orcLerItens();orcRenderItens();" title="Incluir no orçamento" style="width:16px;height:16px;accent-color:var(--champagne);">
       <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(PROC_TIPOS[it.tipo] || it.tipo)}</div>
-      <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${escapeHtml(impl && it.dentes?.[0] ? nomeDenteExtenso(it.dentes[0]) : it.regiao)}</div>
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${escapeHtml(orcRegiaoItem(it))}</div>
       <div>${impl ? `<select class="form-select" id="orcMarca_${i}" style="padding:9px;" onchange="orcMarcaAlterada(${i})">${optsMarca(it.marca)}</select>` : '<span style="font-size:11px;color:var(--text-faint);">—</span>'}</div>
       ${fx.map(k => `<input class="form-input campo-reais" id="orcPreco_${i}_${k}" value="${orcValorInput(it.precos?.[k])}" inputmode="decimal" placeholder="0,00" oninput="orcLerItens();orcRecalcularPartes()" style="padding:9px;text-align:right;">`).join('')}
     </div>`;
@@ -19248,7 +19248,8 @@ function procQtdTexto(tipo, n) {
   return nomes ? `${n} ${n === 1 ? nomes[0] : nomes[1]}` : `${n} × ${PROC_TIPOS[tipo] || tipo}`;
 }
 
-const orcRegiaoItem = i => i.tipo === 'implante_unitario' && i.dentes?.[0] ? nomeDenteExtenso(i.dentes[0]) : i.regiao;
+// "28 — terceiro molar superior esquerdo" em qualquer procedimento de dente (não só implante)
+const orcRegiaoItem = i => i.dentes?.length ? ordenarDentes(i.dentes).map(nomeDenteExtenso).join(', ') : i.regiao;
 
 function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   const e = s => escapeHtml(s == null ? '' : String(s));
@@ -19262,8 +19263,11 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
     <td>${e(orcRegiaoItem(i))}</td><td>${e(i.marca || '—')}</td>
     ${fx.map(k => `<td class="r">${orcFmtBRL(i.precos?.[k])}</td>`).join('')}</tr>`).join('');
   const partes = d.pagamentoFechado ? (d.pagamento?.partes || []) : [];
-  const pagto = partes.length ? `<h2>Forma de pagamento escolhida</h2>
-    ${partes.map((pt, i) => `<p class="opcao">${rotuloParte(i, partes.length)}${textoPartePagamento(pt, false)}</p>`).join('')}
+  // Avulso à vista mostra só o total; com parcelas mostra entrada e restante, sem dizer que já foi pago
+  const soTotal = modo === 'avulso' && partes.length === 1 && !(partes[0].parcelas > 1);
+  const pagto = soTotal ? `<h2>Valor</h2><p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>`
+    : partes.length ? `<h2>Forma de pagamento escolhida</h2>
+    ${partes.map((pt, i) => `<p class="opcao">${rotuloParte(i, partes.length)}${textoPartePagamento(pt, false, modo === 'avulso')}</p>`).join('')}
     <p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>` : '';
   const validade = new Date((dataISO || orcHojeISO()) + 'T12:00:00');
   validade.setDate(validade.getDate() + 7);
@@ -19604,13 +19608,14 @@ function rotuloParte(i, total) {
   return `<b>${i === 0 ? 'Entrada' : 'Restante'}</b> — `;
 }
 
-function textoPartePagamento(pt, extenso) {
+function textoPartePagamento(pt, extenso, semData = false) {
   const ext = v => extenso ? ` (${valorExtenso(v)})` : '';
   const v = `<b>${orcFmtBRL(pt.valor)}${ext(pt.valor)}</b>`;
-  if (pt.forma === 'pix') return `Pix: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
-  if (pt.forma === 'dinheiro') return `Dinheiro (espécie): ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
+  const pagoEm = semData ? '' : `, pago em <b>${orcDataBR(pt.data)}</b>`;
+  if (pt.forma === 'pix') return `Pix: ${v}${pagoEm}.`;
+  if (pt.forma === 'dinheiro') return `Dinheiro (espécie): ${v}${pagoEm}.`;
   if (pt.forma === 'boleto_vista') return `Boleto à vista: ${v}, com vencimento em <b>${orcDataBR(pt.data)}</b>.`;
-  if (pt.forma === 'debito') return `Cartão de débito: ${v}, pago em <b>${orcDataBR(pt.data)}</b>.`;
+  if (pt.forma === 'debito') return `Cartão de débito: ${v}${pagoEm}.`;
   if (pt.forma === 'credito') {
     const n = pt.parcelas || 1;
     return `Cartão de crédito: ${v}, em <b>${n} (${numeroExtenso(n)}) parcela${n === 1 ? '' : 's'}</b>${n > 1 ? ` de <b>${orcFmtBRL(pt.valor / n)}</b>` : ''}.`;
