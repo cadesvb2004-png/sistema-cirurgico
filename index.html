@@ -18965,12 +18965,19 @@ async function salvarOrcamento(gerarContrato) {
   }
 }
 
-// ── Orçamento avulso: para um lead, sem cadastro. Nada é salvo; o PDF vai direto para a conversa ──
-// window._avulso guarda só na memória o lead e o que já foi digitado (voltar aos dentes não apaga os valores)
+// ── Orçamento avulso: para um lead, sem cadastro de paciente; o PDF vai direto para a conversa ──
+// O último orçamento gerado fica só na ficha do lead (l.orcAvulso), para poder ser editado e enviado de novo.
+// window._avulso guarda o que está sendo digitado (voltar aos dentes não apaga os valores)
 function orcAvulsoIniciar(leadId) {
   const l = mkt.leads.find(x => x.id === leadId);
   if (!l) return;
-  window._avulso = { leadId, nome: toUpperNoAccent(document.getElementById('mktLdNome')?.value || l.nome || '').trim(), itens: [], partes: null };
+  const salvo = l.orcAvulso ? JSON.parse(JSON.stringify(l.orcAvulso)) : null, hoje = orcHojeISO();
+  // Datas que já passaram voltam para o padrão
+  salvo?.partes.forEach((pt, i) => {
+    if (pt.data && pt.data < hoje) pt.data = i === 0 ? hoje : '';
+    if (pt.primeiroVencimento && pt.primeiroVencimento < hoje) pt.primeiroVencimento = orcVencBoletoPadrao();
+  });
+  window._avulso = { leadId, editando: !!salvo, nome: salvo?.nome || toUpperNoAccent(document.getElementById('mktLdNome')?.value || l.nome || '').trim(), itens: salvo?.itens || [], partes: salvo?.partes || null };
   document.getElementById('mktLead')?.remove();
   const antes = state.currentPatient; // o formulário só lê o paciente ao abrir
   state.currentPatient = {};
@@ -18981,6 +18988,20 @@ function orcAvulsoIniciar(leadId) {
   document.getElementById('saveGerarOrcBtn').textContent = 'Gerar orçamento';
   document.getElementById('savePlanejamentoBtn').style.display = 'none';
   document.getElementById('pfObservacoesSection').style.display = 'none';
+  if (salvo) { pfProcDraft = salvo.procs; renderPfProcList(); orcAvulsoAbrirForm(); }
+}
+
+// Guarda o orçamento na ficha do lead (lê o lead de novo antes, porque o servidor pode ter mudado a etapa)
+async function orcAvulsoGuardar(av, d, enviado) {
+  const dados = { nome: d.paciente.nome, procs: pfProcDraft, itens: av.itens, partes: av.partes, total: d.valorTotal, em: Date.now(), enviado };
+  try {
+    const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + av.leadId)}&limit=1`);
+    const x = rows?.[0]?.data;
+    const l = x ? (typeof x === 'string' ? JSON.parse(x) : x) : mkt.leads.find(i => i.id === av.leadId);
+    l.orcAvulso = JSON.parse(JSON.stringify(dados));
+    await MktDB.salvar(l);
+    return true;
+  } catch (e) { console.error('guardar avulso:', e); return false; }
 }
 
 function orcAvulsoSair() {
@@ -19008,8 +19029,8 @@ function orcAvulsoAbrirForm() {
   overlay.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;max-width:760px;width:100%;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
       <div>
-        <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">Orçamento avulso</div>
-        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:4px;">Não fica salvo no sistema nem em ficha de paciente.</div>
+        <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">${av.editando ? 'Editar orçamento avulso' : 'Orçamento avulso'}</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:4px;">Fica guardado só na ficha do lead, sem criar cadastro de paciente.</div>
       </div>
       <button onclick="fecharFormOrcamento()" style="background:transparent;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;">×</button>
     </div>
@@ -19062,25 +19083,28 @@ async function orcAvulsoEnviar() {
     const c = l && ((mktWaAtiva() && mktWaConvDoLead(l)) || await fluxoConversaDe(l.fone));
     if (!mktWaJanelaAberta(c)) {
       await mostrarPdf(null, gerarHtmlOrcamento(d, hoje, 'avulso'), nomeArq.slice(0, -4));
+      await orcAvulsoGuardar(av, d, false);
       toast(c ? 'Passaram 24 h da última mensagem dele e a Meta não deixa enviar. O PDF foi baixado.' : 'Este lead não tem conversa aberta no WhatsApp. O PDF foi baixado.', 'warning');
       b.disabled = false;
       return;
     }
     const val = new Date(hoje + 'T12:00:00'); val.setDate(val.getDate() + 7);
-    const texto = `Segue o seu orçamento prévio. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${orcDataBR(fluxoISO(val))}).`;
+    const texto = `Segue o seu orçamento prévio${av.editando ? ' atualizado' : ''}. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${orcDataBR(fluxoISO(val))}).`;
     const { j, blob } = await SaveOverlay.durante('Enviando o orçamento...', async () => {
       const blob = await gerarPdfDocA4(gerarHtmlOrcamento(d, hoje, 'avulso'));
       const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(blob); });
       return { blob, j: await mktWaEnviar({ para: c.wa, documento: { b64, nome: nomeArq }, texto, leadId: l.id, nome: c.nome }) };
     });
     mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq, localUrl: URL.createObjectURL(blob), status: 'sent' });
+    const guardou = await orcAvulsoGuardar(av, d, true);
     fecharFormOrcamento();
     mkt.aba = 'conversas';
     mktWa.aberta = c.wa;
     orcAvulsoSair();
     mktWaAbrir(c.wa);
     mktWaAtualizarConversa();
-    toast('Orçamento enviado na conversa');
+    if (guardou) toast('Orçamento enviado na conversa');
+    else toast('Orçamento enviado, mas não consegui guardar na ficha do lead para editar depois', 'warning');
   } catch (e) {
     console.error('orçamento avulso:', e);
     b.disabled = false;
@@ -21943,9 +21967,14 @@ function mktAbrirLead(id) {
       ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
       ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
       ${l.pid ? B('Abrir ficha', `document.getElementById('mktLead').remove();abrirFichaPaciente('${l.pid}')`) : ''}
-      ${B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
+      ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
     </div>
+    ${l.orcAvulso ? `<div style="${ORC_SEC}">Orçamento avulso</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+      <div style="font-family:var(--sans);font-size:13px;color:var(--text);"><b>${orcFmtBRL(l.orcAvulso.total)}</b> · ${l.orcAvulso.itens.filter(i => i.incluir).length} procedimento(s)<br><span style="font-size:12px;color:var(--text-dim);">${l.orcAvulso.enviado ? 'Enviado' : 'Gerado'} em ${mktWaHora(l.orcAvulso.em)}</span></div>
+      ${B('Editar orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
+    </div>` : ''}
     <div style="${ORC_SEC}">Régua · ${mktEtapa(l.etapa).nome}</div>
     ${passos.length ? passos.map(p => {
       const e = env[p.id], quando = base + p.apos * 3600000;
