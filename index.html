@@ -1340,6 +1340,8 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .almox-det-linha { display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:5px 0; border-bottom:1px solid var(--border); }
 .almox-det-linha span { color:var(--text-dim); }
 .almox-mov { display:flex; gap:12px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); color:var(--text); }
+.ov-titulo { position:sticky; top:-28px; z-index:2; margin:-28px -28px 0; padding:28px 28px 16px; background:var(--bg-card); font-family:var(--sans); font-size:18px; font-weight:700; color:var(--text); }
+@media (min-width:700px) { .ov-titulo { cursor:move; user-select:none; } }
 .almox-mov.entrada span:last-child { color:var(--success); }
 .almox-prod-linha { display:flex; align-items:center; gap:8px; padding:10px; background:var(--bg-input); border:1px solid var(--border); margin-bottom:6px; }
 .exec-prod-op { display:flex; width:100%; justify-content:space-between; gap:10px; text-align:left; background:transparent; border:none; border-bottom:1px solid var(--border); padding:10px 4px; cursor:pointer; font-family:var(--sans); font-size:13px; color:var(--text); }
@@ -16444,7 +16446,7 @@ function finOverlay(id, titulo, corpo, botoes) {
   ov.dataset.esc = '1'; // Esc fecha
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px;';
   ov.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:560px;width:100%;max-height:90vh;overflow-y:auto;">
-    <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);margin-bottom:16px;">${titulo}</div>
+    <div class="ov-titulo">${titulo}</div>
     ${corpo}
     <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
       <button onclick="document.getElementById('${id}').remove()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Cancelar</button>
@@ -16452,7 +16454,32 @@ function finOverlay(id, titulo, corpo, botoes) {
     </div>
   </div>`;
   document.body.appendChild(ov);
+  ovMovel(ov);
   return ov;
+}
+// Janela arrastável pelo título (computador). Depois de movida, o fundo clareia; na ficha do lead e no pedido
+// de PAN dá também para usar a tela de trás com a janela aberta. A posição vale até recarregar a página.
+const OV_SOLTAS = ['mktLead', 'fluxoPanOverlay'], ovPos = {};
+function ovMovel(ov) {
+  const cx = ov.firstElementChild, tit = cx.querySelector('.ov-titulo');
+  const mover = (x, y) => {
+    const w = cx.offsetWidth;
+    x = Math.min(Math.max(x, 120 - w), innerWidth - 120); y = Math.min(Math.max(y, 0), innerHeight - 60);
+    Object.assign(cx.style, { position: 'fixed', left: x + 'px', top: y + 'px', width: w + 'px', maxHeight: Math.max(240, Math.min(innerHeight * 0.9, innerHeight - y - 8)) + 'px', boxShadow: '0 12px 40px rgba(0,0,0,.35)', pointerEvents: 'auto' });
+    ov.style.background = 'transparent';
+    if (OV_SOLTAS.includes(ov.id)) ov.style.pointerEvents = 'none';
+    ovPos[ov.id] = { x, y };
+  };
+  tit.onpointerdown = e => {
+    if (e.button || innerWidth < 700 || e.target.closest('button,a,input,select')) return;
+    e.preventDefault();
+    const r = cx.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
+    tit.setPointerCapture(e.pointerId);
+    tit.onpointermove = m => mover(m.clientX - dx, m.clientY - dy);
+    tit.onpointerup = tit.onpointercancel = () => { tit.onpointermove = tit.onpointerup = tit.onpointercancel = null; };
+  };
+  // Espera quem abriu ajustar a largura da janela antes de voltar para o lugar
+  if (ovPos[ov.id] && innerWidth >= 700) requestAnimationFrame(() => { if (ov.isConnected) mover(ovPos[ov.id].x, ovPos[ov.id].y); });
 }
 
 function finCamposPagamento(pref, forma, valor, parcelas, data) {
