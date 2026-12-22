@@ -13734,7 +13734,7 @@ async function fluxoPedidoPanHtml(a) {
       <div><span class="label">Telefone:</span> ${escapeHtml(a.fone || '—')}</div>
     </div>`;
   return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [{ titulo: 'Radiografia panorâmica', detalhe: '' }],
-    'Planejamento de cirurgia de implantes dentários.', IMG_OBS_PADRAO, dados || null);
+    'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(false), dados || null);
 }
 // Conversa do paciente no WhatsApp do sistema (mesmo DDD e mesmos 8 números finais, com ou sem o 9)
 async function fluxoConversaDe(fone) {
@@ -20321,7 +20321,13 @@ function odontoDenteNoPonto(el, ev) {
   return i >= 0 ? (sup ? ODONTO_SUP : ODONTO_INF)[i] : null;
 }
 
-const IMG_OBS_PADRAO = '1. Enviar arquivo das tomografias em formato DentalSlice.\n2. Não é necessário o envio dos exames impressos, apenas online.';
+// Observações do pedido de imagem. Com tomografia de arcada (maxila, mandíbula ou as duas) entra a linha da TOMO LIGHT,
+// que é o nome desse exame no catálogo da Fenelon
+function imgObsPadrao(arcada) {
+  return ['Em caso de solicitação de tomografia(s), enviar em formato DentalSlice, DICOM, cortes em PDF.',
+    ...(arcada ? ['Caso o exame seja realizado nas clínicas Fenelon, considerar a TOMO LIGHT.'] : []),
+    'Não é necessário o envio dos exames impressos, apenas online via sistema/e-mail.'].map((t, i) => `${i + 1}. ${t}`).join('\n');
+}
 
 function abrirFormImagem() {
   window._solImg = { dentes: [] };
@@ -20342,7 +20348,7 @@ function abrirFormImagem() {
     <label class="form-label" for="solImgFinal" style="margin-top:12px;">Finalidade do exame</label>
     <input class="form-input" id="solImgFinal" value="Planejamento de cirurgia de implantes dentários.">
     <label class="form-label" for="solImgObs" style="margin-top:10px;">Observações</label>
-    <textarea class="form-textarea" id="solImgObs" rows="3">${IMG_OBS_PADRAO}</textarea>`,
+    <textarea class="form-textarea" id="solImgObs" rows="5">${imgObsPadrao(false)}</textarea>`,
     `<button onclick="gerarSolicitacaoImagem()" style="${PF_BTN_PRI}">Gerar solicitação (PDF)</button>`);
   solImgRender();
 }
@@ -20355,6 +20361,9 @@ function solImgMudou(cb) {
   if (cb.id === 'solImgMax' && cb.checked && g('solImgMand').checked) { g('solImgMax').checked = false; g('solImgMand').checked = false; g('solImgAmbas').checked = true; }
   if (cb.id === 'solImgMand' && cb.checked && g('solImgMax').checked) { g('solImgMax').checked = false; g('solImgMand').checked = false; g('solImgAmbas').checked = true; }
   g('solImgOdonto').style.display = g('solImgDentes').checked ? 'block' : 'none';
+  // Troca as observações conforme o exame, a não ser que tenham sido editadas à mão
+  const obs = g('solImgObs');
+  if ([imgObsPadrao(false), imgObsPadrao(true)].includes(obs.value)) obs.value = imgObsPadrao(['solImgAmbas', 'solImgMax', 'solImgMand'].some(i => g(i).checked));
 }
 
 function solImgDente(d) {
