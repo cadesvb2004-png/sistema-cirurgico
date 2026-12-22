@@ -20728,7 +20728,7 @@ function mktHtmlWaChat(c) {
         <select onchange="if(this.value){mktWaUsarPasso('${l.id}',this.value);this.value='';}" ${aberta ? '' : 'disabled'}>
         <option value="">Texto da régua...</option>${MKT_ETAPAS.flatMap(e => (mktCfg().regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}">${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('')}</select></div>` : ''}
       <div class="mkt-wa-caixa"><textarea id="mktWaTexto" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
-        oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
+        onfocus="mktWaAquecer()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}"></textarea></div>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
@@ -21094,7 +21094,7 @@ function mktWaFecharAvisos(wa) {
   navigator.serviceWorker.getRegistration('/').then(reg => reg && reg.getNotifications()).then(ns => (ns || []).forEach(n => { if (n.data?.grupo === g || n.tag === g) n.close(); })).catch(() => {});
 }
 function mktWaAbrir(wa) {
-  mktWaFecharAvisos(wa);
+  mktWaFecharAvisos(wa); mktWaAquecer();
   mktWa.aberta = wa;
   const c = mktWa.convs.find(x => x.wa === wa);
   if (c) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
@@ -21117,8 +21117,11 @@ async function mktWaEnviarTexto() {
   t.value = ''; mktWaAutoAltura(t); mktWaTrocarBotao(t); t.focus();
   mktWaRedesenharMsgs(true);
   try {
+    const t0 = performance.now();
     const j = await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome });
     p.realId = j.id; p.status = 'sent';
+    mktWa._tempos = (mktWa._tempos || []).concat([{ total: Math.round(performance.now() - t0), meta: j.msMeta }]).slice(-20);
+    console.log('[WhatsApp] envio: total', Math.round(performance.now() - t0), 'ms · Meta', j.msMeta, 'ms');
     // Paciente escreveu e a clínica respondeu: sai de "Novo contato" para "Em conversa"
     if (l && (l.etapa === 'novo' || l.etapa === 'sem_resposta')) { mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas'); MktDB.salvar(l).catch(() => {}); }
   }
@@ -21188,11 +21191,45 @@ async function mktWaAtualizar(forcar) {
   const t2 = document.getElementById('mktWaTexto'); if (t2 && txt) t2.value = txt;
   const b2 = document.getElementById('mktWaMsgs'); if (b2 && noFim) b2.scrollTop = b2.scrollHeight;
 }
+// ---------- Tempo real: o servidor avisa na hora (Supabase Realtime) e a tela busca só a conversa que mudou ----------
+function mktWaTempoReal() {
+  const cfg = getSupaConfig(); if (!cfg?.url || !(cfg.anon || cfg.service) || !('WebSocket' in window)) return;
+  if (mktWa._ws && mktWa._ws.readyState <= 1) return;
+  let ws;
+  try { ws = new WebSocket(cfg.url.replace(/^http/, 'ws') + '/realtime/v1/websocket?apikey=' + encodeURIComponent(cfg.anon || cfg.service) + '&vsn=1.0.0'); } catch (_) { return; }
+  mktWa._ws = ws; let ref = 0;
+  const mandar = (topic, event, payload) => { try { ws.send(JSON.stringify({ topic, event, payload, ref: String(++ref) })); } catch (_) {} };
+  ws.onopen = () => {
+    mandar('realtime:wa', 'phx_join', { config: { broadcast: { ack: false, self: false }, presence: { key: '' }, private: false } });
+    clearInterval(mktWa._wsBeat); mktWa._wsBeat = setInterval(() => mandar('phoenix', 'heartbeat', {}), 25000);
+  };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+    if (m.event !== 'broadcast' || m.payload?.event !== 'mudou') return;
+    const wa = String(m.payload.payload?.wa || '');
+    mktWa._wsUltimo = Date.now();
+    if (!mktAtivo() || mkt.aba !== 'conversas') { mktAtualizarLeadsSilencioso(); return; }
+    if (wa && mktWa.aberta && (wa === mktWa.aberta || mktMesmoFone(wa, mktWa.aberta))) { if (!mktWa.grav && !mktWa.tocando) mktWaAtualizarConversa(); }
+    else mktWaCarregar().then(mktWaListaAtualizar).catch(() => {});
+  };
+  ws.onclose = () => { clearInterval(mktWa._wsBeat); mktWa._ws = null; setTimeout(() => { if (mktAtivo()) mktWaTempoReal(); }, 3000); };
+  ws.onerror = () => { try { ws.close(); } catch (_) {} };
+}
+// Acorda a função da Vercel antes de enviar (a primeira chamada depois de um tempo parada demora mais)
+function mktWaAquecer() {
+  if (Date.now() - (mktWa._aquecidoEm || 0) < 60000) return;
+  mktWa._aquecidoEm = Date.now();
+  fetch(`${MKT_WA_API}?ping=1`, { cache: 'no-store' }).catch(() => {});
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof mktAtivo === 'function' && mktAtivo() && mktWaAtiva()) { mktWaTempoReal(); mktWaAquecer(); if (mktWa.aberta) mktWaAtualizarConversa(); } });
 function mktWaIniciarPoll() {
+  mktWaTempoReal(); mktWaAquecer();
   if (mktWa._poll) return;
   // Conversa aberta: confere a cada 2,5 s só ela (mensagem nova e tiques aparecem quase na hora)
   mktWa._pollRapido = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva() || mkt.aba !== 'conversas' || !mktWa.aberta || mktWa.grav || mktWa.tocando) return;
+    // Com o tempo real ligado, a conferência fica só de reserva (a cada ~10 s)
+    if (mktWa._ws?.readyState === 1 && (mktWa._ciclo2 = (mktWa._ciclo2 || 0) + 1) % 4) return;
     mktWaAtualizarConversa();
   }, 2500);
   mktWa._poll = setInterval(() => {

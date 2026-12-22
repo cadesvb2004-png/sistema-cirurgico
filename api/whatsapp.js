@@ -115,6 +115,14 @@ function marcarLidasAte(conv, ate) {
   for (const x of conv.msgs || []) if (x.de === 'clinica' && x.em <= ate && x.status !== 'failed' && ORDEM_ST.indexOf(x.status || 'enviada') < 3) x.status = 'read';
 }
 
+// Avisa na hora os aparelhos com o sistema aberto (Supabase Realtime "broadcast"; só manda o número, nada do conteúdo)
+async function avisarTelas(was) {
+  if (!was.length || !SUPA_URL || !SUPA_KEY) return;
+  try {
+    await fetch(`${SUPA_URL}/realtime/v1/api/broadcast`, { method: 'POST', headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: [...new Set(was)].map(wa => ({ topic: 'wa', event: 'mudou', payload: { wa } })) }) });
+  } catch (e) { console.error('realtime', e.message); }
+}
 const previaMsg = x => x.texto ? String(x.texto).slice(0, 140) : ({ audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha', location: '📍 Localização' }[x.tipo] || 'Nova mensagem');
 
 async function receber(value) {
@@ -169,10 +177,13 @@ async function receber(value) {
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
   }
+  await avisarTelas(avisos.map(a => a.wa));
   // Aviso no celular/computador (som e vibração do próprio aparelho)
   for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
   // Entregue / lida / falhou das mensagens enviadas
+  const mudaram = [];
   for (const s of value.statuses || []) {
+    mudaram.push(digitos(s.recipient_id));
     const ck = `wa:conv:${digitos(s.recipient_id)}`;
     const quer = s.status === 'failed' ? 'failed' : s.status;
     await atualizarConv(ck, conv => {
@@ -186,7 +197,8 @@ async function receber(value) {
       const msg = conv.msgs?.find(x => x.id === s.id);
       return !msg || msg.status === 'failed' || ORDEM_ST.indexOf(msg.status || 'enviada') >= ORDEM_ST.indexOf(quer);
     });
-  }
+  }  await avisarTelas(mudaram);
+
 
 }
 
@@ -245,7 +257,9 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'text', text: { body: texto.slice(0, 4096), preview_url: true } };
     resumo = { texto };
   }
+  const t0 = Date.now();
   const j = await graph(`/${WA_PHONE_ID}/messages`, corpo);
+  const msMeta = Date.now() - t0;
   const id = j.messages?.[0]?.id || 'out_' + uid();
   // A Meta devolve o número como o WhatsApp conhece (no Brasil às vezes sem o 9): a conversa fica nesse número
   const waReal = digitos(j.contacts?.[0]?.wa_id || wa);
@@ -257,7 +271,8 @@ async function enviar(b) {
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
   await gravar(ck, conv, conv.criadoEm);
-  return { id, wa: conv.wa };
+  avisarTelas([conv.wa]).catch(() => {});
+  return { id, wa: conv.wa, msMeta };
 }
 
 // Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
@@ -297,6 +312,7 @@ async function salvarPerfil(p) {
 // Grava a conversa com a mensagem recebida; se outra chamada gravou por cima, junta de novo
 async function gravarConvComMsg(ck, conv, msgId, quando) {
   await gravar(ck, conv, conv.criadoEm);
+  await avisarTelas([digitos(conv.wa || ck.slice(8))]);
   const nova = conv.msgs.find(x => x.id === msgId);
   for (let i = 0; i < 3; i++) {
     await espera(300 + Math.random() * 300);
@@ -385,6 +401,8 @@ const iguais = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Str
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const q = req.query || {};
+  // "Aquecer": o sistema chama isto ao abrir uma conversa, para a função já estar acordada na hora de enviar
+  if (req.method === 'GET' && q.ping !== undefined) return res.status(200).json({ ok: true });
   try {
     // Verificação do webhook pela Meta
     if (req.method === 'GET' && q['hub.mode']) {
