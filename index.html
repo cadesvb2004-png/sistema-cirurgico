@@ -2431,7 +2431,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <button class="btn btn-secondary" id="addProcBtn" style="margin-top:12px; width:100%;">+ Adicionar Procedimento</button>
     </div>
 
-    <div class="form-section">
+    <div class="form-section" id="pfObservacoesSection">
       <div class="form-section-title">Observações Gerais</div>
       <textarea class="form-textarea uppercase-auto" id="pfObservacoes" rows="3" placeholder="OBSERVACOES GERAIS DO PLANEJAMENTO..."></textarea>
     </div>
@@ -18008,9 +18008,10 @@ function listaPlanejamentos(p) {
 // "Salvar e gerar orçamento" só aparece nos planejamentos (propostas) da aba Planejamento
 function pfMostrarBotaoOrcamento(on) {
   const b = document.getElementById('saveGerarOrcBtn');
-  if (b) b.style.display = on ? '' : 'none';
+  if (b) { b.style.display = on ? '' : 'none'; b.textContent = 'Salvar e gerar orçamento'; }
   const s = document.getElementById('savePlanejamentoBtn');
-  if (s) s.className = on ? 'btn btn-secondary' : 'btn btn-primary';
+  if (s) { s.className = on ? 'btn btn-secondary' : 'btn btn-primary'; s.style.display = ''; }
+  document.getElementById('pfObservacoesSection').style.display = '';
 }
 
 function novoPlanejamentoProposta() {
@@ -18036,6 +18037,7 @@ function editarPlanejamentoProposta(id) {
 }
 
 function voltarDoPlanejamentoForm() {
+  if (state.planejamentoModo === 'avulso') return orcAvulsoSair();
   const p = state.currentPatient;
   if (String(state.planejamentoModo || '').startsWith('proposta')) {
     state.planejamentoModo = null;
@@ -18045,18 +18047,25 @@ function voltarDoPlanejamentoForm() {
   } else openPlanejamento();
 }
 
-async function salvarPlanejamentoProposta(gerarOrcamento = false) {
-  const p = state.currentPatient;
-  if (!pfProcDraft.length) { toast('Adicione pelo menos um procedimento', 'danger'); return; }
+// Confere os procedimentos da tela e separa um por dente, na ordem dos quadrantes (null = falta algo)
+function pfProcedimentosProntos() {
+  if (!pfProcDraft.length) { toast('Adicione pelo menos um procedimento', 'danger'); return null; }
   const semRegiao = pfProcDraft.find(pr => ['exo_simples','exo_incluso','enxerto_preenchimento','implante_unitario'].includes(pr.tipo) && !pr.dentes?.length);
-  if (semRegiao) { toast(`Escolha o(s) dente(s) de: ${PROC_TIPOS[semRegiao.tipo]}`, 'danger'); return; }
+  if (semRegiao) { toast(`Escolha o(s) dente(s) de: ${PROC_TIPOS[semRegiao.tipo]}`, 'danger'); return null; }
   const comDentes = ['exo_simples','exo_incluso','enxerto_preenchimento','enxerto_seio','implante_unitario'];
   const expandidos = [];
   pfProcDraft.forEach(pr => {
     if (comDentes.includes(pr.tipo) && pr.dentes?.length > 1) ordenarDentes(pr.dentes).forEach(d => expandidos.push({ ...pr, id: uid(), dentes: [d], status: 'pendente' }));
     else expandidos.push({ ...pr, id: pr.id || uid(), dentes: pr.dentes ? ordenarDentes(pr.dentes) : pr.dentes, status: 'pendente' });
   });
-  expandidos.splice(0, expandidos.length, ...ordenarPorDente(expandidos));
+  return ordenarPorDente(expandidos);
+}
+
+async function salvarPlanejamentoProposta(gerarOrcamento = false) {
+  if (state.planejamentoModo === 'avulso') return orcAvulsoAbrirForm();
+  const p = state.currentPatient;
+  const expandidos = pfProcedimentosProntos();
+  if (!expandidos) return;
   if (!p.planejamentos) p.planejamentos = [];
   const obs = document.getElementById('pfObservacoes').value.trim();
   let plId;
@@ -18320,6 +18329,19 @@ function orcCampo(label, id, valor, opts = {}) {
 const ORC_SEC = 'font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.16em;color:var(--champagne);margin:22px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border);';
 const ORC_GRID = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;';
 
+// Bloco "Forma de pagamento", igual no orçamento da ficha e no avulso
+const orcHtmlPagamento = () => `<div style="${ORC_SEC}">Forma de pagamento</div>
+    <div id="orcBaseInfo" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;"></div>
+    <div id="orcPartes"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;">
+      <button onclick="orcAddParte()" style="${PF_BTN_SEC}">+ Pagar o restante com outra forma</button>
+      <div id="orcRestante" style="font-family:var(--sans);font-size:13px;font-weight:700;text-align:right;"></div>
+    </div>
+    <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text);">Valor total com esta forma de pagamento</span>
+      <span id="orcTotal" style="font-family:var(--sans);font-size:18px;font-weight:800;color:var(--champagne);">—</span>
+    </div>`;
+
 // Compatibilidade com orçamentos salvos antes dos 3 preços
 function orcNormalizarItens(itens) {
   return (itens || []).map(i => ({ ...i, precos: i.precos || { pix: i.valor || 0, cartao: i.valor || 0, boleto: i.valor || 0 }, incluir: i.incluir !== false }));
@@ -18376,17 +18398,7 @@ async function abrirFormOrcamento(orcId = null, planejamentoId = null, focarApro
     <div style="${ORC_SEC}">Procedimentos</div>
     <div id="orcItens"></div>
 
-    <div style="${ORC_SEC}">Forma de pagamento</div>
-    <div id="orcBaseInfo" style="font-family:var(--sans);font-size:12px;color:var(--text-dim);margin:-4px 0 10px;"></div>
-    <div id="orcPartes"></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;">
-      <button onclick="orcAddParte()" style="${PF_BTN_SEC}">+ Pagar o restante com outra forma</button>
-      <div id="orcRestante" style="font-family:var(--sans);font-size:13px;font-weight:700;text-align:right;"></div>
-    </div>
-    <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-top:14px;display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:var(--text);">Valor total com esta forma de pagamento</span>
-      <span id="orcTotal" style="font-family:var(--sans);font-size:18px;font-weight:800;color:var(--champagne);">—</span>
-    </div>
+    ${orcHtmlPagamento()}
 
     <div style="${ORC_SEC}">Dados do paciente no contrato</div>
     <div style="${ORC_GRID}">
@@ -18449,6 +18461,7 @@ function orcRenderItens() {
   const f = window._orcForm;
   const el = document.getElementById('orcItens');
   if (!f || !el) return;
+  if (f.avulso) return orcAvulsoRenderItens();
   const optsMarca = sel => `<option value="">Marca…</option>` + MARCAS_IMPLANTE.map(m => `<option value="${m}" ${m === sel ? 'selected' : ''}>${m}</option>`).join('');
   const COLS = '28px 1.4fr 1.2fr 130px 120px 120px 120px';
   const fx = Object.keys(FAIXAS_PRECO);
@@ -18488,6 +18501,11 @@ function orcLerItens() {
   f.itens.forEach((it, i) => {
     const inc = document.getElementById(`orcInc_${i}`);
     if (inc) it.incluir = inc.checked;
+    if (f.avulso) {
+      const v = orcParseValor(document.getElementById(`orcAvulsoValor_${i}`)?.value);
+      Object.keys(FAIXAS_PRECO).forEach(k => it.precos[k] = v);
+      return;
+    }
     const m = document.getElementById(`orcMarca_${i}`); if (m) it.marca = m.value;
     Object.keys(FAIXAS_PRECO).forEach(k => {
       const v = document.getElementById(`orcPreco_${i}_${k}`);
@@ -18628,7 +18646,8 @@ function orcRecalcularPartes() {
     if (pc && pc !== ativo) pc.value = orcPctTexto(pt.fracao);
   });
   const elT = document.getElementById('orcTotaisFaixa');
-  if (elT) elT.innerHTML = `<div></div><div style="font-weight:800;color:var(--text);">TOTAL</div><div></div><div></div>` +
+  if (elT && f.avulso) elT.innerHTML = `<div></div><div></div><div style="font-weight:800;color:var(--text);">TOTAL</div><div style="text-align:right;font-weight:800;color:var(--champagne);">${orcFmtBRL(tot.pix)}</div>`;
+  else if (elT) elT.innerHTML = `<div></div><div style="font-weight:800;color:var(--text);">TOTAL</div><div></div><div></div>` +
     Object.keys(FAIXAS_PRECO).map(k => `<div style="text-align:right;font-weight:800;color:var(--champagne);">${orcFmtBRL(tot[k])}</div>`).join('');
   orcAtualizarInfo();
 }
@@ -18670,7 +18689,9 @@ function orcAtualizarInfo() {
   const faixaBase = orcFaixaBase();
   const base = tot[faixaBase] || 0;
   const elB = document.getElementById('orcBaseInfo');
-  if (elB) elB.innerHTML = faixaBase === 'pix'
+  if (elB) elB.innerHTML = f.avulso
+    ? `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong>.`
+    : faixaBase === 'pix'
     ? `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço Pix/dinheiro).`
     : `Valor do tratamento: <strong style="color:var(--text);">${orcFmtBRL(base)}</strong> (preço ${faixaBase === 'cartao' ? 'no cartão' : 'no boleto'}, porque há pagamento ${f.partes.some(pt => FAIXA_DA_FORMA[pt.forma] === 'cartao') && f.partes.some(pt => FAIXA_DA_FORMA[pt.forma] === 'boleto') ? 'no cartão e no boleto; vale o maior' : faixaBase === 'cartao' ? 'no cartão de crédito' : 'no boleto'}). A entrada é abatida desse valor.`;
   const rest = orcValorRestante();
@@ -18679,7 +18700,7 @@ function orcAtualizarInfo() {
   const fechado = orcPagamentoFechado();
   if (elR) {
     if (fechado) elR.innerHTML = `<span style="color:var(--success);">✓ Pagamento fecha 100% do tratamento</span>`;
-    else if (rest > 0) elR.innerHTML = `<span style="color:#8a6d1a;">Restante: ${orcFmtBRL(rest)}<br><span style="font-weight:500;font-size:11px;">${faixaBase === 'pix' ? `No cartão o tratamento sai ${orcFmtBRL(tot.cartao)} e no boleto ${orcFmtBRL(tot.boleto)}: o restante é recalculado.` : ''}</span></span>`;
+    else if (rest > 0) elR.innerHTML = `<span style="color:#8a6d1a;">Restante: ${orcFmtBRL(rest)}<br><span style="font-weight:500;font-size:11px;">${faixaBase === 'pix' && !f.avulso ? `No cartão o tratamento sai ${orcFmtBRL(tot.cartao)} e no boleto ${orcFmtBRL(tot.boleto)}: o restante é recalculado.` : ''}</span></span>`;
     else elR.innerHTML = `<span style="color:var(--danger);">O pagamento passou do valor do tratamento (${orcFmtBRL(-rest)} a mais)</span>`;
   }
   if (elT) elT.textContent = fechado ? orcFmtBRL(base) : '—';
@@ -18841,6 +18862,18 @@ function orcValidar(d, paraContrato) {
   if (naoImpl.length) erros.push(`O contrato cobre só implantes unitários. Desmarque: ${[...new Set(naoImpl.map(i => PROC_TIPOS[i.tipo]))].join(', ')}.`);
   inc.filter(i => i.tipo === 'implante_unitario').forEach(i => { if (!i.marca) erros.push(`Implante ${i.regiao}: escolha a marca.`); });
 
+  erros.push(...orcErrosPagamento(d));
+
+  const pac = d.paciente;
+  const nomesPac = { nome: 'nome', cpf: 'CPF', rg: 'RG', nascimento: 'data de nascimento', telefone: 'telefone', endereco: 'endereço', cep: 'CEP' };
+  Object.entries(nomesPac).forEach(([k, l]) => { if (!pac[k]) erros.push(`Paciente: informe ${l}.`); });
+  if (d.avalista) Object.entries(nomesPac).forEach(([k, l]) => { if (!d.avalista[k]) erros.push(`Avalista: informe ${l}.`); });
+  if (!d.local) erros.push('Informe o local de assinatura.');
+  return erros;
+}
+
+function orcErrosPagamento(d) {
+  const erros = [];
   const partes = d.pagamento.partes;
   partes.forEach((pt, n) => {
     const nome = n === 0 ? `Entrada (${FORMAS_PAGTO[pt.forma]})` : `Restante ${partes.length > 2 ? n + ' ' : ''}(${FORMAS_PAGTO[pt.forma]})`;
@@ -18857,12 +18890,6 @@ function orcValidar(d, paraContrato) {
   if (!d.pagamentoFechado) erros.push('As formas de pagamento precisam somar o valor do tratamento.');
   if (partes[0]?.forma === 'boleto')
     erros.push('A entrada não pode ser em boletos parcelados: escolha Pix, dinheiro, cartão ou boleto à vista.');
-
-  const pac = d.paciente;
-  const nomesPac = { nome: 'nome', cpf: 'CPF', rg: 'RG', nascimento: 'data de nascimento', telefone: 'telefone', endereco: 'endereço', cep: 'CEP' };
-  Object.entries(nomesPac).forEach(([k, l]) => { if (!pac[k]) erros.push(`Paciente: informe ${l}.`); });
-  if (d.avalista) Object.entries(nomesPac).forEach(([k, l]) => { if (!d.avalista[k]) erros.push(`Avalista: informe ${l}.`); });
-  if (!d.local) erros.push('Informe o local de assinatura.');
   return erros;
 }
 
@@ -18935,6 +18962,129 @@ async function salvarOrcamento(gerarContrato) {
     console.error('salvarOrcamento:', e);
     if (janela && !janela.closed) janela.close();
     toast('Erro ao salvar: ' + e.message, 'danger');
+  }
+}
+
+// ── Orçamento avulso: para um lead, sem cadastro. Nada é salvo; o PDF vai direto para a conversa ──
+// window._avulso guarda só na memória o lead e o que já foi digitado (voltar aos dentes não apaga os valores)
+function orcAvulsoIniciar(leadId) {
+  const l = mkt.leads.find(x => x.id === leadId);
+  if (!l) return;
+  window._avulso = { leadId, nome: toUpperNoAccent(document.getElementById('mktLdNome')?.value || l.nome || '').trim(), itens: [], partes: null };
+  document.getElementById('mktLead')?.remove();
+  const antes = state.currentPatient; // o formulário só lê o paciente ao abrir
+  state.currentPatient = {};
+  try { openPlanejamentoForm('novo'); } finally { state.currentPatient = antes; }
+  state.planejamentoModo = 'avulso';
+  document.getElementById('pfTitle2').textContent = 'Orçamento avulso' + (_avulso.nome ? ' · ' + _avulso.nome : '');
+  pfMostrarBotaoOrcamento(true);
+  document.getElementById('saveGerarOrcBtn').textContent = 'Gerar orçamento';
+  document.getElementById('savePlanejamentoBtn').style.display = 'none';
+  document.getElementById('pfObservacoesSection').style.display = 'none';
+}
+
+function orcAvulsoSair() {
+  state.planejamentoModo = null;
+  window._avulso = null;
+  setView('marketing');
+  mktRender();
+}
+
+function orcAvulsoAbrirForm() {
+  const av = window._avulso, procs = av && pfProcedimentosProntos();
+  if (!procs) return;
+  const chave = x => [x.tipo, x.regiao].join('|');
+  const digitados = {};
+  av.itens.forEach(it => digitados[chave(it)] = it);
+  av.itens = procs.map(pr => {
+    const it = { tipo: pr.tipo, dentes: pr.dentes || [], regiao: regiaoProcedimento(pr), marca: '' }, ja = digitados[chave(it)];
+    return { ...it, precos: ja?.precos || { pix: 0, cartao: 0, boleto: 0 }, incluir: ja ? ja.incluir : true };
+  });
+  av.partes = av.partes || [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: orcHojeISO() }];
+  window._orcForm = { id: null, planejamentoId: null, avulso: true, itens: av.itens, partes: av.partes, avDocs: {} };
+  const overlay = document.createElement('div');
+  overlay.id = 'orcOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow-y:auto;';
+  overlay.innerHTML = `<div style="background:var(--bg-card);border:1px solid var(--border);padding:24px;max-width:760px;width:100%;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
+      <div>
+        <div style="font-family:var(--sans);font-size:18px;font-weight:700;color:var(--text);">Orçamento avulso</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:4px;">Não fica salvo no sistema nem em ficha de paciente.</div>
+      </div>
+      <button onclick="fecharFormOrcamento()" style="background:transparent;border:none;color:var(--text-dim);font-size:22px;cursor:pointer;">×</button>
+    </div>
+    <div style="margin-top:18px;">${orcCampo('Nome no orçamento', 'orcPacNome', av.nome, { req: true, attrs: 'oninput="_avulso.nome=this.value"' })}</div>
+    <div style="${ORC_SEC}">Procedimentos</div>
+    <div id="orcItens"></div>
+    ${orcHtmlPagamento()}
+    <div id="orcErro" style="display:none;margin-top:18px;padding:10px 14px;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:12px;"></div>
+    <div class="form-hint" style="margin-top:18px;">Ao clicar em "Imprimir orçamento", o PDF vai direto para a conversa do WhatsApp deste lead.</div>
+    <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:flex-end;">
+      <button onclick="fecharFormOrcamento()" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">Voltar aos dentes</button>
+      <button id="orcAvulsoBtn" onclick="orcAvulsoEnviar()" style="${PF_BTN_PRI}">Imprimir orçamento</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  orcRenderItens();
+  orcRenderPartes();
+}
+
+// Um valor só por procedimento, digitado à mão (vale para qualquer forma de pagamento)
+function orcAvulsoRenderItens() {
+  const f = window._orcForm;
+  const COLS = 'display:grid;grid-template-columns:20px 22px 1fr 130px;gap:8px;align-items:center;';
+  document.getElementById('orcItens').innerHTML = f.itens.map((it, i) => `<div style="${COLS}margin-bottom:8px;opacity:${it.incluir ? 1 : 0.45};">
+      <input type="checkbox" id="orcInc_${i}" ${it.incluir ? 'checked' : ''} onchange="orcLerItens();orcRenderItens();" title="Incluir no orçamento" style="width:16px;height:16px;accent-color:var(--champagne);">
+      <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${it.incluir ? f.itens.slice(0, i + 1).filter(x => x.incluir).length + '.' : ''}</div>
+      <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(PROC_TIPOS[it.tipo] || it.tipo)}
+        <div style="font-size:12px;color:var(--text-dim);">${escapeHtml(orcRegiaoItem(it))}</div></div>
+      <input class="form-input campo-reais" id="orcAvulsoValor_${i}" value="${it.precos.pix ? orcValorInput(it.precos.pix) : ''}" inputmode="decimal" placeholder="0,00" aria-label="Valor" oninput="orcLerItens();orcRecalcularPartes()" style="padding:9px;text-align:right;">
+    </div>`).join('') + `<div id="orcTotaisFaixa" style="${COLS}padding:10px 0 0;border-top:1px solid var(--border);font-family:var(--sans);font-size:12px;"></div>`;
+  orcRecalcularPartes();
+}
+
+async function orcAvulsoEnviar() {
+  const av = window._avulso, b = document.getElementById('orcAvulsoBtn');
+  if (!av || b.disabled) return;
+  const d = orcLerFormulario();
+  const inc = d.itens.filter(i => i.incluir);
+  const erros = [];
+  if (!d.paciente.nome) erros.push('Informe o nome no orçamento.');
+  if (!inc.length) erros.push('Marque pelo menos um procedimento.');
+  inc.filter(i => !(i.precos.pix > 0)).forEach(i => erros.push(`Informe o valor de: ${PROC_TIPOS[i.tipo] || i.tipo} (${orcRegiaoItem(i)}).`));
+  if (!erros.length) erros.push(...orcErrosPagamento(d));
+  orcMostrarErros(erros);
+  if (erros.length) return;
+  b.disabled = true;
+  const hoje = orcHojeISO(), nomeArq = `Orçamento prévio - ${d.paciente.nome}`.replace(/[\\/:*?"<>|]/g, '') + '.pdf';
+  try {
+    const l = mkt.leads.find(x => x.id === av.leadId);
+    const c = l && ((mktWaAtiva() && mktWaConvDoLead(l)) || await fluxoConversaDe(l.fone));
+    if (!mktWaJanelaAberta(c)) {
+      await mostrarPdf(null, gerarHtmlOrcamento(d, hoje, 'avulso'), nomeArq.slice(0, -4));
+      toast(c ? 'Passaram 24 h da última mensagem dele e a Meta não deixa enviar. O PDF foi baixado.' : 'Este lead não tem conversa aberta no WhatsApp. O PDF foi baixado.', 'warning');
+      b.disabled = false;
+      return;
+    }
+    const val = new Date(hoje + 'T12:00:00'); val.setDate(val.getDate() + 7);
+    const texto = `Segue o seu orçamento prévio. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${orcDataBR(fluxoISO(val))}).`;
+    const { j, blob } = await SaveOverlay.durante('Enviando o orçamento...', async () => {
+      const blob = await gerarPdfDocA4(gerarHtmlOrcamento(d, hoje, 'avulso'));
+      const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(blob); });
+      return { blob, j: await mktWaEnviar({ para: c.wa, documento: { b64, nome: nomeArq }, texto, leadId: l.id, nome: c.nome }) };
+    });
+    mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq, localUrl: URL.createObjectURL(blob), status: 'sent' });
+    fecharFormOrcamento();
+    mkt.aba = 'conversas';
+    mktWa.aberta = c.wa;
+    orcAvulsoSair();
+    mktWaAbrir(c.wa);
+    mktWaAtualizarConversa();
+    toast('Orçamento enviado na conversa');
+  } catch (e) {
+    console.error('orçamento avulso:', e);
+    b.disabled = false;
+    toast('Orçamento não enviado: ' + e.message, 'danger');
   }
 }
 
@@ -19074,16 +19224,18 @@ function procQtdTexto(tipo, n) {
   return nomes ? `${n} ${n === 1 ? nomes[0] : nomes[1]}` : `${n} × ${PROC_TIPOS[tipo] || tipo}`;
 }
 
+const orcRegiaoItem = i => i.tipo === 'implante_unitario' && i.dentes?.[0] ? nomeDenteExtenso(i.dentes[0]) : i.regiao;
+
 function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   const e = s => escapeHtml(s == null ? '' : String(s));
   const D = DENTISTA_CONTRATO;
-  const p = state.currentPatient || {};
+  const p = modo === 'avulso' ? {} : state.currentPatient || {};
   const pacNome = d.paciente?.nome || p.name || '';
   const inc = (d.itens || []).filter(i => i.incluir);
   const fx = Object.keys(FAIXAS_PRECO);
   const tot = d.totaisFaixa || { pix: 0, cartao: 0, boleto: 0 };
   const linhas = inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(PROC_TIPOS[i.tipo] || i.tipo)}</td>
-    <td>${e(i.tipo === 'implante_unitario' && i.dentes?.[0] ? nomeDenteExtenso(i.dentes[0]) : i.regiao)}</td><td>${e(i.marca || '—')}</td>
+    <td>${e(orcRegiaoItem(i))}</td><td>${e(i.marca || '—')}</td>
     ${fx.map(k => `<td class="r">${orcFmtBRL(i.precos?.[k])}</td>`).join('')}</tr>`).join('');
   const partes = d.pagamentoFechado ? (d.pagamento?.partes || []) : [];
   const pagto = partes.length ? `<h2>Forma de pagamento escolhida</h2>
@@ -19091,9 +19243,13 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
     <p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>` : '';
   const validade = new Date((dataISO || orcHojeISO()) + 'T12:00:00');
   validade.setDate(validade.getDate() + 7);
-  const validadeTxt = `<p style="margin-top:26px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${orcDataBR(validade.toISOString().slice(0, 10))}).</p>`;
+  const validadeTxt = `<p style="margin-top:26px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${orcDataBR(validade.toISOString().slice(0, 10))}).</p>${modo === 'avulso' ? '<p style="font-size:12px;">Este é um orçamento prévio e pode sofrer alterações após a avaliação presencial.</p>' : ''}`;
   let procsHtml;
-  if (modo === 'total') {
+  if (modo === 'avulso') {
+    procsHtml = `<h2>Procedimentos</h2>
+  <table><thead><tr><th class="c">Nº</th><th>Procedimento</th><th>Região</th></tr></thead>
+  <tbody>${inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(PROC_TIPOS[i.tipo] || i.tipo)}</td><td>${e(orcRegiaoItem(i))}</td></tr>`).join('')}</tbody></table>`;
+  } else if (modo === 'total') {
     // Texto genérico de propósito: o orçamento não revela quantidade nem regiões
     const precosTxt = tot.cartao === tot.boleto
       ? [['Pix / dinheiro', tot.pix], ['Cartão ou boleto', tot.cartao]]
@@ -19111,7 +19267,7 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   }
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Orçamento — ${e(pacNome)}</title><style>${DOC_A4_CSS}</style></head><body><div class="doc-a4">
   ${cabecalhoDocA4(dataISO)}
-  <div class="doc-title">Orçamento</div>
+  <div class="doc-title">${modo === 'avulso' ? 'Orçamento prévio' : 'Orçamento'}</div>
   <div class="parte">
     <div class="parte-titulo">Paciente</div>
     <p class="campo"><b>${e(pacNome)}</b>${d.paciente?.cpf || p.particular?.cpf ? ` &nbsp; CPF: ${e(d.paciente?.cpf || p.particular?.cpf)}` : ''}${p.prontuario ? ` &nbsp; Prontuário: ${e(p.prontuario)}` : ''}</p>
@@ -21787,6 +21943,7 @@ function mktAbrirLead(id) {
       ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
       ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
       ${l.pid ? B('Abrir ficha', `document.getElementById('mktLead').remove();abrirFichaPaciente('${l.pid}')`) : ''}
+      ${B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
     </div>
     <div style="${ORC_SEC}">Régua · ${mktEtapa(l.etapa).nome}</div>
