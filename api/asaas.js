@@ -12,6 +12,12 @@
 //   { acao: 'emitir', pagador: {nome, cpf, email, telefone, cep, endereco}, boletos: [{ref, valor, vencimento, descricao, id?}] }
 //   { acao: 'consultar', ids: ['pay_...'] }
 // GET ?status=1 -> diz se a chave está configurada e em qual ambiente.
+//
+// Aviso automático (webhook): o Asaas chama este mesmo endereço quando uma cobrança muda
+// (paga, confirmada, vencida, apagada...), com o cabeçalho asaas-access-token = ASAAS_WEBHOOK_TOKEN
+// (senha que você inventa e coloca nos dois lados). O aviso fica gravado no Supabase na chave
+// asaas:pag:<identificador externo> e o sistema dá baixa sozinho na parcela.
+// Usa SUPABASE_URL e SUPABASE_SERVICE_KEY, que já existem na Vercel.
 const crypto = require('crypto');
 
 const KEY = process.env.ASAAS_API_KEY || '';
@@ -19,6 +25,33 @@ const PRODUCAO = String(process.env.ASAAS_AMBIENTE || '').toLowerCase() === 'pro
 const BASE = PRODUCAO ? 'https://api.asaas.com/v3' : 'https://api-sandbox.asaas.com/v3';
 const CHAVE = process.env.SISTEMA_CHAVE || process.env.WHATSAPP_SISTEMA_CHAVE || '';
 const MULTA_PCT = 2, JUROS_MES_PCT = 1; // iguais à cláusula 6 do contrato
+const WEBHOOK_TOKEN = process.env.ASAAS_WEBHOOK_TOKEN || '';
+const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+
+async function gravarAviso(key, obj) {
+  const r = await fetch(`${SUPA_URL}/rest/v1/images`, {
+    method: 'POST',
+    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ key, data: JSON.stringify(obj), created_at: Date.now() })
+  });
+  if (!r.ok) throw new Error(`Supabase ${r.status}: ${await r.text()}`);
+}
+
+async function webhook(req, res) {
+  if (!WEBHOOK_TOKEN || !iguais(req.headers['asaas-access-token'] || '', WEBHOOK_TOKEN)) return res.status(401).json({ erro: 'Token do webhook errado' });
+  if (!SUPA_URL || !SUPA_KEY) return res.status(500).json({ erro: 'Falta SUPABASE_URL ou SUPABASE_SERVICE_KEY na Vercel' });
+  const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const pay = b.payment;
+  // Só cobranças criadas pelo sistema (têm o identificador externo orc...:parte:parcela)
+  if (!pay || !/^orc_[\w]+:\d+:\d+$/.test(pay.externalReference || '')) return res.status(200).json({ ok: true, ignorado: true });
+  await gravarAviso(`asaas:pag:${pay.externalReference}`, {
+    id: pay.id, ref: pay.externalReference, evento: String(b.event || ''), status: pay.status, valor: pay.value, liquido: pay.netValue,
+    vencimento: pay.dueDate, pagoEm: pay.clientPaymentDate || pay.paymentDate || null, creditoEm: pay.creditDate || null,
+    url: pay.bankSlipUrl || null, ambiente: PRODUCAO ? 'producao' : 'sandbox', em: new Date().toISOString()
+  });
+  return res.status(200).json({ ok: true });
+}
 
 function iguais(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b));
@@ -121,17 +154,22 @@ async function consultar(b) {
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const q = req.query || {};
+  if (req.method === 'POST' && req.headers['asaas-access-token'] !== undefined) {
+    try { return await webhook(req, res); }
+    catch (e) { console.error(e); return res.status(500).json({ erro: e.message }); }
+  }
   const sistema = CHAVE && iguais(req.headers['x-sistema-chave'] || '', CHAVE);
   if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
   const ambiente = PRODUCAO ? 'producao' : 'sandbox';
   try {
     if (req.method === 'GET' && q.status !== undefined) {
       if (!KEY) return res.status(200).json({ ok: false, ambiente, falta: ['ASAAS_API_KEY'] });
+      const aviso = !!(WEBHOOK_TOKEN && SUPA_URL && SUPA_KEY);
       try {
         const conta = await asaas('/myAccount/commercialInfo');
-        return res.status(200).json({ ok: true, ambiente, conta: { nome: conta?.name || conta?.companyName || null, cpfCnpj: conta?.cpfCnpj || null } });
+        return res.status(200).json({ ok: true, ambiente, aviso, conta: { nome: conta?.name || conta?.companyName || null, cpfCnpj: conta?.cpfCnpj || null } });
       } catch (e) {
-        try { await asaas('/customers?limit=1'); return res.status(200).json({ ok: true, ambiente, conta: null }); }
+        try { await asaas('/customers?limit=1'); return res.status(200).json({ ok: true, ambiente, aviso, conta: null }); }
         catch (e2) { return res.status(200).json({ ok: false, ambiente, erro: e2.message }); }
       }
     }

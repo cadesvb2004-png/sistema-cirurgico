@@ -1896,6 +1896,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Acesse prontuários, cirurgias e histórico completo.</div>
         
       </div>
+      <div onclick="abrirFinanceiroGeral()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 9.5h.01M18 15.5h.01"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Financeiro</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Tudo que entrou por dia: Pix, cartão, boleto e dinheiro.</div>
+      </div>
       <div onclick="abrirAlmoxarifado()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Almoxarifado</div>
@@ -3786,6 +3791,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   <!-- MARKETING -->
   <section class="view" id="view-marketing">
     <div id="mktContent"></div>
+  </section>
+
+  <!-- FINANCEIRO GERAL -->
+  <section class="view" id="view-financeiro">
+    <div id="finGeralContent"></div>
   </section>
 
   <!-- ALMOXARIFADO -->
@@ -16013,7 +16023,10 @@ function finCard(rotulo, valor, cor, sub) {
 
 function renderAbaFinanceiro(p, el) {
   el.innerHTML = `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">Carregando...</div>`;
-  Promise.all([carregarTaxas(), carregarAsaas()]).then(() => {
+  Promise.all([carregarTaxas(), carregarAsaas(), asaasCarregarAvisos()]).then(async ([, , avisos]) => {
+    if (state.fichaAba !== 'financeiro') return;
+    const novos = asaasAplicarAvisos(p, avisos);
+    if (novos) { try { await DB.savePatient(p); toast(`${novos} pagamento${novos === 1 ? '' : 's'} recebido${novos === 1 ? '' : 's'} pelo Asaas`); } catch (e) { console.error(e); } }
     if (state.fichaAba !== 'financeiro') return;
     el.innerHTML = htmlAbaFinanceiro(p);
     // Confere sozinho no Asaas os boletos emitidos (no máximo uma vez por minuto por paciente)
@@ -16393,6 +16406,7 @@ const ASAAS_API = '/api/asaas';
 async function carregarAsaas(forcar = false) {
   if (window._asaas && !forcar) return window._asaas;
   let st = { ok: false };
+  if (typeof mktWaChave === 'function' && !mktWaChave() && typeof mktWaChaveDoBanco === 'function') await mktWaChaveDoBanco();
   const chave = typeof mktWaChave === 'function' ? mktWaChave() : '';
   if (chave) {
     try {
@@ -16613,6 +16627,180 @@ function gerarHtmlCarne(p, lista, cfg) {
     <div class="doc-num">${e(p.name || '')} · ${lista.length} boleto${lista.length === 1 ? '' : 's'} · ${orcFmtBRL(total)} · ${lista.some(c => c.asaas?.linha) ? (lista[0].asaas?.ambiente === 'producao' ? 'Asaas' : 'Asaas · ambiente de testes') : 'simulação'}</div>
     ${lista.map(slip).join('')}
   </div></body></html>`;
+}
+
+// ── Avisos do Asaas (webhook): boletos pagos chegam em images asaas:pag:<cobId> ──
+const ASAAS_PAGO = ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'];
+async function asaasCarregarAvisos(forcar = false) {
+  const c = window._asaasAvisos;
+  if (c && !forcar && Date.now() - c.em < 30000) return c.lista;
+  let lista = [];
+  try {
+    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('asaas:pag:')}%25&limit=10000`);
+    lista = (rows || []).map(r => { try { return JSON.parse(r.data); } catch (_) { return null; } }).filter(x => x && x.ref);
+  } catch (e) { console.warn('avisos Asaas:', e.message); }
+  window._asaasAvisos = { em: Date.now(), lista };
+  return lista;
+}
+// Dá baixa nas parcelas do paciente que o Asaas avisou como pagas. Devolve quantas mudaram.
+function asaasAplicarAvisos(p, avisos) {
+  const orcIds = new Set((p.orcamentos || []).map(o => o.id));
+  const meus = (avisos || []).filter(a => orcIds.has(String(a.ref).split(':')[0]));
+  if (!meus.length) return 0;
+  const fin = finDados(p);
+  if (!fin.boletos) fin.boletos = {};
+  let n = 0;
+  meus.forEach(a => {
+    const b = fin.boletos[a.ref];
+    if (b && b.id && b.id !== a.id) return; // aviso de um boleto antigo, já substituído
+    if (b) Object.assign(b, { status: a.status });
+    if (ASAAS_PAGO.includes(a.status) && !fin.baixas[a.ref]) {
+      const valor = orcR2(a.valor), liq = orcR2(a.liquido ?? a.valor);
+      fin.baixas[a.ref] = { data: String(a.pagoEm || a.em || orcHojeISO()).slice(0, 10), forma: 'boleto', valor, taxa: orcR2(valor - liq), conferido: liq,
+        obs: 'Baixa automática pelo Asaas', asaasId: a.id, em: new Date().toISOString() };
+      n++;
+    }
+  });
+  return n;
+}
+
+// ── Financeiro geral: tudo que entrou, por dia e por forma de pagamento ──
+const finGeral = { de: null, ate: null, pacientes: null };
+async function abrirFinanceiroGeral() {
+  setView('financeiro');
+  const el = document.getElementById('finGeralContent');
+  if (!finGeral.de) { finGeral.de = finGeral.ate = orcHojeISO(); }
+  el.innerHTML = '<div class="loading">Carregando o financeiro...</div>';
+  try {
+    const [pacs, avisos] = await Promise.all([DB.getAllPatients(), asaasCarregarAvisos(true), carregarTaxas()]);
+    // Boletos pagos no Asaas que ainda não tinham baixa: grava na ficha de cada paciente
+    for (const p of pacs) {
+      if (asaasAplicarAvisos(p, avisos)) { try { await DB.savePatient(p); } catch (e) { console.error('baixa Asaas', p.id, e); } }
+    }
+    finGeral.pacientes = pacs;
+  } catch (e) { el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
+  renderFinanceiroGeral();
+}
+
+function finGeralPeriodo(tipo) {
+  const hoje = orcHojeISO();
+  const d = new Date(hoje + 'T12:00:00');
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if (tipo === 'hoje') finGeral.de = finGeral.ate = hoje;
+  else if (tipo === 'ontem') finGeral.de = finGeral.ate = finSomarDias(hoje, -1);
+  else if (tipo === 'semana') { const s = new Date(d); s.setDate(d.getDate() - ((d.getDay() + 6) % 7)); finGeral.de = iso(s); finGeral.ate = hoje; }
+  else if (tipo === 'mes') { finGeral.de = hoje.slice(0, 8) + '01'; finGeral.ate = hoje; }
+  else if (tipo === 'mespassado') { const a = new Date(d.getFullYear(), d.getMonth() - 1, 1), b = new Date(d.getFullYear(), d.getMonth(), 0); finGeral.de = iso(a); finGeral.ate = iso(b); }
+  renderFinanceiroGeral();
+}
+function finGeralDatas() {
+  const de = document.getElementById('fgDe')?.value, ate = document.getElementById('fgAte')?.value;
+  if (de) finGeral.de = de;
+  if (ate) finGeral.ate = ate;
+  if (finGeral.de > finGeral.ate) [finGeral.de, finGeral.ate] = [finGeral.ate, finGeral.de];
+  renderFinanceiroGeral();
+}
+
+function finGeralLancamentos() {
+  const lanc = [], abertas = [];
+  (finGeral.pacientes || []).forEach(p => {
+    const fin = finDados(p);
+    finCobrancas(p).forEach(c => {
+      if (c.baixa) lanc.push({ p, data: c.baixa.data, desc: `${c.contrato}${c.parcela ? ' · parcela ' + c.parcela : c.papel ? ' · ' + c.papel : ''}`, forma: c.baixa.forma, parcelas: c.baixa.parcelas, valor: c.baixa.valor || 0, taxa: c.baixa.taxa || 0, conferido: c.baixa.conferido, asaas: !!c.baixa.asaasId });
+      else if (!c.cancelado) abertas.push({ p, c });
+    });
+    fin.avulsos.forEach(a => lanc.push({ p, data: a.data, desc: a.descricao || 'Lançamento avulso', forma: a.forma, parcelas: a.parcelas, valor: a.valor || 0, taxa: a.taxa || 0, conferido: a.conferido }));
+  });
+  return { lanc, abertas };
+}
+
+function renderFinanceiroGeral() {
+  const el = document.getElementById('finGeralContent');
+  if (!el) return;
+  const { de, ate } = finGeral;
+  const { lanc, abertas } = finGeralLancamentos();
+  const doPeriodo = lanc.filter(x => x.data >= de && x.data <= ate).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (a.p.name || '').localeCompare(b.p.name || ''));
+  const soma = (arr, f) => orcR2(arr.reduce((s, x) => s + (Number(f(x)) || 0), 0));
+  const bruto = soma(doPeriodo, x => x.valor), taxas = soma(doPeriodo, x => x.taxa);
+  const conferidos = doPeriodo.filter(x => x.conferido != null);
+  const difConf = soma(conferidos, x => x.conferido - (x.valor - x.taxa));
+  const hoje = orcHojeISO();
+  const vencendo = abertas.filter(({ c }) => c.venc >= de && c.venc <= ate);
+  const atrasadas = abertas.filter(({ c }) => c.venc && c.venc < hoje);
+  const FORMAS_ORDEM = ['pix', 'dinheiro', 'debito', 'credito', 'boleto', 'boleto_vista'];
+  const porForma = FORMAS_ORDEM.map(f => { const xs = doPeriodo.filter(x => x.forma === f); return { f, n: xs.length, valor: soma(xs, x => x.valor), liq: soma(xs, x => x.valor - x.taxa) }; }).filter(x => x.n);
+  // Por dia (quando o período tem mais de um dia)
+  const dias = {};
+  doPeriodo.forEach(x => { const d = dias[x.data] = dias[x.data] || { valor: 0, liq: 0, n: 0 }; d.valor += x.valor; d.liq += x.valor - x.taxa; d.n++; });
+  const umDia = de === ate;
+  const titulo = umDia ? (de === hoje ? `Hoje, ${orcDataBR(de)}` : orcDataBR(de)) : `${orcDataBR(de)} a ${orcDataBR(ate)}`;
+  const chip = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
+  const abrirPac = p => `onclick="finGeralAbrirPaciente('${escapeHtml(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div>
+        <h1 class="page-title" style="margin-bottom:4px;">Financeiro</h1>
+        <p class="page-sub" style="margin:0;">Tudo que entrou: ${escapeHtml(titulo)}</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;">
+        ${chip('hoje', 'Hoje')}${chip('ontem', 'Ontem')}${chip('semana', 'Esta semana')}${chip('mes', 'Este mês')}${chip('mespassado', 'Mês passado')}
+        <input type="date" id="fgDe" class="form-input" value="${de}" onchange="finGeralDatas()" style="padding:7px 8px;width:auto;">
+        <input type="date" id="fgAte" class="form-input" value="${ate}" onchange="finGeralDatas()" style="padding:7px 8px;width:auto;">
+        <button onclick="abrirFinanceiroGeral()" title="Atualizar" style="${PF_BTN_SEC}padding:7px 12px;">↻</button>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px;">
+      ${finCard('Entrou (valor pago)', bruto, 'var(--success)', `${doPeriodo.length} pagamento${doPeriodo.length === 1 ? '' : 's'}`)}
+      ${finCard('Taxas', taxas, 'var(--text-dim)', Math.abs(difConf) >= 0.005 ? `diferença na conferência: <strong style="color:${difConf < 0 ? 'var(--danger)' : 'var(--success)'};">${difConf < 0 ? '−' : '+'} ${orcFmtBRL(Math.abs(difConf))}</strong>` : '')}
+      ${finCard('Líquido na conta', bruto - taxas + difConf, 'var(--champagne)', `${conferidos.length} de ${doPeriodo.length} conferido${conferidos.length === 1 ? '' : 's'}`)}
+      ${finCard('Vencendo no período', soma(vencendo, x => x.c.valor), 'var(--text)', `${vencendo.length} parcela${vencendo.length === 1 ? '' : 's'} em aberto`)}
+      ${finCard('Atrasado (todos)', soma(atrasadas, x => x.c.valor), atrasadas.length ? 'var(--danger)' : 'var(--text-dim)', `${atrasadas.length} parcela${atrasadas.length === 1 ? '' : 's'} · ${new Set(atrasadas.map(x => x.p.id)).size} paciente${new Set(atrasadas.map(x => x.p.id)).size === 1 ? '' : 's'}`)}
+    </div>
+    ${porForma.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:22px;">
+      ${porForma.map(x => `<div style="background:var(--bg-card);border:1px solid var(--border);padding:12px 14px;">
+        <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">${escapeHtml(FORMAS_PAGTO[x.f] || x.f)}</div>
+        <div style="font-family:var(--sans);font-size:17px;font-weight:700;color:var(--text);margin-top:4px;">${orcFmtBRL(x.valor)}</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">${x.n}x · líquido ${orcFmtBRL(x.liq)}</div>
+      </div>`).join('')}
+    </div>` : ''}
+    ${!umDia && Object.keys(dias).length ? `<div style="${ORC_SEC}margin-top:0;">Por dia</div>
+      <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:22px;"><table style="width:100%;border-collapse:collapse;min-width:480px;">
+        <thead><tr><th style="${FIN_TH}">Dia</th><th style="${FIN_TH}text-align:right;">Pagamentos</th><th style="${FIN_TH}text-align:right;">Valor pago</th><th style="${FIN_TH}text-align:right;">Líquido</th></tr></thead>
+        <tbody>${Object.keys(dias).sort().reverse().map(d => `<tr><td style="${FIN_TD}">${orcDataBR(d)}</td><td style="${FIN_TD}${FIN_NUM}">${dias[d].n}</td><td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(dias[d].valor)}</td><td style="${FIN_TD}${FIN_NUM}font-weight:700;">${orcFmtBRL(dias[d].liq)}</td></tr>`).join('')}</tbody>
+      </table></div>` : ''}
+    <div style="${ORC_SEC}margin-top:0;">Pagamentos recebidos</div>
+    ${doPeriodo.length ? `<div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);"><table style="width:100%;border-collapse:collapse;min-width:860px;">
+      <thead><tr>${['Data', 'Paciente', 'Descrição', 'Forma'].map(t => `<th style="${FIN_TH}">${t}</th>`).join('')}${['Valor pago', 'Taxa', 'Líquido', 'Conferido'].map(t => `<th style="${FIN_TH}text-align:right;">${t}</th>`).join('')}</tr></thead>
+      <tbody>${doPeriodo.map(x => `<tr>
+        <td style="${FIN_TD}white-space:nowrap;">${orcDataBR(x.data)}</td>
+        <td style="${FIN_TD}"><span ${abrirPac(x.p)}>${escapeHtml(x.p.name || '—')}</span></td>
+        <td style="${FIN_TD}">${escapeHtml(x.desc)}${x.asaas ? ' <span style="font-size:10px;color:var(--success);">· Asaas</span>' : ''}</td>
+        <td style="${FIN_TD}">${escapeHtml(FORMAS_PAGTO[x.forma] || x.forma || '')}${x.forma === 'credito' ? ` ${x.parcelas || 1}x` : ''}</td>
+        <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(x.valor)}</td>
+        <td style="${FIN_TD}${FIN_NUM}color:var(--text-dim);">${x.taxa ? '− ' + orcFmtBRL(x.taxa) : '—'}</td>
+        <td style="${FIN_TD}${FIN_NUM}font-weight:700;color:var(--success);">${orcFmtBRL(x.valor - x.taxa)}</td>
+        <td style="${FIN_TD}${FIN_NUM}">${x.conferido == null ? '<span style="color:var(--text-faint);">não conferido</span>' : `${orcFmtBRL(x.conferido)}<div style="font-size:11px;">${finDiferencaHtml(x.conferido - (x.valor - x.taxa))}</div>`}</td>
+      </tr>`).join('')}</tbody>
+    </table></div>` : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);padding:16px;background:var(--bg-card);border:1px solid var(--border);">Nenhum pagamento registrado nesse período.</div>`}
+    ${vencendo.length ? `<div style="${ORC_SEC}">Parcelas vencendo no período</div>
+      <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);"><table style="width:100%;border-collapse:collapse;min-width:640px;">
+        <thead><tr>${['Vencimento', 'Paciente', 'Contrato', 'Forma'].map(t => `<th style="${FIN_TH}">${t}</th>`).join('')}<th style="${FIN_TH}text-align:right;">Valor</th><th style="${FIN_TH}">Situação</th></tr></thead>
+        <tbody>${vencendo.sort((a, b) => a.c.venc.localeCompare(b.c.venc)).map(({ p, c }) => `<tr>
+          <td style="${FIN_TD}white-space:nowrap;">${orcDataBR(c.venc)}</td>
+          <td style="${FIN_TD}"><span ${abrirPac(p)}>${escapeHtml(p.name || '—')}</span></td>
+          <td style="${FIN_TD}">${escapeHtml(c.contrato)}</td>
+          <td style="${FIN_TD}">${escapeHtml(finDescricao(c))}</td>
+          <td style="${FIN_TD}${FIN_NUM}">${orcFmtBRL(c.valor)}</td>
+          <td style="${FIN_TD}">${finChip(c.situacao)}</td></tr>`).join('')}</tbody>
+      </table></div>` : ''}
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:14px;line-height:1.6;">Os pagamentos vêm da aba Financeiro de cada paciente. Boletos pagos no Asaas entram sozinhos${window._asaas?.aviso ? '' : ' quando você abre esta tela ou a ficha do paciente'}.</div>`;
+}
+
+function finGeralAbrirPaciente(pid) {
+  abrirFichaPaciente(pid).then(() => {
+    const btn = document.querySelector(`#pfTabsBar .pf-tab[onclick*="'financeiro'"]`);
+    if (btn) abrirAbaPaciente('financeiro', btn);
+  });
 }
 
 // ── Tabela de taxas (maquininha e boleto) ──
