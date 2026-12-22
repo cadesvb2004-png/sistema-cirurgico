@@ -1083,6 +1083,9 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-au-onda i.ok { background:#4fb6ec !important; }
 .mkt-wa-au-pt { position:absolute; left:0; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:#4fb6ec; }
 .mkt-wa-au:not(.tocou) .mkt-wa-au-pt { background:#00a884; }
+.mkt-wa-au-vel { display:none; position:absolute; inset:0; margin:auto; width:46px; height:26px; border:0; border-radius:13px; background:rgba(0,0,0,.45); color:#fff; font:600 13px/26px -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; cursor:pointer; padding:0; }
+.mkt-wa-au.ativo .mkt-wa-au-av > img, .mkt-wa-au.ativo .mkt-wa-au-av > svg, .mkt-wa-au.ativo .mkt-wa-au-mic { visibility:hidden; }
+.mkt-wa-au.ativo .mkt-wa-au-vel { display:block; background:#8696a0; }
 .mkt-wa-au-t { font-size:11px; color:#667781; margin-top:2px; height:14px; }
 .mkt-wa-icorpo { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:center; border-bottom:1px solid var(--wa-linha); padding-right:15px; }
 .mkt-wa-item:last-child .mkt-wa-icorpo { border-bottom:0; }
@@ -20556,7 +20559,9 @@ function mktWaHtmlAudio(m, src, c, l) {
   const id = 'au' + String(m.id).replace(/[^a-zA-Z0-9]/g, '').slice(-24);
   const eu = m.de === 'clinica';
   const foto = eu ? (mktWa.perfil?.profile_picture_url || '') : (mktWaFotoLead(l) || '');
-  const av = `<div class="mkt-wa-au-av">${foto ? `<img src="${escapeHtml(foto)}">` : MKT_WA_IC.av}<span class="mkt-wa-au-mic">${MKT_WA_IC.mic}</span></div>`;
+  // Como no WhatsApp: enquanto toca, a foto dá lugar ao botão de velocidade (1× / 1,5× / 2×)
+  const av = `<div class="mkt-wa-au-av">${foto ? `<img src="${escapeHtml(foto)}">` : MKT_WA_IC.av}<span class="mkt-wa-au-mic">${MKT_WA_IC.mic}</span>
+    <button class="mkt-wa-au-vel" onclick="mktWaAudioVel(event)" title="Velocidade">${mktWaVelTxt()}</button></div>`;
   const barras = mktWaOnda(m.id).map(v => `<i style="height:${Math.round(v * 100)}%"></i>`).join('');
   return `<div class="mkt-wa-au ${eu ? 'eu' : ''}" id="${id}" data-dur="${m.dur || 0}">
     ${eu ? '' : av}
@@ -20565,6 +20570,16 @@ function mktWaHtmlAudio(m, src, c, l) {
       <div class="mkt-wa-au-t">${m.dur ? mktWaTempo(m.dur) : ''}</div></div>
     ${eu ? av : ''}
     <audio preload="none" src="${src}"></audio></div>`;
+}
+const MKT_WA_VELS = [1, 1.5, 2];
+function mktWaVel() { const v = Number(localStorage.getItem('mkt_wa_vel')); return MKT_WA_VELS.includes(v) ? v : 1; }
+function mktWaVelTxt() { return String(mktWaVel()).replace('.', ',') + '×'; }
+function mktWaAudioVel(ev) {
+  ev.stopPropagation();
+  const v = MKT_WA_VELS[(MKT_WA_VELS.indexOf(mktWaVel()) + 1) % MKT_WA_VELS.length];
+  localStorage.setItem('mkt_wa_vel', String(v));
+  document.querySelectorAll('.mkt-wa-au audio').forEach(a => { a.playbackRate = v; });
+  document.querySelectorAll('.mkt-wa-au-vel').forEach(b => { b.textContent = mktWaVelTxt(); });
 }
 function mktWaAudioPintar(box) {
   const a = box.querySelector('audio'), dur = a.duration && isFinite(a.duration) ? a.duration : Number(box.dataset.dur) || 0;
@@ -20581,10 +20596,11 @@ function mktWaAudioTocar(id) {
     a._ligado = true;
     a.addEventListener('timeupdate', () => mktWaAudioPintar(box));
     a.addEventListener('loadedmetadata', () => mktWaAudioPintar(box));
-    a.addEventListener('play', () => { btn.innerHTML = MKT_WA_IC.pausa; box.classList.add('tocou'); mktWa.tocando = id; });
+    a.addEventListener('play', () => { btn.innerHTML = MKT_WA_IC.pausa; box.classList.add('tocou', 'ativo'); mktWa.tocando = id; a.playbackRate = mktWaVel(); });
     a.addEventListener('pause', () => { btn.innerHTML = MKT_WA_IC.play; if (mktWa.tocando === id) mktWa.tocando = null; });
-    a.addEventListener('ended', () => { a.currentTime = 0; mktWaAudioPintar(box); });
+    a.addEventListener('ended', () => { a.currentTime = 0; box.classList.remove('ativo'); mktWaAudioPintar(box); });
   }
+  a.playbackRate = mktWaVel(); a.defaultPlaybackRate = mktWaVel();
   if (a.paused) a.play().catch(e => toast('Não consegui tocar o áudio: ' + e.message, 'danger')); else a.pause();
 }
 function mktWaAudioPular(ev, id) {
