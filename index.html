@@ -13721,7 +13721,7 @@ async function fluxoPedidoPanHtml(a) {
   if (p) dados = `<div class="info-grid">
       <div><span class="label">Paciente:</span> ${escapeHtml(p.name || '—')}</div>
       <div><span class="label">CPF:</span> ${escapeHtml(p.particular?.cpf || '—')}</div>
-      <div><span class="label">Nascimento:</span> ${formatDate(p.birthDate) || '—'}</div>
+      <div><span class="label">Nascimento:</span> ${formatDate(p.birthDate || a.nascimento) || '—'}</div>
       <div><span class="label">Telefone:</span> ${escapeHtml(p.particular?.whatsapp || a.fone || '—')}</div>
       <div><span class="label">Prontuário:</span> ${escapeHtml(p.prontuario || '—')}</div>
       <div style="grid-column:1/-1;"><span class="label">Endereço:</span> ${escapeHtml(orcEnderecoPaciente(p) || '—')}</div>
@@ -13754,25 +13754,56 @@ async function fluxoPedidoPan(id, tela) {
   const arquivo = new File([blob], nome, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const conv = await fluxoConversaDe(a.fone), naConversa = !!conv && mktWaJanelaAberta(conv);
-  window._fxPan = { id: item?.id || null, a, arquivo, url, nome, wa: naConversa ? conv.wa : null };
-  if (naConversa) {
-    finOverlay('fluxoPanOverlay', 'Pedido de PAN', `
-      <div style="font-size:14px;line-height:1.7;"><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
-      <div style="font-size:12px;color:var(--text-dim);margin-top:8px;line-height:1.6;">O PDF está pronto e vai direto na conversa de WhatsApp deste paciente.</div>`,
-      `<button onclick="window.open(window._fxPan.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
-       <button id="fluxoPanBtn" onclick="fluxoPanNaConversa()" style="${PF_BTN_PRI}">Enviar na conversa</button>`)
-      .querySelector('div').lastElementChild.style.flexWrap = 'wrap';
-    return;
-  }
-  const podeCompartilhar = !!(navigator.canShare && navigator.canShare({ files: [arquivo] }));
+  window._fxPan = { id: item?.id || null, leadId: tela?.leadId || null, a, arquivo, url, nome, original: { arquivo, url, nome }, assinado: false, wa: naConversa ? conv.wa : null };
+  fluxoPanTela();
+}
+// Janela do pedido: assinar no gov.br (opcional), escolher o PDF assinado e enviar ao paciente
+function fluxoPanTela() {
+  const x = window._fxPan, a = x.a, ok = x.assinado;
+  const podeCompartilhar = !x.wa && !!(navigator.canShare && navigator.canShare({ files: [x.arquivo] }));
+  const passo = (n, feito, titulo, corpo) => `<div style="display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--border);">
+      <div style="flex:none;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#fff;background:${feito ? 'var(--success)' : 'var(--champagne)'};">${feito ? '✓' : n}</div>
+      <div style="flex:1;min-width:0;font-size:13px;line-height:1.6;"><b>${titulo}</b>${corpo}</div></div>`;
+  const dica = t => `<div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${t}</div>`;
+  const envio = x.wa ? 'O PDF vai direto na conversa de WhatsApp deste paciente.'
+    : podeCompartilhar ? 'Escolha o WhatsApp e a conversa do paciente. Se o WhatsApp não aparecer na lista, use <b>Baixar e abrir conversa</b> e arraste o PDF para a conversa.'
+    : 'O PDF é baixado e a conversa do paciente abre. Arraste o PDF para a conversa.';
   finOverlay('fluxoPanOverlay', 'Pedido de PAN', `
-    <div style="font-size:13px;line-height:1.6;">Pedido de radiografia panorâmica de <b>${escapeHtml(a.nome || '')}</b> pronto.</div>
-    <div style="font-size:12px;color:var(--text-dim);margin-top:8px;line-height:1.6;">${podeCompartilhar
-      ? 'Clique em <b>Enviar no WhatsApp</b> e escolha o WhatsApp e a conversa do paciente. Se o WhatsApp não aparecer na lista, use <b>Baixar e abrir conversa</b> e arraste o PDF para a conversa.'
-      : 'O WhatsApp não aceita anexar arquivo por link: ao clicar em <b>Enviar no WhatsApp</b>, o PDF é baixado e a conversa do paciente abre. Arraste o PDF baixado para a conversa.'}</div>`,
+    <div style="font-size:14px;line-height:1.7;margin-bottom:12px;"><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
+    ${passo(1, ok, 'Assinar no gov.br', `${dica('Baixa o PDF e abre o Assinador gov.br. Envie o PDF lá, assine e baixe o assinado.')}
+      <button onclick="fluxoPanAssinar()" style="${ok ? PF_BTN_SEC : PF_BTN_PRI}padding:8px 14px;margin-top:8px;">Assinar no gov.br</button>`)}
+    ${passo(2, ok, 'Escolher o PDF assinado', `${dica(ok ? `Assinatura encontrada: <b style="color:var(--success);overflow-wrap:anywhere;">${escapeHtml(x.nome)}</b>` : 'Selecione o arquivo que você baixou do gov.br ou arraste para cá.')}
+      <label style="${PF_BTN_SEC}display:inline-block;cursor:pointer;padding:8px 14px;margin-top:8px;">${ok ? 'Trocar arquivo' : 'Escolher PDF assinado'}<input type="file" id="fluxoPanArq" accept="application/pdf,.pdf" style="display:none;" onchange="fluxoPanAssinado(this.files[0]);this.value='';"></label>`)}
+    ${passo(3, false, 'Enviar ao paciente', dica(envio))}`,
     `<button onclick="window.open(window._fxPan.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
      ${podeCompartilhar ? `<button onclick="fluxoPanEnviar(true)" style="${PF_BTN_SEC}">Baixar e abrir conversa</button>` : ''}
-     <button onclick="fluxoPanEnviar()" style="${PF_BTN_PRI}">Enviar no WhatsApp</button>`);
+     <button id="fluxoPanBtn" onclick="${x.wa ? 'fluxoPanNaConversa()' : 'fluxoPanEnviar()'}" style="${ok ? PF_BTN_PRI : PF_BTN_SEC}">${ok ? 'Enviar assinado' : 'Enviar sem assinar'}</button>`);
+  const cx = document.querySelector('#fluxoPanOverlay > div');
+  cx.lastElementChild.style.flexWrap = 'wrap';
+  cx.ondragover = e => e.preventDefault();
+  cx.ondrop = e => { e.preventDefault(); fluxoPanAssinado(e.dataTransfer.files[0]); };
+}
+// Salva o PDF sem assinatura e abre o Assinador gov.br no mesmo clique
+function fluxoPanAssinar() {
+  const o = window._fxPan.original;
+  window.open('https://assinador.iti.br/', '_blank', 'noopener');
+  const l = document.createElement('a'); l.href = o.url; l.download = o.nome; document.body.appendChild(l); l.click(); l.remove();
+  toast(`PDF salvo: ${o.nome}. Envie no Assinador gov.br`);
+}
+async function fluxoPanAssinado(file) {
+  const x = window._fxPan;
+  if (!file || !x) return;
+  if (file.size > 3 * 1024 * 1024) { toast('Arquivo muito grande (máximo 3 MB)', 'warning'); return; }
+  const txt = new TextDecoder('latin1').decode(await file.arrayBuffer());
+  if (!txt.startsWith('%PDF')) { toast('Esse arquivo não é um PDF', 'warning'); return; }
+  if (!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) { toast('Este PDF ainda não está assinado. Escolha o que você baixou do gov.br.', 'warning'); return; }
+  // Evita mandar o pedido assinado de outro paciente
+  const limpo = t => toUpperNoAccent(t).replace(/[^A-Z]/g, '');
+  if (!limpo(file.name).includes(limpo(x.a.nome || '')) && !confirm(`O arquivo "${file.name}" não tem o nome de ${x.a.nome}. É o pedido deste paciente?`)) return;
+  if (window._fxPan !== x) return;
+  const arquivo = new File([file], file.name, { type: 'application/pdf' });
+  Object.assign(x, { arquivo, nome: file.name, url: URL.createObjectURL(arquivo), assinado: true });
+  fluxoPanTela();
 }
 function fluxoPanTexto(a) {
   const primeiro = (a.nome || '').split(/\s+/)[0] || '';
@@ -13802,8 +13833,16 @@ async function fluxoPanNaConversa() {
 // Anota no agendamento que o pedido foi enviado (se ainda não foi salvo, a anotação entra ao clicar em Agendar)
 async function fluxoPanMarcar(x) {
   document.getElementById('fluxoPanOverlay')?.remove();
+  const l = x.leadId && mkt.leads.find(i => i.id === x.leadId);
+  if (l) {
+    l.pan = { enviadoEm: new Date().toISOString() };
+    if (l.etapa === 'novo' || l.etapa === 'sem_resposta') mktSetEtapa(l, 'conversa', 'Respondido pelas Conversas');
+    mktHist(l, `Pedido de PAN${x.assinado ? ' assinado' : ''} enviado pelo WhatsApp`);
+    try { await MktDB.salvar(l); } catch (e) { toast('Enviado, mas não consegui anotar na ficha: ' + e.message, 'warning'); }
+    if (document.getElementById('mktLead')) mktAbrirLead(l.id);
+  }
   const a = x.id && fluxo.itens.find(i => i.id === x.id);
-  if (!a) { if (fluxo._form) fluxo._form.pan = { enviadoEm: new Date().toISOString(), fone: x.a.fone }; return; }
+  if (!a) { if (!l && fluxo._form) fluxo._form.pan = { enviadoEm: new Date().toISOString(), fone: x.a.fone }; return; }
   const jaEnviado = a.pan?.enviadoEm;
   a.pan = { enviadoEm: new Date().toISOString() };
   // Não repete a linha no histórico se foi enviado de novo logo em seguida
@@ -21661,6 +21700,10 @@ function mktAbrirLead(id) {
       <div><label class="form-label" for="mktLdOrig">Origem</label><select class="form-select" id="mktLdOrig">${c.origens.map(o => `<option value="${o.id}" ${o.id === l.origem ? 'selected' : ''}>${escapeHtml(o.nome)}</option>`).join('')}${c.origens.some(o => o.id === l.origem) ? '' : `<option value="${escapeHtml(l.origem || '')}" selected>${escapeHtml(mktOrigem(l.origem).nome)}</option>`}</select></div>
       <div><label class="form-label" for="mktLdEt">Etapa</label><select class="form-select" id="mktLdEt" onchange="if(this.value==='perdido'){mktPerder('${l.id}');this.value='${l.etapa}';}else mktMover('${l.id}',this.value).then(()=>mktAbrirLead('${l.id}'))">${MKT_ETAPAS.map(e => `<option value="${e.id}" ${e.id === l.etapa ? 'selected' : ''}>${e.nome}</option>`).join('')}</select></div>
     </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:12px;">
+      ${l.pid ? '<div><label class="form-label">Data de nascimento</label><div class="form-hint" style="padding:12px 0;">Usa a do cadastro do paciente</div></div>' : orcCampo('Data de nascimento', 'mktLdNasc', l.nascimento || '', { type: 'date', attrs: `min="1900-01-01" max="${fluxoHoje()}"` })}
+      <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;" title="Gera o pedido de radiografia panorâmica para assinar e enviar">Solicitar PAN${l.pan?.enviadoEm ? ' ✓' : ''}</button>
+    </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${a ? `<div class="mkt-ag" onclick="document.getElementById('mktLead').remove();abrirFluxo().then(()=>fluxoAbrirDetalhe('${a.id}'))">Agenda: <b>${a.data ? `${fluxoDiaSemana(a.data)}, ${formatDate(a.data)}` : 'sem data'}${a.hora ? ' · ' + a.hora : ''}</b> · ${fluxoChipStatus(a)}</div>` : ''}
@@ -21695,10 +21738,28 @@ async function mktSalvarLead(id) {
   const novaOrig = v('mktLdOrig');
   if (novaOrig && novaOrig !== l.origem) mktHist(l, `Origem: ${mktOrigem(novaOrig).nome}`);
   Object.assign(l, { nome: toUpperNoAccent(v('mktLdNome')), fone: v('mktLdFone'), origem: novaOrig || l.origem, notas: v('mktLdNotas') });
+  if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('mktLead')?.remove();
   toast('Lead salvo');
   mktRender();
+}
+// Pedido de PAN pela ficha do lead: guarda o que está na tela e abre a janela de assinar e enviar
+async function mktSolicitarPan(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l) return;
+  const v = i => document.getElementById(i)?.value?.trim() ?? '';
+  const nome = toUpperNoAccent(v('mktLdNome')).replace(/\s+/g, ' '), fone = v('mktLdFone'), nasc = v('mktLdNasc');
+  const falta = (campo, txt) => { toast(txt, 'warning'); document.getElementById(campo)?.focus(); };
+  if (!l.pid) {
+    if (nome.split(' ').filter(Boolean).length < 2) return falta('mktLdNome', 'Informe o nome completo do paciente');
+    if (mktDig(fone).length < 10) return falta('mktLdFone', 'Informe o WhatsApp com DDD');
+    if (!nasc || nasc > fluxoHoje() || nasc < '1900-01-01') return falta('mktLdNasc', 'Informe a data de nascimento');
+    Object.assign(l, { nome, fone, nascimento: nasc, notas: v('mktLdNotas') });
+    try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  }
+  const item = l.agendaId && (fluxo.itens || []).find(x => x.id === l.agendaId);
+  await fluxoPedidoPan(item ? item.id : null, { pid: l.pid || null, nome: l.nome, fone: l.fone, nascimento: l.nascimento || '', leadId: l.id });
 }
 async function mktExcluir(id) {
   const l = mkt.leads.find(x => x.id === id);
@@ -21725,7 +21786,8 @@ async function mktAgendar(id) {
   const abrir = () => fluxoAbrirForm({ tipo: 'avaliacao', dur: 30, marketing: true }); // avaliação: 20 a 30 min
   if (l.pid) { await abrir(); await fluxoEscolherPac(l.pid); return; }
   await abrir();
-  Object.assign(fluxo._form, { novo: true, nome: l.nome || '', fone: l.fone || '' });
+  Object.assign(fluxo._form, { novo: true, nome: l.nome || '', fone: l.fone || '', nascimento: l.nascimento || '' });
+  if (l.pan) fluxo._form.pan = { enviadoEm: l.pan.enviadoEm, fone: l.fone };
   document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
   setTimeout(() => document.getElementById(l.nome && l.nome.split(/\s+/).length >= 2 ? 'fxNovoNasc' : 'fxNovoNome')?.focus(), 50);
 }
