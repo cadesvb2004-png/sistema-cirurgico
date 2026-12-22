@@ -16908,7 +16908,12 @@ function asaasAplicarAvisos(p, avisos) {
 }
 
 // ── Financeiro geral: tudo que entrou, por dia e por forma de pagamento ──
-const finGeral = { de: null, ate: null, pacientes: null };
+const finGeral = { de: null, ate: null, pacientes: null, aba: 'recebido', rde: null, rate: null, rperiodo: 'mes' };
+// Abas do Financeiro geral: Recebido (o que entrou) e A receber (recebíveis)
+function finGeralAbas() {
+  const b = (id, rot) => `<button onclick="finGeral.aba='${id}';renderFinanceiroGeral()" style="background:none;border:none;border-bottom:2px solid ${finGeral.aba === id ? 'var(--champagne)' : 'transparent'};color:${finGeral.aba === id ? 'var(--champagne)' : 'var(--text-dim)'};font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;padding:10px 4px;margin-right:22px;cursor:pointer;">${rot}</button>`;
+  return `<div style="border-bottom:1px solid var(--border);margin-bottom:18px;">${b('recebido', 'Recebido')}${b('receber', 'A receber')}</div>`;
+}
 async function abrirFinanceiroGeral() {
   setView('financeiro');
   const el = document.getElementById('finGeralContent');
@@ -16983,16 +16988,9 @@ function finGeralInadimplencia(todas, de, ate) {
 
 // Gráficos do Financeiro geral em tela cheia: pizza do faturamento por forma, pizza das taxas e barras por dia
 const FG_CORES_FORMA = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17']; // Pix, dinheiro, crédito, débito, bol. à vista, bol. parcelados
-function finGeralGraficos() {
-  const D = window._fgDados;
-  if (!D) return;
-  const scroll = document.getElementById('fgGrafOverlay')?.scrollTop || 0;
-  document.getElementById('fgGrafOverlay')?.remove();
-  const fmt = v => orcFmtBRL(v);
-  const chipG = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${finGeral.periodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
-  const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
-  const esc = escapeHtml;
-  const pizza = (fatias0, total, titulo, cores) => {
+function fgPizza(fatias0, total, titulo, cores) {
+    const fmt = v => orcFmtBRL(v), esc = escapeHtml;
+    const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
     const R = 120, r0 = 62, cx = 150, cy = 150;
     // Regra do usuário: sempre do maior para o menor (a cor continua presa a cada item)
     const fatias = fatias0.map((f, i) => ({ ...f, cor: cores[i] })).sort((a, b) => b.v - a.v);
@@ -17018,7 +17016,192 @@ function finGeralGraficos() {
           <text x="150" y="168" text-anchor="middle" style="font:700 17px var(--sans);fill:var(--text);">${fmt(total)}</text></svg>
         <div style="flex:1;min-width:240px;font-family:var(--sans);font-size:13px;color:var(--text);">${leg}</div>
       </div></div>`;
-  };
+  }
+
+function fgMostrarGraficos(titulo, sub, periodo, pizzas) {
+  const scroll = document.getElementById('fgGrafOverlay')?.scrollTop || 0;
+  document.getElementById('fgGrafOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'fgGrafOverlay';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--bg);overflow:auto;padding:24px 28px;';
+  ov.innerHTML = `<style>#fgGrafOverlay .fg-graf-card{background:var(--bg-card);border:1px solid var(--border);padding:18px 20px;}
+    #fgGrafOverlay .fg-graf-tit{font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:14px;}
+    #fgGrafTip{position:fixed;pointer-events:none;background:#191919;color:#fff;font:12px var(--sans);padding:6px 10px;border-radius:4px;display:none;z-index:9600;white-space:nowrap;}</style>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div><h1 class="page-title" style="margin-bottom:4px;">${titulo}</h1><p class="page-sub" style="margin:0;">${sub}</p></div>
+      <button onclick="document.getElementById('fgGrafOverlay').remove()" style="${PF_BTN_PRI}padding:9px 16px;">✕ Fechar</button>
+    </div>
+    ${periodo}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px;">
+      ${pizzas}
+    </div><div id="fgGrafTip"></div>`;
+  document.body.appendChild(ov);
+  ov.scrollTop = scroll;
+  const tip = ov.querySelector('#fgGrafTip');
+  ov.addEventListener('mousemove', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    tip.textContent = t.getAttribute('data-tip');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+    tip.style.top = (e.clientY + 14) + 'px';
+  });
+  if (!window._fgEscOk) { window._fgEscOk = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('fgGrafOverlay')?.remove(); }); }
+}
+
+// ── A receber (recebíveis) ──
+function finReceberPeriodo(tipo) {
+  const hoje = orcHojeISO();
+  const d = new Date(hoje + 'T12:00:00');
+  const iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const G = finGeral;
+  if (tipo === 'hoje') G.rde = G.rate = hoje;
+  else if (tipo === 'amanha') G.rde = G.rate = finSomarDias(hoje, 1);
+  else if (tipo === '7dias') { G.rde = hoje; G.rate = finSomarDias(hoje, 6); }
+  else if (tipo === 'mes') { G.rde = hoje.slice(0, 8) + '01'; G.rate = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); }
+  else if (tipo === 'proxmes') { G.rde = iso(new Date(d.getFullYear(), d.getMonth() + 1, 1)); G.rate = iso(new Date(d.getFullYear(), d.getMonth() + 2, 0)); }
+  else if (tipo === 'ano') { G.rde = hoje.slice(0, 4) + '-01-01'; G.rate = hoje.slice(0, 4) + '-12-31'; }
+  G.rperiodo = tipo;
+  renderFinReceber();
+  if (document.getElementById('fgGrafOverlay')) finReceberGraficos();
+}
+function finReceberDatas(deId, ateId) {
+  const de = document.getElementById(deId)?.value, ate = document.getElementById(ateId)?.value;
+  if (!de || !ate) { toast('Escolha a data de início e a de fim', 'warning'); return; }
+  finGeral.rde = de < ate ? de : ate; finGeral.rate = de < ate ? ate : de; finGeral.rperiodo = null;
+  renderFinReceber();
+  if (document.getElementById('fgGrafOverlay')) finReceberGraficos();
+}
+// Categoria de uma parcela em aberto
+function finReceberCat(p, c) {
+  if (c.forma === 'boleto' || c.forma === 'boleto_vista') return finDados(p).boletos?.[c.id]?.id ? 'bol_emit' : 'bol_nao';
+  if (c.forma === 'credito' || c.forma === 'debito') return 'cartao';
+  return c.forma === 'dinheiro' ? 'dinheiro' : 'pix';
+}
+const FR_CATS = [['bol_emit', 'Boletos emitidos no Asaas'], ['bol_nao', 'Boletos ainda não emitidos'], ['pix', 'Pix combinado'], ['dinheiro', 'Dinheiro combinado'], ['cartao', 'Cartão (crédito/débito)']];
+function finReceberDados() {
+  const G = finGeral;
+  const hoje = orcHojeISO();
+  const { todas } = finGeralLancamentos();
+  const abertas = todas.filter(({ c }) => !c.baixa);
+  const soma = (arr, f) => orcR2(arr.reduce((t, x) => t + (Number(f(x)) || 0), 0));
+  const noPeriodo = abertas.filter(({ c }) => c.venc && c.venc >= G.rde && c.venc <= G.rate).sort((a, b) => a.c.venc.localeCompare(b.c.venc) || (a.p.name || '').localeCompare(b.p.name || ''));
+  const total = soma(noPeriodo, x => x.c.valor);
+  const taxasPrev = soma(noPeriodo, x => finTaxa(x.c.forma === 'boleto_vista' ? 'boleto' : x.c.forma, x.c.valor, x.c.parcelas));
+  const cats = FR_CATS.map(([k, rot]) => { const xs = noPeriodo.filter(x => finReceberCat(x.p, x.c) === k); return { k, rot, v: soma(xs, x => x.c.valor), n: xs.length }; });
+  const atrasadas = abertas.filter(({ c }) => c.venc && c.venc < hoje);
+  const futuras = abertas.filter(({ c }) => !c.venc || c.venc >= hoje);
+  const antecipado = orcR2((G.pacientes || []).reduce((t, p) => t + Math.max(0, orcSaldoPaciente(p)), 0));
+  return { G, hoje, abertas, noPeriodo, total, taxasPrev, cats, atrasadas, futuras, antecipado, soma };
+}
+function renderFinReceber() {
+  const el = document.getElementById('finGeralContent');
+  if (!el) return;
+  if (!finGeral.rde) { finReceberPeriodo('mes'); return; }
+  const R = finReceberDados();
+  const { G, hoje, noPeriodo, total, taxasPrev, cats, atrasadas, futuras, antecipado, soma } = R;
+  const pct = (v, t) => t > 0.004 ? `${(v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : '0%';
+  const umDia = G.rde === G.rate;
+  const titulo = umDia ? (G.rde === hoje ? `Hoje, ${orcDataBR(G.rde)}` : orcDataBR(G.rde)) : `${orcDataBR(G.rde)} a ${orcDataBR(G.rate)}`;
+  const chip = (tipo, rot) => `<button onclick="finReceberPeriodo('${tipo}')" style="${G.rperiodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
+  const mini = (rot, v, t, n) => `<div style="background:var(--bg-card);border:1px solid var(--border);padding:12px 14px;">
+      <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);">${rot}</div>
+      <div style="font-family:var(--sans);font-size:17px;font-weight:700;color:${v > 0.004 ? 'var(--text)' : 'var(--text-faint)'};margin-top:4px;">${orcFmtBRL(v)}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);"><strong style="color:var(--champagne);">${pct(v, t)}</strong>${n != null ? ` · ${n} parcela${n === 1 ? '' : 's'}` : ''}</div></div>`;
+  const grande = (rot, v, cor, sub) => `<div style="background:var(--bg-card);border:1px solid ${cor};padding:12px 14px;">
+      <div style="font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${cor};">${rot}</div>
+      <div style="font-family:var(--sans);font-size:20px;font-weight:700;color:${cor};margin-top:4px;">${orcFmtBRL(v)}</div>
+      <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">${sub}</div></div>`;
+  // Previsão por dia (ou por mês em períodos longos)
+  const porMes = (new Date(G.rate) - new Date(G.rde)) / 86400000 > 62;
+  const grupos = {};
+  noPeriodo.forEach(({ c }) => { const k = porMes ? c.venc.slice(0, 7) : c.venc; const g = grupos[k] = grupos[k] || { v: 0, n: 0, liq: 0 }; g.v += c.valor; g.n++; g.liq += c.valor - finTaxa(c.forma === 'boleto_vista' ? 'boleto' : c.forma, c.valor, c.parcelas); });
+  const rotG = k => porMes ? `${k.slice(5, 7)}/${k.slice(0, 4)}` : orcDataBR(k);
+  const abrirPac = p => `onclick="finGeralAbrirPaciente('${escapeHtml(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
+  const TD = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:12px;color:var(--text);';
+  const TH = 'padding:10px 12px;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:var(--text-dim);text-align:left;';
+  const statusBol = (p, c) => { const k = finReceberCat(p, c); return k === 'bol_emit' ? '<span style="color:var(--success);">Emitido</span>' : k === 'bol_nao' ? '<span style="color:var(--warning, #c98a00);">Não emitido</span>' : '—'; };
+  el.innerHTML = `${finGeralAbas()}
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
+      <div><h1 class="page-title" style="margin-bottom:4px;">A receber</h1><p class="page-sub" style="margin:0;">Parcelas que vencem em: ${escapeHtml(titulo)}</p></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:flex-end;">
+        ${chip('hoje', 'Hoje')}${chip('amanha', 'Amanhã')}${chip('7dias', 'Próximos 7 dias')}${chip('mes', 'Este mês')}${chip('proxmes', 'Próximo mês')}${chip('ano', 'Este ano')}
+        <input type="date" id="frDe" class="form-input" value="${G.rde}" style="padding:7px 8px;width:auto;">
+        <input type="date" id="frAte" class="form-input" value="${G.rate}" style="padding:7px 8px;width:auto;">
+        <button onclick="finReceberDatas('frDe','frAte')" style="${PF_BTN_PRI}padding:7px 12px;">Ver</button>
+        <button onclick="abrirFinanceiroGeral()" title="Atualizar" style="${PF_BTN_SEC}padding:7px 12px;">↻</button>
+      </div>
+    </div>
+    <style>@media (max-width:1100px){.fr-linha{grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) !important;}}</style>
+    <div class="fr-linha" style="display:grid;grid-template-columns:1.3fr repeat(5,1fr);gap:10px;margin-bottom:10px;">
+      ${grande('Total a receber no período', total, 'var(--success)', `${noPeriodo.length} parcela${noPeriodo.length === 1 ? '' : 's'} · ${new Set(noPeriodo.map(x => x.p.id)).size} paciente${new Set(noPeriodo.map(x => x.p.id)).size === 1 ? '' : 's'} · 100%`)}
+      ${[...cats].sort((a, b) => b.v - a.v).map(c => mini(c.rot, c.v, total, c.n)).join('')}
+    </div>
+    <div class="fr-linha" style="display:grid;grid-template-columns:1.3fr repeat(5,1fr);gap:10px;margin-bottom:22px;">
+      ${grande('Líquido previsto', total - taxasPrev, 'var(--champagne)', `total − taxas previstas (${orcFmtBRL(taxasPrev)})`)}
+      ${grande('Atrasado (todos)', soma(atrasadas, x => x.c.valor), atrasadas.length ? 'var(--danger)' : 'var(--text-dim)', `vencido e não pago · ${atrasadas.length} parcela${atrasadas.length === 1 ? '' : 's'} · ${new Set(atrasadas.map(x => x.p.id)).size} paciente${new Set(atrasadas.map(x => x.p.id)).size === 1 ? '' : 's'}`)}
+      ${grande('Carteira total', soma(futuras, x => x.c.valor), 'var(--text)', `tudo que falta receber de hoje em diante · ${futuras.length} parcela${futuras.length === 1 ? '' : 's'}`)}
+      ${grande('Recebido antecipado', antecipado, 'var(--text)', 'já pago por procedimentos ainda não executados')}
+      <button onclick="finReceberGraficos()" style="grid-column:span 2;background:var(--bg-card);border:1px dashed var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;min-height:90px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 6"/></svg>Ver gráficos</button>
+    </div>
+    ${Object.keys(grupos).length ? `<div style="${ORC_SEC}margin-top:0;">Previsão por ${porMes ? 'mês' : 'dia'}</div>
+      <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);margin-bottom:22px;"><table style="width:100%;border-collapse:collapse;min-width:480px;">
+        <tr><th style="${TH}">${porMes ? 'Mês' : 'Dia'}</th><th style="${TH}text-align:right;">Parcelas</th><th style="${TH}text-align:right;">A receber</th><th style="${TH}text-align:right;">Líquido previsto</th></tr>
+        ${Object.keys(grupos).sort().map(k => `<tr><td style="${TD}">${rotG(k)}${!porMes && k < hoje ? ' <span style="color:var(--danger);font-size:11px;">(vencido)</span>' : ''}</td><td style="${TD}text-align:right;">${grupos[k].n}</td><td style="${TD}text-align:right;">${orcFmtBRL(grupos[k].v)}</td><td style="${TD}text-align:right;font-weight:700;">${orcFmtBRL(grupos[k].liq)}</td></tr>`).join('')}
+      </table></div>` : ''}
+    <div style="${ORC_SEC}margin-top:0;">Parcelas a receber</div>
+    <div style="overflow-x:auto;background:var(--bg-card);border:1px solid var(--border);">
+      ${noPeriodo.length ? `<table style="width:100%;border-collapse:collapse;min-width:820px;">
+        <tr><th style="${TH}">Vencimento</th><th style="${TH}">Paciente</th><th style="${TH}">Contrato</th><th style="${TH}">Forma</th><th style="${TH}">Boleto</th><th style="${TH}text-align:right;">Valor</th><th style="${TH}">Situação</th></tr>
+        ${noPeriodo.map(({ p, c }) => `<tr><td style="${TD}white-space:nowrap;${c.venc < hoje ? 'color:var(--danger);' : ''}">${orcDataBR(c.venc)}</td><td style="${TD}"><span ${abrirPac(p)}>${escapeHtml(p.name || '')}</span></td><td style="${TD}">${escapeHtml(c.contrato)}${c.papel ? ' · ' + c.papel : ''}</td><td style="${TD}">${escapeHtml(finDescricao(c))}</td><td style="${TD}">${statusBol(p, c)}</td><td style="${TD}text-align:right;">${orcFmtBRL(c.valor)}</td><td style="${TD}">${finChip(c.situacao)}</td></tr>`).join('')}
+      </table>` : `<div style="padding:24px;text-align:center;font-family:var(--sans);font-size:12px;color:var(--text-dim);">Nenhuma parcela a receber neste período.</div>`}
+    </div>`;
+}
+function finReceberGraficos() {
+  const R = finReceberDados();
+  const { G, hoje, noPeriodo, total, cats, atrasadas, futuras, soma } = R;
+  const C = FG_CORES_FORMA, CINZA = '#b9b2a5';
+  const tot = arr => orcR2(arr.reduce((t, x) => t + x.v, 0));
+  const porPac = {};
+  noPeriodo.forEach(({ p, c }) => { (porPac[p.id] = porPac[p.id] || { rot: p.name || 'Paciente', v: 0 }).v += c.valor; });
+  const pacs = Object.values(porPac).sort((a, b) => b.v - a.v);
+  const top = pacs.slice(0, 5).map(x => ({ rot: x.rot, v: orcR2(x.v) }));
+  if (pacs.length > 5) top.push({ rot: `Outros (${pacs.length - 5})`, v: orcR2(pacs.slice(5).reduce((t, x) => t + x.v, 0)) });
+  const meses = {};
+  noPeriodo.forEach(({ c }) => { const k = c.venc.slice(0, 7); meses[k] = (meses[k] || 0) + c.valor; });
+  const mesesArr = Object.keys(meses).sort().map(k => ({ rot: `${k.slice(5, 7)}/${k.slice(0, 4)}`, v: orcR2(meses[k]) }));
+  const coresMes = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+  const bol = [{ rot: 'Boletos emitidos', v: cats.find(c => c.k === 'bol_emit').v }, { rot: 'Boletos não emitidos', v: cats.find(c => c.k === 'bol_nao').v }];
+  const situ = [{ rot: 'A vencer', v: soma(noPeriodo.filter(x => x.c.venc >= hoje), x => x.c.valor) }, { rot: 'Já vencido (atrasado)', v: soma(noPeriodo.filter(x => x.c.venc < hoje), x => x.c.valor) }];
+  const em30 = finSomarDias(hoje, 30);
+  const carteira = [{ rot: 'Atrasado', v: soma(atrasadas, x => x.c.valor) }, { rot: 'Próximos 30 dias', v: soma(futuras.filter(x => x.c.venc && x.c.venc <= em30), x => x.c.valor) }, { rot: 'Depois de 30 dias', v: soma(futuras.filter(x => !x.c.venc || x.c.venc > em30), x => x.c.valor) }];
+  const chipG = (tipo, rot) => `<button onclick="finReceberPeriodo('${tipo}')" style="${G.rperiodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
+  const titulo = G.rde === G.rate ? orcDataBR(G.rde) : `${orcDataBR(G.rde)} a ${orcDataBR(G.rate)}`;
+  fgMostrarGraficos('Gráficos do a receber', `Vencendo em ${escapeHtml(titulo)} · total ${orcFmtBRL(total)}`,
+    `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+      ${chipG('hoje', 'Hoje')}${chipG('amanha', 'Amanhã')}${chipG('7dias', 'Próximos 7 dias')}${chipG('mes', 'Este mês')}${chipG('proxmes', 'Próximo mês')}${chipG('ano', 'Este ano')}
+      <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-left:10px;">De</span>
+      <input type="date" id="frGDe" class="form-input" value="${G.rde}" style="padding:7px 8px;width:auto;">
+      <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">até</span>
+      <input type="date" id="frGAte" class="form-input" value="${G.rate}" style="padding:7px 8px;width:auto;">
+      <button onclick="finReceberDatas('frGDe','frGAte')" style="${PF_BTN_PRI}padding:7px 14px;">Ver período</button>
+    </div>`,
+    `${fgPizza(cats.map(c => ({ rot: c.rot, v: c.v })), total, 'A receber por forma', [C[0], C[1], C[2], C[3], C[4]])}
+     ${fgPizza(bol, tot(bol), 'Boletos: emitidos x ainda não emitidos', [C[5], '#ec4647'])}
+     ${fgPizza(situ, tot(situ), 'No período: a vencer x já vencido', [C[0], '#ec4647'])}
+     ${fgPizza(top, tot(top), 'A receber por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
+     ${(() => { const m = mesesArr.length > 8 ? [...mesesArr.slice(0, 7), { rot: 'Outros meses', v: tot(mesesArr.slice(7)) }] : mesesArr; return fgPizza(m, tot(m), 'A receber por mês', mesesArr.length > 8 ? [...coresMes.slice(0, 7), CINZA] : coresMes); })()}
+     ${fgPizza(carteira, tot(carteira), 'Carteira total (todos os pacientes)', ['#ec4647', C[0], C[2]])}`);
+}
+
+function finGeralGraficos() {
+  const D = window._fgDados;
+  if (!D) return;
+  const fmt = v => orcFmtBRL(v);
+  const chipG = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${finGeral.periodo === tipo ? PF_BTN_PRI : PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
+  const pct = (v, t) => t > 0.004 ? (v / t * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%' : '0%';
+  const esc = escapeHtml;
+  const pizza = fgPizza;
   const somaL = (arr, f) => orcR2(arr.reduce((t, x) => t + (Number(f(x)) || 0), 0));
   const L = D.lanc || [];
   const CINZA = '#b9b2a5';
@@ -17042,26 +17225,16 @@ function finGeralGraficos() {
   const receber = [{ rot: 'Vence nos próximos 30 dias', v: somaL(ab.filter(x => x.c.venc >= hojeG && x.c.venc <= em30), x => x.c.valor) }, { rot: 'Atrasado', v: somaL(ab.filter(x => x.c.venc && x.c.venc < hojeG), x => x.c.valor) }, { rot: 'Vence depois de 30 dias', v: somaL(ab.filter(x => !x.c.venc || x.c.venc > em30), x => x.c.valor) }];
   const totalDe = arr => somaL(arr, x => x.v);
   const C = FG_CORES_FORMA;
-  const ov = document.createElement('div');
-  ov.id = 'fgGrafOverlay';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--bg);overflow:auto;padding:24px 28px;';
-  ov.innerHTML = `<style>#fgGrafOverlay .fg-graf-card{background:var(--bg-card);border:1px solid var(--border);padding:18px 20px;}
-    #fgGrafOverlay .fg-graf-tit{font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:14px;}
-    #fgGrafTip{position:fixed;pointer-events:none;background:#191919;color:#fff;font:12px var(--sans);padding:6px 10px;border-radius:4px;display:none;z-index:9600;white-space:nowrap;}</style>
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
-      <div><h1 class="page-title" style="margin-bottom:4px;">Gráficos do financeiro</h1><p class="page-sub" style="margin:0;">${esc(D.titulo)} · bruto ${fmt(D.bruto)} · taxas ${fmt(D.taxas)} · líquido ${fmt(D.bruto - D.taxas)}</p></div>
-      <button onclick="document.getElementById('fgGrafOverlay').remove()" style="${PF_BTN_PRI}padding:9px 16px;">✕ Fechar</button>
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
+  fgMostrarGraficos('Gráficos do financeiro', `${esc(D.titulo)} · bruto ${fmt(D.bruto)} · taxas ${fmt(D.taxas)} · líquido ${fmt(D.bruto - D.taxas)}`,
+    `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:16px;">
       ${chipG('hoje', 'Hoje')}${chipG('ontem', 'Ontem')}${chipG('semana', 'Esta semana')}${chipG('mes', 'Este mês')}${chipG('mespassado', 'Mês passado')}${chipG('ano', 'Este ano')}
       <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-left:10px;">De</span>
       <input type="date" id="fgGDe" class="form-input" value="${finGeral.de}" style="padding:7px 8px;width:auto;">
       <span style="font-family:var(--sans);font-size:11px;color:var(--text-dim);">até</span>
       <input type="date" id="fgGAte" class="form-input" value="${finGeral.ate}" style="padding:7px 8px;width:auto;">
       <button onclick="finGeralGrafAplicar()" style="${PF_BTN_PRI}padding:7px 14px;">Ver período</button>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:14px;">
-      ${pizza(D.formas, D.bruto, 'Faturamento bruto por forma de pagamento', FG_CORES_FORMA)}
+    </div>`,
+    `${pizza(D.formas, D.bruto, 'Faturamento bruto por forma de pagamento', FG_CORES_FORMA)}
       ${pizza(D.tiposTaxa, D.taxas, 'Taxas pagas', [FG_CORES_FORMA[2], FG_CORES_FORMA[3], FG_CORES_FORMA[0], FG_CORES_FORMA[4]])}
       ${pizza([{ rot: 'Faturamento líquido', v: orcR2(D.bruto - D.taxas) }, { rot: 'Taxas', v: D.taxas }], D.bruto, 'Faturamento bruto: líquido x taxas', [C[5], '#ec4647'])}
       ${pizza(faixasCred, totalDe(faixasCred), 'Cartão de crédito por número de parcelas', [C[0], C[1], C[2], C[3]])}
@@ -17069,25 +17242,13 @@ function finGeralGraficos() {
       ${pizza(emDia, totalDe(emDia), 'Parcelas pagas em dia x com atraso', [C[5], '#ec4647'])}
       ${pizza(origem, totalDe(origem), 'Contratos x lançamentos avulsos', [C[0], C[1]])}
       ${pizza(topPac, totalDe(topPac), 'Faturamento por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
-      ${pizza(receber, totalDe(receber), 'A receber (todos os pacientes)', [C[0], '#ec4647', C[2]])}
-    </div><div id="fgGrafTip"></div>`;
-  document.body.appendChild(ov);
-  ov.scrollTop = scroll;
-  const tip = ov.querySelector('#fgGrafTip');
-  ov.addEventListener('mousemove', e => {
-    const t = e.target.closest('[data-tip]');
-    if (!t) { tip.style.display = 'none'; return; }
-    tip.textContent = t.getAttribute('data-tip');
-    tip.style.display = 'block';
-    tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
-    tip.style.top = (e.clientY + 14) + 'px';
-  });
-  if (!window._fgEscOk) { window._fgEscOk = true; document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('fgGrafOverlay')?.remove(); }); }
+      ${pizza(receber, totalDe(receber), 'A receber (todos os pacientes)', [C[0], '#ec4647', C[2]])}`);
 }
 
 function renderFinanceiroGeral() {
   const el = document.getElementById('finGeralContent');
   if (!el) return;
+  if (finGeral.aba === 'receber') return renderFinReceber();
   const { de, ate } = finGeral;
   const { lanc, abertas, todas } = finGeralLancamentos();
   const inad = finGeralInadimplencia(todas, de, ate);
@@ -17108,7 +17269,7 @@ function renderFinanceiroGeral() {
   const titulo = umDia ? (de === hoje ? `Hoje, ${orcDataBR(de)}` : orcDataBR(de)) : `${orcDataBR(de)} a ${orcDataBR(ate)}`;
   const chip = (tipo, rot) => `<button onclick="finGeralPeriodo('${tipo}')" style="${PF_BTN_SEC}padding:7px 12px;">${rot}</button>`;
   const abrirPac = p => `onclick="finGeralAbrirPaciente('${escapeHtml(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
-  el.innerHTML = `
+  el.innerHTML = `${finGeralAbas()}
     <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px;">
       <div>
         <h1 class="page-title" style="margin-bottom:4px;">Financeiro</h1>
