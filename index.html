@@ -20775,8 +20775,11 @@ function mktWaFormatoGravacao() {
 async function mktWaGravar() {
   if (mktWa.grav) return;
   if (window.Recorder && Recorder.isRecordingSupported && Recorder.isRecordingSupported()) {
-    const rec = new Recorder({ encoderPath: '/vendor/opus-recorder/encoderWorker.min.js', numberOfChannels: 1, encoderApplication: 2048, encoderBitRate: 20000, encoderSampleRate: 48000,
-      mediaTrackConstraints: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    // Qualidade de áudio de voz do WhatsApp: Opus mono 48 kHz, ~28 kbps, codificação no máximo de qualidade.
+    // Sem o "cancelamento de eco" do navegador: no iPhone ele liga o modo de chamada telefônica (som abafado, de ligação).
+    const rec = new Recorder({ encoderPath: '/vendor/opus-recorder/encoderWorker.min.js', numberOfChannels: 1, encoderApplication: 2049, encoderBitRate: 28000, encoderSampleRate: 48000,
+      encoderComplexity: 10, resampleQuality: 10,
+      mediaTrackConstraints: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } });
     const g = { opus: rec, inicio: Date.now(), wa: mktWa.aberta, ogg: null };
     rec.ondataavailable = arr => { g.ogg = new Blob([arr], { type: 'audio/ogg' }); };
     try { await rec.start(); } catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
@@ -20792,9 +20795,9 @@ async function mktWaGravar() {
   const tipo = mktWaFormatoGravacao();
   if (!tipo || !navigator.mediaDevices?.getUserMedia) { toast('Este navegador não grava áudio. Use o Chrome, o Edge ou o Safari atualizados.', 'danger'); return; }
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } }); }
   catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
-  const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 20000 });
+  const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 28000 });
   const g = mktWa.grav = { rec, stream, tipo, partes: [], inicio: Date.now(), wa: mktWa.aberta };
   rec.ondataavailable = e => { if (e.data && e.data.size) g.partes.push(e.data); };
   rec.start(250);
