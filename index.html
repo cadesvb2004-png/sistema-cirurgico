@@ -18942,6 +18942,8 @@ async function gerarPdfDocA4(html, opts = {}) {
 
     // Ajuste automático: se a última folha ficaria quase vazia (ex.: só as assinaturas), diminui um pouco
     // a letra (desenhando numa largura maior) até tudo caber em uma folha a menos. Máx. ~15% menor.
+    // Pedido de imagem com o quadro do convênio: sempre em uma folha só, diminuindo o quanto for preciso
+    const umaFolha = trechos.length === 1 && !!raiz.querySelector('.convenio');
     if (trechos.length === 1 && !opts.semAjuste) {
       const planejar = async (larg) => {
         ifr.style.width = larg + 'px';
@@ -18952,10 +18954,12 @@ async function gerarPdfDocA4(html, opts = {}) {
         return { paginas: q.length, ultima: (med0.total - q[q.length - 1]) / pagPx0 };
       };
       const base = await planejar(larguraBase);
-      if (base.paginas > 1 && base.ultima < 0.6) {
-        for (const f of [1.03, 1.06, 1.09, 1.12, 1.15, 1.18]) {
+      if (base.paginas > 1 && (umaFolha || base.ultima < 0.6)) {
+        const fatores = [1.03, 1.06, 1.09, 1.12, 1.15, 1.18];
+        if (umaFolha) for (let f = 1.22; f <= 2.5; f += 0.04) fatores.push(f);
+        for (const f of fatores) {
           const r = await planejar(Math.round(larguraBase * f));
-          if (r.paginas < base.paginas) { larguraPx = Math.round(larguraBase * f); break; }
+          if (umaFolha ? r.paginas === 1 : r.paginas < base.paginas) { larguraPx = Math.round(larguraBase * f); break; }
         }
       }
       ifr.style.width = larguraPx + 'px';
@@ -18981,7 +18985,9 @@ async function gerarPdfDocA4(html, opts = {}) {
       const pxPorMm = (canvas.width / escala) / cw;
       const pagPx = ch * pxPorMm;
       const total = canvas.height / escala;
-      const quebras = calcQuebras(med.atomos, pagPx, total, ajustar);
+      const quebras = umaFolha ? [0] : calcQuebras(med.atomos, pagPx, total, ajustar);
+      // Garantia da folha única: se a imagem ainda passar da altura útil, reduz a imagem inteira
+      const reduz = umaFolha ? Math.min(1, pagPx / total) : 1;
       quebras.forEach((y0, i) => {
         const y1 = i + 1 < quebras.length ? quebras[i + 1] : total;
         const hpx = Math.max(1, y1 - y0);
@@ -18992,7 +18998,7 @@ async function gerarPdfDocA4(html, opts = {}) {
         cx.drawImage(canvas, 0, Math.round(y0 * escala), canvas.width, pc.height, 0, 0, pc.width, pc.height);
         if (!primeiraPagina) pdf.addPage();
         primeiraPagina = false;
-        pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', M.left, M.top, cw, hpx / pxPorMm);
+        pdf.addImage(pc.toDataURL('image/jpeg', 0.92), 'JPEG', M.left + cw * (1 - reduz) / 2, M.top, cw * reduz, hpx / pxPorMm * reduz);
       });
     }
     const n = pdf.internal.getNumberOfPages();
