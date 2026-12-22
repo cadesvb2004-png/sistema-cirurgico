@@ -20,6 +20,7 @@ const APP_SECRET = process.env.WHATSAPP_APP_SECRET || '';
 const VERIFY = process.env.WHATSAPP_VERIFY_TOKEN || '';
 const CHAVE = process.env.WHATSAPP_SISTEMA_CHAVE || '';
 const GRAPH = `https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_VERSION || 'v24.0'}`;
+const APP_ID = process.env.WHATSAPP_APP_ID || '1846199073187799'; // app "WPP" na Meta (não é segredo)
 const MAX_MSGS = 400; // mensagens guardadas por conversa
 
 async function supa(path, opts = {}) {
@@ -169,8 +170,9 @@ async function subirAudio(a) {
   if (buf.length > 3 * 1024 * 1024) throw new Error('Áudio grande demais (máximo 3 MB, uns 10 minutos)');
   const fd = new FormData();
   fd.append('messaging_product', 'whatsapp');
-  fd.append('type', mime);
-  fd.append('file', new Blob([buf], { type: mime }), 'audio.' + AUDIO_TIPOS[mime]);
+  const tipoMeta = mime === 'audio/ogg' ? 'audio/ogg; codecs=opus' : mime; // mensagem de voz exige Ogg com Opus
+  fd.append('type', tipoMeta);
+  fd.append('file', new Blob([buf], { type: tipoMeta }), 'audio.' + AUDIO_TIPOS[mime]);
   const r = await fetch(`${GRAPH}/${WA_PHONE_ID}/media`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` }, body: fd });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.id) throw new Error(j?.error?.error_data?.details || j?.error?.message || `Meta ${r.status} ao subir o áudio`);
@@ -189,7 +191,8 @@ async function enviar(b) {
     resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome };
   } else if (b.audio && b.audio.b64) {
     const m = await subirAudio(b.audio);
-    corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id } };
+    // Ogg/Opus vai como MENSAGEM DE VOZ (foto do perfil + microfone + ondinha, como gravado na hora)
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id, ...(m.mime === 'audio/ogg' ? { voice: true } : {}) } };
     resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}) };
   } else {
     const texto = String(b.texto || '').trim();
@@ -207,6 +210,32 @@ async function enviar(b) {
   if (b.leadId) conv.leadId = b.leadId;
   await gravar(ck, conv, conv.criadoEm);
   return { id, wa: j.contacts?.[0]?.wa_id || wa };
+}
+
+// Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
+const PERFIL_CAMPOS = 'about,address,description,email,profile_picture_url,websites,vertical';
+async function lerPerfil() {
+  const j = await graph(`/${WA_PHONE_ID}/whatsapp_business_profile?fields=${PERFIL_CAMPOS}`);
+  return (j.data && j.data[0]) || {};
+}
+async function salvarPerfil(p) {
+  const corpo = { messaging_product: 'whatsapp' };
+  for (const k of ['about', 'address', 'description', 'email', 'vertical']) if (typeof p[k] === 'string') corpo[k] = p[k].trim();
+  if (Array.isArray(p.websites)) corpo.websites = p.websites.map(String).map(x => x.trim()).filter(Boolean).slice(0, 2);
+  if (p.foto && p.foto.b64) {
+    const buf = Buffer.from(String(p.foto.b64), 'base64'), tipo = p.foto.mime === 'image/png' ? 'image/png' : 'image/jpeg';
+    if (buf.length > 3 * 1024 * 1024) throw new Error('Foto grande demais');
+    // Upload "retomável" da Meta: abre a sessão no app e manda os bytes; devolve o handle da foto
+    const r1 = await fetch(`${GRAPH}/${APP_ID}/uploads?file_name=perfil.${tipo === 'image/png' ? 'png' : 'jpg'}&file_length=${buf.length}&file_type=${encodeURIComponent(tipo)}`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` } });
+    const j1 = await r1.json().catch(() => ({}));
+    if (!r1.ok || !j1.id) throw new Error(j1?.error?.message || `Meta ${r1.status} ao abrir o envio da foto`);
+    const r2 = await fetch(`${GRAPH}/${j1.id}`, { method: 'POST', headers: { Authorization: `OAuth ${WA_TOKEN}`, file_offset: '0', 'Content-Type': tipo }, body: buf });
+    const j2 = await r2.json().catch(() => ({}));
+    if (!r2.ok || !j2.h) throw new Error(j2?.error?.message || `Meta ${r2.status} ao enviar a foto`);
+    corpo.profile_picture_handle = j2.h;
+  }
+  await graph(`/${WA_PHONE_ID}/whatsapp_business_profile`, corpo);
+  return lerPerfil();
 }
 
 function lerCorpo(req) {
@@ -241,6 +270,10 @@ module.exports = async (req, res) => {
       }
       return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero });
     }
+    if (req.method === 'GET' && q.perfil !== undefined) {
+      if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
+      return res.status(200).json({ ok: true, perfil: await lerPerfil() });
+    }
     // Foto/áudio/documento recebido (o sistema mostra pela Vercel, porque precisa do token)
     if (req.method === 'GET' && q.midia) {
       if (!sistema) return res.status(401).send('Chave do sistema errada');
@@ -260,6 +293,7 @@ module.exports = async (req, res) => {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       if (!WA_TOKEN || !WA_PHONE_ID) return res.status(500).json({ erro: 'Falta WHATSAPP_TOKEN ou WHATSAPP_PHONE_ID na Vercel' });
       const b = parse(bruto.toString('utf8')) || {};
+      if (b.perfil) return res.status(200).json({ ok: true, perfil: await salvarPerfil(b.perfil) });
       return res.status(200).json({ ok: true, ...(await enviar(b)) });
     }
     // Webhook da Meta: confere a assinatura antes de gravar qualquer coisa

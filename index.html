@@ -19937,7 +19937,7 @@ async function abrirMarketing(aba) {
   mkt._orcCache = {};
   await mktSincronizar();
   if (!mktWaChave()) await mktWaChaveDoBanco();
-  if (mktWaChave()) { await mktWaVerStatus(); if (mktWa.status?.ok) { if (!localStorage.getItem('mkt_wa_chave_banco')) { DB.saveXray(MKT_WA_CHAVE_KEY, mktWaChave()).then(() => localStorage.setItem('mkt_wa_chave_banco', '1')).catch(() => {}); } await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); } }
+  if (mktWaChave()) { await mktWaVerStatus(); if (mktWa.status?.ok) { if (!localStorage.getItem('mkt_wa_chave_banco')) { DB.saveXray(MKT_WA_CHAVE_KEY, mktWaChave()).then(() => localStorage.setItem('mkt_wa_chave_banco', '1')).catch(() => {}); } await mktWaCarregar().catch(() => {}); mktWaIniciarPoll(); if (!mktWa.perfil) mktWaPerfilCarregar().catch(() => {}); } }
   mktRender();
 }
 function mktAtivo() { return document.getElementById('view-marketing')?.classList.contains('active'); }
@@ -20528,11 +20528,12 @@ function mktWaQuando(ms, lista) {
 }
 function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
+  mktWaCarregarOpus();
   const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta);
   return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
-        <div class="mkt-wa-ltit">Conversas</div>
+        <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></div>
         <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
           <button class="mkt-wa-filtro ${mktWa.filtro !== 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='';mktWaListaAtualizar()">Tudo</button>
@@ -20660,18 +20661,38 @@ function mktWebmParaOgg(buf) {
   });
   return new Blob(paginas, { type: 'audio/ogg' });
 }
+// Gravador de voz em Ogg/Opus mono (libopus em WebAssembly, arquivos em /vendor, licença MIT): funciona igual no Chrome e no Safari do iPhone
+function mktWaCarregarOpus() {
+  if (window.Recorder || document.getElementById('mktOpusLib')) return;
+  const sc = document.createElement('script'); sc.id = 'mktOpusLib'; sc.src = '/vendor/opus-recorder/recorder.min.js'; document.head.appendChild(sc);
+}
 function mktWaFormatoGravacao() {
   if (!window.MediaRecorder) return '';
   return ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/aac'].find(t => MediaRecorder.isTypeSupported(t)) || '';
 }
 async function mktWaGravar() {
   if (mktWa.grav) return;
+  if (window.Recorder && Recorder.isRecordingSupported && Recorder.isRecordingSupported()) {
+    const rec = new Recorder({ encoderPath: '/vendor/opus-recorder/encoderWorker.min.js', numberOfChannels: 1, encoderApplication: 2048, encoderBitRate: 20000, encoderSampleRate: 48000,
+      mediaTrackConstraints: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    const g = { opus: rec, inicio: Date.now(), wa: mktWa.aberta, ogg: null };
+    rec.ondataavailable = arr => { g.ogg = new Blob([arr], { type: 'audio/ogg' }); };
+    try { await rec.start(); } catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
+    mktWa.grav = g; g.inicio = Date.now();
+    g.timer = setInterval(() => {
+      const s = Math.floor((Date.now() - g.inicio) / 1000), el = document.getElementById('mktWaGravTempo');
+      if (el) el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+      if (s >= 600) mktWaGravParar(true);
+    }, 250);
+    mktWaBarraGravacao();
+    return;
+  }
   const tipo = mktWaFormatoGravacao();
   if (!tipo || !navigator.mediaDevices?.getUserMedia) { toast('Este navegador não grava áudio. Use o Chrome, o Edge ou o Safari atualizados.', 'danger'); return; }
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } }); }
   catch (e) { toast('Sem acesso ao microfone. Libere o microfone para este site nas permissões do navegador.', 'danger'); return; }
-  const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 32000 });
+  const rec = new MediaRecorder(stream, { mimeType: tipo, audioBitsPerSecond: 20000 });
   const g = mktWa.grav = { rec, stream, tipo, partes: [], inicio: Date.now(), wa: mktWa.aberta };
   rec.ondataavailable = e => { if (e.data && e.data.size) g.partes.push(e.data); };
   rec.start(250);
@@ -20692,14 +20713,21 @@ async function mktWaGravParar(enviar) {
   const g = mktWa.grav; if (!g) return;
   mktWa.grav = null; clearInterval(g.timer);
   const dur = (Date.now() - g.inicio) / 1000;
-  await new Promise(ok => { g.rec.onstop = ok; try { g.rec.stop(); } catch (_) { ok(); } });
-  g.stream.getTracks().forEach(t => t.stop());
+  if (g.opus) {
+    await new Promise(ok => { let parou = false; g.opus.onstop = () => { parou = true; }; try { g.opus.stop(); } catch (_) { ok(); }
+      const t0 = Date.now(), ver = setInterval(() => { if ((parou && g.ogg) || Date.now() - t0 > 8000) { clearInterval(ver); ok(); } }, 50); });
+    try { g.opus.close(); } catch (_) {}
+  } else {
+    await new Promise(ok => { g.rec.onstop = ok; try { g.rec.stop(); } catch (_) { ok(); } });
+    g.stream.getTracks().forEach(t => t.stop());
+  }
   if (!enviar || dur < 1) { mktRender(); return; }
   const c = mktWa.convs.find(x => x.wa === g.wa);
   const el = document.getElementById('mktWaEnvio'); if (el) el.innerHTML = '<div class="mkt-wa-grav"><span class="mkt-wa-grav-txt">Enviando áudio…</span></div>';
   try {
-    let blob = new Blob(g.partes, { type: g.tipo.split(';')[0] });
-    if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer());
+    let blob;
+    if (g.opus) { blob = g.ogg; if (!blob || !blob.size) throw new Error('a gravação veio vazia'); }
+    else { blob = new Blob(g.partes, { type: g.tipo.split(';')[0] }); if (g.tipo.startsWith('audio/webm')) blob = mktWebmParaOgg(await blob.arrayBuffer()); }
     const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = erro; fr.readAsDataURL(blob); });
     const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur }, leadId: l?.id, nome: c?.nome });
@@ -20712,6 +20740,65 @@ function mktWaTrocarBotao(t) {
   const vazio = !t.value.trim();
   document.getElementById('mktWaBtnMic')?.style.setProperty('display', vazio ? '' : 'none');
   document.getElementById('mktWaBtnEnv')?.style.setProperty('display', vazio ? 'none' : '');
+}
+// ---------- Perfil do WhatsApp (foto que aparece no áudio e nas conversas do paciente) ----------
+async function mktWaPerfilCarregar() {
+  const r = await fetch(`${MKT_WA_API}?perfil=1`, { headers: { 'x-sistema-chave': mktWaChave() } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  mktWa.perfil = j.perfil || {};
+  return mktWa.perfil;
+}
+async function mktWaPerfil() {
+  let p;
+  try { p = await SaveOverlay.durante('Lendo o perfil...', () => mktWaPerfilCarregar()); } catch (e) { toast('Não consegui ler o perfil: ' + e.message, 'danger'); return; }
+  const V = { HEALTH: 'Saúde / Medicina', PROF_SERVICES: 'Serviços profissionais', BEAUTY: 'Beleza e estética', OTHER: 'Outro' };
+  finOverlay('mktWaPerfilOv', 'Perfil do WhatsApp', `<div data-keep-case>
+    <div class="form-hint" style="margin-bottom:12px;">É o que o paciente vê ao abrir a sua conversa. A foto aparece também nos áudios.</div>
+    <div style="display:flex;gap:16px;align-items:center;margin-bottom:14px;">
+      <div id="mktWaPerfFotoPrev" style="width:96px;height:96px;border-radius:50%;overflow:hidden;background:#dfe5e7;flex:0 0 auto;">${p.profile_picture_url ? `<img src="${escapeHtml(p.profile_picture_url)}" style="width:100%;height:100%;object-fit:cover;">` : MKT_WA_IC.av}</div>
+      <div><label style="${PF_BTN_SEC}display:inline-block;cursor:pointer;">Trocar foto<input type="file" accept="image/jpeg,image/png" style="display:none" onchange="mktWaPerfilFoto(this)"></label>
+        <div class="form-hint" style="margin-top:6px;">Quadrada fica melhor. O sistema recorta o centro e reduz para 640×640.</div></div>
+    </div>
+    <label class="form-label">Recado (aparece abaixo do nome, até 139 letras)</label>
+    <input class="form-input" id="mktWaPerfAbout" maxlength="139" value="${escapeHtml(p.about || '')}" placeholder="Implantes dentários em Brasília" style="margin-bottom:10px;">
+    <label class="form-label">Descrição</label>
+    <textarea class="form-input" id="mktWaPerfDesc" maxlength="512" rows="3" placeholder="Implantodontista em Brasília. Avaliação gratuita." style="margin-bottom:10px;">${escapeHtml(p.description || '')}</textarea>
+    <label class="form-label">Endereço</label>
+    <input class="form-input" id="mktWaPerfEnd" maxlength="256" value="${escapeHtml(p.address || '')}" style="margin-bottom:10px;">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div><label class="form-label">Site ou Instagram</label><input class="form-input" id="mktWaPerfSite" value="${escapeHtml((p.websites || [])[0] || '')}" placeholder="https://instagram.com/..."></div>
+      <div><label class="form-label">Categoria</label><select class="form-select" id="mktWaPerfVert">${Object.entries(V).map(([k, n]) => `<option value="${k}" ${p.vertical === k || (!p.vertical && k === 'HEALTH') ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
+    </div></div>`,
+    `<button onclick="mktWaPerfilSalvar()" style="${PF_BTN_PRI}">Salvar no WhatsApp</button>`);
+}
+function mktWaPerfilFoto(inp) {
+  const f = inp.files?.[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const lado = Math.min(img.width, img.height), cv = document.createElement('canvas'); cv.width = cv.height = 640;
+    cv.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, 640, 640);
+    const url = cv.toDataURL('image/jpeg', 0.9);
+    mktWa._perfFoto = url.split(',')[1];
+    document.getElementById('mktWaPerfFotoPrev').innerHTML = `<img src="${url}" style="width:100%;height:100%;object-fit:cover;">`;
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(f);
+}
+async function mktWaPerfilSalvar() {
+  const v = id => document.getElementById(id)?.value || '';
+  const site = v('mktWaPerfSite').trim();
+  const perfil = { about: v('mktWaPerfAbout'), description: v('mktWaPerfDesc'), address: v('mktWaPerfEnd'), vertical: v('mktWaPerfVert'),
+    websites: site ? [/^https?:\/\//i.test(site) ? site : 'https://' + site] : [], ...(mktWa._perfFoto ? { foto: { b64: mktWa._perfFoto, mime: 'image/jpeg' } } : {}) };
+  try {
+    const j = await SaveOverlay.durante('Salvando no WhatsApp...', async () => {
+      const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ perfil }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`); return j;
+    });
+    mktWa.perfil = j.perfil || mktWa.perfil; mktWa._perfFoto = null;
+    document.getElementById('mktWaPerfilOv')?.remove();
+    toast('Perfil do WhatsApp atualizado'); mktRender();
+  } catch (e) { toast('Não salvou: ' + e.message, 'danger'); }
 }
 function mktWaAutoAltura(t) { t.style.height = '20px'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
 function mktWaUsarPasso(leadId, v) {
