@@ -22166,6 +22166,26 @@ function mktHtmlWaItens() {
   }).join('');
 }
 function mktWaListaAtualizar() { const el = document.getElementById('mktWaItens'); if (el) el.innerHTML = mktHtmlWaItens(); else mktRender(); }
+// ---------- Primeira letra de cada frase em maiúscula ao digitar (campos com data-frase), como no WhatsApp ----------
+// Só mexe na letra que acabou de ser digitada. Quem apagar a maiúscula e digitar de novo fica com a minúscula.
+(function () {
+  const INICIO = /(^|\n|[.!?…]\s+)["'“‘(*_~]*$/;
+  function ajustar(t) {
+    const p = t.selectionStart, l = t.value[p - 1] || '', M = l.toLocaleUpperCase('pt-BR');
+    if (!p || p !== t.selectionEnd || M === l || M.length !== 1 || !/\p{L}/u.test(l) || !INICIO.test(t.value.slice(0, p - 1))) return;
+    if (t._fraseApagou === p - 1) return;
+    t.setRangeText(M, p - 1, p, 'end');
+  }
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (!t.matches || !t.matches('textarea[data-frase]') || e.isComposing) return;
+    if (/^delete/.test(e.inputType || '')) { t._fraseApagou = t.value ? t.selectionStart : null; return; }
+    if (e.inputType === 'insertText') ajustar(t);
+    t._fraseApagou = null;
+  }, true);
+  // Letra com acento (´ + e) chega pela composição do teclado
+  document.addEventListener('compositionend', e => { const t = e.target; if (t.matches?.('textarea[data-frase]')) setTimeout(() => { if (e.data?.length === 1) ajustar(t); }, 0); }, true);
+})();
 // ---------- Responder uma mensagem específica (citação, como no WhatsApp) ----------
 const MKT_WA_TIPO_TXT = { audio: '🎤 Áudio', image: '📷 Foto', video: '🎥 Vídeo', document: '📄 Documento', sticker: 'Figurinha' };
 const mktWaResumo = m => ({ id: m.id, de: m.de, tipo: m.tipo || '', texto: String(m.texto || '').slice(0, 200) });
@@ -22254,7 +22274,7 @@ function mktHtmlWaChat(c) {
     <div class="mkt-wa-envio" id="mktWaEnvio">
       <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select id="mktWaMaisSel" onpointerdown="this.selectedIndex=-1" onfocus="this.selectedIndex=-1" aria-label="Mensagens prontas" onchange="const v=this.value;this.selectedIndex=-1;mktWaMaisEscolher('${l ? l.id : ''}',v)">${mktWaMaisOpcoes(l, aberta)}</select></div>
-      <div class="mkt-wa-caixa"><textarea id="mktWaTexto" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
+      <div class="mkt-wa-caixa"><textarea id="mktWaTexto" data-frase autocapitalize="sentences" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
         onfocus="mktWaAquecer()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}else if(event.key==='Escape'&&mktWa.resp)mktWaResponder(null)"></textarea></div>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
@@ -22515,7 +22535,7 @@ function mktWaProntaForm(id) {
   document.getElementById('mktWaProntasOv')?.remove();
   finOverlay('mktWaProntaOv', p ? 'Editar mensagem' : 'Criar nova mensagem', `<div data-keep-case>
     <label class="form-label" for="mktWaProntaTexto">Texto da mensagem</label>
-    <textarea class="form-input" id="mktWaProntaTexto" rows="7" style="font-size:16px;" placeholder="Digite aqui a mensagem">${escapeHtml(p?.texto || '')}</textarea>
+    <textarea class="form-input" id="mktWaProntaTexto" data-frase autocapitalize="sentences" rows="7" style="font-size:16px;" placeholder="Digite aqui a mensagem">${escapeHtml(p?.texto || '')}</textarea>
     <div class="form-hint" style="margin-top:8px;">Se quiser, escreva {nome} no lugar do nome: o sistema troca pelo primeiro nome da pessoa.</div>
   </div>`, `<button id="mktWaProntaSalvar" onclick="mktWaProntaSalvar('${p ? p.id : ''}')" style="${PF_BTN_PRI}">Salvar</button>`);
   setTimeout(() => document.getElementById('mktWaProntaTexto')?.focus(), 50);
@@ -22568,7 +22588,7 @@ function mktWaNovaConversa() {
     <label class="form-label">Nome (opcional)</label>
     <input class="form-input" id="mktWaNovaNome" style="margin-bottom:10px;">
     <label class="form-label">Mensagem</label>
-    <textarea class="form-input" id="mktWaNovaTexto" rows="4" placeholder="Olá! Aqui é do consultório do Dr. Cádes Viana..."></textarea>
+    <textarea class="form-input" id="mktWaNovaTexto" data-frase autocapitalize="sentences" rows="4" placeholder="Olá! Aqui é do consultório do Dr. Cádes Viana..."></textarea>
     <div class="form-hint" style="margin-top:8px;">Não entra no funil. Regra do WhatsApp: mensagem livre só chega se a pessoa escreveu para o consultório nas últimas 24 horas. Para quem nunca escreveu, a Meta só entrega modelos aprovados.</div>
   </div>`, `<button onclick="mktWaNovaEnviar()" style="${PF_BTN_PRI}">Enviar</button>`);
   setTimeout(() => document.getElementById('mktWaNovaFone')?.focus(), 50);
