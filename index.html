@@ -18896,11 +18896,11 @@ async function gerarPdfDocA4(html, opts = {}) {
     // de página caiam no mesmo lugar da imagem, mesmo se a fonte ou o zoom do navegador mudarem o layout.
     // Átomos não são cortados entre páginas. As assinaturas formam um bloco só; o título da cláusula,
     // o "Por estarem de acordo" e a linha de local/data vão junto com o que vem depois (prende = true).
-    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .assinaturas, .sig, .footer, .item, .info-grid, .section > *, .proc-row, .sig-container';
+    const SEL_ATOMOS = '.header, .doc-title, .doc-num, h2, p, li, tr, .parte, .boleto, .assinaturas, .sig, .footer, .item, .info-grid, .section > *, .proc-row, .sig-container, .convenio';
     const medir = (r) => {
       const topoR = r.getBoundingClientRect().top;
       const lista = [...r.querySelectorAll(SEL_ATOMOS)]
-        .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item, .assinaturas, .info-grid, .imp-card, .sig-container') && el.getClientRects().length);
+        .filter(el => !el.parentElement.closest('.parte, .boleto, .sig, .header, .item, .assinaturas, .info-grid, .imp-card, .sig-container, .convenio') && el.getClientRects().length);
       return {
         total: r.scrollHeight,
         atomos: lista.map((el, i) => {
@@ -19746,6 +19746,13 @@ const SOL_CSS = `
   .doc-a4 table.comprador th { text-align:center; font-size:10px; }
   .doc-a4 .footer { margin-top:22px; text-align:center; font-size:10px; color:#999; border-top:1px solid #eee; padding-top:10px; }
   .doc-a4 .quebra-pagina { height:0; }
+  .doc-a4 .convenio { margin-top:22px; border:1px solid #c9a96e; padding:9px; }
+  .doc-a4 .convenio-topo { text-align:center; font-size:11px; line-height:1.6; color:#333; margin-bottom:8px; }
+  .doc-a4 .convenio-topo b { color:#111; }
+  .doc-a4 .convenio-grade { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+  .doc-a4 .convenio-un { border:1px solid #e2dccf; background:#fcfbf8; padding:4px 5px; font-size:8px; line-height:1.35; color:#444; }
+  .doc-a4 .convenio-reg { font-size:7.5px; font-weight:700; text-transform:uppercase; color:#94733a; }
+  .doc-a4 .convenio-nome { font-size:8.5px; font-weight:700; color:#111; }
 `;
 
 function solCabecalho(dataBR) {
@@ -20109,6 +20116,48 @@ async function solImgRender() {
   if (l) l.textContent = r.dentes.length ? 'Dentes marcados: ' + ordenarDentes(r.dentes).join(', ') : 'Nenhum dente marcado.';
 }
 
+// Convênio com a clínica de radiologia Fenelon (rodapé dos pedidos de imagem).
+// Unidades conferidas uma a uma em fenelon.com.br/unidades em 22/12/2026: [região, unidade, endereço]
+const FENELON = {
+  desconto: '20%', telefone: '(61) 3030-5400', whatsapp: '(61) 99619-2026',
+  unidades: [
+    ['Asa Norte', 'Liberty Mall – Torre A', 'SCN Quadra 2, Bloco D, 3º andar, sala 315'],
+    ['Asa Norte', 'Liberty Mall – Torre B', 'SCN Quadra 2, Bloco D, 6º andar, sala 607'],
+    ['Asa Norte', 'Conjunto Nacional', 'SDN, Torre Vermelha, 6º andar, sala 6042'],
+    ['Asa Norte', 'Centro Empresarial Norte', 'SRTVN 701, Bloco A, 1º andar, sala 101'],
+    ['Asa Norte', 'Ed. Dr. Crispim', 'SMHN Quadra 2, Bloco C, salas 1406/1407'],
+    ['Final da Asa Norte', 'Ed. Jaime Leal', 'Setor Terminal Norte, Bloco N, sala 223'],
+    ['Asa Sul', 'Centro Empresarial Brasília', 'SRTVS Quadra 701, Bloco C, sala 219'],
+    ['Asa Sul', 'Ed. Via Brasil', 'SEPS 710/910, Torre A, 4º andar, sala 405'],
+    ['Asa Sul', 'Ed. Via Brasil – Kids', 'SEPS 710/910, 4º andar, sala 414'],
+    ['Lago Sul', 'Centro Clínico do Lago', 'SHIS QI 9, Bloco E1, sala 113'],
+    ['Sudoeste', 'Centro Clínico Sudoeste', 'SHCSW, Lotes 3/4/5, sala 153'],
+    ['Águas Claras', 'Águas Claras Shopping', 'Av. das Araucárias, 1885/2005, 5º andar, sala 564'],
+    ['Águas Claras', 'DF Plaza Shopping', 'Rua Copaíba, 1, Bloco B, Ed. Century Plaza, sala 111'],
+    ['Taguatinga Norte', 'Praça do DI', 'CNA 1, Ed. Jarnalo, sala 203'],
+    ['Taguatinga Sul', 'Alameda Shopping', 'CSB 2, Lotes 1/4, Torre B, 5º andar, sala 517'],
+    ['Ceilândia', 'Ceilândia Centro', 'QNM 17, Conjunto A, 2º andar'],
+    ['Samambaia', 'Arena Mall', 'QS 406, Conjunto E, Lote 3, sala 7'],
+    ['Guará I', 'Centro Clínico Guará', 'QE 1, Área Especial F, Bloco E, sala 304'],
+    ['Guará I', 'Guará Office Center', 'QE 11, Área Especial L, sala 229'],
+    ['São Sebastião', 'Centro', 'Av. Comercial, 2081, sala 101'],
+    ['Jardim Botânico', 'Botanic Mall', 'Quadra 2, Lote 128, sala 1B'],
+    ['Sobradinho I', 'Ed. Rembrandt', 'Quadra 6, CL 14, sala 101'],
+    ['Planaltina', 'Ed. Agenor Teixeira', 'Av. Independência, Quadra 2, Bloco C, sala 201'],
+    ['Recanto das Emas', 'Centro Empresarial 104', 'Av. Recanto, Quadra 104, lojas 5/6, térreo'],
+    ['Gama', 'Setor Sul', 'Quadra 1, Conjunto G, Lote 15, sala 105']
+  ]
+};
+function solConvenioFenelon() {
+  const e = escapeHtml, F = FENELON;
+  return `<div class="convenio">
+    <div class="convenio-topo"><b>Convênio com a clínica Fenelon: nossos pacientes têm ${e(F.desconto)} de desconto</b> nos exames feitos com eles.<br>
+      Telefone: <b>${e(F.telefone)}</b> &nbsp;·&nbsp; WhatsApp: <b>${e(F.whatsapp)}</b> (central de atendimento)</div>
+    <div class="convenio-grade">${F.unidades.map(([regiao, nome, end]) =>
+      `<div class="convenio-un"><div class="convenio-reg">${e(regiao)}</div><div class="convenio-nome">${e(nome)}</div>${e(end)}</div>`).join('')}</div>
+  </div>`;
+}
+
 function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs, dadosHtml) {
   const dataBR = new Date().toLocaleDateString('pt-BR');
   return solDocHtml('Solicitação de Exames de Imagem', `${solCabecalho(dataBR)}
@@ -20120,7 +20169,8 @@ function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs, dadosHtml) {
     ${finalidade ? `<p style="margin-top:14px;"><b>Finalidade do exame:</b> ${escapeHtml(finalidade)}</p>` : ''}
     ${obs ? `<p style="margin-top:6px;"><b>Observações:</b><br>${escapeHtml(obs).replace(/\n/g, '<br>')}</p>` : ''}
     <p style="margin-top:10px;">Brasília/DF, ${orcDataExtenso(orcHojeISO())}.</p>
-    ${solAssinatura()}`);
+    ${solAssinatura()}
+    ${solConvenioFenelon()}`);
 }
 
 async function gerarSolicitacaoImagem() {
