@@ -1988,6 +1988,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <div style="flex:1;">
         <div style="font-family:var(--serif);font-size:24px;color:var(--text);margin-bottom:4px;" id="pfNome">—</div>
         <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:12px;" id="pfProntuario">PRONTUÁRIO —</div>
+        <div id="pfPerfilFin"></div>
         <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px;">
           <span style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">📱 <a id="pfWhatsappLink" href="#" target="_blank" style="color:var(--text-dim);text-decoration:none;" onmouseover="this.style.color='var(--champagne)'" onmouseout="this.style.color='var(--text-dim)'"><span id="pfWhatsapp">—</span></a></span>
           <span style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">📷 <a id="pfInstagramLink" href="#" target="_blank" style="color:var(--text-dim);text-decoration:none;" onmouseover="this.style.color='var(--champagne)'" onmouseout="this.style.color='var(--text-dim)'"><span id="pfInstagram">—</span></a></span>
@@ -13411,6 +13412,7 @@ function abrirAbaPaciente(aba, btn) {
   else if (aba === 'agendamentos') el.innerHTML = renderAbaAgendamentos(p);
   else if (aba === 'atendimentos') { el.innerHTML = renderAbaAtendimentos(p); assinAtualizarPendentes(p).then(mudou => { if (mudou && state.fichaAba === 'atendimentos') el.innerHTML = renderAbaAtendimentos(p); }); }
   else el.innerHTML = renderAbaEmDesenv(aba);
+  pfRenderPerfilFin(p);
 }
 
 const PF_BTN_SEC = 'background:transparent;border:1px solid var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:10px 16px;cursor:pointer;';
@@ -17261,7 +17263,7 @@ function renderFinInadimplencia() {
     const et = inadEtapa(x.maxDias);
     const fone = x.p.particular?.whatsapp || '';
     return `<tr>
-      <td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span><div style="font-size:11px;color:var(--text-dim);">${fone ? esc(fone) : 'sem WhatsApp'}</div></td>
+      <td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span><div style="font-size:11px;color:var(--text-dim);">${fone ? esc(fone) : 'sem WhatsApp'}</div>${finPerfilChip(x.p)}</td>
       <td style="${TD}text-align:right;">${x.atras.length}</td>
       <td style="${TD}text-align:right;white-space:nowrap;"><b>${fmt(x.valor)}</b><div style="font-size:11px;color:var(--danger);">${fmt(x.atual)} hoje</div></td>
       <td style="${TD}text-align:right;white-space:nowrap;color:${x.maxDias > 30 ? 'var(--danger)' : 'var(--text)'};font-weight:700;">${x.maxDias} dia${x.maxDias === 1 ? '' : 's'}</td>
@@ -17401,7 +17403,7 @@ function renderFinEntregue() {
   const abrirPac = p => `onclick="finGeralAbrirPaciente('${esc(p.id)}')" style="color:var(--champagne);cursor:pointer;"`;
   const tabela = (arr, vazio, neg) => arr.length ? `<table style="width:100%;border-collapse:collapse;min-width:900px;">
       <tr><th style="${TH}">Paciente</th><th style="${TH}text-align:right;">Contratado</th><th style="${TH}text-align:right;">Executado (entregue)</th><th style="${TH}text-align:right;">Pago (recebido)</th><th style="${TH}text-align:right;">${neg ? 'Entregue a mais' : 'Pago a mais'}</th><th style="${TH}text-align:right;">Em atraso</th><th style="${TH}text-align:right;">A vencer</th><th style="${TH}"></th></tr>
-      ${arr.map(x => `<tr><td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span></td><td style="${TD}text-align:right;">${fmt(x.contratado)}</td><td style="${TD}text-align:right;">${fmt(x.executado)}</td><td style="${TD}text-align:right;">${fmt(x.pago)}</td>
+      ${arr.map(x => `<tr><td style="${TD}"><span ${abrirPac(x.p)}>${esc(x.p.name || '')}</span><br>${finPerfilChip(x.p)}</td><td style="${TD}text-align:right;">${fmt(x.contratado)}</td><td style="${TD}text-align:right;">${fmt(x.executado)}</td><td style="${TD}text-align:right;">${fmt(x.pago)}</td>
         <td style="${TD}text-align:right;font-weight:700;color:${neg ? 'var(--danger)' : 'var(--success)'};">${fmt(Math.abs(x.saldo))}</td>
         <td style="${TD}text-align:right;color:${x.atrasado > 0.004 ? 'var(--danger)' : 'var(--text-dim)'};">${fmt(x.atrasado)}</td><td style="${TD}text-align:right;">${fmt(x.aVencer)}</td>
         <td style="${TD}text-align:right;"><button onclick="finGeralAbrirPaciente('${esc(x.p.id)}')" style="${PF_BTN_SEC}padding:7px 10px;">Financeiro</button></td></tr>`).join('')}
@@ -17438,6 +17440,62 @@ function finEntregueGraficos() {
      ${fgPizza(top, tot(top), 'Exposição por paciente (5 maiores)', [...C.slice(0, 5), CINZA])}
      ${fgPizza(contr, tot(contr), 'Contratos: executado x a executar', [C[0], C[2]])}
      ${fgPizza(pag, tot(pag), 'Contratos: pago x falta pagar', [C[5], C[1]])}`);
+}
+
+// ── Classificação financeira do paciente (semáforo "posso executar?") ──
+// Vermelho: atraso de mais de 30 dias, ou já recebeu procedimento a mais e está atrasando.
+// Laranja: recebeu procedimento a mais do que pagou, ou tem parcela em atraso.
+// Amarelo: em dia agora, mas já pagou com atraso várias vezes (pontualidade abaixo de 90%).
+// Verde: em dia e pontual (ou ainda sem histórico); "paga adiantado" quando pagou mais do que foi executado.
+const FIN_PERFIS = {
+  vermelho: { cor: '#c0392b', rot: 'Não executar sem pagamento', dica: 'Receber o atraso e a diferença antes de qualquer procedimento.' },
+  laranja: { cor: '#e67e22', rot: 'Executar só com pagamento', dica: 'Pedir o pagamento da diferença ou das parcelas em atraso antes do próximo procedimento.' },
+  amarelo: { cor: '#c99a00', rot: 'Liberado com atenção', dica: 'Está em dia, mas costuma atrasar: confirmar os próximos pagamentos.' },
+  verde: { cor: '#2e7d4f', rot: 'Liberado', dica: 'Em dia e com pagamento cobrindo o que já foi executado.' }
+};
+function finPerfilPaciente(p) {
+  if (!p) return null;
+  const temContrato = (p.orcamentos || []).some(o => o.status === 'aprovado' && o.contratoId);
+  const cobs = finCobrancas(p).filter(c => !c.cancelado);
+  if (!temContrato && !cobs.length) return null;
+  const hoje = orcHojeISO();
+  const dias = v => Math.max(0, Math.round((new Date(hoje + 'T12:00:00') - new Date(v + 'T12:00:00')) / 86400000));
+  const atras = cobs.filter(c => !c.baixa && c.venc && c.venc < hoje);
+  const maxDias = atras.reduce((m, c) => Math.max(m, dias(c.venc)), 0);
+  const valorAtraso = orcR2(atras.reduce((t, c) => t + c.valor, 0));
+  const pagas = cobs.filter(c => c.baixa && c.venc);
+  const emDia = pagas.filter(c => c.baixa.data <= c.venc).length, comAtraso = pagas.length - emDia;
+  const pont = pagas.length ? emDia / pagas.length * 100 : null;
+  const costuma = pont != null && pont < 60;
+  const saldo = temContrato ? orcSaldoPaciente(p) : 0;
+  let nivel = 'verde';
+  if (maxDias > 30 || (saldo < -0.004 && (maxDias > 0 || costuma))) nivel = 'vermelho';
+  else if (saldo < -0.004 || maxDias > 0) nivel = 'laranja';
+  else if (pont != null && pont < 90) nivel = 'amarelo';
+  return { nivel, ...FIN_PERFIS[nivel], saldo, maxDias, valorAtraso, nAtraso: atras.length, emDia, comAtraso, pont, adiantado: saldo > 0.004 };
+}
+function finPerfilChip(p) {
+  const r = finPerfilPaciente(p);
+  return r ? `<span title="${escapeHtml(r.dica)}" style="display:inline-block;margin-top:3px;background:${r.cor};color:#fff;font-family:var(--sans);font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;padding:2px 6px;white-space:nowrap;">${r.rot}</span>` : '';
+}
+function pfIrFinanceiro() {
+  const btn = [...document.querySelectorAll('#pfTabsBar .pf-tab')].find(b => (b.getAttribute('onclick') || '').includes("'financeiro'"));
+  pfTrocarAba('financeiro', btn);
+}
+function pfRenderPerfilFin(p) {
+  const el = document.getElementById('pfPerfilFin');
+  if (!el) return;
+  const r = finPerfilPaciente(p);
+  if (!r) { el.innerHTML = ''; return; }
+  const fmt = orcFmtBRL;
+  const itens = [
+    r.saldo < -0.004 ? `<b style="color:#c0392b;">Recebeu procedimento a mais: ${fmt(-r.saldo)}</b>` : r.adiantado ? `<b style="color:#2e7d4f;">Pagou adiantado: ${fmt(r.saldo)}</b>` : 'Pagamento cobre o que foi executado',
+    r.nAtraso ? `<b style="color:#c0392b;">Em atraso: ${fmt(r.valorAtraso)} · ${r.nAtraso} parcela${r.nAtraso === 1 ? '' : 's'} · ${r.maxDias} dia${r.maxDias === 1 ? '' : 's'}</b>` : 'Sem parcela em atraso',
+    r.pont == null ? 'Ainda sem parcelas pagas com vencimento' : `${r.emDia} paga${r.emDia === 1 ? '' : 's'} em dia · ${r.comAtraso} com atraso (pontualidade ${Math.round(r.pont)}%)`
+  ];
+  el.innerHTML = `<div onclick="pfIrFinanceiro()" title="Abrir o financeiro" style="cursor:pointer;display:flex;gap:12px;align-items:stretch;margin:-4px 0 12px;border:1px solid ${r.cor};border-left:6px solid ${r.cor};background:var(--bg);max-width:720px;">
+    <div style="background:${r.cor};color:#fff;font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:8px 12px;display:flex;align-items:center;">${r.rot}</div>
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);padding:6px 10px 6px 0;line-height:1.6;">${itens.join(' · ')}<div style="color:var(--text);">${r.dica}</div></div></div>`;
 }
 
 function finGeralGraficos() {
