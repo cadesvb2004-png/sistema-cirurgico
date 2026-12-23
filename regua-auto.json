@@ -22,20 +22,23 @@
       "titulo": "Sem resposta 2",
       "min": 120,
       "texto": "Imagino que você esteja ocupado(a) agora\nQual o melhor horário para a gente conversar: manhã, tarde ou noite?",
-      "botoes": ["Manhã", "Tarde", "Noite"]
+      "botoes": ["Manhã", "Tarde", "Noite"],
+      "depois": { "texto": "Se não quiser continuar, é só me avisar aqui", "botoes": ["Não tenho interesse"] }
     },
     {
       "id": "a3",
       "titulo": "Sem resposta 3 (última)",
       "min": 180,
       "manha": 8,
-      "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?\nSe tiver interesse, me responde SIM que eu continuo seu atendimento"
+      "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?",
+      "botoes": ["Tenho interesse", "Não tenho interesse"]
     }
   ],
   "volta": {
     "confirma": "Combinado! Te chamo {quando}",
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
+  "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
   "desistir": 7,
   "semModelo": ["2026-12-25"],
   "modeloDesde": 8,

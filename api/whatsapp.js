@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
-const { PERIODOS, voltaId, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
+const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -379,7 +379,9 @@ async function autoLinha(row, cfg, a) {
     else if (noite) await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, noiteMensagem(noiteCfg(cfg), 'inicio', [], st.dia));
     else {
       const partes = autoPartes(p.texto, conv.nome, cfg, a);
-      if (p.botoes?.length) partes.push({ interativo: { texto: partes.pop().texto, botoes: p.botoes.map(t => ({ id: voltaId(t) || t, t })) } });
+      const comBotoes = (texto, botoes) => ({ interativo: { texto, botoes: botoes.map(t => ({ id: voltaId(t) || t, t })) } });
+      if (p.botoes?.length) partes.push(comBotoes(partes.pop().texto, p.botoes));
+      if (p.depois?.texto) partes.push(comBotoes(p.depois.texto, p.depois.botoes)); // o WhatsApp só aceita 3 botões por mensagem
       await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, partes);
     }
   } catch (e) { falha = e.message; }
@@ -472,7 +474,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false;
+    let filtroManda = false, recusou = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -508,12 +510,14 @@ async function receber(value) {
       if (!l.wa) l.wa = wa;
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
-      if (r.botao === 'modelo|nao' && ['novo', 'sem_resposta', 'conversa', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" no modelo
+      if (['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
+        recusou = r.botao === 'interesse|nao' && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
-        setEtapa(l, 'perdido', 'Perdido: tocou em "Não, obrigado". Conversa arquivada');
+        setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
         l.arquivadoEm = l.etapaEm;
         aviso.mudo = true;
-      } else if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
+      } else if (l.etapa === 'perdido' && l.arquivadoEm && l.motivoPerda === 'Não tem interesse' && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
+      else if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
@@ -544,6 +548,10 @@ async function receber(value) {
     const antesDosDados = avisos.length;
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     if (aviso.mudo && madrugada) avisos.slice(antesDosDados).forEach(a => { a.mudo = true; });
+    if (recusou && !l.optout && aCfg.recusa) {
+      try { await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(aCfg.recusa, conv.nome, cfg, aCfg)); }
+      catch (e) { console.error('recusa', e.message); }
+    }
     if (volta) {
       try { await voltaMarcar(wa, l.id, volta, conv, cfg, aCfg); }
       catch (e) { console.error('volta', e.message); aviso.mudo = false; aviso.texto = `Prefere conversar ${PERIODOS[volta].nome}. A resposta automática não saiu.`; }

@@ -22359,7 +22359,11 @@ function mktHtmlAuto(a, f) {
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea>
       ${p.botoes?.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${p.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
-      ${p.botoes?.length && a.volta ? `<div class="form-hint" style="margin:10px 0 4px;">Quando ele toca em um período, recebe na hora:</div>
+      ${p.depois ? `<div class="form-hint" style="margin:10px 0 4px;">Logo em seguida, com o botão <b>${escapeHtml(p.depois.botoes.join(', '))}</b>:</div>
+      <textarea class="form-input" rows="2" onchange="mktAutoDepois(${i},this.value)">${escapeHtml(p.depois.texto)}</textarea>
+      <div class="form-hint" style="margin:10px 0 4px;">Quando ele toca em "Não tenho interesse", vai para Perdido, a conversa é arquivada e ele recebe:</div>
+      <textarea class="form-input" rows="2" onchange="mktAutoRecusa(this.value)">${escapeHtml(a.recusa || '')}</textarea>` : ''}
+      ${p.depois && a.volta ? `<div class="form-hint" style="margin:10px 0 4px;">Quando ele toca em um período, recebe na hora:</div>
       <textarea class="form-input" rows="2" onchange="mktAutoVolta('confirma',this.value)">${escapeHtml(a.volta.confirma)}</textarea>
       <div class="form-hint" style="margin:10px 0 4px;">E no período escolhido (9h, 14h ou 19h; se já estiver nele, 1 hora depois), se vocês ainda não tiverem conversado:</div>
       <textarea class="form-input" rows="4" onchange="mktAutoVolta('texto',this.value)">${escapeHtml(a.volta.texto)}</textarea>` : ''}</div>`).join('')}
@@ -22395,6 +22399,13 @@ async function mktAutoSalvar(muda) {
   muda(a);
   if (await mktSalvarCfgParcial(c => { c.auto = a; })) mktRender();
 }
+async function mktAutoTexto(valor, muda) {
+  valor = String(valor).trim();
+  if (!valor) { toast('O texto não pode ficar vazio', 'warning'); mktRender(); return; }
+  await mktAutoSalvar(a => muda(a, valor));
+}
+const mktAutoDepois = (i, valor) => mktAutoTexto(valor, (a, v) => { a.passos[i].depois = { ...a.passos[i].depois, texto: v }; });
+const mktAutoRecusa = valor => mktAutoTexto(valor, (a, v) => { a.recusa = v; });
 async function mktAutoVolta(campo, valor) {
   valor = String(valor).trim();
   if (!valor) { toast('O texto não pode ficar vazio', 'warning'); mktRender(); return; }
