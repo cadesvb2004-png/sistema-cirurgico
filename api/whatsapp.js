@@ -1021,6 +1021,24 @@ module.exports = async (req, res) => {
         await supa(`/images?key=eq.${encodeURIComponent('wa:conv:' + d)}`, { method: 'DELETE' });
         return res.status(200).json({ ok: true });
       }
+      // Apaga uma mensagem só do sistema (a API da Meta não apaga no celular do paciente). Fica a casca, sem o conteúdo: se
+      // ela sumisse, o atendimento automático acharia que ninguém da clínica escreveu e voltaria a responder sozinho.
+      if (b.apagarMsg) {
+        const d = digitos(b.apagarMsg.wa), id = String(b.apagarMsg.id || '');
+        if (d.length < 10 || !id) return res.status(400).json({ erro: 'Mensagem inválida' });
+        let achou = false;
+        await atualizarConv('wa:conv:' + d, c => {
+          const i = (c.msgs || []).findIndex(m => m.id === id);
+          achou = i >= 0;
+          if (!achou || c.msgs[i].apagada) return false;
+          const { de, em, tipo, status, auto, botao, passo } = c.msgs[i];
+          c.msgs[i] = JSON.parse(JSON.stringify({ id, de, em, tipo, status, auto, botao, passo, texto: '', apagada: Date.now() }));
+          for (const m of c.msgs) if (m.resp?.id === id) m.resp.texto = 'Mensagem apagada';
+        });
+        if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });
+        await avisarTelas([d]);
+        return res.status(200).json({ ok: true });
+      }
       if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
       if (b.push) {
         const p = b.push;

@@ -1150,6 +1150,22 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-resp { position:absolute; top:50%; right:-38px; transform:translateY(-50%); width:30px; height:30px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.75); color:var(--wa-icone); opacity:.6; cursor:pointer; display:flex; align-items:center; justify-content:center; }
 .mkt-wa-msg.eu .mkt-wa-resp { right:auto; left:-38px; }
 .mkt-wa-msg:hover .mkt-wa-resp, .mkt-wa-resp:focus-visible { opacity:1; background:#fff; }
+/* Apagar e Ensinar a IA: aparecem em cima da mensagem com o mouse; no celular, com um toque nela */
+.mkt-wa-acoes { position:absolute; top:-19px; right:4px; z-index:3; display:none; background:#fff; border-radius:14px; box-shadow:0 1px 4px rgba(11,20,26,.3); overflow:hidden; white-space:nowrap; }
+.mkt-wa-msg:not(.eu) .mkt-wa-acoes { right:auto; left:4px; }
+.mkt-wa-acoes button { display:inline-flex; align-items:center; gap:5px; height:27px; padding:0 11px; border:0; background:none; color:#3b4a54; font:500 12px/1 var(--sans); letter-spacing:0; text-transform:none; cursor:pointer; }
+.mkt-wa-acoes button + button { border-left:1px solid #e9edef; }
+.mkt-wa-acoes button:hover, .mkt-wa-acoes button:focus-visible { background:#f0f2f5; }
+.mkt-wa-acoes svg { width:15px; height:15px; }
+.mkt-wa-acoes .sabe { color:#00806a; }
+@media (hover:hover) { .mkt-wa-msg:hover .mkt-wa-acoes { display:flex; } }
+.mkt-wa-msg:focus-within .mkt-wa-acoes, .mkt-wa-msg.acoes .mkt-wa-acoes { display:flex; }
+.mkt-wa-msg.apagada { opacity:.75; }
+.mkt-wa-msg.apagada .mkt-wa-txt { font-style:italic; color:var(--wa-sec); }
+.mkt-ens { border-top:1px solid var(--border); padding:10px 0; font-size:13px; line-height:1.45; }
+.mkt-ens b { display:block; font-weight:600; }
+.mkt-ens p { margin:2px 0 6px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.mkt-ens button { background:none; border:0; padding:4px 14px 4px 0; color:var(--champagne); font:inherit; cursor:pointer; text-decoration:underline; }
 .mkt-wa-cit { background:rgba(11,20,26,.05); border-left:4px solid var(--wa-verde); border-radius:6px; padding:5px 9px; margin:-1px -2px 5px -4px; font-size:13px; line-height:18px; color:var(--wa-sec); cursor:pointer; overflow:hidden; }
 .mkt-wa-cit b { display:block; font-weight:500; color:#027eb5; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mkt-wa-cit b.eu { color:var(--wa-verde); }
@@ -22582,6 +22598,7 @@ const MKT_WA_IC = {
   check2: '<svg viewBox="0 0 16 11" width="16" height="11"><path fill="currentColor" d="M11.1.7 10.2 0 4.4 7.3 1.8 4.9l-.8.9 3.5 3.2zM15.1.7 14.2 0 8.4 7.3l-.9-.8-.8 1 1.8 1.6z"/></svg>',
   mic: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3zm5.3-3c0 3-2.5 5.1-5.3 5.1S6.7 15 6.7 12H5c0 3.4 2.7 6.2 6 6.7V22h2v-3.3c3.3-.5 6-3.3 6-6.7h-1.7z"/></svg>',
   lixo: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>',
+  ia: '<svg viewBox="0 0 24 24" width="24" height="24"><path fill="currentColor" d="M10 3l1.900 5.100L17 10l-5.100 1.900L10 17l-1.900-5.100L3 10l5.100-1.900zM18 14l1 2.500 2.500 1-2.500 1-1 2.500-1-2.500-2.500-1 2.500-1z"/></svg>',
   play: '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5.1v13.8c0 .8.9 1.3 1.5.8l10.4-6.9c.6-.4.6-1.2 0-1.6L9.5 4.3C8.9 3.8 8 4.3 8 5.1z"/></svg>',
   pausa: '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></svg>',
   sino: '<svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>',
@@ -22748,6 +22765,8 @@ async function mktInfoAbrir() {
     <label class="form-label" for="mktInfoTexto">Outras informações, uma por linha</label>
     <textarea class="form-input" id="mktInfoTexto" rows="12" maxlength="8000">${escapeHtml(i.texto)}</textarea>
     <div class="form-hint" style="margin-top:6px;">${mktWa.status?.ia ? 'A IA responde com base nestas linhas. O que não estiver escrito aqui, ela passa para você.' : 'Estas linhas são usadas pela IA, que ainda não está ligada. Os valores acima já valem para os botões.'}</div>
+    <div class="form-label" style="margin-top:20px;">Respostas que você ensinou à IA</div>
+    <div id="mktIaLista">${mktIaHtmlLista()}</div>
   </div>`, `<button onclick="mktInfoSalvar(this)" style="${PF_BTN_PRI}">Salvar</button>`);
   mktInfoTotal();
 }
@@ -22806,7 +22825,7 @@ function mktHtmlWaItens() {
   return lista.map(c => {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
-    const prev = ult ? escapeHtml((ult.texto || (ult.midia ? { image: '📷 Foto', audio: '🎤 Áudio', video: '🎥 Vídeo', sticker: 'Figurinha', document: '📄 Documento' }[ult.midia.tipo] || '📎 Arquivo' : '')).replace(/\s+/g, ' ').slice(0, 80)) : '';
+    const prev = ult ? escapeHtml((ult.texto || (ult.apagada ? 'Mensagem apagada' : '') || (ult.midia ? { image: '📷 Foto', audio: '🎤 Áudio', video: '🎥 Vídeo', sticker: 'Figurinha', document: '📄 Documento' }[ult.midia.tipo] || '📎 Arquivo' : '')).replace(/\s+/g, ' ').slice(0, 80)) : '';
     return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''}" onclick="mktWaAbrir('${c.wa}')">
       ${mktWaAvatarConv(c, l)}
       <div class="mkt-wa-icorpo">
@@ -22865,6 +22884,128 @@ function mktWaResponder(id) {
   if (bar) bar.innerHTML = mktWaHtmlRespBar(c, mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa)));
   if (m) document.getElementById('mktWaTexto')?.focus();
 }
+// ---------- Apagar uma mensagem e ensinar uma resposta à IA ----------
+const mktIaEnsinadas = () => mkt.cfg?.madrugada?.ensinadas || [];
+// Só dá para ensinar o que a pessoa da clínica escreveu; as automáticas já são da IA ou da Régua
+const mktIaPodeEnsinar = m => m.de === 'clinica' && !m.auto && !m.modelo && !m.passo && !!String(m.texto || '').trim();
+function mktWaHtmlAcoes(m) {
+  if (!m.id) return '';
+  const sabe = mktIaEnsinadas().some(x => x.msg === m.id);
+  return `<div class="mkt-wa-acoes">${mktIaPodeEnsinar(m) ? `<button class="${sabe ? 'sabe' : ''}" onclick="mktIaEnsinar(this.closest('.mkt-wa-msg').dataset.id)" title="${sabe ? 'A IA já aprendeu esta resposta. Clique para mudar' : 'A IA passa a dar esta resposta quando um lead perguntar algo parecido'}">${MKT_WA_IC.ia}${sabe ? 'IA aprendeu' : 'Ensinar à IA'}</button>` : ''}<button onclick="mktWaApagarMsg(this.closest('.mkt-wa-msg').dataset.id)" title="Apagar esta mensagem do sistema">${MKT_WA_IC.lixo}Apagar</button></div>`;
+}
+// No celular não existe passar o mouse: um toque na mensagem mostra os botões, outro esconde
+document.addEventListener('click', e => {
+  if (matchMedia('(hover:hover)').matches) return;
+  const m = e.target.closest?.('#mktWaMsgs .mkt-wa-msg');
+  if (m && e.target.closest('a,button,audio,video,.mkt-wa-cit,.mkt-wa-acoes')) return;
+  document.querySelectorAll('.mkt-wa-msg.acoes').forEach(x => { if (x !== m) x.classList.remove('acoes'); });
+  if (m) m.classList.toggle('acoes');
+});
+const mktWaMsgAberta = id => { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); return { c, m: c && (c.msgs || []).find(x => x.id === id) }; };
+function mktWaApagarMsg(id) {
+  const { c, m } = mktWaMsgAberta(id); if (!m) return;
+  const nossa = m.de === 'clinica', chegou = nossa && m.status !== 'failed';
+  const aviso = chegou ? '<b>Ela some só do sistema. No celular do paciente continua aparecendo</b>, porque o WhatsApp oficial não deixa a clínica apagar o que já enviou.' : nossa ? 'Ela não chegou ao paciente. Some do sistema.' : 'Ela some só do sistema. No celular do paciente continua aparecendo.';
+  const ov = finOverlay('mktWaApagarOv', 'Apagar mensagem', `<div data-keep-case style="font-size:14px;line-height:1.55;">
+    <div style="padding:9px 12px;margin-bottom:12px;background:rgba(0,0,0,.04);border-left:3px solid var(--champagne);white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow-y:auto;">${escapeHtml(m.texto || MKT_WA_TIPO_TXT[m.tipo] || 'Mensagem')}</div>
+    ${aviso}${chegou && mktWaJanelaAberta(c) ? '<br><br>Se foi engano, "Apagar e avisar" deixa um pedido de desculpas escrito na caixa, para você conferir e enviar.' : ''}</div>`,
+    `${chegou && mktWaJanelaAberta(c) ? `<button data-avisar="1" style="${PF_BTN_SEC}">Apagar e avisar</button>` : ''}<button data-avisar="" style="${PF_BTN_PRI}">Apagar</button>`);
+  ov.querySelectorAll('[data-avisar]').forEach(b => b.onclick = () => mktWaApagarMsgOk(c.wa, id, !!b.dataset.avisar, ov));
+}
+async function mktWaApagarMsgOk(wa, id, avisar, ov) {
+  const bts = ov.querySelectorAll('button'); bts.forEach(b => b.disabled = true);
+  try {
+    const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ apagarMsg: { wa, id } }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+  } catch (e) { bts.forEach(b => b.disabled = false); toast('Não apagou: ' + e.message, 'danger'); return; }
+  ov.remove();
+  const c = mktWa.convs.find(x => x.wa === wa), i = c ? c.msgs.findIndex(x => x.id === id) : -1;
+  if (i >= 0) { const { de, em, tipo, status, auto } = c.msgs[i]; c.msgs[i] = { id, de, em, tipo, status, auto, texto: '', apagada: Date.now() }; }
+  if (mktWa.resp?.id === id) mktWaResponder(null);
+  mktWaRedesenharMsgs(); mktWaListaAtualizar();
+  toast('Mensagem apagada do sistema');
+  const t = document.getElementById('mktWaTexto');
+  if (avisar && t && mktWa.aberta === wa) {
+    if (!t.value.trim()) { t.value = 'Desculpe, a mensagem anterior foi enviada por engano. Pode desconsiderar.'; mktWaAutoAltura(t); mktWaTrocarBotao(t); }
+    t.focus();
+  }
+}
+// Preço ensinado ficaria velho: o que bate com o quadro "Valores e informações" vira {implante}, {coroa}... e acompanha o quadro
+function mktIaTirarPreco(txt) {
+  const v = mktInfo()?.valores; if (!v) return txt;
+  const num = n => { const [r, c] = Number(n).toFixed(2).split('.'); return `(?:R\\$\\s*)?(?<![\\d.,])${r.replace(/\B(?=(\d{3})+(?!\d))/g, '\\.?')}(?:,${c})?(?![.,]?\\d)(?:\\s*reais)?`; };
+  const faixa = (a, b) => a === b ? num(a) : `(?:de\\s+)?${num(a)}\\s*(?:a|até|ate|e|-)\\s*${num(b)}`;
+  for (const [k, re] of [['total', faixa(v.implante + v.coroaMin, v.implante + v.coroaMax)], ['coroa', faixa(v.coroaMin, v.coroaMax)], ['provisorio', faixa(v.provisorioMin, v.provisorioMax)], ['implante', num(v.implante)]])
+    txt = txt.replace(new RegExp(re, 'gi'), `{${k}}`);
+  return txt;
+}
+function mktIaPreencher(txt) {
+  const v = mktInfo()?.valores; if (!v) return txt;
+  const f = (a, b) => (a === b ? '' : 'de ') + mktInfoFaixa(a, b);
+  const t = { implante: mktInfoFaixa(v.implante, v.implante), coroa: f(v.coroaMin, v.coroaMax), provisorio: f(v.provisorioMin, v.provisorioMax), total: f(v.implante + v.coroaMin, v.implante + v.coroaMax) };
+  return txt.replace(/\{(implante|coroa|provisorio|total)\}/g, (_, k) => t[k]);
+}
+// O que o lead perguntou antes desta resposta: a mensagem citada ou as últimas que ele escreveu
+function mktIaPergunta(c, m) {
+  if (m.resp?.de === 'paciente' && m.resp.texto) return m.resp.texto;
+  const l = c.msgs || [], q = []; let i = l.indexOf(m) - 1;
+  while (i >= 0 && l[i].de === 'clinica') i--;
+  for (; i >= 0 && l[i].de === 'paciente' && q.length < 3; i--) if (l[i].texto && l[i].tipo !== 'reaction') q.unshift(l[i].texto.trim());
+  return q.join('\n').slice(0, 400);
+}
+function mktIaEnsinar(msgId) {
+  const x = mktIaEnsinadas().find(e => e.msg === msgId);
+  if (x) return mktIaEnsinarAbrir(x);
+  const { c, m } = mktWaMsgAberta(msgId); if (!m) return;
+  mktIaEnsinarAbrir({ msg: msgId, p: mktIaPergunta(c, m), r: mktIaTirarPreco(String(m.texto).trim()) });
+}
+function mktIaEditar(id) { const x = mktIaEnsinadas().find(e => e.id === id); if (x) mktIaEnsinarAbrir(x); }
+function mktIaEnsinarAbrir(x) {
+  const ov = finOverlay('mktIaOv', x.id ? 'Mudar resposta da IA' : 'Ensinar à IA', `<div data-keep-case>
+    <label class="form-label" for="mktIaP">Quando o lead perguntar algo como</label>
+    <textarea class="form-input" id="mktIaP" rows="3" maxlength="400" placeholder="Ex.: Atende no sábado?">${escapeHtml(x.p || '')}</textarea>
+    <label class="form-label" for="mktIaR" style="margin-top:14px;">A IA responde</label>
+    <textarea class="form-input" id="mktIaR" rows="5" maxlength="900" oninput="mktIaPrevia()">${escapeHtml(x.r || '')}</textarea>
+    <div class="form-hint" id="mktIaPrevia" style="margin-top:6px;white-space:pre-wrap;"></div>
+    <div class="form-hint" style="margin-top:10px;">Ela vai mandar este texto para outras pessoas. Tire nomes, datas e o que só vale para este paciente. Uma linha em branco separa em duas mensagens.${mktWa.status?.ia === false ? '<br>A IA ainda não está ligada: a resposta fica guardada até ligar.' : ''}</div>
+  </div>`, `<button style="${PF_BTN_PRI}" id="mktIaOk">${x.id ? 'Salvar' : 'Ensinar'}</button>`);
+  ov.querySelector('#mktIaOk').onclick = e => mktIaSalvar(e.currentTarget, x);
+  mktIaPrevia();
+}
+function mktIaPrevia() {
+  const r = document.getElementById('mktIaR')?.value || '', el = document.getElementById('mktIaPrevia'), p = mktIaPreencher(r);
+  if (el) el.textContent = p === r ? '' : `O preço vem do quadro "Valores e informações". Hoje sai assim:\n${p}`;
+}
+async function mktIaSalvar(btn, x) {
+  const p = document.getElementById('mktIaP').value.trim(), campo = document.getElementById('mktIaR'), r = mktIaTirarPreco(campo.value.trim());
+  if (!p) { toast('Escreva o que o lead pergunta', 'warning'); return; }
+  if (!r) { toast('Escreva a resposta', 'warning'); return; }
+  if (r !== campo.value.trim()) { campo.value = r; mktIaPrevia(); }
+  const preco = r.match(/R\$\s*\d[\d.,]*|\d[\d.,]*\s*(?:reais|mil)\b/i);
+  if (preco) { toast(`Tire o preço "${preco[0].trim()}": ele não está no quadro "Valores e informações" e ficaria velho`, 'warning'); return; }
+  const num = r.match(/(?<![\d.,/-])\d{1,2}\.?\d{3}(?![\d/-])|(?<![\d.,/-])\d{3}(?![\d/-])/);
+  if (num && !confirm(`O número ${num[0]} é um preço?\n\nSe for, clique em Cancelar e tire: preço ensinado fica velho. Se não for, clique em OK para salvar.`)) return;
+  btn.disabled = true;
+  const ok = await mktSalvarCfgParcial(c => {
+    const l = [...(c.madrugada?.ensinadas || [])], novo = { id: x.id || 'e' + Date.now().toString(36), p, r, em: Date.now(), ...(x.msg ? { msg: x.msg } : {}) }, i = l.findIndex(e => e.id === novo.id);
+    if (i >= 0) l[i] = novo; else l.push(novo);
+    c.madrugada = { ...(c.madrugada || {}), ensinadas: l };
+  });
+  btn.disabled = false;
+  if (!ok) return;
+  document.getElementById('mktIaOv')?.remove();
+  mktIaPintar();
+  toast(x.id ? 'Resposta mudada' : 'A IA aprendeu esta resposta');
+}
+async function mktIaEsquecer(id) {
+  const x = mktIaEnsinadas().find(e => e.id === id);
+  if (!x || !confirm(`A IA vai esquecer esta resposta?\n\n${x.p}`)) return;
+  if (await mktSalvarCfgParcial(c => { c.madrugada = { ...(c.madrugada || {}), ensinadas: (c.madrugada?.ensinadas || []).filter(e => e.id !== id) }; })) { mktIaPintar(); toast('A IA esqueceu esta resposta'); }
+}
+function mktIaPintar() { const el = document.getElementById('mktIaLista'); if (el) el.innerHTML = mktIaHtmlLista(); mktWaRedesenharMsgs(); }
+const mktIaHtmlLista = () => mktIaEnsinadas().length
+  ? mktIaEnsinadas().slice().reverse().map(x => `<div class="mkt-ens"><b>${escapeHtml(x.p)}</b><p>${escapeHtml(mktIaPreencher(x.r))}</p><button onclick="mktIaEditar('${escapeHtml(x.id)}')">Mudar</button><button onclick="mktIaEsquecer('${escapeHtml(x.id)}')">Esquecer</button></div>`).join('')
+  : '<div class="form-hint">Nenhuma ainda. Na conversa, passe o mouse em uma resposta sua e clique em "Ensinar à IA".</div>';
 // Usa a citação escolhida (uma vez só) no envio
 function mktWaTomarResp(wa) {
   const q = mktWa.resp && mktWa.resp.wa === wa ? mktWa.resp : null;
@@ -22959,8 +23100,10 @@ function mktHtmlWaChat(c) {
     const ini = m.de !== deAnt;
     diaAnt = dia; deAnt = m.de;
     const hora = new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const podeResp = aberta && /^wamid\./.test(m.id || '') && m.status !== 'failed';
+    const podeResp = aberta && !m.apagada && /^wamid\./.test(m.id || '') && m.status !== 'failed';
+    if (m.apagada) return h + `<div class="mkt-wa-msg apagada ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}"><span class="mkt-wa-txt">Mensagem apagada do sistema</span><span class="mkt-wa-meta">${hora}</span></div>`;
     h += `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}">
+      ${reais.has(m.id) ? mktWaHtmlAcoes(m) : ''}
       ${podeResp ? `<button class="mkt-wa-resp" onclick="mktWaResponder(this.parentElement.dataset.id)" title="Responder esta mensagem" aria-label="Responder esta mensagem">${MKT_WA_IC.responder}</button>` : ''}
       ${m.resp ? `<div class="mkt-wa-cit" data-ir="${escapeHtml(m.resp.id || '')}" onclick="mktWaIrPara(this.dataset.ir)">${mktWaHtmlCitacao(m.resp, l, c)}</div>` : ''}
       ${m.anuncio ? mktWaHtmlAnuncio(m.anuncio) : ''}
@@ -23496,7 +23639,7 @@ async function mktWaAtualizarConversa() {
   const d = rows?.[0]?.data; if (!d) return;
   let c; try { c = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
   const i = mktWa.convs.findIndex(x => x.wa === wa);
-  const sig = x => x ? (x.msgs || []).map(m => m.id + (m.status || '')).join() : '';
+  const sig = x => x ? (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
   if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
   if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
   if (mktWa.aberta === wa) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
@@ -23505,11 +23648,11 @@ async function mktWaAtualizarConversa() {
 }
 // Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
 async function mktWaAtualizar(forcar) {
-  const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
+  const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
   mktWaAutoReler();
   try { await Promise.all([mktWaCarregar(), MktDB.carregar()]); } catch (_) { return; }
   mktWaFaixaAtualizar();
-  const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
+  const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
   if (!forcar && antes === depois) return;
   if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); }
   const txt = document.getElementById('mktWaTexto')?.value || '';
