@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, noiteAssumida, emPartes } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
@@ -369,6 +369,18 @@ async function voltaLinha(row, st, cfg, a, agora) {
   if (falha) await avisarAparelhos({ titulo: conv.nome || conv.fone, texto: `Pediu para ser chamado ${PERIODOS[st.volta].nome} e a mensagem não saiu. Chame pelo sistema.`, wa: conv.wa, tag: 'wa-' + st.wa + '-volta', grupo: 'wa-' + st.wa }).catch(() => {});
   return !falha;
 }
+// Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
+async function boasVindas(st, conv, cfg, passo) {
+  const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
+  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia) : null;
+  if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
+    const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
+    if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; }
+  }
+  if (!resposta) return enviarPartes(base, inicio);
+  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }; });
+  await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
+}
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
@@ -390,7 +402,7 @@ async function autoLinha(row, cfg, a) {
   let falha = '';
   try {
     if (pergunta) await filtroMandar(conv, f, st.leadId);
-    else if (noite) await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, noiteMensagem(noiteCfg(cfg), 'inicio', [], st.dia));
+    else if (noite) await boasVindas(st, conv, cfg, p.id);
     else {
       const partes = autoPartes(p.texto, conv.nome, cfg, a);
       const comBotoes = (texto, botoes) => ({ interativo: { texto, botoes: botoes.map(t => ({ id: voltaId(t) || t, t })) } });
@@ -464,7 +476,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   });
   if (!mandar) return;
   if (partes) {
-    try { await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); }
+    try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); }
     catch (e) { console.error('ia envio', e.message); avisar = true; reserva.aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
   }
   if (avisar && dia) await avisarAparelhos(reserva.aviso).catch(e => console.error('push', e.message));
@@ -635,7 +647,7 @@ async function receber(value) {
       catch (e) { console.error('volta', e.message); aviso.mudo = false; aviso.texto = `Prefere conversar ${PERIODOS[volta].nome}. A resposta automática não saiu.`; }
     }
     if (noiteMsg) {
-      try { await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
+      try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
       catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
     }
     if (iaReserva) iaTarefas.push(() => iaAtender(ck, l.id, m.id, iaReserva, nCfg, !naHora));
@@ -730,6 +742,14 @@ async function subirPdf(d) {
 
 // Várias mensagens seguidas. A Meta não garante a ordem de envios colados, por isso a pausa entre elas
 const PAUSA_PARTES = 2000;
+// Tocou em dois botões seguidos: a segunda resposta espera a primeira terminar, para as mensagens não se misturarem
+async function esperarVez(ck) {
+  for (let i = 0; i < 25; i++) {
+    const ult = ((await ler(ck))?.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop();
+    if (!ult?.segue || Date.now() - ult.em > 8000) return;
+    await espera(1000);
+  }
+}
 async function enviarPartes(base, partes) {
   for (let i = 0; i < partes.length; i++) {
     if (i) await espera(PAUSA_PARTES);
