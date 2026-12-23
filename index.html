@@ -22371,7 +22371,7 @@ function mktHtmlAuto(a, f) {
       <textarea class="form-input" rows="4" onchange="mktAutoVolta('texto',this.value)">${escapeHtml(a.volta.texto)}</textarea>` : ''}</div>`).join('')}
   </div>`;
 }
-const MKT_SUMIU = { valor: 'Valor', provisorio: 'Provisório', coroa: 'Coroa', pagamento: 'Formas de pagamento', local: 'Local', como: 'Como funciona', agendar: 'Quero agendar', pedido: 'Pediu a panorâmica e não mandou os dados', exame: 'Disse que já tem a panorâmica' };
+const MKT_SUMIU = { valor: 'Valor', provisorio: 'Provisório', coroa: 'Coroa', pagamento: 'Formas de pagamento', local: 'Local', como: 'Como funciona', agendar: 'Quero agendar', pedido: 'Pediu a panorâmica e não mandou os dados', exame: 'Disse que já tem a panorâmica', geral: 'Perguntou de outra região, ou resposta da IA' };
 function mktHtmlSumiu(a, n) {
   const s = a.sumiu, nomes = n?.botoes || {};
   if (!s?.assuntos || !n) return '';

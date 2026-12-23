@@ -32,6 +32,12 @@
       "texto": "O valor de R$ 700,00 referente ao anúncio é apenas o implante (pino de titânio) já com a cirurgia\n\nNesse valor não estão inclusos o provisório nem a coroa definitiva (dente que vai em cima do pino)\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "total",
+      "titulo": "Pergunta o valor total, do dente pronto",
+      "assuntos": ["pagamento", "como", "local", "provisorio"],
+      "texto": "O dente completo (implante com a coroa definitiva) fica de R$ 1.200,00 a R$ 2.200,00 cada um\n\nO valor final depende do tipo de coroa que você escolher\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "provisorio",
       "titulo": "Sobre o provisório",
       "assuntos": ["coroa", "pagamento", "como", "local"],
@@ -54,6 +60,12 @@
       "titulo": "Local",
       "assuntos": ["valor", "como", "pagamento"],
       "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "regiao",
+      "titulo": "Pergunta por outra região (Águas Claras, Taguatinga...)",
+      "assuntos": ["valor", "como", "pagamento"],
+      "texto": "Infelizmente, no momento não estamos atendendo em outro endereço\n\nNosso atendimento é somente na Asa Norte, no Edifício Liberty Mall, na frente do HRAN\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "como",

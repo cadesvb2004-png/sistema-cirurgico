@@ -52,7 +52,8 @@
       "como": ["como", "fica", "fim"],
       "agendar": ["agendar", "fica", "fim"],
       "pedido": ["pedido1", "pedido2", "fim"],
-      "exame": ["exame1", "exame2", "fim"]
+      "exame": ["exame1", "exame2", "fim"],
+      "geral": ["perto", "fim"]
     },
     "mensagens": {
       "valor": {
