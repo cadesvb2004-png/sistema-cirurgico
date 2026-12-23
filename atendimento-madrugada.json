@@ -5,7 +5,6 @@
   "mapa": "https://maps.google.com/?q=Liberty+Mall+Asa+Norte+Brasilia",
   "botoes": {
     "valor": "Valor",
-    "coroa": "Sobre a coroa",
     "pagamento": "Formas de pagamento",
     "local": "Local",
     "como": "Como funciona",
@@ -24,31 +23,31 @@
     {
       "id": "valor",
       "titulo": "Valor",
-      "assuntos": ["pagamento", "coroa", "como", "local"],
-      "texto": "O implante (pino) está R$ 700,00 cada, já com a cirurgia\nA coroa, que é o dente que vai em cima do pino, é feita depois e custa de R$ 500,00 a R$ 1.500,00\nA avaliação com o doutor é gratuita\nQuer saber mais alguma coisa?"
+      "assuntos": ["pagamento", "como", "local"],
+      "texto": "O valor de R$ 700,00 referente ao anúncio é apenas para o implante (pino de titânio)\nNesse valor não estão inclusos o provisório nem a coroa definitiva (dente que vai em cima do pino)\n\nNa maioria dos casos não é necessário provisório, se for um implante atrás não precisa\nSe for um implante nos dentes da frente vai precisar de provisório\nO custo do provisório varia de R$ 150,00 a R$ 350,00 (só conseguimos saber depois dos exames)\n\nA coroa definitiva é o dente que vai ser colocado em cima do pino depois de 4 a 6 meses de cicatrização\nAqui com a gente ela custa de R$ 500,00 a R$ 1.500,00\nO valor final depende da quantidade de implantes, do material e do tipo de fixação (cimento ou parafuso)\nEla pode ser confeccionada por nós mesmo ou em outro profissional da sua preferência\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "coroa",
-      "titulo": "Sobre a coroa",
+      "titulo": "Perguntou da coroa (só quando ele escreve)",
       "assuntos": ["pagamento", "como", "local", "valor"],
-      "texto": "A coroa é o dente que vai em cima do pino. Ela pode ser feita de 4 a 6 meses depois da cirurgia\nAqui ela custa de R$ 500,00 a R$ 1.500,00. O valor final depende da quantidade de implantes, do material e do tipo de fixação (cimento ou parafuso)\nVocê pode fazer com a gente ou com outro profissional da sua preferência\nQuer saber mais alguma coisa?"
+      "texto": "A coroa definitiva é o dente que vai ser colocado em cima do pino depois de 4 a 6 meses de cicatrização\nAqui com a gente ela custa de R$ 500,00 a R$ 1.500,00\nO valor final depende da quantidade de implantes, do material e do tipo de fixação (cimento ou parafuso)\nEla pode ser confeccionada por nós mesmo ou em outro profissional da sua preferência\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pagamento",
       "titulo": "Formas de pagamento",
-      "assuntos": ["local", "como", "coroa", "valor"],
+      "assuntos": ["local", "como", "valor"],
       "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. Se o seu nome tiver restrição, dá para fazer com um avalista\nQuer saber mais alguma coisa?"
     },
     {
       "id": "local",
       "titulo": "Local",
-      "assuntos": ["valor", "como", "pagamento", "coroa"],
+      "assuntos": ["valor", "como", "pagamento"],
       "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n{mapa}\nQuer saber mais alguma coisa?"
     },
     {
       "id": "como",
       "titulo": "Como funciona",
-      "assuntos": ["valor", "local", "pagamento", "coroa"],
+      "assuntos": ["valor", "local", "pagamento"],
       "texto": "É simples:\n1. Você faz uma panorâmica (raio-X da boca toda)\n2. O doutor analisa e eu te mando o orçamento por aqui\n3. Você vem para a avaliação e, na maioria dos casos, já faz a cirurgia no mesmo dia, com anestesia local\n4. Depois de 4 a 6 meses, com o implante cicatrizado, é colocada a coroa\nQuer saber mais alguma coisa?"
     },
     {
