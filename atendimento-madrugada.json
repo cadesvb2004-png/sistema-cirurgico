@@ -1,0 +1,30 @@
+{
+  "ligado": false,
+  "ini": 0,
+  "fim": 6,
+  "mapa": "https://maps.google.com/?q=Liberty+Mall+Asa+Norte+Brasilia",
+  "botoes": {
+    "valor": "Valor",
+    "pagamento": "Formas de pagamento",
+    "local": "Local",
+    "como": "Como funciona",
+    "comecar": "Quero começar",
+    "tenho": "Já tenho",
+    "naotenho": "Não tenho",
+    "duvida": "Tenho uma dúvida"
+  },
+  "mensagens": [
+    { "id": "inicio", "titulo": "Boas-vindas", "opcoes": ["valor", "local", "como"], "texto": "Olá! Tudo bem?\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\nO que você quer saber primeiro? É só tocar em um botão" },
+    { "id": "valor", "titulo": "Valor", "assuntos": ["pagamento", "como", "local"], "texto": "O implante está R$ 700,00 cada\nEsse valor é do pino, já com a cirurgia. A coroa (o dente que vai em cima) é feita depois e cobrada à parte\nA avaliação com o doutor é gratuita\nQuer saber mais alguma coisa?" },
+    { "id": "pagamento", "titulo": "Formas de pagamento", "assuntos": ["local", "como", "valor"], "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. Se o seu nome tiver restrição, dá para fazer com um avalista\nQuer saber mais alguma coisa?" },
+    { "id": "local", "titulo": "Local", "assuntos": ["valor", "como", "pagamento"], "texto": "Atendemos no Liberty Mall, no começo da Asa Norte, em frente ao HRAN\n{mapa}\nQuer saber mais alguma coisa?" },
+    { "id": "como", "titulo": "Como funciona", "assuntos": ["valor", "local", "pagamento"], "texto": "É simples:\n1. Você faz uma panorâmica (raio-X da boca toda)\n2. O doutor analisa e eu te mando o orçamento por aqui\n3. Você vem para a avaliação e, na maioria dos casos, já faz a cirurgia no mesmo dia, com anestesia local\n4. Depois de cerca de 6 meses, com o implante cicatrizado, é colocada a coroa\n\nQuer saber mais alguma coisa?" },
+    { "id": "comecar", "titulo": "Quero começar", "opcoes": ["tenho", "naotenho"], "texto": "Ótimo! Você já tem uma panorâmica (raio-X da boca toda)?" },
+    { "id": "tenho", "titulo": "Já tem a panorâmica", "texto": "Pode mandar uma foto ou o arquivo por aqui, só precisa estar nítido. De manhã passo para o doutor analisar" },
+    { "id": "naotenho", "titulo": "Não tem a panorâmica", "texto": "Sem problema, eu preparo o pedido para você. Me manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido" },
+    { "id": "duvida", "titulo": "Tenho uma dúvida", "texto": "Pode escrever sua dúvida aqui. De manhã eu te respondo" },
+    { "id": "arquivo", "titulo": "Mandou foto ou arquivo", "texto": "Recebi! De manhã passo para o doutor analisar e te respondo por aqui" },
+    { "id": "dados", "titulo": "Mandou nome e nascimento", "texto": "Recebi, obrigado! De manhã te envio o pedido da panorâmica por aqui" },
+    { "id": "naoentendi", "titulo": "Escreveu algo que o sistema não entende, ou mandou áudio", "opcoes": ["valor", "local", "como"], "texto": "Recebi sua mensagem! De manhã eu te respondo com calma\nEnquanto isso, posso te adiantar alguma destas informações?" }
+  ]
+}

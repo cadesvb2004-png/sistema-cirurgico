@@ -12,6 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
@@ -341,16 +342,20 @@ async function autoLinha(row, cfg, a) {
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
     body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.pend ? 1 : d.passo + 1, pend: false, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou || !reservou.length) return false;
-  const f = filtroCfg(cfg), pergunta = st.filtro && (d.pend || d.passo === 0);
+  const f = filtroCfg(cfg), pergunta = st.filtro && (d.pend || d.passo === 0), noite = st.madrugada && d.passo === 0;
   if (d.pend) { await filtroMandar(conv, f, st.leadId); return true; }
-  const p = pergunta ? { ...a.passos[0], titulo: 'Primeira pergunta do filtro' } : a.passos[d.passo];
+  const p = pergunta ? { ...a.passos[0], titulo: 'Primeira pergunta do filtro' } : noite ? { ...a.passos[0], titulo: 'Boas-vindas da madrugada' } : a.passos[d.passo];
   let falha = '';
-  try { if (pergunta) await filtroMandar(conv, f, st.leadId); else await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true }); }
-  catch (e) { falha = e.message; }
+  try {
+    if (pergunta) await filtroMandar(conv, f, st.leadId);
+    else if (noite) await enviar({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true, ...noiteMensagem(noiteCfg(cfg), 'inicio', []) });
+    else await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true });
+  } catch (e) { falha = e.message; }
   if (falha && pergunta) { // o filtro não começou: volta a ser um lead comum, com aviso
     await atualizarConv(`wa:conv:${st.wa}`, c => { if (c.filtro) c.filtro.st = 'erro'; }, c => c.filtro?.st === 'erro').catch(() => {});
     await avisarAparelhos({ titulo: '🆕 Novo lead: ' + (conv.nome || conv.fone), texto: 'A primeira pergunta não saiu. Responda pelo sistema.', wa: conv.wa, tag: 'wa-' + st.wa + '-filtro', grupo: 'wa-' + st.wa }).catch(() => {});
   }
+  if (falha && noite) await avisarAparelhos({ titulo: '🆕 Novo lead: ' + (conv.nome || conv.fone), texto: 'As boas-vindas da madrugada não saíram. Responda pelo sistema.', wa: conv.wa, tag: 'wa-' + st.wa + '-noite', grupo: 'wa-' + st.wa }).catch(() => {});
   const la = await ler(`lead:${st.leadId}`);
   if (la) {
     if (!falha && d.passo > 0 && (la.etapa === 'novo' || la.etapa === 'conversa')) setEtapa(la, 'sem_resposta', 'Etapa: Não respondeu');
@@ -411,7 +416,7 @@ async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
   const cfg = await ler('config:marketing').catch(() => null);
-  const f = filtroCfg(cfg), aCfg = autoCfg(cfg);
+  const f = filtroCfg(cfg), aCfg = autoCfg(cfg), nCfg = noiteCfg(cfg);
   let leads = null, autoNovo = false, autoEspera = 0;
   for (const m of value.messages || []) {
     const wa = m.from;
@@ -436,8 +441,12 @@ async function receber(value) {
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
     let filtroManda = false;
+    // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
+    const madrugada = nCfg.ligado && aCfg.ativo && noiteNaHora(nCfg, horaBrasilia(Date.now()));
+    let noiteId = null;
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
+    const leadNovo = !l;
     if (!l) {
       const agora = Date.now();
       const origem = origemDoLead(cfg, m, r.texto);
@@ -452,11 +461,12 @@ async function receber(value) {
       const a = aCfg;
       if (a.ativo) {
         const naJanela = autoNaJanela(a, agora);
-        const filtro = f.ativo && (naJanela || f.noturno);
+        const filtro = !madrugada && f.ativo && (naJanela || f.noturno);
         if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
-        autoNovo = autoNovo || naJanela;
-        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela, ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
-        if (naJanela) autoEspera = Number(a.passos[0].min) * 60000;
+        if (madrugada) { conv.noite = { em: agora, vistos: [], espera: true }; aviso.mudo = true; }
+        autoNovo = autoNovo || naJanela || madrugada;
+        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || madrugada || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !madrugada, ...(madrugada ? { madrugada: true } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
+        if (naJanela || madrugada) autoEspera = Number(a.passos[0].min) * 60000;
       }
     } else {
       if (!l.wa) l.wa = wa;
@@ -469,11 +479,31 @@ async function receber(value) {
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
     const cmd = semAcento(String(r.texto || '')).trim().toUpperCase().replace(/[^A-Z ]/g, '').trim();
     if (['SAIR', 'PARAR', 'STOP', 'CANCELAR MENSAGENS'].includes(cmd) && !l.optout) { l.optout = new Date().toISOString(); hist(l, 'Pediu para não receber mais mensagens (régua parada)'); }
+    // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
+    // que já foi mandado ainda recebe a resposta, até a clínica escrever
+    const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^n\|/.test(msgNova?.botao || '');
+    if (nCfg.ligado && !leadNovo && !conv.filtro && (madrugada || toque) && noiteAtende(conv, l)) {
+      if (madrugada) aviso.mudo = true;
+      noiteId = noiteDecidir(conv, msgNova);
+    }
+    let noiteMsg = null;
+    if (noiteId) {
+      const vistos = conv.noite?.vistos || [];
+      noiteMsg = noiteMensagem(nCfg, noiteId, vistos);
+      conv.noite = { em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId])] };
+      if (toque) hist(l, `Madrugada: tocou em "${r.texto}"`);
+    }
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
+    const antesDosDados = avisos.length;
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
+    if (aviso.mudo && madrugada) avisos.slice(antesDosDados).forEach(a => { a.mudo = true; });
+    if (noiteMsg) {
+      try { await enviar({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId, ...noiteMsg }); }
+      catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
+    }
     if (filtroManda && !l.optout) {
       const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };
       if (!autoNaJanela(aCfg, Date.now())) await gravar(`auto:${linha.wa}`, { ...linha, pend: true });
@@ -608,7 +638,7 @@ async function enviar(b) {
   if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   const cit = citacao(conv, citada);
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}) });
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}) });
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
@@ -661,6 +691,7 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
     const d = await ler(ck);
     if (!d || d.msgs?.some(x => x.id === msgId)) return;
     if (conv.filtro) d.filtro = conv.filtro;
+    if (conv.noite) d.noite = conv.noite;
     d.msgs.push(nova); d.msgs.sort((a, b) => a.em - b.em);
     if (d.msgs.length > MAX_MSGS) d.msgs = d.msgs.slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);

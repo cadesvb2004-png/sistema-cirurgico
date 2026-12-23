@@ -21577,6 +21577,13 @@ function mktFiltroCfg(c = {}) {
     perguntas: p.perguntas.map(q => ({ ...q, texto: t[q.id] || q.texto })), fim: { ok: t.ok || p.fim.ok, nao: t.nao || p.fim.nao } };
   return { ...f, ativo: f.ligado && !!f.entrada };
 }
+// Atendimento da madrugada: textos padrão em /atendimento-madrugada.json, com o que foi editado na Régua por cima
+function mktNoiteCfg(c = {}) {
+  const p = mkt.noitePadrao;
+  if (!p) return null;
+  const t = c.textos || {};
+  return { ...p, ligado: !!(c.ligado ?? p.ligado), mensagens: p.mensagens.map(m => ({ ...m, texto: t[m.id] || m.texto })) };
+}
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
@@ -21586,6 +21593,7 @@ function mktCfg() {
   return {
     auto,
     filtro: mktFiltroCfg(c.filtro),
+    madrugada: mktNoiteCfg(c.madrugada),
     numero: c.numero || '(61) 99168-4191', doutor: c.doutor || 'Dr. Cádes Viana', preco: c.preco || '',
     origens: Array.isArray(c.origens) && c.origens.length ? c.origens : MKT_ORIGENS_PADRAO,
     regua: { ...MKT_REGUA_PADRAO, ...(c.regua || {}), ...daAuto }, gastos: c.gastos || {},
@@ -21632,6 +21640,7 @@ const MktDB = {
   async carregarCfg() {
     if (!mkt.autoPadrao) { try { const r = await fetch('/regua-auto.json'); if (r.ok) mkt.autoPadrao = await r.json(); } catch (_) { /* sem o padrão, o bloco automático aparece desligado */ } }
     if (!mkt.filtroPadrao) { try { const r = await fetch('/filtro-leads.json'); if (r.ok) mkt.filtroPadrao = await r.json(); } catch (_) { /* sem o arquivo, o bloco do filtro não aparece */ } }
+    if (!mkt.noitePadrao) { try { const r = await fetch('/atendimento-madrugada.json'); if (r.ok) mkt.noitePadrao = await r.json(); } catch (_) { /* sem o arquivo, o bloco da madrugada não aparece */ } }
     try { const raw = await DB.getXray(MKT_CFG_KEY); mkt.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { mkt.cfg = {}; }
     return mkt.cfg;
   },
@@ -22260,6 +22269,7 @@ function mktHtmlRegua() {
   </div>
   ${mktHtmlFiltro(c.filtro, c.auto)}
   ${mktHtmlAuto(c.auto, c.filtro)}
+  ${mktHtmlNoite(c.madrugada, c.auto)}
   <div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
       Variáveis: <code>{nome}</code> <code>{doutor}</code> <code>{data}</code> <code>{hora}</code> <code>{endereco}</code> <code>{mapa}</code> <code>{preco}</code>. O endereço e o mapa vêm da configuração da agenda.</div>
@@ -22332,13 +22342,37 @@ function mktHtmlAuto(a, f) {
       <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
       <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
-    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h ${a.fim === 24 ? 'à meia-noite' : `às ${a.fim}h`}. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem.'}${a.desistir ? ` Quem não responder nada em ${a.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''} Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h ${a.fim === 24 ? 'à meia-noite' : `às ${a.fim}h`}. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta ou entra no atendimento da madrugada, se ele estiver ligado; os lembretes seguem depois.'}${a.desistir ? ` Quem não responder nada em ${a.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''} Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea></div>`).join('')}
   </div>`;
+}
+function mktHtmlNoite(n, a) {
+  if (!n) return '';
+  const vale = n.ligado && a.ativo;
+  return `<div class="mkt-bloco" id="mktNoite" data-keep-case>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="fx-sub">Atendimento da madrugada · ${vale ? '<span style="color:#2e7d32;">ligado</span>' : '<span style="color:var(--text-dim);">desligado</span>'}</div>
+      <button onclick="mktNoiteSalvar(c => { c.ligado = ${!n.ligado}; })" style="${n.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${n.ligado ? 'Desligar' : 'Ligar'}</button>
+    </div>
+    ${n.ligado && !a.ativo ? '<div class="fx-aviso" style="margin-bottom:10px;">Ele usa o envio automático: ligue também as Mensagens automáticas.</div>' : ''}
+    <div class="form-hint" style="margin-bottom:10px;">Da meia-noite às ${n.fim}h, quem você ainda não atendeu é respondido com botões, e o seu celular não toca. Os assuntos que ele já viu saem dos botões. Depois das ${n.fim}h volta o modelo normal; quem tocar num botão antigo ainda recebe a resposta, até você escrever para ele.</div>
+    ${n.mensagens.map(m => `<div class="mkt-passo">
+      <div class="mkt-passo-cab"><b>${escapeHtml(m.titulo)}</b></div>
+      <textarea class="form-input" rows="${Math.min(9, m.texto.split('\n').length + 1)}" maxlength="900" onchange="mktNoiteTexto('${m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
+      ${m.opcoes || m.assuntos ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${(m.opcoes || [...m.assuntos.slice(0, 2), 'comecar']).map(o => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(n.botoes[o])}</span>`).join('')}</div>` : ''}</div>`).join('')}
+  </div>`;
+}
+async function mktNoiteSalvar(muda) {
+  if (await mktSalvarCfgParcial(c => { const n = { ...(c.madrugada || {}) }; muda(n); c.madrugada = n; })) mktRender();
+}
+async function mktNoiteTexto(id, valor) {
+  valor = String(valor).trim();
+  if (!valor) { toast('O texto não pode ficar vazio', 'warning'); mktRender(); return; }
+  await mktNoiteSalvar(c => { c.textos = { ...(c.textos || {}), [id]: valor }; });
 }
 async function mktAutoSalvar(muda) {
   const { ativo, ...a } = mktCfg().auto;
