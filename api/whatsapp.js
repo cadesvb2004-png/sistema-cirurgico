@@ -278,6 +278,50 @@ function autoDecidir(st, conv, a, agora) {
   if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
   return { passo };
 }
+// ---------- Quem nunca respondeu: do 2º dia até desistir (regra do Dr. Cádes: 7 dias, sem pagar por mensagem) ----------
+// Uma vez por hora. Modelo aprovado (a.modelos) só sai com a janela grátis do anúncio aberta: conv.gratisAte vem do
+// aviso da própria Meta, nunca de conta nossa. Sem resposta em a.desistir dias, o lead vai para Perdido e é arquivado.
+const DIA = 24 * 3600000;
+function silencioDecidir(l, conv, a, agora) {
+  if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) return null;
+  const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
+  if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
+  const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
+  if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
+  if (!autoNaJanela(a, agora) || !(conv.gratisAte > agora + 3600000)) return null;
+  const vencidos = (a.modelos || []).filter(m => m.nome && idade >= m.dias * DIA && !(l.modelos || {})[m.id]);
+  const m = vencidos[vencidos.length - 1];
+  // Só no dia dele: o que passou mais de um dia não é mandado atrasado
+  return m && idade < (m.dias + 1) * DIA && agora - clinica[clinica.length - 1].em > DIA / 2 ? { modelo: m } : null;
+}
+async function varrerSilencio(a, agora) {
+  const K = 'config:varredura', hora = Math.floor(agora / 3600000);
+  const rows = await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`);
+  if (!rows || !rows.length) { await gravar(K, { hora: 0 }); return; }
+  if (parse(rows[0].data)?.hora === hora) return;
+  const reservou = await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${rows[0].created_at}`, { method: 'PATCH', prefer: 'return=representation',
+    body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(rows[0].created_at) + 1) }) });
+  if (!reservou || !reservou.length) return;
+  for (const x of await lerPrefixo('lead:')) {
+    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa'].includes(x.etapa)) continue;
+    try {
+      const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
+      const d = l && silencioDecidir(l, conv, a, agora);
+      if (!d) continue;
+      if (d.perdido) {
+        l.motivoPerda = 'Não respondeu mais';
+        setEtapa(l, 'perdido', `Perdido: não respondeu em ${a.desistir} dias. Conversa arquivada`);
+        l.arquivadoEm = l.etapaEm;
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      } else {
+        l.modelos = { ...(l.modelos || {}), [d.modelo.id]: new Date(agora).toISOString() }; // marca antes: se falhar, não insiste
+        hist(l, `Modelo do ${d.modelo.dias}º dia: ${d.modelo.nome}`);
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+        await enviar({ para: conv.wa, leadId: l.id, passo: d.modelo.id, auto: true, template: { nome: d.modelo.nome, texto: d.modelo.texto } });
+      }
+    } catch (e) { console.error('silencio', x.id, e.message); }
+  }
+}
 async function tick() {
   const cfg = await ler('config:marketing');
   const a = autoCfg(cfg);
@@ -287,6 +331,7 @@ async function tick() {
   for (const row of rows) {
     try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
   }
+  await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
   return { ativo: true, enviadas };
 }
 async function autoLinha(row, cfg, a) {
@@ -459,6 +504,9 @@ async function receber(value) {
     mudaram.push(digitos(s.recipient_id));
     const ck = `wa:conv:${digitos(s.recipient_id)}`;
     const quer = s.status === 'failed' ? 'failed' : s.status;
+    // Janela grátis do anúncio: a Meta informa até quando vale. Fora dela, nenhum modelo sai sozinho
+    const gratis = s.pricing?.type === 'free_entry_point' || s.conversation?.origin?.type === 'referral_conversion' ? Number(s.conversation?.expiration_timestamp) * 1000 : 0;
+    if (gratis > 0) await atualizarConv(ck, conv => { if (conv.gratisAte === gratis) return false; conv.gratisAte = gratis; }, conv => conv.gratisAte === gratis);
     await atualizarConv(ck, conv => {
       const msg = conv.msgs?.find(x => x.id === s.id);
       if (!msg) return false;

@@ -22332,7 +22332,7 @@ function mktHtmlAuto(a, f) {
       <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
       <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
-    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem.'} Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem.'}${a.desistir ? ` Quem não responder nada em ${a.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''} Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
@@ -22639,8 +22639,9 @@ function mktHtmlConversas() {
         <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaAvisos()" title="Avisos no celular (som e vibração)">${MKT_WA_IC.sino}</button><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
         <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
-          <button class="mkt-wa-filtro ${mktWa.filtro !== 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='';mktWaListaAtualizar()">Tudo</button>
-          <button class="mkt-wa-filtro ${mktWa.filtro === 'nl' ? 'ativo' : ''}" onclick="mktWa.filtro='nl';mktWaListaAtualizar()">Não lidas</button>
+          <button class="mkt-wa-filtro ${!mktWa.filtro ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'')">Tudo</button>
+          <button class="mkt-wa-filtro ${mktWa.filtro === 'nl' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'nl')">Não lidas</button>
+          <button class="mkt-wa-filtro ${mktWa.filtro === 'arq' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'arq')">Arquivadas</button>
         </div>
       </div>
       <div class="mkt-wa-itens" id="mktWaItens">${mktHtmlWaItens()}</div>
@@ -22649,12 +22650,14 @@ function mktHtmlConversas() {
       <h3>Conversas do consultório</h3><p>Toda mensagem que chega no ${escapeHtml(mktCfg().numero || 'WhatsApp')} aparece aqui e vira lead no funil. Escolha uma conversa à esquerda para responder.</p></div>`}</div>
   </div>`;
 }
+// Lead perdido por falta de resposta sai da lista principal; se ele escrever de novo, a etapa muda e a conversa volta
+const mktWaArquivada = l => !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
 function mktHtmlWaItens() {
   const q = solNorm(mktWa.busca || ''), dig = (mktWa.busca || '').replace(/\D/g, '');
   const lista = mktWa.convs.filter(c => {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     if (mktWa.filtro === 'nl' && !mktWaNaoLidas(c)) return false;
-    if (!q) return true;
+    if (!q) return mktWa.filtro === 'nl' || mktWaArquivada(l) === (mktWa.filtro === 'arq');
     return solNorm(l?.nome || c.nome || '').includes(q) || (dig.length >= 3 && String(c.wa).includes(dig));
   });
   if (!lista.length) return `<div class="mkt-wa-vazia">${mktWa.convs.length ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Quando alguém mandar mensagem para o número, aparece aqui e vira lead no funil.'}</div>`;
@@ -22671,6 +22674,11 @@ function mktHtmlWaItens() {
       </div>
     </div>`;
   }).join('');
+}
+function mktWaFiltrar(btn, filtro) {
+  mktWa.filtro = filtro;
+  btn.parentElement.querySelectorAll('.mkt-wa-filtro').forEach(b => b.classList.toggle('ativo', b === btn));
+  mktWaListaAtualizar();
 }
 function mktWaListaAtualizar() { const el = document.getElementById('mktWaItens'); if (el) el.innerHTML = mktHtmlWaItens(); else mktRender(); }
 // ---------- Primeira letra de cada frase em maiúscula ao digitar (campos com data-frase), como no WhatsApp ----------

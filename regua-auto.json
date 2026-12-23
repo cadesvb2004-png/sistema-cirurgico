@@ -29,5 +29,20 @@
       "aposContato": true,
       "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?\nSe tiver interesse, me responde SIM que eu continuo seu atendimento"
     }
+  ],
+  "desistir": 7,
+  "modelos": [
+    {
+      "id": "m3",
+      "dias": 3,
+      "nome": "",
+      "texto": ""
+    },
+    {
+      "id": "m6",
+      "dias": 6,
+      "nome": "",
+      "texto": ""
+    }
   ]
 }
