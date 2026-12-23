@@ -6,11 +6,11 @@
   "botoes": {
     "valor": "Valor",
     "provisorio": "Sobre o provisório",
-    "coroa": "Sobre a coroa",
+    "coroa": "Coroa definitiva",
     "pagamento": "Formas de pagamento",
     "local": "Local",
     "como": "Como funciona",
-    "comecar": "Quero começar",
+    "comecar": "Quero agendar",
     "tenho": "Já tenho",
     "naotenho": "Não tenho",
     "duvida": "Tenho uma dúvida"
@@ -33,11 +33,11 @@
       "id": "provisorio",
       "titulo": "Sobre o provisório",
       "assuntos": ["coroa", "pagamento", "como", "local"],
-      "texto": "Na maioria dos casos não é necessário provisório, se for um implante atrás não precisa\nSe for um implante nos dentes da frente vai precisar de provisório\nO custo do provisório varia de R$ 150,00 a R$ 350,00 (só conseguimos saber depois dos exames)\n\nQuer saber mais alguma coisa?"
+      "texto": "Na maioria dos casos não é necessário provisório, se for um implante atrás não precisa\n\nSe for um implante nos dentes da frente vai precisar de provisório\n\nO custo do provisório varia de R$ 150,00 a R$ 350,00 (só conseguimos saber depois dos exames)\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "coroa",
-      "titulo": "Sobre a coroa",
+      "titulo": "Coroa definitiva",
       "assuntos": ["provisorio", "pagamento", "como", "local"],
       "texto": "A coroa definitiva é o dente que vai ser colocado em cima do pino depois de 4 a 6 meses de cicatrização\nAqui com a gente ela custa de R$ 500,00 a R$ 1.500,00\nO valor final depende da quantidade de implantes, do material e do tipo de fixação (cimento ou parafuso)\nEla pode ser confeccionada por nós mesmo ou em outro profissional da sua preferência\n\nQuer saber mais alguma coisa?"
     },
@@ -61,7 +61,7 @@
     },
     {
       "id": "comecar",
-      "titulo": "Quero começar",
+      "titulo": "Quero agendar",
       "opcoes": ["tenho", "naotenho"],
       "texto": "Ótimo! Você já tem uma panorâmica (raio-X da boca toda)?"
     },
