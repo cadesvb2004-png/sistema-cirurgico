@@ -35,7 +35,7 @@
     {
       "id": "m3",
       "dias": 3,
-      "nome": "",
+      "nome": "retorno_implante_dia3",
       "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê ainda tem interesse em fazer seu implante?",
       "botoes": [
         "Sim, tenho interesse",
@@ -45,8 +45,8 @@
     {
       "id": "m6",
       "dias": 6,
-      "nome": "",
-      "texto": "Olá! Como não tivemos retorno, vou encerrar seu atendimento por aqui\nSe ainda quiser saber sobre o implante, toque no botão abaixo",
+      "nome": "retorno_implante_dia6",
+      "texto": "Olá! Como não tivemos retorno, vou encerrar seu atendimento por aqui\nSe ainda quiser saber sobre o implante, é só tocar no botão",
       "botoes": [
         "Quero continuar"
       ]
