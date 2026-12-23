@@ -21597,7 +21597,7 @@ function mktNoiteCfg(c = {}) {
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
-  if (mkt.autoPadrao?.sumiu) auto.sumiu = { ...mkt.autoPadrao.sumiu, textos: { ...mkt.autoPadrao.sumiu.textos, ...(c.auto?.sumiu?.textos || {}) } }; // assunto novo publicado aparece mesmo com textos editados
+  if (mkt.autoPadrao?.sumiu) { const p = mkt.autoPadrao.sumiu, e = c.auto?.sumiu || {}; auto.sumiu = { ...p, min: e.min || p.min, mensagens: Object.fromEntries(Object.entries(p.mensagens).map(([k, m]) => [k, { ...m, texto: e.mensagens?.[k]?.texto || m.texto }])) }; } // assuntos e botões são sempre os do arquivo
   auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
   // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual
   const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};
@@ -22371,23 +22371,24 @@ function mktHtmlAuto(a, f) {
       <textarea class="form-input" rows="4" onchange="mktAutoVolta('texto',this.value)">${escapeHtml(a.volta.texto)}</textarea>` : ''}</div>`).join('')}
   </div>`;
 }
-const MKT_SUMIU = { local: 'Local', valor: 'Valor', provisorio: 'Provisório', coroa: 'Coroa', pagamento: 'Formas de pagamento', como: 'Como funciona', exame: 'Panorâmica e agendamento', orcamento: 'Orçamento', geral: 'Outros assuntos' };
+const MKT_SUMIU = { valor: 'Valor', provisorio: 'Provisório', coroa: 'Coroa', pagamento: 'Formas de pagamento', local: 'Local', como: 'Como funciona', agendar: 'Quero agendar', pedido: 'Pediu a panorâmica e não mandou os dados', exame: 'Disse que já tem a panorâmica' };
 function mktHtmlSumiu(a, n) {
-  const s = a.sumiu, nomes = n?.botoes || {}, temas = Object.keys(s?.textos || {}).filter(k => s.textos[k].length);
-  if (!temas.length) return '';
-  const horas = i => { const p = s.passos[i]; return `${i ? 'mais' : 'depois de'} ${p.min / 60} h${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}`; };
+  const s = a.sumiu, nomes = n?.botoes || {};
+  if (!s?.assuntos || !n) return '';
+  const onde = id => { const l = Object.keys(s.assuntos).filter(k => s.assuntos[k].includes(id)); return l.length === Object.keys(s.assuntos).length ? 'Todos os assuntos' : l.map(k => MKT_SUMIU[k] || k).join(', '); };
+  const vez = id => Math.max(...Object.values(s.assuntos).map(l => l.indexOf(id))) + 1;
   return `<div class="mkt-bloco" id="mktSumiu" data-keep-case>
-    <div class="fx-sub">Quem conversou e parou de responder · ${a.ativo ? '<span style="color:#2e7d32;">ligada</span>' : '<span style="color:var(--text-dim);">desligada</span>'}</div>
-    <div class="form-hint" style="margin-bottom:10px;">O lembrete segue o último assunto da conversa e para quando ele responde. Se a última mensagem for dele, nada é enviado.${s.desistir ? ` Depois do último, ${s.desistir} dias sem resposta levam para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''}</div>
-    ${temas.map(k => `<div class="fx-sub" style="margin-top:12px;">${escapeHtml(MKT_SUMIU[k] || k)}</div>${s.textos[k].map((t, i) => `<div class="mkt-passo">
-      <div class="mkt-passo-cab"><b style="flex:1;">Lembrete ${i + 1}</b><span class="mkt-horas">${horas(i)}</span></div>
-      <textarea class="form-input" rows="${t.texto.split('\n').length + 1}" onchange="mktSumiuTexto('${k}',${i},this.value)">${escapeHtml(t.texto)}</textarea>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${(t.botoes || []).map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b.t || nomes[b] || b)}</span>`).join('')}</div></div>`).join('')}`).join('')}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div class="fx-sub">Atendimento automático: quem parou de responder · ${a.ativo ? '<span style="color:#2e7d32;">ligada</span>' : '<span style="color:var(--text-dim);">desligada</span>'}</div>
+      <label class="mkt-horas">um lembrete a cada <input class="form-input" type="number" min="1" step="1" value="${s.min}" onchange="mktSumiuMin(this.value)"> min</label></div>
+    <div class="form-hint" style="margin-bottom:10px;">Até 3 lembretes, conforme o último assunto que ele viu. Param quando ele responde ou quando você escreve para ele. O que passar da meia-noite sai a partir das ${s.manha}h.${s.desistir ? ` Quem não responder em ${s.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''}</div>
+    ${Object.entries(s.mensagens).map(([id, m]) => `<div class="mkt-passo">
+      <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(onde(id))}</b><span class="mkt-horas">${vez(id)}º lembrete</span></div>
+      <textarea class="form-input" rows="${m.texto.split('\n').length + 1}" onchange="mktSumiuTexto('${id}',this.value)">${escapeHtml(m.texto)}</textarea>
+      ${m.botoes ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${m.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b.t || nomes[b] || b)}</span>`).join('')}</div>` : ''}</div>`).join('')}
   </div>`;
 }
-const mktSumiuTexto = (k, i, valor) => mktAutoTexto(valor, (a, v) => {
-  a.sumiu = { ...a.sumiu, textos: { ...a.sumiu.textos, [k]: a.sumiu.textos[k].map((t, j) => j === i ? { ...t, texto: v } : t) } };
-});
+const mktSumiuTexto = (id, valor) => mktAutoTexto(valor, (a, v) => { a.sumiu = { ...a.sumiu, mensagens: { ...a.sumiu.mensagens, [id]: { ...a.sumiu.mensagens[id], texto: v } } }; });
+const mktSumiuMin = valor => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, min: Math.max(1, Math.round(Number(valor)) || 10) }; });
 function mktHtmlNoite(n, a) {
   if (!n) return '';
   const vale = n.ligado && a.ativo;

@@ -13,7 +13,9 @@
     "tenho": "Já tenho",
     "naotenho": "Não tenho",
     "duvida": "Tenho uma dúvida",
-    "longe": "É longe para mim"
+    "longe": "É longe para mim",
+    "precisa": "Outro",
+    "depois": "Mando depois"
   },
   "mensagens": [
     {
@@ -66,6 +68,18 @@
       "opcoes": ["naotenho", "tenho", "interesse|nao"],
       "rotulos": { "naotenho": "Quero a panorâmica", "tenho": "Já tenho panorâmica", "interesse|nao": "Não tenho interesse" },
       "texto": "Você não precisa vir até aqui para saber o valor do seu caso\n\nÉ só fazer a panorâmica em uma unidade perto de você, e eu te mando o orçamento pelo WhatsApp"
+    },
+    {
+      "id": "precisa",
+      "titulo": "Respondeu a um lembrete (quantos dentes, frente ou atrás, forma de pagamento)",
+      "opcoes": ["naotenho", "tenho", "duvida"],
+      "rotulos": { "naotenho": "Quero a panorâmica", "tenho": "Já tenho panorâmica" },
+      "texto": "Certo! Para te passar o valor do seu caso, o doutor precisa ver uma panorâmica"
+    },
+    {
+      "id": "depois",
+      "titulo": "Vai mandar a panorâmica depois",
+      "texto": "Combinado! Quando mandar, já passo para o doutor analisar"
     },
     {
       "id": "comecar",

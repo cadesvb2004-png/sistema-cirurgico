@@ -39,14 +39,74 @@
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
   "sumiu": {
-    "passos": [{ "min": 60 }, { "min": 120 }, { "min": 180, "manha": 8 }],
+    "min": 10,
+    "manha": 8,
     "desistir": 7,
-    "textos": {
-      "local": [
-        { "texto": "O endereço fica bom para você?", "botoes": [{ "t": "Fica bom", "id": "n|comecar" }, "longe", "Não tenho interesse"] },
-        { "texto": "Você não precisa vir até aqui para saber o valor do seu caso\n\nÉ só fazer a panorâmica em uma unidade perto de você, e eu te mando o orçamento pelo WhatsApp", "botoes": [{ "t": "Quero a panorâmica", "id": "n|naotenho" }, { "t": "Já tenho panorâmica", "id": "n|tenho" }, "Não tenho interesse"] },
-        { "texto": "Ainda tem interesse no implante?", "botoes": ["Tenho interesse", "Não tenho interesse"] }
-      ]
+    "assuntos": {
+      "valor": ["valor", "perto", "fim"],
+      "provisorio": ["provisorio", "perto", "fim"],
+      "coroa": ["coroa", "perto", "fim"],
+      "pagamento": ["pagamento", "perto", "fim"],
+      "local": ["local", "perto", "fim"],
+      "como": ["como", "fica", "fim"],
+      "agendar": ["agendar", "fica", "fim"],
+      "pedido": ["pedido1", "pedido2", "fim"],
+      "exame": ["exame1", "exame2", "fim"]
+    },
+    "mensagens": {
+      "valor": {
+        "texto": "Ficou alguma dúvida sobre o valor?\n\nÉ para repor um dente ou mais de um?",
+        "botoes": [{ "t": "Um dente", "id": "precisa" }, { "t": "Mais de um", "id": "precisa" }, "Não tenho interesse"]
+      },
+      "provisorio": {
+        "texto": "O provisório só é necessário nos dentes da frente\n\nO seu caso é na frente ou atrás?",
+        "botoes": [{ "t": "Na frente", "id": "precisa" }, { "t": "Atrás", "id": "precisa" }, "Não tenho interesse"]
+      },
+      "coroa": {
+        "texto": "A coroa só é feita de 4 a 6 meses depois da cirurgia, então você não precisa pagar tudo agora\n\nQuer ver as formas de pagamento?",
+        "botoes": ["pagamento", { "t": "Quero a panorâmica", "id": "naotenho" }, "Não tenho interesse"]
+      },
+      "pagamento": {
+        "texto": "Qual forma de pagamento fica melhor para você?",
+        "botoes": [{ "t": "Pix", "id": "precisa" }, { "t": "Cartão", "id": "precisa" }, { "t": "Boleto", "id": "precisa" }]
+      },
+      "local": {
+        "texto": "O endereço fica bom para você?",
+        "botoes": [{ "t": "Fica bom", "id": "comecar" }, "longe", "Não tenho interesse"]
+      },
+      "perto": {
+        "texto": "Você não precisa vir até aqui para saber o valor do seu caso\n\nÉ só fazer a panorâmica em uma unidade perto de você, e eu te mando o orçamento pelo WhatsApp",
+        "botoes": [{ "t": "Quero a panorâmica", "id": "naotenho" }, { "t": "Já tenho panorâmica", "id": "tenho" }, "Não tenho interesse"]
+      },
+      "como": {
+        "texto": "Para começar, só precisamos de uma panorâmica\n\nVocê já tem uma?",
+        "botoes": [{ "t": "Quero a panorâmica", "id": "naotenho" }, { "t": "Já tenho panorâmica", "id": "tenho" }, "duvida"]
+      },
+      "agendar": {
+        "texto": "Falta pouco para agendar sua avaliação\n\nVocê já tem uma panorâmica?",
+        "botoes": [{ "t": "Quero a panorâmica", "id": "naotenho" }, { "t": "Já tenho panorâmica", "id": "tenho" }, "Não tenho interesse"]
+      },
+      "fica": {
+        "texto": "A panorâmica fica com você, mesmo que decida não fazer o tratamento\n\nPosso preparar o seu pedido?",
+        "botoes": [{ "t": "Quero a panorâmica", "id": "naotenho" }, { "t": "Já tenho panorâmica", "id": "tenho" }, "Não tenho interesse"]
+      },
+      "pedido1": {
+        "texto": "Para eu preparar seu pedido, só falta seu nome completo e sua data de nascimento\n\nPode me mandar por aqui?"
+      },
+      "pedido2": {
+        "texto": "Ainda quer o pedido da panorâmica?\n\nÉ só me mandar seu nome completo e sua data de nascimento"
+      },
+      "exame1": {
+        "texto": "Conseguiu achar sua panorâmica?\n\nPode mandar uma foto por aqui, só precisa estar nítida",
+        "botoes": [{ "t": "Mando depois", "id": "depois" }, { "t": "Não achei", "id": "naotenho" }, "Não tenho interesse"]
+      },
+      "exame2": {
+        "texto": "Assim que você mandar a panorâmica, o doutor analisa e eu te envio o orçamento"
+      },
+      "fim": {
+        "texto": "Ainda tem interesse no implante?",
+        "botoes": ["Tenho interesse", "Não tenho interesse"]
+      }
     }
   },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",

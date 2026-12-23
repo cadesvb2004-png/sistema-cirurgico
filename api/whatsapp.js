@@ -15,7 +15,7 @@ const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { sumiuDesistiu, sumiuAssunto, sumiuDecidir, sumiuBotoes, sumiuTem, sumiuLista } = require('../lib/sumiu.js');
+const { sumiuProxima, sumiuDecidir, sumiuBotoes, sumiuDesistiu } = require('../lib/sumiu.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -237,7 +237,8 @@ function citacao(conv, id) {
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
   const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}) };
-  a.sumiu = { ...AUTO_PADRAO.sumiu, textos: { ...AUTO_PADRAO.sumiu.textos, ...(cfg?.auto?.sumiu?.textos || {}) } }; // assunto novo publicado vale mesmo com textos editados
+  const es = cfg?.auto?.sumiu || {}; // assuntos e botões são os do arquivo; tempo e textos podem ser editados na Régua
+  a.sumiu = { ...AUTO_PADRAO.sumiu, min: es.min || AUTO_PADRAO.sumiu.min, mensagens: Object.fromEntries(Object.entries(AUTO_PADRAO.sumiu.mensagens).map(([k, m]) => [k, { ...m, texto: es.mensagens?.[k]?.texto || m.texto }])) };
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
@@ -358,12 +359,9 @@ async function voltaLinha(row, st, cfg, a, agora) {
   if (falha) await avisarAparelhos({ titulo: conv.nome || conv.fone, texto: `Pediu para ser chamado ${PERIODOS[st.volta].nome} e a mensagem não saiu. Chame pelo sistema.`, wa: conv.wa, tag: 'wa-' + st.wa + '-volta', grupo: 'wa-' + st.wa }).catch(() => {});
   return !falha;
 }
-// Quem já conversou e parou: cada mensagem da clínica recomeça a linha auto:sumiu:<numero> { assunto } (lib/sumiu.js)
+// Tocou nos botões e parou: cada resposta automática recomeça a linha auto:sumiu:<numero> (lib/sumiu.js)
 async function sumiuMarcar(conv, leadId) {
-  if (!sumiuTem(AUTO_PADRAO) || !leadId) return;
-  const assunto = sumiuAssunto(conv), key = `auto:sumiu:${digitos(conv.wa)}`;
-  if (assunto && sumiuLista(AUTO_PADRAO, assunto).length > (conv.sumiu?.[assunto] || 0)) await gravar(key, { assunto, wa: digitos(conv.wa), leadId, dados: 0 });
-  else await supa(`/images?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
+  if (leadId && sumiuProxima(conv, AUTO_PADRAO)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
 }
 async function sumiuLinha(row, st, cfg, a, agora) {
   const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`;
@@ -372,23 +370,23 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   let l = d.fim ? null : await ler(`lead:${st.leadId}`);
   if (d.fim || !l || l.optout || l.pid || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) { await supa(versao, { method: 'DELETE' }); return false; }
   const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation',
-    body: JSON.stringify({ data: JSON.stringify({ ...st, dados: (st.dados || 0) + 1, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+    body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou || !reservou.length) return false;
   let falha = '';
   try {
     const partes = autoPartes(d.texto, conv.nome, cfg, a), botoes = sumiuBotoes(d.botoes, noiteCfg(cfg).botoes);
     if (botoes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });
-    await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, passo: `sumiu-${st.assunto}-${d.passo + 1}`, lembrete: st.assunto }, partes);
+    await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, lembrete: d.id }, partes);
   } catch (e) { falha = e.message; }
   l = await ler(`lead:${st.leadId}`);
-  if (l) { hist(l, falha ? `Lembrete de quem parou (${st.assunto}) não saiu: ${falha}` : `Lembrete ${d.passo + 1} de quem parou de responder: ${st.assunto}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  if (l) { hist(l, falha ? `Lembrete de quem parou de responder não saiu: ${falha}` : `Lembrete de quem parou de responder: ${d.texto.split('\n')[0]}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   return !falha;
 }
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
   if (st.volta) return voltaLinha(row, st, cfg, a, agora);
-  if (st.assunto) return sumiuLinha(row, st, cfg, a, agora);
+  if (st.sumiu) return sumiuLinha(row, st, cfg, a, agora);
   const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
   const conv = await ler(`wa:conv:${st.wa}`);
   const d = autoDecidir(st, conv, a, agora);
@@ -558,11 +556,9 @@ async function receber(value) {
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^n\|/.test(msgNova?.botao || '');
     const peloBotao = botaoAuto && l.criadoEmMs >= nCfg.agoraEm;
-    // Botão de um lembrete e dos que vêm dele: responde mesmo se uma pessoa já tinha conversado, desde que a última mensagem seja automática
-    const peloAuto = !!conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()?.auto;
     const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
-    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (((madrugada || peloBotao || toque) && noiteAtende(conv, l)) || (toque && peloAuto && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)))) {
+    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
@@ -737,12 +733,11 @@ async function enviar(b) {
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   const cit = citacao(conv, citada);
   conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
-  if (b.lembrete && !b.segue) conv.sumiu = { ...(conv.sumiu || {}), [b.lembrete]: (conv.sumiu?.[b.lembrete] || 0) + 1 };
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
   await gravar(ck, conv, conv.criadoEm);
-  if (!b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
+  if (b.noite && !b.segue) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
 }
