@@ -3,6 +3,7 @@
   "ini": 6,
   "fim": 24,
   "noturno": false,
+  "partes": false,
   "passos": [
     {
       "id": "a0",

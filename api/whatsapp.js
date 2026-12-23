@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
@@ -351,8 +351,11 @@ async function autoLinha(row, cfg, a) {
   let falha = '';
   try {
     if (pergunta) await filtroMandar(conv, f, st.leadId);
-    else if (noite) await enviar({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true, ...noiteMensagem(noiteCfg(cfg), 'inicio', []) });
-    else await enviar({ para: st.wa, texto: autoTexto(p.texto, conv.nome, cfg), leadId: st.leadId, passo: p.id, auto: true });
+    else if (noite) await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, noiteMensagem(noiteCfg(cfg), 'inicio', []));
+    else {
+      const texto = autoTexto(p.texto, conv.nome, cfg);
+      await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, a.partes ? emPartes(texto).map(x => ({ texto: x })) : [{ texto }]);
+    }
   } catch (e) { falha = e.message; }
   if (falha && pergunta) { // o filtro não começou: volta a ser um lead comum, com aviso
     await atualizarConv(`wa:conv:${st.wa}`, c => { if (c.filtro) c.filtro.st = 'erro'; }, c => c.filtro?.st === 'erro').catch(() => {});
@@ -509,7 +512,7 @@ async function receber(value) {
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     if (aviso.mudo && madrugada) avisos.slice(antesDosDados).forEach(a => { a.mudo = true; });
     if (noiteMsg) {
-      try { await enviar({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId, ...noiteMsg }); }
+      try { await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
       catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
     }
     if (filtroManda && !l.optout) {
@@ -603,6 +606,14 @@ async function subirPdf(d) {
   return { id: j.id, nome };
 }
 
+// Várias mensagens seguidas. A Meta não garante a ordem de envios colados, por isso a pausa entre elas
+const PAUSA_PARTES = 2000;
+async function enviarPartes(base, partes) {
+  for (let i = 0; i < partes.length; i++) {
+    if (i) await espera(PAUSA_PARTES);
+    await enviar({ ...base, ...partes[i], ...(i < partes.length - 1 ? { segue: true } : {}) });
+  }
+}
 async function enviar(b) {
   const para = digitos(b.para);
   if (para.length < 10) throw new Error('Número inválido');
@@ -648,7 +659,7 @@ async function enviar(b) {
   if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   const cit = citacao(conv, citada);
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}) });
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}) });
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;

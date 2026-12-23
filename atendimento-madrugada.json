@@ -19,7 +19,7 @@
       "id": "inicio",
       "titulo": "Boas-vindas",
       "opcoes": ["valor", "local", "como"],
-      "texto": "Olá! Tudo bem?\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\nO que você quer saber primeiro? É só tocar em um botão"
+      "texto": "Olá! Tudo bem?\n\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
     },
     {
       "id": "valor",
@@ -49,7 +49,7 @@
       "id": "como",
       "titulo": "Como funciona",
       "assuntos": ["valor", "local", "pagamento", "coroa"],
-      "texto": "É simples:\n1. Você faz uma panorâmica (raio-X da boca toda)\n2. O doutor analisa e eu te mando o orçamento por aqui\n3. Você vem para a avaliação e, na maioria dos casos, já faz a cirurgia no mesmo dia, com anestesia local\n4. Depois de 4 a 6 meses, com o implante cicatrizado, é colocada a coroa\n\nQuer saber mais alguma coisa?"
+      "texto": "É simples:\n1. Você faz uma panorâmica (raio-X da boca toda)\n2. O doutor analisa e eu te mando o orçamento por aqui\n3. Você vem para a avaliação e, na maioria dos casos, já faz a cirurgia no mesmo dia, com anestesia local\n4. Depois de 4 a 6 meses, com o implante cicatrizado, é colocada a coroa\nQuer saber mais alguma coisa?"
     },
     {
       "id": "comecar",
