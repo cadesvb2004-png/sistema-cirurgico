@@ -53,6 +53,12 @@
       "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "regiao",
+      "titulo": "Pergunta por outra região (Águas Claras, Taguatinga...)",
+      "assuntos": ["valor", "como", "pagamento"],
+      "texto": "Infelizmente, no momento não estamos atendendo em outro endereço\n\nNosso atendimento é somente na Asa Norte, no Edifício Liberty Mall, na frente do HRAN\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "como",
       "titulo": "Como funciona",
       "assuntos": ["valor", "local", "pagamento"],
