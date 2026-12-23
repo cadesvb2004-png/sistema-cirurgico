@@ -391,7 +391,8 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   if (!reservou || !reservou.length) return false;
   let falha = '';
   try {
-    const partes = autoPartes(d.texto, conv.nome, cfg, a), botoes = sumiuBotoes(d.botoes, noiteCfg(cfg).botoes);
+    const n = noiteCfg(cfg), texto = d.texto.replace(/\{(implante|coroa|provisorio|total)\}/g, (_, k) => n.valores[k]); // preço só do quadro Valores e informações
+    const partes = autoPartes(texto, conv.nome, cfg, a), botoes = sumiuBotoes(d.botoes, n.botoes);
     if (botoes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });
     await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, lembrete: d.id }, partes);
   } catch (e) { falha = e.message; }
