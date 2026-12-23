@@ -44,6 +44,18 @@ async function ler(key) {
   const rows = await supa(`/images?select=data&key=eq.${encodeURIComponent(key)}&limit=1`);
   return rows && rows.length ? parse(rows[0].data) : null;
 }
+// Configuração do Marketing com as taxas do cartão do botão Taxas (Financeiro), que entram na conta das parcelas. Sem elas, valem as do conhecimento-ia.json
+let taxasGuardadas = { em: 0, credito: {} };
+async function lerCfg() {
+  const cfg = await ler('config:marketing');
+  if (Date.now() - taxasGuardadas.em > 60000) {
+    try {
+      const rows = await supa('/counters?select=key,value&key=like.taxa_credito_%25');
+      taxasGuardadas = { em: Date.now(), credito: Object.fromEntries((Array.isArray(rows) ? rows : []).filter(r => /^taxa_credito_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(13), Number(r.value) / 100])) };
+    } catch (e) { console.error('taxas', e.message); }
+  }
+  return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito };
+}
 async function lerPrefixo(pre) {
   const rows = await supa(`/images?select=key,data&key=like.${encodeURIComponent(pre)}%25&limit=10000`);
   return (rows || []).map(r => parse(r.data)).filter(Boolean);
@@ -335,7 +347,7 @@ async function varrerSilencio(a, agora) {
   }
 }
 async function tick() {
-  const cfg = await ler('config:marketing');
+  const cfg = await lerCfg();
   const a = autoCfg(cfg);
   if (!a.ativo) return { ativo: false };
   const rows = await supa(`/images?select=key,data,created_at&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || [];
@@ -534,7 +546,7 @@ async function relerDados(agora) {
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
-  const cfg = await ler('config:marketing').catch(() => null);
+  const cfg = await lerCfg().catch(() => null);
   const f = filtroCfg(cfg), aCfg = autoCfg(cfg), nCfg = noiteCfg(cfg);
   let leads = null, autoNovo = false, autoEspera = 0;
   const iaTarefas = [];
@@ -967,7 +979,7 @@ module.exports = async (req, res) => {
     }
     // Prova da IA com perguntas inventadas: uma vez por publicação (a linha gravada antes de rodar segura as repetições)
     if (req.method === 'GET' && q.iateste !== undefined) {
-      const ck = 'ia:teste:' + (process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || 'local'), cfg = (await ler('config:marketing')) || {};
+      const ck = 'ia:teste:' + (process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || 'local'), cfg = (await lerCfg()) || {};
       if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
       const feito = await ler(ck);
       if (feito) return res.status(200).json(feito);

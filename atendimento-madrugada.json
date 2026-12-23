@@ -39,7 +39,7 @@
       "id": "parcelado",
       "titulo": "Pergunta quanto fica parcelado",
       "assuntos": ["como", "local", "pagamento"],
-      "texto": "O implante completo, já com a coroa e o provisório, fica em {parcela} no cartão de crédito\n\nO total no cartão é {totalcartao}. À vista no Pix fica {total}\n\nEsse valor é para 1 dente\n\nQuer saber mais alguma coisa?"
+      "texto": "O implante completo, já com a coroa e o provisório, fica em {parcela} no cartão de crédito\n\nO total no cartão é {totalcartao}. À vista no Pix fica {total}\n\nEsse valor é para 1 dente. Se quiser em menos vezes, me diga em quantas\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",

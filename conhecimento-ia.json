@@ -2,10 +2,10 @@
   "modelo": "claude-haiku-5-5",
   "maximoPorDia": 30,
   "pessoa": "Recebi sua mensagem! Vou confirmar com o doutor e te respondo por aqui",
+  "taxasCartao": { "2": 3.98, "3": 3.98, "4": 4.98, "5": 5.98, "6": 6.98, "7": 7.98, "8": 7.98, "9": 7.98, "10": 7.98, "11": 7.98, "12": 7.98 },
   "valores": {
     "implante": 700,
     "completo": 1799,
-    "parcela": 162.92,
     "coroaMin": 500,
     "coroaMax": 1500,
     "provisorioMin": 150,
