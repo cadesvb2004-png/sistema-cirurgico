@@ -148,7 +148,7 @@
         "como",
         "local"
       ],
-      "texto": "No boleto, o implante completo de 1 dente fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
+      "texto": "{limite}\n\nNo boleto, o implante completo de 1 dente fica com entrada de {entrada} + {boletos}\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "boletovarios",
@@ -157,7 +157,30 @@
         "como",
         "local"
       ],
-      "texto": "No boleto, os {quantos} implantes completos ficam com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
+      "texto": "{limite}\n\nNo boleto, os {quantos} implantes completos ficam com entrada de {entrada} + {boletos}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "jurosboleto",
+      "titulo": "Pergunta se tem juros ou quanto fica tudo no boleto",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No boleto tem um pequeno acréscimo, fica no valor total de {totalboleto}{emvezes}{paraquantos}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "entradamaior",
+      "titulo": "Quer dar uma entrada maior",
+      "texto": "Pode sim! Uma entrada maior deixa as parcelas menores\n\nEm quantas parcelas você quer fazer? No boleto pode ser em até {maxboletos} vezes"
+    },
+    {
+      "id": "entradamenor",
+      "titulo": "Quer dar uma entrada menor que a mínima",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "Infelizmente, a entrada mínima para pagamento no boleto{paraquantos} é {entradaminima}\n\nNão conseguimos fazer com uma entrada menor do que essa\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "socoroa",
