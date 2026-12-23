@@ -4,6 +4,7 @@
   "fim": 6,
   "botoes": {
     "valor": "Valor",
+    "total": "Saber valor total",
     "provisorio": "Sobre o provisório",
     "coroa": "Coroa definitiva",
     "parcelar": "Valor parcelado",
@@ -38,15 +39,14 @@
       "id": "valor",
       "titulo": "Valor",
       "opcoes": [
-        "provisorio",
-        "coroa"
+        "total"
       ],
       "assuntos": [
         "pagamento",
         "como",
         "local"
       ],
-      "texto": "O valor de {implante} referente ao anúncio é apenas o implante (pino de titânio) já com a cirurgia\n\nNesse valor não estão inclusos o provisório nem a coroa definitiva (dente que vai em cima do pino)\n\nQuer saber mais alguma coisa?"
+      "texto": "O valor de {implante} referente ao anúncio é apenas o implante (pino de titânio) já com a cirurgia\n\nNesse valor não estão inclusos o provisório nem a coroa definitiva"
     },
     {
       "id": "total",
