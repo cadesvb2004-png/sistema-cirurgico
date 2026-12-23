@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
+const { iaProvar } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -963,6 +964,18 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && q.tick !== undefined) {
       await tick();
       return res.status(200).json({ ok: true });
+    }
+    // Prova da IA com perguntas inventadas: uma vez por publicação (a linha gravada antes de rodar segura as repetições)
+    if (req.method === 'GET' && q.iateste !== undefined) {
+      const ck = 'ia:teste:' + (process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || 'local'), cfg = (await ler('config:marketing')) || {};
+      if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
+      const feito = await ler(ck);
+      if (feito) return res.status(200).json(feito);
+      try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
+      catch { return res.status(200).json({ ok: false, rodando: true }); }
+      const saida = { ok: true, em: Date.now(), casos: await iaProvar(noiteCfg(cfg)) };
+      await gravar(ck, saida);
+      return res.status(200).json(saida);
     }
     if (req.method === 'GET' && q.vapid !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
