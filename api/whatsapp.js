@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
 const { iaProvar, iaSimular } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
@@ -386,13 +386,13 @@ async function voltaLinha(row, st, cfg, a, agora) {
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia) : null;
+  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv) }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
-    if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; }
+    if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; quanto = r.q ? { q: r.q, k: r.k } : null; }
   }
   if (!resposta) return enviarPartes(base, inicio);
-  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }; });
+  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { em: c.noite?.em || Date.now(), ...(quanto || {}), vistos: [...new Set([...(c.noite?.vistos || []), id])] }; });
   await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
 }
 async function autoLinha(row, cfg, a) {
@@ -484,8 +484,8 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (!mandar) return false;
     const vistos = c.noite?.vistos || [], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
-    else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia) : null;
-    c.noite = { em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] };
+    else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, { q: noiteQuantos(c), k: c.noite?.k }) : null;
+    c.noite = { ...(c.noite || {}), ...(r?.q ? { q: r.q, k: r.k } : {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
   if (!mandar) return;
@@ -641,8 +641,8 @@ async function receber(value) {
     }
     if (noiteId) {
       const vistos = conv.noite?.vistos || [];
-      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora);
-      conv.noite = { em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId])] };
+      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora, { q: conv.noite?.q > 1 ? conv.noite.q : noiteQuantos(conv), k: conv.noite?.k });
+      conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
     }
     l.ultimaMsgEm = quando;
