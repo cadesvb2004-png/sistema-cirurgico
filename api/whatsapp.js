@@ -12,8 +12,9 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
+const { iaProvar, iaSimular } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { sumiuProxima, sumiuDecidir, sumiuBotoes, sumiuDesistiu } = require('../lib/sumiu.js');
@@ -43,6 +44,19 @@ const parse = d => { try { return typeof d === 'string' ? JSON.parse(d) : d; } c
 async function ler(key) {
   const rows = await supa(`/images?select=data&key=eq.${encodeURIComponent(key)}&limit=1`);
   return rows && rows.length ? parse(rows[0].data) : null;
+}
+// Configuração do Marketing com as taxas do cartão do botão Taxas (Financeiro), que entram na conta das parcelas. Sem elas, valem as do conhecimento-ia.json
+let taxasGuardadas = { em: 0, credito: {}, boleto: undefined };
+async function lerCfg() {
+  const cfg = await ler('config:marketing');
+  if (Date.now() - taxasGuardadas.em > 60000) {
+    try {
+      const rows = await supa('/counters?select=key,value&key=like.taxa_%25');
+      const l = Array.isArray(rows) ? rows : [], b = l.find(r => r.key === 'taxa_boleto');
+      taxasGuardadas = { em: Date.now(), boleto: b ? Number(b.value) / 100 : undefined, credito: Object.fromEntries(l.filter(r => /^taxa_credito_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(13), Number(r.value) / 100])) };
+    } catch (e) { console.error('taxas', e.message); }
+  }
+  return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito, tarifaBoleto: taxasGuardadas.boleto };
 }
 async function lerPrefixo(pre) {
   const rows = await supa(`/images?select=key,data&key=like.${encodeURIComponent(pre)}%25&limit=10000`);
@@ -341,7 +355,7 @@ async function varrerSilencio(a, agora) {
   }
 }
 async function tick() {
-  const cfg = await ler('config:marketing');
+  const cfg = await lerCfg();
   const a = autoCfg(cfg);
   if (!a.ativo) return { ativo: false };
   const rows = await supa(`/images?select=key,data,created_at&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || [];
@@ -391,7 +405,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   if (!reservou || !reservou.length) return false;
   let falha = '';
   try {
-    const n = noiteCfg(cfg), texto = d.texto.replace(/\{(implante|coroa|provisorio|total)\}/g, (_, k) => n.valores[k]); // preço só do quadro Valores e informações
+    const n = noiteCfg(cfg), texto = d.texto.replace(/\{(\w+)\}/g, (m, k) => typeof n.valores[k] === 'string' ? n.valores[k] : m); // preço só do quadro Valores e informações
     const partes = autoPartes(texto, conv.nome, cfg, a), botoes = sumiuBotoes(d.botoes, n.botoes);
     if (botoes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });
     await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, lembrete: d.id }, partes);
@@ -403,13 +417,13 @@ async function sumiuLinha(row, st, cfg, a, agora) {
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia) : null;
+  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv) }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
-    if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; }
+    if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; quanto = r.q ? { q: r.q, k: r.k } : null; }
   }
   if (!resposta) return enviarPartes(base, inicio);
-  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }; });
+  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { em: c.noite?.em || Date.now(), ...(quanto || {}), vistos: [...new Set([...(c.noite?.vistos || []), id])] }; });
   await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
 }
 async function autoLinha(row, cfg, a) {
@@ -502,8 +516,8 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (!mandar) return false;
     const vistos = c.noite?.vistos || [], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
-    else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia) : null;
-    c.noite = { em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] };
+    else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, { q: noiteQuantos(c), k: c.noite?.k }) : null;
+    c.noite = { ...(c.noite || {}), ...(r?.q ? { q: r.q, k: r.k } : {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
   if (!mandar) return;
@@ -565,7 +579,7 @@ async function relerDados(agora) {
 async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
-  const cfg = await ler('config:marketing').catch(() => null);
+  const cfg = await lerCfg().catch(() => null);
   const f = filtroCfg(cfg), aCfg = autoCfg(cfg), nCfg = noiteCfg(cfg);
   let leads = null, autoNovo = false, autoEspera = 0;
   const iaTarefas = [];
@@ -659,8 +673,8 @@ async function receber(value) {
     }
     if (noiteId) {
       const vistos = conv.noite?.vistos || [];
-      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora);
-      conv.noite = { em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId])] };
+      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora, { q: conv.noite?.q > 1 ? conv.noite.q : noiteQuantos(conv), k: conv.noite?.k });
+      conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
     }
     l.ultimaMsgEm = quando;
@@ -997,6 +1011,18 @@ module.exports = async (req, res) => {
       await tick();
       return res.status(200).json({ ok: true });
     }
+    // Prova da IA com perguntas inventadas: uma vez por publicação (a linha gravada antes de rodar segura as repetições)
+    if (req.method === 'GET' && q.iateste !== undefined) {
+      const ck = 'ia:teste:' + (process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || 'local'), cfg = (await lerCfg()) || {};
+      if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
+      const feito = await ler(ck);
+      if (feito) return res.status(200).json(feito);
+      try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
+      catch { return res.status(200).json({ ok: false, rodando: true }); }
+      const n = noiteCfg(cfg), [casos, conversa] = await Promise.all([iaProvar(n), iaSimular(n)]), saida = { ok: true, em: Date.now(), casos, conversa };
+      await gravar(ck, saida);
+      return res.status(200).json(saida);
+    }
     if (req.method === 'GET' && q.vapid !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       return res.status(200).json({ ok: true, chave: (await vapid()).publica });
@@ -1039,6 +1065,24 @@ module.exports = async (req, res) => {
         const d = digitos(b.apagarConversa);
         if (d.length < 10) return res.status(400).json({ erro: 'Número inválido' });
         await supa(`/images?key=eq.${encodeURIComponent('wa:conv:' + d)}`, { method: 'DELETE' });
+        return res.status(200).json({ ok: true });
+      }
+      // Apaga uma mensagem só do sistema (a API da Meta não apaga no celular do paciente). Fica a casca, sem o conteúdo: se
+      // ela sumisse, o atendimento automático acharia que ninguém da clínica escreveu e voltaria a responder sozinho.
+      if (b.apagarMsg) {
+        const d = digitos(b.apagarMsg.wa), id = String(b.apagarMsg.id || '');
+        if (d.length < 10 || !id) return res.status(400).json({ erro: 'Mensagem inválida' });
+        let achou = false;
+        await atualizarConv('wa:conv:' + d, c => {
+          const i = (c.msgs || []).findIndex(m => m.id === id);
+          achou = i >= 0;
+          if (!achou || c.msgs[i].apagada) return false;
+          const { de, em, tipo, status, auto, botao, passo, noite, segue, lembrete } = c.msgs[i];
+          c.msgs[i] = JSON.parse(JSON.stringify({ id, de, em, tipo, status, auto, botao, passo, noite, segue, lembrete, texto: '', apagada: Date.now() }));
+          for (const m of c.msgs) if (m.resp?.id === id) m.resp.texto = 'Mensagem apagada';
+        });
+        if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });
+        await avisarTelas([d]);
         return res.status(200).json({ ok: true });
       }
       if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
