@@ -237,6 +237,7 @@ function autoCfg(cfg) {
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
+const diaBrasilia = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(t)); // 2026-12-25
 const autoNaJanela = (a, t) => { const h = horaBrasilia(t); return h >= a.ini && h < a.fim; };
 function autoTexto(txt, nome, cfg) {
   const p = String(nome || '').trim().split(/\s+/)[0].replace(/[^\p{L}'-]/gu, '');
@@ -282,6 +283,8 @@ function silencioDecidir(l, conv, a, agora) {
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
   if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
   if (!autoNaJanela(a, agora) || !(conv.gratisAte > agora + 3600000)) return null;
+  // Datas sem modelo (a.semModelo, ex.: Natal): sai no dia seguinte. E nunca antes de a.modeloDesde horas
+  if ((a.semModelo || []).includes(diaBrasilia(agora)) || horaBrasilia(agora) < (a.modeloDesde || 0)) return null;
   const vencidos = (a.modelos || []).filter(m => m.nome && idade >= m.dias * DIA && !(l.modelos || {})[m.id]);
   const m = vencidos[vencidos.length - 1];
   // Só no dia dele: o que passou mais de um dia não é mandado atrasado
