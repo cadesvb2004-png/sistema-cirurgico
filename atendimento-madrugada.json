@@ -51,7 +51,7 @@
       "id": "local",
       "titulo": "Local",
       "assuntos": ["valor", "como", "pagamento"],
-      "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n{mapa}\nQuer saber mais alguma coisa?"
+      "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n\n{mapa}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "como",
