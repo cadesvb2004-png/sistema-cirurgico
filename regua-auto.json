@@ -40,7 +40,14 @@
   },
   "sumiu": {
     "passos": [{ "min": 60 }, { "min": 120 }, { "min": 180, "manha": 8 }],
-    "textos": {}
+    "desistir": 7,
+    "textos": {
+      "local": [
+        { "texto": "O endereço fica bom para você?", "botoes": [{ "t": "Fica bom", "id": "n|comecar" }, "longe", "Não tenho interesse"] },
+        { "texto": "Você não precisa vir até aqui para saber o valor do seu caso\n\nÉ só fazer a panorâmica em uma unidade perto de você, e eu te mando o orçamento pelo WhatsApp", "botoes": [{ "t": "Quero a panorâmica", "id": "n|naotenho" }, { "t": "Já tenho panorâmica", "id": "n|tenho" }, "Não tenho interesse"] },
+        { "texto": "Ainda tem interesse no implante?", "botoes": ["Tenho interesse", "Não tenho interesse"] }
+      ]
+    }
   },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
   "desistir": 7,

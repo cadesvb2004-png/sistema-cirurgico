@@ -15,7 +15,7 @@ const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { sumiuAssunto, sumiuDecidir, sumiuBotoes, sumiuTem, sumiuLista } = require('../lib/sumiu.js');
+const { sumiuDesistiu, sumiuAssunto, sumiuDecidir, sumiuBotoes, sumiuTem, sumiuLista } = require('../lib/sumiu.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -237,6 +237,7 @@ function citacao(conv, id) {
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
   const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}) };
+  a.sumiu = { ...AUTO_PADRAO.sumiu, textos: { ...AUTO_PADRAO.sumiu.textos, ...(cfg?.auto?.sumiu?.textos || {}) } }; // assunto novo publicado vale mesmo com textos editados
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
@@ -282,6 +283,7 @@ const DIA = 24 * 3600000;
 function silencioDecidir(l, conv, a, agora) {
   if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) return null;
   const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
+  if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
   if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
   if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
@@ -556,9 +558,11 @@ async function receber(value) {
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^n\|/.test(msgNova?.botao || '');
     const peloBotao = botaoAuto && l.criadoEmMs >= nCfg.agoraEm;
+    // Botão de um lembrete e dos que vêm dele: responde mesmo se uma pessoa já tinha conversado, desde que a última mensagem seja automática
+    const peloAuto = !!conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()?.auto;
     const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
-    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (((madrugada || peloBotao || toque) && noiteAtende(conv, l)) || (toque && peloAuto && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)))) {
       noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
