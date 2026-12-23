@@ -5,8 +5,6 @@
   "botoes": {
     "valor": "Valor",
     "total": "Saber valor total",
-    "provisorio": "Sobre o provisório",
-    "coroa": "Coroa definitiva",
     "parcelar": "Valor parcelado",
     "parcelado": "Sim, no cartão",
     "semcartao": "Não tenho cartão",
@@ -160,28 +158,6 @@
         "local"
       ],
       "texto": "No boleto, os {quantos} implantes completos ficam com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
-    },
-    {
-      "id": "provisorio",
-      "titulo": "Sobre o provisório",
-      "assuntos": [
-        "coroa",
-        "pagamento",
-        "como",
-        "local"
-      ],
-      "texto": "Na maioria dos casos não é necessário provisório, se for um implante atrás não precisa\n\nSe for um implante nos dentes da frente vai precisar de provisório\n\nO custo do provisório é {provisorio} (só conseguimos saber depois dos exames)\n\nQuer saber mais alguma coisa?"
-    },
-    {
-      "id": "coroa",
-      "titulo": "Coroa definitiva",
-      "assuntos": [
-        "provisorio",
-        "pagamento",
-        "como",
-        "local"
-      ],
-      "texto": "A coroa definitiva é o dente que vai ser colocado em cima do pino depois de 4 a 6 meses de cicatrização\n\nAqui com a gente ela custa {coroa}\n\nO valor final depende da quantidade de implantes, do material e do tipo de fixação (cimento ou parafuso)\n\nEla pode ser confeccionada por nós mesmo ou em outro profissional da sua preferência\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pagamento",
