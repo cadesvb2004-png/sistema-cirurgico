@@ -92,10 +92,16 @@
       "texto": "Recebi, obrigado! De manhã te envio o pedido da panorâmica por aqui"
     },
     {
-      "id": "naoentendi",
-      "titulo": "Escreveu algo que o sistema não entende, ou mandou áudio",
+      "id": "audio",
+      "titulo": "Mandou áudio",
       "opcoes": ["valor", "local", "como"],
-      "texto": "Recebi sua mensagem! De manhã eu te respondo com calma\nEnquanto isso, posso te adiantar alguma destas informações?"
+      "texto": "Agora não consigo ouvir áudio por aqui\n\nPode me escrever sua dúvida ou tocar em um dos botões?"
+    },
+    {
+      "id": "naoentendi",
+      "titulo": "Escreveu algo que o sistema não entende",
+      "opcoes": ["valor", "local", "como"],
+      "texto": "Recebi sua mensagem! De manhã eu te respondo com calma\n\nEnquanto isso, posso te adiantar alguma destas informações?"
     }
   ]
 }
