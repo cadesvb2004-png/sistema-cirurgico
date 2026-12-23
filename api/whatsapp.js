@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
+const { PERIODOS, voltaId, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -331,9 +332,33 @@ async function tick() {
   await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
   return { ativo: true, enviadas };
 }
+const autoPartes = (txt, nome, cfg, a) => { const texto = autoTexto(txt, nome, cfg); return a.partes ? emPartes(texto).map(x => ({ texto: x })) : [{ texto }]; };
+// Ele escolheu manhã, tarde ou noite: a linha auto:volta:<numero> { em } espera a hora e o sistema volta a chamar uma vez
+async function voltaMarcar(wa, leadId, p, conv, cfg, a) {
+  const agora = Date.now(), v = voltaQuando(p, agora);
+  await gravar(`auto:volta:${digitos(wa)}`, { volta: p, wa: digitos(wa), leadId, pedido: agora, em: v.em });
+  await enviarPartes({ para: conv.wa, leadId, auto: true, passo: 'volta0' }, autoPartes(a.volta.confirma.replace(/\{quando\}/g, v.quando), conv.nome, cfg, a));
+}
+async function voltaLinha(row, st, cfg, a, agora) {
+  const conv = await ler(`wa:conv:${st.wa}`), d = voltaDecidir(st, conv, agora);
+  if (d.espera) return false;
+  // Apaga antes de mandar, conferindo a versão: duas chamadas juntas não mandam duas vezes
+  const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'DELETE', prefer: 'return=representation' });
+  if (d.fim || !reservou || !reservou.length) return false;
+  let l = await ler(`lead:${st.leadId}`);
+  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) return false;
+  let falha = '';
+  try { await enviarPartes({ para: st.wa, leadId: st.leadId, passo: 'volta', auto: true }, autoPartes(a.volta.texto.replace(/\{periodo\}/g, PERIODOS[st.volta].nome), conv.nome, cfg, a)); }
+  catch (e) { falha = e.message; }
+  l = await ler(`lead:${st.leadId}`);
+  if (l) { hist(l, falha ? `Retorno no período escolhido não saiu: ${falha}` : `Retorno no período que ele escolheu (${PERIODOS[st.volta].nome})`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  if (falha) await avisarAparelhos({ titulo: conv.nome || conv.fone, texto: `Pediu para ser chamado ${PERIODOS[st.volta].nome} e a mensagem não saiu. Chame pelo sistema.`, wa: conv.wa, tag: 'wa-' + st.wa + '-volta', grupo: 'wa-' + st.wa }).catch(() => {});
+  return !falha;
+}
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
+  if (st.volta) return voltaLinha(row, st, cfg, a, agora);
   const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
   const conv = await ler(`wa:conv:${st.wa}`);
   const d = autoDecidir(st, conv, a, agora);
@@ -353,8 +378,9 @@ async function autoLinha(row, cfg, a) {
     if (pergunta) await filtroMandar(conv, f, st.leadId);
     else if (noite) await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, noiteMensagem(noiteCfg(cfg), 'inicio', [], st.dia));
     else {
-      const texto = autoTexto(p.texto, conv.nome, cfg);
-      await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, a.partes ? emPartes(texto).map(x => ({ texto: x })) : [{ texto }]);
+      const partes = autoPartes(p.texto, conv.nome, cfg, a);
+      if (p.botoes?.length) partes.push({ interativo: { texto: partes.pop().texto, botoes: p.botoes.map(t => ({ id: voltaId(t) || t, t })) } });
+      await enviarPartes({ para: st.wa, leadId: st.leadId, passo: p.id, auto: true }, partes);
     }
   } catch (e) { falha = e.message; }
   if (falha && pergunta) { // o filtro não começou: volta a ser um lead comum, com aviso
@@ -498,7 +524,9 @@ async function receber(value) {
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^n\|/.test(msgNova?.botao || '');
     const peloBotao = botaoAuto && l.criadoEmMs >= nCfg.agoraEm;
-    if (aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+    const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
+    if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
+    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
@@ -516,6 +544,10 @@ async function receber(value) {
     const antesDosDados = avisos.length;
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     if (aviso.mudo && madrugada) avisos.slice(antesDosDados).forEach(a => { a.mudo = true; });
+    if (volta) {
+      try { await voltaMarcar(wa, l.id, volta, conv, cfg, aCfg); }
+      catch (e) { console.error('volta', e.message); aviso.mudo = false; aviso.texto = `Prefere conversar ${PERIODOS[volta].nome}. A resposta automática não saiu.`; }
+    }
     if (noiteMsg) {
       try { await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
       catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
