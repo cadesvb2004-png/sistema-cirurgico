@@ -160,6 +160,11 @@
       "texto": "No boleto, os {quantos} implantes completos ficam com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "socoroa",
+      "titulo": "Quer só a coroa ou só o provisório",
+      "texto": "Não fazemos apenas a coroa nem apenas o provisório\n\nNesse caso você precisa procurar um especialista em prótese, que é o profissional que faz isso\n\nInfelizmente não podemos te ajudar nisso"
+    },
+    {
       "id": "pagamento",
       "titulo": "Formas de pagamento",
       "assuntos": [
