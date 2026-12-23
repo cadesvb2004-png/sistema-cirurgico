@@ -957,7 +957,7 @@ module.exports = async (req, res) => {
         try { const n = await graph(`/${WA_PHONE_ID}?fields=display_phone_number,verified_name,name_status,quality_rating,messaging_limit_tier`); numero = n; }
         catch (e) { numero = { erro: e.message }; }
       }
-      return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero });
+      return res.status(200).json({ ok: !falta.length && numero && !numero.erro, falta, numero, ia: !!process.env.ANTHROPIC_API_KEY });
     }
     // Agendador (Supabase, a cada minuto). Sem chave de propósito: só manda o que já está vencido, nunca duas vezes, e não devolve dado de ninguém
     if (req.method === 'GET' && q.tick !== undefined) {
