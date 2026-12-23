@@ -2,7 +2,6 @@
   "ligado": true,
   "ini": 0,
   "fim": 6,
-  "mapa": "https://maps.google.com/?q=Liberty+Mall+Asa+Norte+Brasilia",
   "botoes": {
     "valor": "Valor",
     "provisorio": "Sobre o provisório",
@@ -51,7 +50,7 @@
       "id": "local",
       "titulo": "Local",
       "assuntos": ["valor", "como", "pagamento"],
-      "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n\n{mapa}\n\nQuer saber mais alguma coisa?"
+      "texto": "Nossa clínica fica no Edifício Liberty Mall, no comecinho da Asa Norte, na frente do HRAN\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "como",
