@@ -243,13 +243,6 @@ function autoTexto(txt, nome, cfg) {
   const n = p.length > 1 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
   return String(txt || '').replace(/(,?\s*)\{nome\}/g, (m, antes) => n ? antes + n : '').replace(/\{doutor\}/g, cfg?.doutor || 'Dr. Cádes Viana').replace(/\{preco\}/g, cfg?.preco || '').trim();
 }
-// Último lembrete: conta de quando o lead chamou (aposContato), para caber nas 24 h da Meta. Se cair fora do horário,
-// adianta para 15 minutos antes do fim do dia; nunca sai a menos de 2 horas da mensagem anterior
-function autoHoraContato(a, p, contato, ultima) {
-  let t = contato + p.min * 60000;
-  if (!autoNaJanela(a, t)) { while (!autoNaJanela(a, t)) t -= 60000; t -= 14 * 60000; }
-  return Math.max(t, ultima + 2 * 3600000);
-}
 // Decide o que fazer com uma linha agora: { fim } acabou, { espera } ainda não, { passo } mandar este passo
 function autoDecidir(st, conv, a, agora) {
   if (!conv) return { fim: 'conversa apagada' };
@@ -272,10 +265,10 @@ function autoDecidir(st, conv, a, agora) {
   if (passo > 0 && !daClinica.length) return { espera: true }; // chamou de madrugada: espera a resposta manual
   if (st.noite && passo === 0) return autoNaJanela(a, agora) ? { passo } : { espera: true }; // chamou de madrugada: sai às 6h
   const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
-  const hora = passo > 0 && p.aposContato ? autoHoraContato(a, p, conv.ultimaRecebidaEm || st.desde, base) : base + p.min * 60000;
-  if (agora < hora) return { espera: true };
+  if (agora < base + p.min * 60000) return { espera: true };
   // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
   if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
+  if (p.manha && horaBrasilia(agora) < p.manha) return { espera: true }; // passou da meia-noite: sai de manhã, a partir desta hora
   return { passo };
 }
 // ---------- Quem nunca respondeu: do 2º dia até desistir (regra do Dr. Cádes: 7 dias, sem pagar por mensagem) ----------

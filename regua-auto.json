@@ -13,7 +13,7 @@
     {
       "id": "a1",
       "titulo": "Sem resposta 1",
-      "min": 30,
+      "min": 60,
       "texto": "Oi... alguém aí interessado em implantes?"
     },
     {
@@ -25,8 +25,8 @@
     {
       "id": "a3",
       "titulo": "Sem resposta 3 (última)",
-      "min": 1320,
-      "aposContato": true,
+      "min": 180,
+      "manha": 8,
       "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?\nSe tiver interesse, me responde SIM que eu continuo seu atendimento"
     }
   ],

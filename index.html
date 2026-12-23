@@ -22336,8 +22336,7 @@ function mktHtmlAuto(a, f) {
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
-      : p.aposContato ? `<label class="mkt-horas"><input class="form-input" type="number" min="1" max="23" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h depois que ele chamou</label>`
-      : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta</label>`}</div>
+      : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea></div>`).join('')}
   </div>`;
 }
@@ -22352,7 +22351,6 @@ async function mktAutoCampo(i, campo, valor) {
   if (campo === 'min') {
     const h = Number(String(valor).replace(',', '.'));
     if (!(h > 0)) { toast('Informe as horas', 'warning'); mktRender(); return; }
-    if (h > 23 && mktCfg().auto.passos[i].aposContato) { toast('Use no máximo 23 horas: depois de 24 h o WhatsApp não aceita texto livre', 'warning'); mktRender(); return; }
     valor = Math.round(h * 60);
   } else {
     valor = String(valor).trim();
