@@ -45,7 +45,7 @@
       "id": "pagamento",
       "titulo": "Formas de pagamento",
       "assuntos": ["local", "como", "valor"],
-      "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. Se o seu nome tiver restrição, dá para fazer com um avalista\nQuer saber mais alguma coisa?"
+      "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais\n\nSe for no boleto, seu nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "local",
