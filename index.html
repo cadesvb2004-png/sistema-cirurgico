@@ -22748,10 +22748,10 @@ function mktInfoHtml() {
   const i = mktInfo();
   if (!i) return '<span id="mktInfoBt" hidden></span>';
   const v = i.valores;
-  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Coroa ${mktInfoFaixa(v.coroaMin, v.coroaMax)}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
+  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo à vista R$ ${orcValorInput(v.completo)} · Coroa ${mktInfoFaixa(v.coroaMin, v.coroaMax)}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
 }
 function mktInfoPintar() { const b = document.getElementById('mktInfoBt'); if (b) b.outerHTML = mktInfoHtml(); }
-const MKT_INFO_CAMPOS = [['implante', 'Implante, por dente'], ['coroaMin', 'Coroa: de'], ['coroaMax', 'Coroa: até'], ['provisorioMin', 'Provisório: de'], ['provisorioMax', 'Provisório: até']];
+const MKT_INFO_CAMPOS = [['implante', 'Só o implante'], ['completo', 'Completo à vista'], ['coroaMin', 'Coroa: de'], ['coroaMax', 'Coroa: até'], ['provisorioMin', 'Provisório: de'], ['provisorioMax', 'Provisório: até']];
 async function mktInfoAbrir() {
   await mktWaAutoReler(); // pode ter sido mudado em outro aparelho
   const i = mktInfo();
@@ -22759,8 +22759,7 @@ async function mktInfoAbrir() {
   const campo = ([k, rot]) => orcCampo(rot + ' (R$)', 'mktInfo_' + k, orcValorInput(i.valores[k]), { req: true, cls: 'campo-reais', attrs: 'inputmode="decimal" placeholder="0,00" oninput="mktInfoTotal()"' });
   finOverlay('mktInfoOv', 'Valores e informações', `<div data-keep-case>
     <div class="form-hint" style="margin-bottom:14px;">Todo preço do atendimento automático sai daqui. Salvou, a próxima resposta já sai com o valor novo.</div>
-    ${campo(MKT_INFO_CAMPOS[0])}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end;">${MKT_INFO_CAMPOS.slice(1).map(campo).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end;">${MKT_INFO_CAMPOS.map(campo).join('')}</div>
     <div class="form-hint" id="mktInfoTotal" style="margin:10px 0 16px;"></div>
     <label class="form-label" for="mktInfoTexto">Outras informações, uma por linha</label>
     <textarea class="form-input" id="mktInfoTexto" rows="12" maxlength="8000">${escapeHtml(i.texto)}</textarea>
@@ -22773,7 +22772,7 @@ async function mktInfoAbrir() {
 const mktInfoLer = () => Object.fromEntries(MKT_INFO_CAMPOS.map(([k]) => [k, orcParseValor(document.getElementById('mktInfo_' + k)?.value || '')]));
 function mktInfoTotal() {
   const v = mktInfoLer(), el = document.getElementById('mktInfoTotal');
-  if (el) el.textContent = v.implante > 0 && v.coroaMin > 0 && v.coroaMax >= v.coroaMin ? `Dente completo (implante + coroa): ${mktInfoFaixa(v.implante + v.coroaMin, v.implante + v.coroaMax)}. O sistema soma sozinho.` : '';
+  if (el) el.textContent = v.completo > 0 ? `Quem pergunta o total ouve: ${mktInfoFaixa(v.completo, v.completo)} à vista no Pix, com implante, coroa e provisório, para 1 dente.` : '';
 }
 async function mktInfoSalvar(btn) {
   const valores = mktInfoLer(), texto = document.getElementById('mktInfoTexto').value.trim();
@@ -22935,14 +22934,14 @@ function mktIaTirarPreco(txt) {
   const v = mktInfo()?.valores; if (!v) return txt;
   const num = n => { const [r, c] = Number(n).toFixed(2).split('.'); return `(?:R\\$\\s*)?(?<![\\d.,])${r.replace(/\B(?=(\d{3})+(?!\d))/g, '\\.?')}(?:,${c})?(?![.,]?\\d)(?:\\s*reais)?`; };
   const faixa = (a, b) => a === b ? num(a) : `(?:de\\s+)?${num(a)}\\s*(?:a|até|ate|e|-)\\s*${num(b)}`;
-  for (const [k, re] of [['total', faixa(v.implante + v.coroaMin, v.implante + v.coroaMax)], ['coroa', faixa(v.coroaMin, v.coroaMax)], ['provisorio', faixa(v.provisorioMin, v.provisorioMax)], ['implante', num(v.implante)]])
+  for (const [k, re] of [['total', num(v.completo)], ['coroa', faixa(v.coroaMin, v.coroaMax)], ['provisorio', faixa(v.provisorioMin, v.provisorioMax)], ['implante', num(v.implante)]])
     txt = txt.replace(new RegExp(re, 'gi'), `{${k}}`);
   return txt;
 }
 function mktIaPreencher(txt) {
   const v = mktInfo()?.valores; if (!v) return txt;
   const f = (a, b) => (a === b ? '' : 'de ') + mktInfoFaixa(a, b);
-  const t = { implante: mktInfoFaixa(v.implante, v.implante), coroa: f(v.coroaMin, v.coroaMax), provisorio: f(v.provisorioMin, v.provisorioMax), total: f(v.implante + v.coroaMin, v.implante + v.coroaMax) };
+  const t = { implante: mktInfoFaixa(v.implante, v.implante), coroa: f(v.coroaMin, v.coroaMax), provisorio: f(v.provisorioMin, v.provisorioMax), total: mktInfoFaixa(v.completo, v.completo) };
   return txt.replace(/\{(implante|coroa|provisorio|total)\}/g, (_, k) => t[k]);
 }
 // O que o lead perguntou antes desta resposta: a mensagem citada ou as últimas que ele escreveu

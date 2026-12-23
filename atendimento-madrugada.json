@@ -32,7 +32,7 @@
       "id": "total",
       "titulo": "Pergunta o valor total, do dente pronto",
       "assuntos": ["pagamento", "como", "local", "provisorio"],
-      "texto": "O dente completo (implante com a coroa definitiva) fica {total} cada um\n\nO valor final depende do tipo de coroa que você escolher\n\nQuer saber mais alguma coisa?"
+      "texto": "O implante unitário completo, já com a coroa e o provisório, fica {total} à vista no Pix\n\nEsse valor é para 1 dente\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",
