@@ -1,7 +1,7 @@
 {
   "modelo": "claude-haiku-5-5",
   "maximoPorDia": 30,
-  "pessoa": "Boa pergunta! Vou confirmar com o doutor e te respondo por aqui",
+  "pessoa": "Recebi sua mensagem! Vou confirmar com o doutor e te respondo por aqui",
   "valores": {
     "implante": 700,
     "coroaMin": 500,
