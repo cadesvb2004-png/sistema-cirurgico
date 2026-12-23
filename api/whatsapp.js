@@ -178,19 +178,31 @@ function filtroReceber(conv, l, msg, aviso, f) {
   return !(antes === 'separado' && c.fim === 'nao'); // não repete a despedida
 }
 
-// A Meta manda "entregue" e "lida" quase juntos, em chamadas paralelas: uma podia sobrescrever a outra
-// (o "lida" se perdia e o tique ficava cinza). Grava, confere depois e refaz se outra chamada passou por cima.
 const espera = ms => new Promise(ok => setTimeout(ok, ms));
-async function atualizarConv(ck, aplicar, confere) {
-  for (let i = 0; i < 4; i++) {
-    const conv = await ler(ck);
-    if (!conv || aplicar(conv) === false) return;
-    await gravar(ck, conv, conv.criadoEm);
-    await espera(300 + Math.random() * 300);
-    const depois = await ler(ck);
-    if (!depois || confere(depois)) return;
+// Toda mudança numa conversa passa por aqui. A Meta chama várias vezes ao mesmo tempo ("entregue", "lida", mensagem nova)
+// enquanto o sistema ainda está mandando: quem gravava por último apagava o que o outro tinha acabado de guardar.
+// created_at serve de versão: só grava se ninguém mexeu desde a leitura; senão lê de novo e refaz.
+// mudar(conv ou null) altera a conversa e pode devolver uma nova; devolver false desiste.
+async function mudarConv(ck, mudar) {
+  for (let i = 0; ; i++) {
+    const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(ck)}&limit=1`))?.[0];
+    const lida = row ? parse(row.data) : null, r = mudar(lida);
+    if (r === false) return lida;
+    const conv = r || lida;
+    if (!conv) return null;
+    if (i >= 12) { await gravar(ck, conv, Number(row?.created_at || conv.criadoEm) + 1); return conv; } // não perde a mensagem por disputa
+    if (row) {
+      const ok = await supa(`/images?key=eq.${encodeURIComponent(ck)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
+        body: JSON.stringify({ data: JSON.stringify(conv), created_at: Number(row.created_at) + 1 }) });
+      if (ok && ok.length) return conv;
+    } else {
+      try { await supa('/images', { method: 'POST', body: JSON.stringify({ key: ck, data: JSON.stringify(conv), created_at: conv.criadoEm || Date.now() }) }); return conv; }
+      catch (e) { if (!/Supabase 409/.test(e.message)) throw e; } // outra chamada criou primeiro
+    }
+    await espera(20 + Math.random() * 80 * (i + 1));
   }
 }
+const atualizarConv = (ck, aplicar) => mudarConv(ck, conv => conv ? aplicar(conv) : false);
 const ORDEM_ST = ['enviada', 'sent', 'delivered', 'read'];
 // Paciente respondeu: tudo que a clínica mandou antes dessa mensagem foi lido (é o que o WhatsApp mostra)
 function marcarLidasAte(conv, ate) {
@@ -334,6 +346,7 @@ async function tick() {
     try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
   }
   await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
+  await relerDados(Date.now()).catch(e => console.error('reler', e.message));
   return { ativo: true, enviadas };
 }
 const autoPartes = (txt, nome, cfg, a) => { const texto = autoTexto(txt, nome, cfg); return a.partes ? emPartes(texto).map(x => ({ texto: x })) : [{ texto }]; };
@@ -414,7 +427,7 @@ async function autoLinha(row, cfg, a) {
     }
   } catch (e) { falha = e.message; }
   if (falha && pergunta) { // o filtro não começou: volta a ser um lead comum, com aviso
-    await atualizarConv(`wa:conv:${st.wa}`, c => { if (c.filtro) c.filtro.st = 'erro'; }, c => c.filtro?.st === 'erro').catch(() => {});
+    await atualizarConv(`wa:conv:${st.wa}`, c => { if (c.filtro) c.filtro.st = 'erro'; }).catch(() => {});
     await avisarAparelhos({ titulo: '🆕 Novo lead: ' + (conv.nome || conv.fone), texto: 'A primeira pergunta não saiu. Responda pelo sistema.', wa: conv.wa, tag: 'wa-' + st.wa + '-filtro', grupo: 'wa-' + st.wa }).catch(() => {});
   }
   if (falha && noite) await avisarAparelhos({ titulo: '🆕 Novo lead: ' + (conv.nome || conv.fone), texto: 'As boas-vindas automáticas não saíram. Responda pelo sistema.', wa: conv.wa, tag: 'wa-' + st.wa + '-noite', grupo: 'wa-' + st.wa }).catch(() => {});
@@ -472,6 +485,28 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
     avisos.push({ titulo: '🦷 Panorâmica pronta: ' + l.nome, texto: 'Nome e nascimento salvos. Toque para conferir e enviar o pedido.', wa: conv.wa, tag: g + '-pan', grupo: g });
   }
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+}
+
+// Uma vez por hora: lead que tocou em "Não tenho" e mandou nome e nascimento, mas a ficha não foi preenchida na hora
+async function relerDados(agora) {
+  const K = 'config:releitura', hora = Math.floor(agora / 3600000);
+  const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
+  if (row) {
+    if (parse(row.data)?.hora === hora) return;
+    const reservou = await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
+      body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+    if (!reservou || !reservou.length) return;
+  } else await gravar(K, { hora });
+  const avisos = [];
+  for (const x of await lerPrefixo('lead:')) {
+    if (!x.wa || x.pid || x.dadosLidos?.nome && x.dadosLidos?.nascimento || agora - (x.ultimaMsgEm || 0) > 3 * DIA) continue;
+    try {
+      const ck = `wa:conv:${digitos(x.wa)}`, conv = await ler(ck);
+      if (conv?.noite?.vistos?.includes('naotenho')) await guardarDadosPaciente(ck, x.id, avisos);
+    } catch (e) { console.error('reler', x.id, e.message); }
+  }
+  const h = horaBrasilia(agora);
+  if (h >= 6) for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
 }
 
 async function receber(value) {
@@ -613,7 +648,7 @@ async function receber(value) {
     const quer = s.status === 'failed' ? 'failed' : s.status;
     // Janela grátis do anúncio: a Meta informa até quando vale. Fora dela, nenhum modelo sai sozinho
     const gratis = s.pricing?.type === 'free_entry_point' || s.conversation?.origin?.type === 'referral_conversion' ? Number(s.conversation?.expiration_timestamp) * 1000 : 0;
-    if (gratis > 0) await atualizarConv(ck, conv => { if (conv.gratisAte === gratis) return false; conv.gratisAte = gratis; }, conv => conv.gratisAte === gratis);
+    if (gratis > 0) await atualizarConv(ck, conv => { if (conv.gratisAte === gratis) return false; conv.gratisAte = gratis; });
     await atualizarConv(ck, conv => {
       const msg = conv.msgs?.find(x => x.id === s.id);
       if (!msg) return false;
@@ -621,9 +656,6 @@ async function receber(value) {
       if (ORDEM_ST.indexOf(quer) <= ORDEM_ST.indexOf(msg.status || 'enviada')) return false;
       msg.status = quer;
       if (quer === 'read') marcarLidasAte(conv, msg.em);
-    }, conv => {
-      const msg = conv.msgs?.find(x => x.id === s.id);
-      return !msg || msg.status === 'failed' || ORDEM_ST.indexOf(msg.status || 'enviada') >= ORDEM_ST.indexOf(quer);
     });
   }  await avisarTelas(mudaram);
 
@@ -728,15 +760,18 @@ async function enviar(b) {
   const id = j.messages?.[0]?.id || 'out_' + uid();
   // A Meta devolve o número como o WhatsApp conhece (no Brasil às vezes sem o 9): a conversa fica nesse número
   const waReal = digitos(j.contacts?.[0]?.wa_id || wa);
-  let ck = `wa:conv:${waReal}`, conv = await ler(ck);
-  if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
-  if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
-  const cit = citacao(conv, citada);
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
-  if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
-  conv.ultimaEm = Date.now();
-  if (b.leadId) conv.leadId = b.leadId;
-  await gravar(ck, conv, conv.criadoEm);
+  let ck = `wa:conv:${waReal}`;
+  if (waReal !== digitos(wa) && !await ler(ck) && await ler(`wa:conv:${digitos(wa)}`)) ck = `wa:conv:${digitos(wa)}`;
+  const em = Date.now();
+  const conv = await mudarConv(ck, atual => {
+    const conv = atual || { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: em, ...(b.semFunil ? { semFunil: true } : {}) };
+    const cit = citacao(conv, citada);
+    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
+    if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
+    conv.ultimaEm = em;
+    if (b.leadId) conv.leadId = b.leadId;
+    return conv;
+  });
   if (b.noite && !b.segue) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
@@ -776,23 +811,20 @@ async function salvarPerfil(p) {
   return { perfil, avisoFoto };
 }
 
-// Grava a conversa com a mensagem recebida; se outra chamada gravou por cima, junta de novo
+// Junta a mensagem recebida ao que está guardado agora (a conversa pode ter mudado desde a leitura)
 async function gravarConvComMsg(ck, conv, msgId, quando) {
-  await gravar(ck, conv, conv.criadoEm);
-  await avisarTelas([digitos(conv.wa || ck.slice(8))]);
   const nova = conv.msgs.find(x => x.id === msgId);
-  for (let i = 0; i < 3; i++) {
-    await espera(300 + Math.random() * 300);
-    const d = await ler(ck);
-    if (!d || d.msgs?.some(x => x.id === msgId)) return;
+  await mudarConv(ck, d => {
+    if (!d) return conv;
+    if (d.msgs?.some(x => x.id === msgId)) return false;
+    d.nome = conv.nome; if (conv.leadId) d.leadId = conv.leadId;
     if (conv.filtro) d.filtro = conv.filtro;
-    if (conv.noite) d.noite = conv.noite;
-    d.msgs.push(nova); d.msgs.sort((a, b) => a.em - b.em);
-    if (d.msgs.length > MAX_MSGS) d.msgs = d.msgs.slice(-MAX_MSGS);
+    if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
+    d.msgs = [...(d.msgs || []), nova].sort((a, b) => a.em - b.em).slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
     d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);
-    await gravar(ck, d, d.criadoEm);
-  }
+  });
+  await avisarTelas([digitos(conv.wa || ck.slice(8))]);
 }
 
 // ---------- Notificações no celular (Web Push, padrão aberto, sem custo) ----------
