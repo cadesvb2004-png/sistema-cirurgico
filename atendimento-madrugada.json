@@ -46,13 +46,13 @@
       "id": "boleto",
       "titulo": "Pergunta quanto fica no boleto",
       "assuntos": ["parcelado", "como", "local"],
-      "texto": "No boleto, o implante completo, já com a coroa e o provisório, fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, para 1 dente\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
+      "texto": "No boleto, o implante completo, já com a coroa e o provisório, fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, para 1 dente\n\n{maisprazo}\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "boletovarios",
       "titulo": "Diz quantos implantes precisa (a IA faz a conta do boleto)",
       "assuntos": ["como", "local", "pagamento"],
-      "texto": "Para {quantos} implantes completos, já com a coroa e o provisório, no boleto fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nSe preferir pagar no Pix ou no cartão, me avise que eu confirmo o valor com o doutor\n\nQuer saber mais alguma coisa?"
+      "texto": "Para {quantos} implantes completos, já com a coroa e o provisório, no boleto fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nSe preferir pagar no Pix ou no cartão, me avise que eu confirmo o valor com o doutor\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",

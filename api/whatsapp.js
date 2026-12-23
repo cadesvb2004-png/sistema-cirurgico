@@ -45,16 +45,17 @@ async function ler(key) {
   return rows && rows.length ? parse(rows[0].data) : null;
 }
 // Configuração do Marketing com as taxas do cartão do botão Taxas (Financeiro), que entram na conta das parcelas. Sem elas, valem as do conhecimento-ia.json
-let taxasGuardadas = { em: 0, credito: {} };
+let taxasGuardadas = { em: 0, credito: {}, boleto: undefined };
 async function lerCfg() {
   const cfg = await ler('config:marketing');
   if (Date.now() - taxasGuardadas.em > 60000) {
     try {
-      const rows = await supa('/counters?select=key,value&key=like.taxa_credito_%25');
-      taxasGuardadas = { em: Date.now(), credito: Object.fromEntries((Array.isArray(rows) ? rows : []).filter(r => /^taxa_credito_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(13), Number(r.value) / 100])) };
+      const rows = await supa('/counters?select=key,value&key=like.taxa_%25');
+      const l = Array.isArray(rows) ? rows : [], b = l.find(r => r.key === 'taxa_boleto');
+      taxasGuardadas = { em: Date.now(), boleto: b ? Number(b.value) / 100 : undefined, credito: Object.fromEntries(l.filter(r => /^taxa_credito_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(13), Number(r.value) / 100])) };
     } catch (e) { console.error('taxas', e.message); }
   }
-  return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito };
+  return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito, tarifaBoleto: taxasGuardadas.boleto };
 }
 async function lerPrefixo(pre) {
   const rows = await supa(`/images?select=key,data&key=like.${encodeURIComponent(pre)}%25&limit=10000`);
