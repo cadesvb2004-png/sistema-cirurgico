@@ -22379,8 +22379,9 @@ function mktHtmlSumiu(a, n) {
   const vez = id => Math.max(...Object.values(s.assuntos).map(l => l.indexOf(id))) + 1;
   return `<div class="mkt-bloco" id="mktSumiu" data-keep-case>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;"><div class="fx-sub">Atendimento automático: quem parou de responder · ${a.ativo ? '<span style="color:#2e7d32;">ligada</span>' : '<span style="color:var(--text-dim);">desligada</span>'}</div>
-      <label class="mkt-horas">um lembrete a cada <input class="form-input" type="number" min="1" step="1" value="${s.min}" onchange="mktSumiuMin(this.value)"> min</label></div>
-    <div class="form-hint" style="margin-bottom:10px;">Até 3 lembretes, conforme o último assunto que ele viu. Param quando ele responde ou quando você escreve para ele. O que passar da meia-noite sai a partir das ${s.manha}h.${s.desistir ? ` Quem não responder em ${s.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''}</div>
+      </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;">${s.min.map((m, i) => `<label class="mkt-horas">${i + 1}º: ${i ? 'mais' : 'depois de'} <input class="form-input" type="number" min="1" step="1" value="${m}" onchange="mktSumiuMin(${i},this.value)"> min</label>`).join('')}</div>
+    <div class="form-hint" style="margin-bottom:10px;">Até 3 lembretes, conforme o último assunto que ele viu. Param quando ele responde ou quando você escreve para ele. Se ele responder e parar de novo, a conta volta ao 1º tempo. ${s.madrugada ? `De madrugada só sai o 1º; os outros esperam as ${s.manha}h.` : `O que passar da meia-noite sai a partir das ${s.manha}h.`}${s.desistir ? ` Quem não responder em ${s.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''}</div>
     ${Object.entries(s.mensagens).map(([id, m]) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(onde(id))}</b><span class="mkt-horas">${vez(id)}º lembrete</span></div>
       <textarea class="form-input" rows="${m.texto.split('\n').length + 1}" onchange="mktSumiuTexto('${id}',this.value)">${escapeHtml(m.texto)}</textarea>
@@ -22388,7 +22389,7 @@ function mktHtmlSumiu(a, n) {
   </div>`;
 }
 const mktSumiuTexto = (id, valor) => mktAutoTexto(valor, (a, v) => { a.sumiu = { ...a.sumiu, mensagens: { ...a.sumiu.mensagens, [id]: { ...a.sumiu.mensagens[id], texto: v } } }; });
-const mktSumiuMin = valor => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, min: Math.max(1, Math.round(Number(valor)) || 10) }; });
+const mktSumiuMin = (i, valor) => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, min: a.sumiu.min.map((m, j) => j === i ? Math.max(1, Math.round(Number(valor)) || m) : m) }; });
 function mktHtmlNoite(n, a) {
   if (!n) return '';
   const vale = n.ligado && a.ativo;
