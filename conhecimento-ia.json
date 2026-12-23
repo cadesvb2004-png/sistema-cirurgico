@@ -5,6 +5,7 @@
   "valores": {
     "implante": 700,
     "completo": 1799,
+    "parcela": 160,
     "coroaMin": 500,
     "coroaMax": 1500,
     "provisorioMin": 150,

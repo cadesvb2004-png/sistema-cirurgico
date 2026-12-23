@@ -6,6 +6,7 @@
     "valor": "Valor",
     "provisorio": "Sobre o provisório",
     "coroa": "Coroa definitiva",
+    "parcelado": "Valor parcelado",
     "pagamento": "Formas de pagamento",
     "local": "Local",
     "como": "Como funciona",
@@ -31,8 +32,14 @@
     {
       "id": "total",
       "titulo": "Pergunta o valor total, do dente pronto",
-      "assuntos": ["pagamento", "como", "local", "provisorio"],
+      "assuntos": ["parcelado", "como", "pagamento", "local", "provisorio"],
       "texto": "O implante unitário completo, já com a coroa e o provisório, fica {total} à vista no Pix\n\nEsse valor é para 1 dente\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "parcelado",
+      "titulo": "Pergunta quanto fica parcelado",
+      "assuntos": ["como", "local", "pagamento"],
+      "texto": "O implante completo, já com a coroa e o provisório, fica em {parcela} no cartão de crédito\n\nO total no cartão é {totalcartao}. À vista no Pix fica {total}\n\nEsse valor é para 1 dente\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",
@@ -49,7 +56,7 @@
     {
       "id": "pagamento",
       "titulo": "Formas de pagamento",
-      "assuntos": ["local", "como", "valor"],
+      "assuntos": ["parcelado", "local", "como", "valor"],
       "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais\n\nSe for no boleto, seu nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
     },
     {
