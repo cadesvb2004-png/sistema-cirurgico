@@ -22362,8 +22362,8 @@ function mktHtmlNoite(n, a) {
     <div class="form-hint" style="margin-bottom:10px;">Da meia-noite às ${n.fim}h, quem você ainda não atendeu é respondido com botões, e o seu celular não toca. Os assuntos que ele já viu saem dos botões. Para dividir um texto em mais de uma mensagem, deixe uma linha em branco entre as partes; os botões vão na última. Depois das ${n.fim}h volta o modelo normal; quem tocar num botão antigo ainda recebe a resposta, até você escrever para ele.</div>
     ${n.mensagens.map(m => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b>${escapeHtml(m.titulo)}</b></div>
-      <textarea class="form-input" rows="${Math.min(9, m.texto.split('\n').length + 1)}" maxlength="3000" onchange="mktNoiteTexto('${m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
-      ${m.opcoes || m.assuntos ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${(m.opcoes || [...m.assuntos.slice(0, 2), 'comecar']).map(o => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(n.botoes[o])}</span>`).join('')}</div>` : ''}</div>`).join('')}
+      <textarea class="form-input" rows="${Math.min(14, m.texto.split('\n').length + 1)}" maxlength="3000" onchange="mktNoiteTexto('${m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
+      ${m.opcoes || m.assuntos ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${(m.opcoes || (m.agendarPrimeiro ? ['comecar', ...m.assuntos.slice(0, 2)] : [...m.assuntos.slice(0, 2), 'comecar'])).map(o => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(n.botoes[o])}</span>`).join('')}</div>` : ''}</div>`).join('')}
   </div>`;
 }
 async function mktNoiteSalvar(muda) {
