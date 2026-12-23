@@ -31,6 +31,8 @@
     }
   ],
   "desistir": 7,
+  "semModelo": ["2026-12-25"],
+  "modeloDesde": 8,
   "modelos": [
     {
       "id": "m3",
