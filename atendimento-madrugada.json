@@ -50,9 +50,9 @@
     },
     {
       "id": "boletovarios",
-      "titulo": "Diz quantos implantes precisa (a IA faz a conta do boleto)",
+      "titulo": "Diz quantos implantes precisa (a IA faz a conta)",
       "assuntos": ["como", "local", "pagamento"],
-      "texto": "Para {quantos} implantes completos, já com a coroa e o provisório, no boleto fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nSe preferir pagar no Pix ou no cartão, me avise que eu confirmo o valor com o doutor\n\nQuer saber mais alguma coisa?"
+      "texto": "Para {quantos} implantes completos, já com a coroa e o provisório, no boleto fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nÀ vista no Pix fica {pixvarios}. No cartão, {cartaovarios}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",
