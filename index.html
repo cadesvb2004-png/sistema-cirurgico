@@ -22390,7 +22390,7 @@ function mktHtmlAuto(a, f) {
       <textarea class="form-input" rows="4" onchange="mktAutoVolta('texto',this.value)">${escapeHtml(a.volta.texto)}</textarea>` : ''}</div>`).join('')}
   </div>`;
 }
-const MKT_SUMIU = { valor: 'Valor', provisorio: 'Provisório', coroa: 'Coroa', pagamento: 'Formas de pagamento', local: 'Local', como: 'Como funciona', agendar: 'Quero agendar', pedido: 'Pediu a panorâmica e não mandou os dados', exame: 'Disse que já tem a panorâmica', geral: 'Perguntou de outra região, ou resposta da IA', boleto: 'Parou nas perguntas do boleto (restrição, avalista)' };
+const MKT_SUMIU = { valor: 'Valor', pagamento: 'Formas de pagamento', local: 'Local', como: 'Como funciona', agendar: 'Quero agendar', pedido: 'Pediu a panorâmica e não mandou os dados', exame: 'Disse que já tem a panorâmica', geral: 'Perguntou de outra região, ou resposta da IA', boleto: 'Parou nas perguntas do boleto (restrição, avalista)' };
 function mktHtmlSumiu(a, n) {
   const s = a.sumiu, nomes = n?.botoes || {};
   if (!s?.assuntos || !n) return '';
@@ -22418,7 +22418,7 @@ function mktHtmlNoite(n, a) {
       <button onclick="mktNoiteSalvar(c => { c.ligado = ${!n.ligado}; })" style="${n.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${n.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
     ${n.ligado && !a.ativo ? '<div class="fx-aviso" style="margin-bottom:10px;">Ele usa o envio automático: ligue também as Mensagens automáticas.</div>' : ''}
-    <div class="form-hint" style="margin-bottom:10px;">Da meia-noite às ${n.fim}h, quem você ainda não atendeu é respondido com botões, e o seu celular não toca. Os assuntos que ele já viu saem dos botões. Para dividir um texto em mais de uma mensagem, deixe uma linha em branco entre as partes; os botões vão na última. <code>{implante}</code>, <code>{coroa}</code>, <code>{provisorio}</code>, <code>{total}</code>, <code>{parcela}</code> e <code>{totalcartao}</code> são trocados pelos valores do quadro "Valores e informações", em Conversas. Depois das ${n.fim}h volta o modelo normal; quem tocar num botão antigo ainda recebe a resposta, até você escrever para ele.</div>
+    <div class="form-hint" style="margin-bottom:10px;">Da meia-noite às ${n.fim}h, quem você ainda não atendeu é respondido com botões, e o seu celular não toca. Os assuntos que ele já viu saem dos botões. Para dividir um texto em mais de uma mensagem, deixe uma linha em branco entre as partes; os botões vão na última. <code>{implante}</code>, <code>{total}</code>, <code>{parcela}</code> e <code>{totalcartao}</code> são trocados pelos valores do quadro "Valores e informações", em Conversas. Depois das ${n.fim}h volta o modelo normal; quem tocar num botão antigo ainda recebe a resposta, até você escrever para ele.</div>
     ${n.mensagens.map(m => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b>${escapeHtml(m.titulo)}</b></div>
       <textarea class="form-input" rows="${Math.min(14, m.texto.split('\n').length + 1)}" maxlength="3000" onchange="mktNoiteTexto('${m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
@@ -22432,7 +22432,7 @@ async function mktNoiteTexto(id, valor) {
   valor = String(valor).trim();
   if (!valor) { toast('O texto não pode ficar vazio', 'warning'); mktRender(); return; }
   await mktNoiteSalvar(c => { c.textos = { ...(c.textos || {}), [id]: valor }; });
-  if (/R\$\s*\d/.test(valor)) toast('Preço escrito aqui não muda sozinho. Use {implante}, {coroa}, {provisorio}, {total} ou {parcela}', 'warning');
+  if (/R\$\s*\d/.test(valor)) toast('Preço escrito aqui não muda sozinho. Use {implante}, {total} ou {parcela}', 'warning');
 }
 async function mktAutoSalvar(muda) {
   const { ativo, ...a } = mktCfg().auto;
@@ -22779,10 +22779,10 @@ function mktInfoHtml() {
   const i = mktInfo();
   if (!i) return '<span id="mktInfoBt" hidden></span>';
   const v = i.valores;
-  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo R$ ${orcValorInput(v.completo)} à vista ou 12x de R$ ${orcValorInput(mktParcela(v.completo, 12))} · Coroa ${mktInfoFaixa(v.coroaMin, v.coroaMax)}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
+  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo R$ ${orcValorInput(v.completo)} à vista ou 12x de R$ ${orcValorInput(mktParcela(v.completo, 12))}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
 }
 function mktInfoPintar() { const b = document.getElementById('mktInfoBt'); if (b) b.outerHTML = mktInfoHtml(); }
-const MKT_INFO_CAMPOS = [['implante', 'Só o implante'], ['completo', 'Completo à vista'], ['boleto', 'Em 6 boletos: 1º implante'], ['boletoMais', 'Em 6 boletos: cada um a mais'], ['entrada', 'Entrada do 1º'], ['entradaMais', 'Entrada de cada um a mais'], ['boletosMax1', 'Máximo de boletos: 1 implante', 1], ['boletosMax', 'Máximo de boletos: vários', 1], ['boletoJuros', 'Juros do boleto, % ao mês', 2], ['coroaMin', 'Coroa: de'], ['coroaMax', 'Coroa: até'], ['provisorioMin', 'Provisório: de'], ['provisorioMax', 'Provisório: até']];
+const MKT_INFO_CAMPOS = [['implante', 'Só o implante'], ['completo', 'Completo à vista'], ['boleto', 'Em 6 boletos: 1º implante'], ['boletoMais', 'Em 6 boletos: cada um a mais'], ['entrada', 'Entrada do 1º'], ['entradaMais', 'Entrada de cada um a mais'], ['boletosMax1', 'Máximo de boletos: 1 implante', 1], ['boletosMax', 'Máximo de boletos: vários', 1], ['boletoJuros', 'Juros do boleto, % ao mês', 2]];
 async function mktInfoAbrir() {
   await Promise.all([mktWaAutoReler(), carregarTaxas(true)]); // pode ter sido mudado em outro aparelho
   const i = mktInfo();
@@ -22809,7 +22809,6 @@ function mktInfoTotal() {
 async function mktInfoSalvar(btn) {
   const valores = mktInfoLer(), texto = document.getElementById('mktInfoTexto').value.trim();
   if (MKT_INFO_CAMPOS.some(([k, , q]) => !(valores[k] > 0 || q === 2 && document.getElementById('mktInfo_' + k).value.trim()))) { toast('Preencha todos os valores', 'warning'); return; }
-  if (valores.coroaMin > valores.coroaMax || valores.provisorioMin > valores.provisorioMax) { toast('O valor "de" está maior que o "até"', 'warning'); return; }
   if (Math.min(valores.boletosMax1, valores.boletosMax) < 6 || Math.max(valores.boletosMax1, valores.boletosMax) > 24) { toast('O máximo de boletos vai de 6 a 24', 'warning'); return; }
   if (valores.entrada >= valores.boleto || valores.entradaMais > valores.boletoMais) { toast('A entrada do boleto está maior que o preço', 'warning'); return; }
   if (!texto) { toast('Escreva ao menos uma informação', 'warning'); return; }
@@ -22963,22 +22962,20 @@ async function mktWaApagarMsgOk(wa, id, avisar, ov) {
     t.focus();
   }
 }
-// Preço ensinado ficaria velho: o que bate com o quadro "Valores e informações" vira {implante}, {coroa}... e acompanha o quadro
+// Preço ensinado ficaria velho: o que bate com o quadro "Valores e informações" vira {implante}, {total}... e acompanha o quadro
 function mktIaTirarPreco(txt) {
   const v = mktInfo()?.valores; if (!v) return txt;
   const p12 = mktParcela(v.completo, 12);
   const num = n => { const [r, c] = Number(n).toFixed(2).split('.'); return `(?:R\\$\\s*)?(?<![\\d.,])${r.replace(/\B(?=(\d{3})+(?!\d))/g, '\\.?')}(?:,${c})?(?![.,]?\\d)(?:\\s*reais)?`; };
-  const faixa = (a, b) => a === b ? num(a) : `(?:de\\s+)?${num(a)}\\s*(?:a|até|ate|e|-)\\s*${num(b)}`;
-  for (const [k, re] of [['parcela', `12\\s*(?:x|vezes)\\s*(?:de\\s*)?${num(p12)}`], ['totalcartao', num(12 * p12)], ['total', num(v.completo)], ['coroa', faixa(v.coroaMin, v.coroaMax)], ['provisorio', faixa(v.provisorioMin, v.provisorioMax)], ['implante', num(v.implante)]])
+  for (const [k, re] of [['parcela', `12\\s*(?:x|vezes)\\s*(?:de\\s*)?${num(p12)}`], ['totalcartao', num(12 * p12)], ['total', num(v.completo)], ['implante', num(v.implante)]])
     txt = txt.replace(new RegExp(re, 'gi'), `{${k}}`);
   return txt;
 }
 function mktIaPreencher(txt) {
   const v = mktInfo()?.valores; if (!v) return txt;
   const p12 = mktParcela(v.completo, 12);
-  const f = (a, b) => (a === b ? '' : 'de ') + mktInfoFaixa(a, b);
-  const t = { implante: mktInfoFaixa(v.implante, v.implante), coroa: f(v.coroaMin, v.coroaMax), provisorio: f(v.provisorioMin, v.provisorioMax), total: mktInfoFaixa(v.completo, v.completo), parcela: '12x de ' + mktInfoFaixa(p12, p12), totalcartao: mktInfoFaixa(12 * p12, 12 * p12) };
-  return txt.replace(/\{(implante|coroa|provisorio|total|parcela|totalcartao)\}/g, (_, k) => t[k]);
+  const t = { implante: mktInfoFaixa(v.implante, v.implante), total: mktInfoFaixa(v.completo, v.completo), parcela: '12x de ' + mktInfoFaixa(p12, p12), totalcartao: mktInfoFaixa(12 * p12, 12 * p12) };
+  return txt.replace(/\{(implante|total|parcela|totalcartao)\}/g, (_, k) => t[k]);
 }
 // O que o lead perguntou antes desta resposta: a mensagem citada ou as últimas que ele escreveu
 function mktIaPergunta(c, m) {
