@@ -7,6 +7,7 @@
     "provisorio": "Sobre o provisório",
     "coroa": "Coroa definitiva",
     "parcelado": "Valor parcelado",
+    "boleto": "Valor no boleto",
     "pagamento": "Formas de pagamento",
     "local": "Local",
     "como": "Como funciona",
@@ -38,8 +39,20 @@
     {
       "id": "parcelado",
       "titulo": "Pergunta quanto fica parcelado",
-      "assuntos": ["como", "local", "pagamento"],
+      "assuntos": ["boleto", "como", "local"],
       "texto": "O implante completo, já com a coroa e o provisório, fica em {parcela} no cartão de crédito\n\nO total no cartão é {totalcartao}. À vista no Pix fica {total}\n\nEsse valor é para 1 dente. Se quiser em menos vezes, me diga em quantas\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "boleto",
+      "titulo": "Pergunta quanto fica no boleto",
+      "assuntos": ["parcelado", "como", "local"],
+      "texto": "No boleto, o implante completo, já com a coroa e o provisório, fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, para 1 dente\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "boletovarios",
+      "titulo": "Diz quantos implantes precisa (a IA faz a conta do boleto)",
+      "assuntos": ["como", "local", "pagamento"],
+      "texto": "Para {quantos} implantes completos, já com a coroa e o provisório, no boleto fica com entrada de {entrada} + {boletos}\n\nO total no boleto é {totalboleto}, fazendo todos no mesmo tratamento\n\nO nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nSe preferir pagar no Pix ou no cartão, me avise que eu confirmo o valor com o doutor\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "provisorio",
@@ -56,7 +69,7 @@
     {
       "id": "pagamento",
       "titulo": "Formas de pagamento",
-      "assuntos": ["parcelado", "local", "como", "valor"],
+      "assuntos": ["parcelado", "boleto", "local", "como", "valor"],
       "texto": "Você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais\n\nSe for no boleto, seu nome não pode ter restrição, mas se tiver um avalista, pode fazer em nome dele\n\nQuer saber mais alguma coisa?"
     },
     {

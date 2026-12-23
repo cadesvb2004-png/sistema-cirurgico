@@ -22746,6 +22746,11 @@ function mktInfo() {
 }
 // Parcela do pacote completo no cartão, com a taxa da maquininha por cima e arredondada para o real inteiro de cima (mesma conta do lib/madrugada.js)
 const mktParcela = (avista, n) => Math.ceil(avista / (1 - ((window._taxas || FIN_TAXAS_PADRAO).credito[n] || 0) / 100) / n - 1e-6);
+// Boleto por quantidade de implantes: entrada única e o resto em boletos de real inteiro (mesma conta do lib/madrugada.js)
+function mktBoleto(v, q) {
+  const entrada = v.entrada + v.entradaMais * (q - 1), p = Math.ceil((v.boleto + v.boletoMais * (q - 1) - entrada) / v.boletos - 1e-6);
+  return `entrada de ${mktInfoFaixa(entrada, entrada)} + ${v.boletos} de ${mktInfoFaixa(p, p)}`;
+}
 const mktInfoFaixa = (a, b) => a === b ? `R$ ${orcValorInput(a)}` : `R$ ${orcValorInput(a)} a R$ ${orcValorInput(b)}`;
 function mktInfoHtml() {
   const i = mktInfo();
@@ -22754,12 +22759,12 @@ function mktInfoHtml() {
   return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo R$ ${orcValorInput(v.completo)} à vista ou 12x de R$ ${orcValorInput(mktParcela(v.completo, 12))} · Coroa ${mktInfoFaixa(v.coroaMin, v.coroaMax)}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
 }
 function mktInfoPintar() { const b = document.getElementById('mktInfoBt'); if (b) b.outerHTML = mktInfoHtml(); }
-const MKT_INFO_CAMPOS = [['implante', 'Só o implante'], ['completo', 'Completo à vista'], ['coroaMin', 'Coroa: de'], ['coroaMax', 'Coroa: até'], ['provisorioMin', 'Provisório: de'], ['provisorioMax', 'Provisório: até']];
+const MKT_INFO_CAMPOS = [['implante', 'Só o implante'], ['completo', 'Completo à vista'], ['boleto', 'Boleto: 1º implante'], ['boletoMais', 'Boleto: cada um a mais'], ['entrada', 'Entrada do 1º'], ['entradaMais', 'Entrada de cada um a mais'], ['boletos', 'Quantos boletos', 1], ['coroaMin', 'Coroa: de'], ['coroaMax', 'Coroa: até'], ['provisorioMin', 'Provisório: de'], ['provisorioMax', 'Provisório: até']];
 async function mktInfoAbrir() {
   await Promise.all([mktWaAutoReler(), carregarTaxas(true)]); // pode ter sido mudado em outro aparelho
   const i = mktInfo();
   if (!i) return;
-  const campo = ([k, rot]) => orcCampo(rot + ' (R$)', 'mktInfo_' + k, orcValorInput(i.valores[k]), { req: true, cls: 'campo-reais', attrs: 'inputmode="decimal" placeholder="0,00" oninput="mktInfoTotal()"' });
+  const campo = ([k, rot, qtd]) => qtd ? orcCampo(rot, 'mktInfo_' + k, i.valores[k], { req: true, style: 'grid-column:1/-1;', attrs: 'inputmode="numeric" maxlength="2" oninput="this.value=this.value.replace(/\\D/g,\'\');mktInfoTotal()"' }) : orcCampo(rot + ' (R$)', 'mktInfo_' + k, orcValorInput(i.valores[k]), { req: true, cls: 'campo-reais', attrs: 'inputmode="decimal" placeholder="0,00" oninput="mktInfoTotal()"' });
   finOverlay('mktInfoOv', 'Valores e informações', `<div data-keep-case>
     <div class="form-hint" style="margin-bottom:14px;">Todo preço do atendimento automático sai daqui. Salvou, a próxima resposta já sai com o valor novo.</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end;">${MKT_INFO_CAMPOS.map(campo).join('')}</div>
@@ -22775,12 +22780,14 @@ async function mktInfoAbrir() {
 const mktInfoLer = () => Object.fromEntries(MKT_INFO_CAMPOS.map(([k]) => [k, orcParseValor(document.getElementById('mktInfo_' + k)?.value || '')]));
 function mktInfoTotal() {
   const v = mktInfoLer(), el = document.getElementById('mktInfoTotal');
-  if (el) el.textContent = v.completo > 0 ? `Implante, coroa e provisório, para 1 dente: ${mktInfoFaixa(v.completo, v.completo)} à vista no Pix ou no cartão: ${Array.from({ length: 11 }, (_, i) => i + 2).map(n => `${n}x de ${mktParcela(v.completo, n)}`).join(', ')}. As parcelas saem das taxas do Financeiro, para você receber o valor à vista.` : '';
+  if (el) el.style.whiteSpace = 'pre-wrap';
+  if (el) el.textContent = v.completo > 0 ? `Implante, coroa e provisório, para 1 dente: ${mktInfoFaixa(v.completo, v.completo)} à vista no Pix ou no cartão: ${Array.from({ length: 11 }, (_, i) => i + 2).map(n => `${n}x de ${mktParcela(v.completo, n)}`).join(', ')}. As parcelas saem das taxas do Financeiro, para você receber o valor à vista.${v.boleto > v.entrada && v.boletos > 0 ? `\n\nNo boleto: 1 implante, ${mktBoleto(v, 1)}. 2 implantes, ${mktBoleto(v, 2)}. 5 implantes, ${mktBoleto(v, 5)}.` : ''}` : '';
 }
 async function mktInfoSalvar(btn) {
   const valores = mktInfoLer(), texto = document.getElementById('mktInfoTexto').value.trim();
   if (MKT_INFO_CAMPOS.some(([k]) => !(valores[k] > 0))) { toast('Preencha todos os valores', 'warning'); return; }
   if (valores.coroaMin > valores.coroaMax || valores.provisorioMin > valores.provisorioMax) { toast('O valor "de" está maior que o "até"', 'warning'); return; }
+  if (valores.entrada >= valores.boleto || valores.entradaMais > valores.boletoMais) { toast('A entrada do boleto está maior que o preço', 'warning'); return; }
   if (!texto) { toast('Escreva ao menos uma informação', 'warning'); return; }
   btn.disabled = true;
   const ok = await mktSalvarCfgParcial(c => { c.madrugada = { ...(c.madrugada || {}), info: { valores, texto, em: Date.now() } }; });
