@@ -38,6 +38,10 @@
     "confirma": "Combinado! Te chamo {quando}",
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
+  "sumiu": {
+    "passos": [{ "min": 60 }, { "min": 120 }, { "min": 180, "manha": 8 }],
+    "textos": {}
+  },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
   "desistir": 7,
   "semModelo": ["2026-12-25"],

@@ -15,6 +15,7 @@ const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteInforma, emPartes } = require('../lib/madrugada.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
+const { sumiuAssunto, sumiuDecidir, sumiuBotoes, sumiuTem, sumiuLista } = require('../lib/sumiu.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -355,10 +356,37 @@ async function voltaLinha(row, st, cfg, a, agora) {
   if (falha) await avisarAparelhos({ titulo: conv.nome || conv.fone, texto: `Pediu para ser chamado ${PERIODOS[st.volta].nome} e a mensagem não saiu. Chame pelo sistema.`, wa: conv.wa, tag: 'wa-' + st.wa + '-volta', grupo: 'wa-' + st.wa }).catch(() => {});
   return !falha;
 }
+// Quem já conversou e parou: cada mensagem da clínica recomeça a linha auto:sumiu:<numero> { assunto } (lib/sumiu.js)
+async function sumiuMarcar(conv, leadId) {
+  if (!sumiuTem(AUTO_PADRAO) || !leadId) return;
+  const assunto = sumiuAssunto(conv), key = `auto:sumiu:${digitos(conv.wa)}`;
+  if (assunto && sumiuLista(AUTO_PADRAO, assunto).length > (conv.sumiu?.[assunto] || 0)) await gravar(key, { assunto, wa: digitos(conv.wa), leadId, dados: 0 });
+  else await supa(`/images?key=eq.${encodeURIComponent(key)}`, { method: 'DELETE' });
+}
+async function sumiuLinha(row, st, cfg, a, agora) {
+  const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`;
+  const conv = await ler(`wa:conv:${st.wa}`), d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
+  if (d.espera) return false;
+  let l = d.fim ? null : await ler(`lead:${st.leadId}`);
+  if (d.fim || !l || l.optout || l.pid || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) { await supa(versao, { method: 'DELETE' }); return false; }
+  const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation',
+    body: JSON.stringify({ data: JSON.stringify({ ...st, dados: (st.dados || 0) + 1, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+  if (!reservou || !reservou.length) return false;
+  let falha = '';
+  try {
+    const partes = autoPartes(d.texto, conv.nome, cfg, a), botoes = sumiuBotoes(d.botoes, noiteCfg(cfg).botoes);
+    if (botoes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });
+    await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, passo: `sumiu-${st.assunto}-${d.passo + 1}`, lembrete: st.assunto }, partes);
+  } catch (e) { falha = e.message; }
+  l = await ler(`lead:${st.leadId}`);
+  if (l) { hist(l, falha ? `Lembrete de quem parou (${st.assunto}) não saiu: ${falha}` : `Lembrete ${d.passo + 1} de quem parou de responder: ${st.assunto}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  return !falha;
+}
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
   if (st.volta) return voltaLinha(row, st, cfg, a, agora);
+  if (st.assunto) return sumiuLinha(row, st, cfg, a, agora);
   const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
   const conv = await ler(`wa:conv:${st.wa}`);
   const d = autoDecidir(st, conv, a, agora);
@@ -704,11 +732,13 @@ async function enviar(b) {
   if (!conv && waReal !== digitos(wa)) { const c2 = await ler(`wa:conv:${digitos(wa)}`); if (c2) { conv = c2; ck = `wa:conv:${digitos(wa)}`; } }
   if (!conv) conv = { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: Date.now(), ...(b.semFunil ? { semFunil: true } : {}) };
   const cit = citacao(conv, citada);
-  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}) });
+  conv.msgs.push({ id, de: 'clinica', em: Date.now(), tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
+  if (b.lembrete && !b.segue) conv.sumiu = { ...(conv.sumiu || {}), [b.lembrete]: (conv.sumiu?.[b.lembrete] || 0) + 1 };
   if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
   conv.ultimaEm = Date.now();
   if (b.leadId) conv.leadId = b.leadId;
   await gravar(ck, conv, conv.criadoEm);
+  if (!b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
 }
