@@ -3,13 +3,13 @@
   "ini": 6,
   "fim": 24,
   "noturno": false,
-  "partes": false,
+  "partes": true,
   "passos": [
     {
       "id": "a0",
       "titulo": "Primeira resposta",
       "min": 0.5,
-      "texto": "Olá! Tudo bem?\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\nVocê quer saber sobre valor, local ou como funciona?"
+      "texto": "Olá! Tudo bem?\n\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\n\nVocê quer saber sobre valor, local ou como funciona?"
     },
     {
       "id": "a1",
