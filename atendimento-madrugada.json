@@ -64,17 +64,17 @@
       "id": "comecar",
       "titulo": "Quero agendar",
       "opcoes": ["tenho", "naotenho"],
-      "texto": "Ótimo! Você já tem uma panorâmica (raio-X da boca toda)?"
+      "texto": "Ótimo! Para agendar, o primeiro passo é a panorâmica (raio-X da boca toda)\n\nVocê já tem uma?"
     },
     {
       "id": "tenho",
       "titulo": "Já tem a panorâmica",
-      "texto": "Pode mandar uma foto ou o arquivo por aqui, só precisa estar nítido. De manhã passo para o doutor analisar"
+      "texto": "Pode mandar uma foto ou o arquivo por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
     },
     {
       "id": "naotenho",
       "titulo": "Não tem a panorâmica",
-      "texto": "Sem problema, eu preparo o pedido para você. Me manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido"
+      "texto": "Sem problema, eu preparo o pedido para você\n\nMe manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido"
     },
     {
       "id": "duvida",
