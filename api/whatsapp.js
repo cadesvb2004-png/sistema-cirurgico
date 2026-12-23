@@ -243,6 +243,13 @@ function autoTexto(txt, nome, cfg) {
   const n = p.length > 1 ? p[0].toUpperCase() + p.slice(1).toLowerCase() : '';
   return String(txt || '').replace(/(,?\s*)\{nome\}/g, (m, antes) => n ? antes + n : '').replace(/\{doutor\}/g, cfg?.doutor || 'Dr. Cádes Viana').replace(/\{preco\}/g, cfg?.preco || '').trim();
 }
+// Último lembrete: conta de quando o lead chamou (aposContato), para caber nas 24 h da Meta. Se cair fora do horário,
+// adianta para 15 minutos antes do fim do dia; nunca sai a menos de 2 horas da mensagem anterior
+function autoHoraContato(a, p, contato, ultima) {
+  let t = contato + p.min * 60000;
+  if (!autoNaJanela(a, t)) { while (!autoNaJanela(a, t)) t -= 60000; t -= 14 * 60000; }
+  return Math.max(t, ultima + 2 * 3600000);
+}
 // Decide o que fazer com uma linha agora: { fim } acabou, { espera } ainda não, { passo } mandar este passo
 function autoDecidir(st, conv, a, agora) {
   if (!conv) return { fim: 'conversa apagada' };
@@ -256,7 +263,6 @@ function autoDecidir(st, conv, a, agora) {
     if (conv.filtro.st !== 'andamento') return { fim: conv.filtro.st };
     const ult = daClinica[daClinica.length - 1];
     if (ult && conv.msgs.some(m => m.de === 'paciente' && m.em > ult.em)) return { espera: true }; // o webhook está respondendo
-    if (st.noite && st.passo === 0 && !autoNaJanela(a, agora)) return { espera: true };
   }
   const passo = daClinica.length ? Math.max(1, st.passo) : st.passo;
   if (!st.filtro && daClinica.length && conv.msgs.some(m => m.de === 'paciente' && m.em > daClinica[0].em)) return { fim: 'respondeu' };
@@ -264,8 +270,10 @@ function autoDecidir(st, conv, a, agora) {
   if (!p || !String(p.texto || '').trim()) return { fim: 'terminou' };
   if (agora - (conv.ultimaRecebidaEm || st.desde) > JANELA_META) return { fim: 'passou das 24 h' };
   if (passo > 0 && !daClinica.length) return { espera: true }; // chamou de madrugada: espera a resposta manual
+  if (st.noite && passo === 0) return autoNaJanela(a, agora) ? { passo } : { espera: true }; // chamou de madrugada: sai às 6h
   const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
-  if (!(st.noite && passo === 0) && agora < base + p.min * 60000) return { espera: true };
+  const hora = passo > 0 && p.aposContato ? autoHoraContato(a, p, conv.ultimaRecebidaEm || st.desde, base) : base + p.min * 60000;
+  if (agora < hora) return { espera: true };
   // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
   if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
   return { passo };
@@ -402,14 +410,14 @@ async function receber(value) {
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
-      // De madrugada a primeira resposta é manual: a linha já começa no passo 1 e espera a clínica escrever
+      // De madrugada: com a.noturno a primeira resposta sai às 6h; sem ele, a linha começa no passo 1 e espera a clínica escrever
       const a = aCfg;
       if (a.ativo) {
         const naJanela = autoNaJanela(a, agora);
         const filtro = f.ativo && (naJanela || f.noturno);
         if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
         autoNovo = autoNovo || naJanela;
-        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || filtro ? 0 : 1, desde: agora, ...(filtro ? { filtro: true, noite: !naJanela } : {}) }).catch(e => console.error('auto', e.message));
+        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela, ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
         if (naJanela) autoEspera = Number(a.passos[0].min) * 60000;
       }
     } else {

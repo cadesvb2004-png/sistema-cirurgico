@@ -22332,10 +22332,11 @@ function mktHtmlAuto(a, f) {
       <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
       <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
-    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem. Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h às ${a.fim}h. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta; depois dela, os lembretes seguem.'} Use <code>{nome}</code> onde quiser o nome.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">cerca de 30 segundos depois que ele chama</span>'
+      : p.aposContato ? `<label class="mkt-horas"><input class="form-input" type="number" min="1" max="23" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h depois que ele chamou</label>`
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea></div>`).join('')}
   </div>`;
@@ -22351,6 +22352,7 @@ async function mktAutoCampo(i, campo, valor) {
   if (campo === 'min') {
     const h = Number(String(valor).replace(',', '.'));
     if (!(h > 0)) { toast('Informe as horas', 'warning'); mktRender(); return; }
+    if (h > 23 && mktCfg().auto.passos[i].aposContato) { toast('Use no máximo 23 horas: depois de 24 h o WhatsApp não aceita texto livre', 'warning'); mktRender(); return; }
     valor = Math.round(h * 60);
   } else {
     valor = String(valor).trim();

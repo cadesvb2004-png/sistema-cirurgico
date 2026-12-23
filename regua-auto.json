@@ -2,30 +2,32 @@
   "ligado": true,
   "ini": 6,
   "fim": 22,
+  "noturno": false,
   "passos": [
     {
       "id": "a0",
       "titulo": "Primeira resposta",
       "min": 0.5,
-      "texto": "Olá! Tudo bem?\nComo posso te ajudar?"
+      "texto": "Olá! Tudo bem?\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\nVocê quer saber sobre valor, local ou como funciona?"
     },
     {
       "id": "a1",
       "titulo": "Sem resposta 1",
       "min": 30,
-      "texto": "Oi...\nConseguiu ver minha mensagem? Estou por aqui para tirar qualquer dúvida sobre implantes"
+      "texto": "Oi... alguém aí interessado em implantes?"
     },
     {
       "id": "a2",
       "titulo": "Sem resposta 2",
       "min": 120,
-      "texto": "Uma dúvida que muita gente tem: implante dói?\nA cirurgia é feita com anestesia local e dura cerca de 1 hora\nA maioria dos pacientes volta à rotina no dia seguinte\nQuer que eu te explique como funciona?"
+      "texto": "Imagino que você esteja ocupado(a) agora\nQual o melhor horário para a gente conversar: manhã, tarde ou noite?"
     },
     {
       "id": "a3",
-      "titulo": "Sem resposta 3",
-      "min": 240,
-      "texto": "Ainda posso te ajudar com seus implantes? É só me responder aqui. 🙂"
+      "titulo": "Sem resposta 3 (última)",
+      "min": 1320,
+      "aposContato": true,
+      "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?\nSe tiver interesse, me responde SIM que eu continuo seu atendimento"
     }
   ]
 }
