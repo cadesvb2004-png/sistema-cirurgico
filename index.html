@@ -1065,6 +1065,16 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-filtros { display:flex; gap:8px; padding:10px 0 4px; }
 .mkt-wa-filtro { border:0; border-radius:18px; padding:6px 12px; font:inherit; font-size:14px; background:var(--wa-cab); color:var(--wa-sec); cursor:pointer; }
 .mkt-wa-filtro.ativo { background:#d9fdd3; color:#008069; }
+.mkt-wa-auto { display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:10px 12px; border:1px solid var(--wa-linha); border-radius:10px; background:var(--wa-cab); font:inherit; color:var(--wa-txt); text-align:left; cursor:pointer; }
+.mkt-wa-auto > span:first-child { flex:1; min-width:0; }
+.mkt-wa-auto b { display:block; font-size:14.5px; font-weight:600; }
+.mkt-wa-auto small { display:block; font-size:12.5px; color:var(--wa-sec); margin-top:2px; line-height:1.35; }
+.mkt-wa-auto i { flex:0 0 auto; width:46px; height:26px; border-radius:13px; background:#b9c2c8; position:relative; transition:background .15s; }
+.mkt-wa-auto i::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .15s; }
+.mkt-wa-auto.ligado { background:#d9fdd3; border-color:#a6e3a1; }
+.mkt-wa-auto.ligado i { background:var(--wa-verde); }
+.mkt-wa-auto.ligado i::after { left:23px; }
+.mkt-wa-auto:disabled { opacity:.6; }
 .mkt-wa-itens { flex:1; overflow-y:auto; }
 .mkt-wa-item { display:flex; align-items:center; gap:13px; padding:0 0 0 13px; cursor:pointer; height:72px; }
 .mkt-wa-item:hover { background:#f5f6f6; }
@@ -22661,6 +22671,31 @@ function mktWaQuando(ms, lista) {
   if (dif < 7) { const s = d.toLocaleDateString('pt-BR', { weekday: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); }
   return d.toLocaleDateString('pt-BR');
 }
+// Botão "Atendimento automático": com ele ligado, quem chamar pela primeira vez recebe o roteiro da madrugada a qualquer hora
+function mktWaAutoHtml() {
+  const em = Number(mkt.cfg?.madrugada?.agora?.em) || 0, parado = em && !mktCfg().auto.ativo;
+  const desde = em ? new Date(em).toLocaleString('pt-BR', { ...(new Date(em).toDateString() === new Date().toDateString() ? {} : { day: '2-digit', month: '2-digit' }), hour: '2-digit', minute: '2-digit' }) : '';
+  const txt = parado ? 'Não está funcionando: ligue também as Mensagens automáticas na Régua' : em ? `Ligado desde ${desde}. Só para leads novos; os outros esperam você` : `Desligado. Você responde os leads novos${mktCfg().madrugada?.ligado ? '; da meia-noite às 6h já é automático' : ''}`;
+  return `<button class="mkt-wa-auto ${em ? 'ligado' : ''}" id="mktWaAuto" role="switch" aria-checked="${!!em}" onclick="mktWaAutoTrocar(this)"><span><b>Atendimento automático</b><small>${txt}</small></span><i></i></button>`;
+}
+function mktWaAutoPintar() { const b = document.getElementById('mktWaAuto'); if (b && !b.disabled) b.outerHTML = mktWaAutoHtml(); }
+async function mktWaAutoTrocar(btn) {
+  const ligar = !(Number(mkt.cfg?.madrugada?.agora?.em) > 0);
+  btn.disabled = true;
+  const ok = await mktSalvarCfgParcial(c => { const n = { ...(c.madrugada || {}) }; if (ligar) n.agora = { em: Date.now() }; else delete n.agora; c.madrugada = n; });
+  btn.disabled = false;
+  mktWaAutoPintar();
+  if (ok) toast(ligar ? 'Atendimento automático ligado para os leads novos' : 'Atendimento automático desligado');
+}
+// O botão pode ter sido trocado em outro aparelho: relê a configuração e só redesenha ele
+async function mktWaAutoReler() {
+  try {
+    const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent(MKT_CFG_KEY)}&limit=1`), d = rows?.[0]?.data;
+    if (!d || document.getElementById('mktWaAuto')?.disabled) return;
+    mkt.cfg = typeof d === 'string' ? JSON.parse(d) : d;
+    mktWaAutoPintar();
+  } catch (_) { /* tenta de novo na próxima atualização */ }
+}
 function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   mktWaCarregarOpus();
@@ -22669,6 +22704,7 @@ function mktHtmlConversas() {
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
         <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaAvisos()" title="Avisos no celular (som e vibração)">${MKT_WA_IC.sino}</button><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
+        ${mktWaAutoHtml()}
         <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
           <button class="mkt-wa-filtro ${!mktWa.filtro ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'')">Tudo</button>
@@ -23396,6 +23432,7 @@ async function mktWaAtualizarConversa() {
 // Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
 async function mktWaAtualizar(forcar) {
   const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
+  mktWaAutoReler();
   try { await Promise.all([mktWaCarregar(), MktDB.carregar()]); } catch (_) { return; }
   mktWaFaixaAtualizar();
   const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status).join()]));
