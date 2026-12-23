@@ -310,7 +310,7 @@ async function varrerSilencio(a, agora) {
         l.modelos = { ...(l.modelos || {}), [d.modelo.id]: new Date(agora).toISOString() }; // marca antes: se falhar, não insiste
         hist(l, `Modelo do ${d.modelo.dias}º dia: ${d.modelo.nome}`);
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-        await enviar({ para: conv.wa, leadId: l.id, passo: d.modelo.id, auto: true, template: { nome: d.modelo.nome, texto: d.modelo.texto } });
+        await enviar({ para: conv.wa, leadId: l.id, passo: d.modelo.id, auto: true, template: { nome: d.modelo.nome, texto: d.modelo.texto, botoes: d.modelo.botoes } });
       }
     } catch (e) { console.error('silencio', x.id, e.message); }
   }
@@ -462,7 +462,12 @@ async function receber(value) {
       if (!l.wa) l.wa = wa;
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
-      if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
+      if (r.botao === 'modelo|nao' && ['novo', 'sem_resposta', 'conversa', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" no modelo
+        l.motivoPerda = 'Não tem interesse';
+        setEtapa(l, 'perdido', 'Perdido: tocou em "Não, obrigado". Conversa arquivada');
+        l.arquivadoEm = l.etapaEm;
+        aviso.mudo = true;
+      } else if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
@@ -572,9 +577,11 @@ async function enviar(b) {
   let corpo, resumo;
   if (b.template && b.template.nome) {
     const params = Array.isArray(b.template.params) ? b.template.params : [];
+    const botoes = Array.isArray(b.template.botoes) ? b.template.botoes : []; // os mesmos do modelo aprovado, na mesma ordem
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'template', template: { name: String(b.template.nome), language: { code: b.template.idioma || 'pt_BR' },
-      ...(params.length ? { components: [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] } : {}) } };
-    resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome };
+      ...(params.length || botoes.length ? { components: [...(params.length ? [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] : []),
+        ...botoes.map((t, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `modelo|${/^nao\b/.test(norm(t)) ? 'nao' : 'sim'}` }] }))] } : {}) } };
+    resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome, ...(botoes.length ? { botoes } : {}) };
   } else if (b.audio && b.audio.b64) {
     const m = await subirAudio(b.audio);
     // Ogg/Opus vai como MENSAGEM DE VOZ (foto do perfil + microfone + ondinha, como gravado na hora)
