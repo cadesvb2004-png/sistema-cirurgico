@@ -13,6 +13,8 @@
     "semrestricao": "Não tenho restrição",
     "avalista": "Tenho avalista",
     "semavalista": "Não tenho avalista",
+    "possopagar": "Sim, posso",
+    "encerrar": "Não, encerrar",
     "simulacao": "Quero a simulação",
     "boleto": "Valor no boleto",
     "pagamento": "Formas de pagamento",
@@ -213,13 +215,26 @@
     },
     {
       "id": "semavalista",
-      "titulo": "Não tem avalista",
+      "titulo": "Não tem avalista: pergunta se paga no Pix ou no cartão de terceiros (10 minutos sem responder: vai para Perdido)",
       "opcoes": [
-        "avalista",
-        "comecar",
-        "duvida"
+        "possopagar",
+        "encerrar"
       ],
-      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nNesse caso, dá para fazer à vista no Pix ou no cartão de crédito\n\nSe conseguir um avalista, é só me avisar por aqui"
+      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê pode efetuar o pagamento no Pix ou no cartão de terceiros?"
+    },
+    {
+      "id": "possopagar",
+      "titulo": "Pode pagar no Pix ou no cartão de terceiros (antes dos preços no Pix e no cartão)",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "Ótimo! Então dá para fazer"
+    },
+    {
+      "id": "encerrar",
+      "titulo": "Não pode pagar: tocou em \"Não, encerrar\" (vai para Perdido)",
+      "texto": "Tudo bem, obrigado por avisar! Se conseguir um avalista ou outra forma de pagamento, é só me chamar por aqui"
     },
     {
       "id": "boleto",

@@ -426,6 +426,12 @@ async function voltaLinha(row, st, cfg, a, agora) {
   return !falha;
 }
 // ---------- Estava interessado e parou de responder (lib/sumiu.js): cada resposta automática recomeça a linha auto:sumiu:<numero> ----------
+// Motivo escrito do jeito que o Dr. Cádes já anota
+const NOME_SUJO = 'Outro · NOME SUJO E NAO TEM AVALISTA';
+function perderNomeSujo(l, porque) {
+  l.motivoPerda = NOME_SUJO;
+  setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
+}
 const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa);
 async function sumiuMarcar(conv, leadId) {
   if (leadId && sumiuOnde(conv)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
@@ -461,6 +467,12 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   // Reserva antes de escrever: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou?.length) return false;
+  if (d.perder) {
+    perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+    await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
+    return false;
+  }
   const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   let textos = iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
@@ -861,7 +873,7 @@ async function receber(value) {
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
         l.arquivadoEm = l.etapaEm;
         aviso.mudo = true;
-      } else if (l.etapa === 'perdido' && l.arquivadoEm && l.motivoPerda === 'Não tem interesse' && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
+      } else if (l.etapa === 'perdido' && (l.arquivadoEm && l.motivoPerda === 'Não tem interesse' || l.motivoPerda === NOME_SUJO) && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
       else if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
@@ -912,6 +924,7 @@ async function receber(value) {
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
+      if (noiteId === 'encerrar') { perderNomeSujo(l, 'não pode pagar no Pix nem no cartão de terceiros'); aviso.mudo = true; }
       if (PLANO[noiteId]) {
         conv.noite.plano = PLANO[noiteId];
         const d = noiteDados(conv);

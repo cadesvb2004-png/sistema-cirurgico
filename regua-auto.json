@@ -61,6 +61,7 @@
     "manha": 8,
     "desistir": 7,
     "maximoPorDia": 6,
+    "perder": 10,
     "textos": {
       "dados": [
         "{nome}, você ainda está aí?\n\nEstou aguardando seu {falta} para gerar o seu pedido da panorâmica",
