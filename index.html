@@ -560,6 +560,25 @@ body:not(.logado) #rail { display:none; }
   display: grid; grid-template-columns: repeat(4, 1fr);
   gap: 16px; padding: 20px 48px 48px;
 }
+/* Orçamento ditado (orcamento-ditado.js) */
+.od-cx{background:var(--bg-card);border:1px solid var(--border);padding:20px;max-width:820px;width:100%;font-family:var(--sans);color:var(--text);box-sizing:border-box;}
+.od-topo{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:18px;} .od-topo button{background:none;border:none;color:var(--text-dim);font-size:26px;cursor:pointer;padding:0 6px;}
+.od-quem{display:grid;grid-template-columns:2fr 1fr;gap:12px;}
+.od-sug{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--bg-card);border:1px solid var(--champagne);max-height:260px;overflow-y:auto;} .od-sug[hidden]{display:none;} .od-sug div{padding:10px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px;display:flex;justify-content:space-between;gap:10px;} .od-sug small{color:var(--text-dim);}
+.od-ditado{display:flex;gap:10px;align-items:stretch;margin-top:14px;} .od-ditado textarea{flex:1;min-width:0;font-size:16px;line-height:1.5;resize:vertical;}
+.od-mic{width:64px;flex-shrink:0;border:1px solid var(--champagne);background:var(--champagne);color:#070707;cursor:pointer;display:flex;align-items:center;justify-content:center;} .od-mic.ouvindo{background:var(--danger);border-color:var(--danger);color:#fff;animation:odPulsa 1.2s infinite;} @keyframes odPulsa{50%{opacity:.6;}}
+.od-acoes{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;}
+.od-op{border:1px solid var(--border);padding:14px;margin-top:14px;} .od-tit{display:flex;justify-content:space-between;font-size:15px;font-weight:700;margin-bottom:8px;}
+.od-item{display:grid;grid-template-columns:20px 1fr 130px 24px;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;} .od-item small{color:var(--text-dim);font-size:11px;} 
+.od-txt{width:100%;box-sizing:border-box;border:1px solid transparent;background:transparent;color:var(--text);font-family:var(--sans);font-size:13px;line-height:1.45;padding:0;resize:none;overflow:hidden;} textarea.od-txt:focus{border-color:var(--champagne);outline:none;}
+.od-valor{text-align:right;font-size:13px;} .od-valor input{padding:8px;text-align:right;} .od-valor a,.od-item small a{font-size:11px;color:var(--champagne);}
+.od-x{background:none;border:none;color:var(--text-faint);font-size:20px;line-height:1;cursor:pointer;padding:4px;}
+.od-pag{margin-top:12px;} .od-pag>div{display:grid;grid-template-columns:140px 1fr auto;gap:10px;padding:7px 0;font-size:13px;align-items:baseline;} .od-pag span,.od-pag small,.od-pag em{color:var(--text-dim);font-size:12px;} .od-pag .od-sem{grid-template-columns:140px 1fr;}
+.od-aj{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:10px;border-top:1px dashed var(--border);font-size:12px;color:var(--text-dim);} .od-aj label{display:flex;align-items:center;gap:6px;} .od-aj .form-input{width:64px;padding:6px 8px;font-size:12px;} .od-aj input[type=checkbox]{accent-color:var(--champagne);width:16px;height:16px;}
+.od-fim{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:20px;padding-top:14px;border-top:1px solid var(--border);}
+.od-rec{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-family:var(--sans);font-size:13px;color:var(--text);} .od-rec>div{flex:1;min-width:0;} .od-rec small{display:block;color:var(--text-dim);font-size:11px;margin-top:2px;}
+#odPdfBt:disabled{opacity:.45;cursor:default;}
+@media(max-width:600px){.od-cx{padding:14px;} .od-quem{grid-template-columns:1fr;} .od-item{grid-template-columns:18px 1fr 24px;} .od-item .od-valor{grid-column:2;grid-row:2;text-align:left;} .od-item .od-x{grid-column:3;grid-row:1;} .od-pag>div,.od-pag .od-sem{grid-template-columns:1fr;gap:2px;} .od-fim button{flex:1 1 100%;}}
 .home-card {
   background: var(--bg-card); border: 1px solid var(--border);
   padding: 28px 24px; cursor: pointer; transition: all 0.2s; position: relative;
@@ -1953,6 +1972,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6a8 8 0 0 1 0 12"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Marketing</div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Leads do WhatsApp, funil, régua de mensagens e resultado por canal.</div>
+      </div>
+      <div onclick="odAbrir()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Ditar orçamento</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Fale os procedimentos, confira e gere o PDF.</div>
       </div>
       <div onclick="abrirModuloPacientes()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 7-7h0"/><circle cx="17" cy="11" r="3"/><path d="M21 21v-1a3 3 0 0 0-3-3h-1"/></svg></div>
@@ -18234,7 +18258,12 @@ function resumoPagamento(pg) {
 
 const DOCS_AVALISTA = { rg: 'RG', cpf: 'CPF', comprovante: 'Comprovante de residência' };
 
+// Em cima dos orçamentos do paciente: ditar um novo e os que já foram ditados
 function renderAbaOrcamentos(p) {
+  setTimeout(() => odPintarLista(document.getElementById('odDoPaciente'), { titulo: 'Orçamentos ditados', pid: p.id }), 0);
+  return `<div style="display:flex;justify-content:flex-end;margin-bottom:12px;"><button onclick="odAbrirPaciente()" style="${PF_BTN_SEC}">🎤 Ditar orçamento</button></div><div id="odDoPaciente" style="margin-bottom:18px;"></div>${renderListaOrcamentos(p)}`;
+}
+function renderListaOrcamentos(p) {
   // Mais recente em cima: o último aprovado no topo (sem aprovação, vale a data em que foi gerado)
   const chaveOrd = o => new Date(o.aprovadoEm || o.criadoEm || 0).getTime() || 0;
   const lista = [...(p.orcamentos || [])].sort((a, b) => chaveOrd(b) - chaveOrd(a));
@@ -19139,9 +19168,13 @@ async function orcAvulsoPrevia(c) {
   pags.style.overflowY = 'auto'; pags.style.minHeight = '0';
   cx.lastElementChild.style.flexWrap = 'wrap';
   cx.lastElementChild.firstElementChild.textContent = 'Voltar e corrigir';
+  await pdfNaTela(pags, x.blob, x.url);
+}
+// Desenha as folhas do PDF dentro de um quadro da tela
+async function pdfNaTela(pags, blob, url) {
   try {
     const pdfjs = await carregarPdfJs();
-    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await x.blob.arrayBuffer()) }).promise;
+    const pdf = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
     const telas = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       const pg = await pdf.getPage(n), vp = pg.getViewport({ scale: 2 });
@@ -19154,7 +19187,7 @@ async function orcAvulsoPrevia(c) {
     pags.replaceChildren(...telas);
   } catch (e) {
     console.error('prévia:', e);
-    pags.innerHTML = `<div style="padding:20px;font-size:13px;">Não consegui mostrar aqui. <a href="${x.url}" target="_blank" rel="noopener">Abrir o PDF</a></div>`;
+    pags.innerHTML = `<div style="padding:20px;font-size:13px;">Não consegui mostrar aqui. <a href="${url}" target="_blank" rel="noopener">Abrir o PDF</a></div>`;
   }
 }
 
@@ -22082,6 +22115,7 @@ function mktAbrirLead(id) {
       ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
       ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
       ${l.pid ? B('Abrir ficha', `document.getElementById('mktLead').remove();abrirFichaPaciente('${l.pid}')`) : ''}
+      ${B('🎤 Ditar orçamento', `odAbrirLead('${l.id}')`)}
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
     </div>
@@ -22090,6 +22124,7 @@ function mktAbrirLead(id) {
       <div style="font-family:var(--sans);font-size:13px;color:var(--text);"><b>${orcFmtBRL(l.orcAvulso.total)}</b> · ${l.orcAvulso.itens.filter(i => i.incluir).length} procedimento${l.orcAvulso.itens.filter(i => i.incluir).length === 1 ? '' : 's'}<br><span style="font-size:12px;color:var(--text-dim);">${l.orcAvulso.enviado ? 'Enviado pelo WhatsApp em' : 'Ainda não enviado, gerado em'} ${new Date(l.orcAvulso.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></div>
       ${B('Abrir e editar orçamento', `orcAvulsoIniciar('${l.id}')`, true)}
     </div>` : ''}
+    <div id="odDoLead"></div>
     <div style="${ORC_SEC}">Régua · ${mktEtapa(l.etapa).nome}</div>
     ${passos.length ? passos.map(p => {
       const e = env[p.id], quando = base + p.apos * 3600000;
@@ -22105,6 +22140,7 @@ function mktAbrirLead(id) {
     `${B('Excluir', `mktExcluir('${l.id}')`, false, 'margin-right:auto;border-color:var(--border);color:var(--text-faint);')}
      <button onclick="mktSalvarLead('${l.id}')" style="${PF_BTN_PRI}">Salvar</button>`);
   ov.dataset.lead = l.id;
+  odPintarLista(document.getElementById('odDoLead'), { titulo: 'Orçamentos ditados', leadId: l.id, pid: l.pid });
   ov.querySelector('div').style.maxWidth = '640px';
 }
 async function mktSalvarLead(id) {
@@ -23188,6 +23224,7 @@ function mktHtmlWaChat(c) {
       ${mktWaAvatarConv(c, l, true)}
       <div class="mkt-wa-cab-txt"><div class="mkt-wa-cab-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</div><div class="mkt-wa-cab-sub">${escapeHtml(sub)}</div></div>
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
+      <button class="mkt-wa-icbtn" onclick="odAbrirConversa('${c.wa}')" title="Ditar orçamento" aria-label="Ditar orçamento">${odMic}</button>
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
@@ -23857,5 +23894,6 @@ function mktAgendaMudou() {
 }
 
 </script>
+<script src="/orcamento-ditado.js"></script>
 </body>
 </html>

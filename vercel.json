@@ -1,1 +1,1 @@
-{ "functions": { "api/whatsapp.js": { "maxDuration": 60 } } }
+{ "functions": { "api/whatsapp.js": { "maxDuration": 60 }, "api/orcamento.js": { "maxDuration": 60 } } }
