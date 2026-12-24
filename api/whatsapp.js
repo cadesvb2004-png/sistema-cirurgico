@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
-const { iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
+const { desfechoDe, iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
 const { iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
@@ -337,6 +337,16 @@ async function varrerSilencio(a, agora) {
     body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(rows[0].created_at) + 1) }) });
   if (!reservou || !reservou.length) return;
   for (const x of await lerPrefixo('lead:')) {
+    // Pediu para deixar para depois e o dia chegou: avisa a clínica (fora das 24 h da Meta a mensagem não pode sair sozinha)
+    if (x.retorno && !x.retorno.avisado && x.retorno.em <= agora && !x.optout && !x.pid && x.etapa !== 'perdido' && autoNaJanela(a, agora)) {
+      const l = await ler(`lead:${x.id}`).catch(() => null);
+      if (l?.retorno && !l.retorno.avisado) {
+        l.retorno.avisado = agora;
+        hist(l, 'Chegou o dia de chamar de novo');
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+        await avisarAparelhos({ titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para deixar para depois. Hoje é o dia de voltar a falar.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
+      }
+    }
     if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa'].includes(x.etapa)) continue;
     try {
       const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
@@ -433,6 +443,19 @@ function perderNomeSujo(l, porque) {
   setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
 }
 const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa);
+// Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
+const RETORNO_DIAS = 7; // quando ele não diz quando volta
+function aplicarDesfecho(l, d) {
+  if (d.motivo) {
+    l.motivoPerda = d.motivo; l.desfecho = true; delete l.retorno;
+    setEtapa(l, 'perdido', `Perdido: ${d.motivo} (disse na conversa). Conversa arquivada`);
+    l.arquivadoEm = l.etapaEm;
+  } else {
+    const em = Date.parse(diaBrasilia(Date.now() + (d.dias || RETORNO_DIAS) * DIA) + 'T09:00:00-03:00');
+    l.retorno = { em, dito: !!d.dias };
+    hist(l, `Prefere deixar para depois: chamar de novo em ${diaBrasilia(em).split('-').reverse().join('/')}`);
+  }
+}
 async function sumiuMarcar(conv, leadId) {
   if (leadId && sumiuOnde(conv)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
 }
@@ -441,9 +464,10 @@ async function sumiuVarrer(rows, a, agora) {
   const K = 'config:varredura-sumiu', hora = Math.floor(agora / 3600000), novas = [];
   if (!a.sumiu.ligado) return novas;
   const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
-  if (row && parse(row.data)?.hora === hora) return novas;
-  const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
-    : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora }), created_at: agora }) });
+  const v = 2; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
+  if (row && parse(row.data)?.hora === hora && parse(row.data).v === v) return novas;
+  const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora, v }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
+    : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora, v }), created_at: agora }) });
   if (!reservou?.length) return novas;
   for (const x of await lerPrefixo('lead:')) {
     const wa = digitos(x.wa), key = `auto:sumiu:${wa}`;
@@ -476,8 +500,9 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   }
   const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
-  let textos = d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
-  const daIA = !!textos && !d.onde.ja;
+  const continuar = d.onde.id === 'continuar' && !d.vez;
+  let textos = continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const daIA = !!textos && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
   const era = conv.msgs[conv.msgs.length - 1].id;
@@ -490,7 +515,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1) }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
   catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
   l = await ler(`lead:${st.leadId}`);
-  if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : continuar ? 'Agradeceu e parou: perguntamos se quer continuar' : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   return !falha;
 }
 // ---------- Panorâmica: vaga provisória e lembretes (lib/panoramica.js) ----------
@@ -731,7 +756,11 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (!valeAinda(conv)) return;
   let r = null;
   try { r = await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
-  if (r?.nada) return;
+  if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
+    conv = await atualizarConv(ck, c => { if (!valeAinda(c)) return false; c.noite = { ...(c.noite || {}), nada: msgId }; });
+    if (conv?.noite?.nada === msgId) await sumiuMarcar(conv, leadId).catch(e => console.error('sumiu', e.message));
+    return;
+  }
   let id = r ? r.id : reserva.regra;
   let avisar = r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false;
   conv = await atualizarConv(ck, c => {
@@ -741,13 +770,17 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
     if (!r?.pessoa) partes = noiteLembrarDados(n, c, id, partes);
-    const aj = !r?.pessoa && partes && perfilResposta(n, c, id, partes, dia);
+    const aj = !r?.pessoa && !r?.desfecho && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
   if (!mandar) return;
+  if (r?.desfecho) {
+    const l = await ler(`lead:${leadId}`);
+    if (l && !l.pid && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  }
   if (partes) {
     try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); await anotarVagaNoLead(leadId, n, id); }
     catch (e) { console.error('ia envio', e.message); avisar = true; reserva.aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
@@ -881,9 +914,10 @@ async function receber(value) {
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
         l.arquivadoEm = l.etapaEm;
         aviso.mudo = true;
-      } else if (l.etapa === 'perdido' && (l.arquivadoEm && l.motivoPerda === 'Não tem interesse' || l.motivoPerda === NOME_SUJO) && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
-      else if (l.etapa === 'perdido') setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp');
+      } else if (l.etapa === 'perdido' && (l.desfecho || l.arquivadoEm && l.motivoPerda === 'Não tem interesse' || l.motivoPerda === NOME_SUJO) && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
+      else if (l.etapa === 'perdido') { delete l.desfecho; setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp'); }
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
+      if (l.retorno && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
     }
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
@@ -926,12 +960,13 @@ async function receber(value) {
     } else if (noiteId) {
       let vistos = conv.noite?.vistos || [];
       noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv)));
-      const aj = perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
+      const fecho = desfechoDe(noiteId), aj = !fecho && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
+      if (fecho) { aplicarDesfecho(l, fecho); aviso.mudo = true; }
       if (noiteId === 'encerrar') { perderNomeSujo(l, 'não pode pagar no Pix nem no cartão de terceiros'); aviso.mudo = true; }
       if (PLANO[noiteId]) {
         conv.noite.plano = PLANO[noiteId];
@@ -963,6 +998,7 @@ async function receber(value) {
       catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
     }
     if (conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type)) await panAutomatico(ck, l.id, nCfg, !naHora).catch(e => console.error('pan', e.message));
+    if (!noiteMsg && !iaReserva && aCfg.ativo && !leadNovo && m.type === 'text') await sumiuMarcar(conv, l.id).catch(e => console.error('sumiu', e.message)); // só agradeceu
     if (iaReserva) iaTarefas.push(() => iaAtender(ck, l.id, m.id, iaReserva, nCfg, !naHora));
     if (filtroManda && !l.optout) {
       const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };

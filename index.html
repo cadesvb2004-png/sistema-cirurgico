@@ -21778,6 +21778,7 @@ function mktPassos(l) {
 }
 function mktJanelaAberta(d = new Date()) { const h = d.getHours(); return h >= MKT_HORA_INI && h < MKT_HORA_FIM; }
 // Passo para enviar agora (o mais recente que já venceu; os anteriores atrasados são pulados) e o próximo
+const mktRetornoDia = l => new Date(l.retorno.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 function mktPassoAtual(l, agora = Date.now()) {
   if (l.optout) return { vencido: null, proximo: null, terminou: false, optout: true }; // pediu SAIR/PARAR
   const passos = mktPassos(l);
@@ -21927,7 +21928,7 @@ function mktHtmlFunil() {
         return `<div class="mkt-card" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${l.id}')" onclick="mktAbrirLead('${l.id}')" style="--c:${t.cor}">
           <div class="mkt-card-nome">${escapeHtml(fluxoNomeCurto(l.nome) || l.fone || 'Sem nome')}</div>
           <div class="mkt-card-sub"><span class="mkt-orig">${escapeHtml(mktOrigemLead(l))}</span><span>${mktDiasTxt(l.etapaEm || l.criadoEmMs)}</span></div>
-          ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : reg}
+          ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : l.retorno ? `<div class="mkt-card-reg${l.retorno.em <= agora ? ' vence' : ''}">Chamar de novo em ${mktRetornoDia(l)}</div>` : reg}
         </div>`;
       }).join('') || '<div class="mkt-col-vazia">—</div>'}
       ${total > doEt.length ? `<div class="mkt-col-vazia">+${total - doEt.length} mais antigos (use a busca)</div>` : ''}</div>
@@ -22073,6 +22074,7 @@ function mktAbrirLead(id) {
     </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
+    ${l.retorno && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.retorno.dito ? 'Pediu para falar depois' : 'Pediu para falar depois, sem dizer quando'}: chamar de novo em <b>${mktRetornoDia(l)}</b></div>` : ''}
     ${l.reserva || l.panDia ? `<div class="form-hint" style="margin-top:10px;">${[l.reserva ? `Nome anotado para <b>${formatDate(l.reserva.d)}</b> (panorâmica até ${formatDate(l.reserva.prazo)})` : '', l.panDia ? `Vai fazer a panorâmica em <b>${formatDate(l.panDia)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : ''}
     ${a ? `<div class="mkt-ag" onclick="document.getElementById('mktLead').remove();abrirFluxo().then(()=>fluxoAbrirDetalhe('${a.id}'))">Agenda: <b>${a.data ? `${fluxoDiaSemana(a.data)}, ${formatDate(a.data)}` : 'sem data'}${a.hora ? ' · ' + a.hora : ''}</b> · ${fluxoChipStatus(a)}</div>` : ''}
     <div style="margin-top:12px;" data-keep-case><label class="form-label" for="mktLdNotas">Anotações</label><textarea class="form-input" id="mktLdNotas" rows="3" placeholder="Quantos dentes, há quanto tempo perdeu, objeções, preferência de horário...">${escapeHtml(l.notas || '')}</textarea></div>

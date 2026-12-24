@@ -29,7 +29,8 @@
     "semplano": "Não, sem plano",
     "duvida": "Tenho uma dúvida",
     "qualfenelon": "Clínica Fenelon",
-    "qualclinica": "Consultório"
+    "qualclinica": "Consultório",
+    "sopesquisa": "Só pesquisando"
   },
   "mensagens": [
     {
@@ -459,6 +460,31 @@
       "id": "duvida",
       "titulo": "Tenho uma dúvida",
       "texto": "Pode escrever sua dúvida aqui. De manhã eu te respondo"
+    },
+    {
+      "id": "continuar",
+      "titulo": "Agradeceu e parou (\"obrigado\", \"ok\"): pergunta se quer continuar",
+      "opcoes": [
+        "comecar",
+        "duvida",
+        "sopesquisa"
+      ],
+      "texto": "Você quer continuar com o atendimento? Posso tirar alguma dúvida ou marcar uma consulta de avaliação, para o doutor te explicar melhor todo o procedimento"
+    },
+    {
+      "id": "sopesquisa",
+      "titulo": "Está só pesquisando ou não vai fazer agora (vai para Perdido)",
+      "texto": "Tudo bem, sem problema! Quando quiser continuar, é só me chamar por aqui"
+    },
+    {
+      "id": "semint",
+      "titulo": "Não tem interesse (vai para Perdido)",
+      "texto": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui"
+    },
+    {
+      "id": "voltadepois",
+      "titulo": "Pediu para deixar para depois: está viajando, vai pensar (o sistema lembra você de chamar)",
+      "texto": "Combinado, sem problema! Quando for melhor para você, é só me chamar por aqui"
     },
     {
       "id": "arquivo",
