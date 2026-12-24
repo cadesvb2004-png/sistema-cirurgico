@@ -22742,7 +22742,7 @@ async function mktWaAutoReler() {
 // Quadro "Valores e informações": o único lugar de onde o atendimento automático (botões e IA) tira preço e informação
 function mktInfo() {
   const p = mkt.infoPadrao, i = mkt.cfg?.madrugada?.info || {};
-  return p ? { valores: { ...p.valores, ...(i.valores || {}) }, texto: i.texto ?? p.informacoes, em: Number(i.em) || 0 } : null;
+  return p ? { valores: { ...p.valores, ...(i.valores || {}) }, texto: i.texto ?? p.informacoes, agenda: i.agenda || p.agenda || [], em: Number(i.em) || 0 } : null;
 }
 // Parcela do pacote completo no cartão, com a taxa da maquininha por cima e arredondada para o real inteiro de cima (mesma conta do lib/madrugada.js)
 const mktParcela = (avista, n) => Math.ceil(avista / (1 - ((window._taxas || FIN_TAXAS_PADRAO).credito[n] || 0) / 100) / n - 1e-6);
@@ -22764,7 +22764,24 @@ function mktInfoHtml() {
   const i = mktInfo();
   if (!i) return '<span id="mktInfoBt" hidden></span>';
   const v = i.valores;
-  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo R$ ${orcValorInput(v.completo)} à vista ou 12x de R$ ${orcValorInput(mktParcela(v.completo, 12))}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
+  return `<button class="mkt-wa-auto" id="mktInfoBt" onclick="mktInfoAbrir()"><span><b>Valores e informações</b><small>Implante R$ ${orcValorInput(v.implante)} · Completo R$ ${orcValorInput(v.completo)} à vista ou 12x de R$ ${orcValorInput(mktParcela(v.completo, 12))} · ${mktAgendaProximo(i.agenda) ? `Próximo atendimento: ${mktAgendaTexto(mktAgendaProximo(i.agenda))}` : '<b style="color:var(--danger);">Sem próximo dia de atendimento: preencha</b>'}${i.em ? `. Salvo em ${new Date(i.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}</small></span><em>Editar</em></button>`;
+}
+// Dias de atendimento que a IA informa: vale o primeiro que ainda não terminou (mesma regra do noiteProximoDia, no lib/madrugada.js)
+const MKT_AGENDA_PERIODOS = { manha: [12, 'Manhã'], tarde: [18, 'Tarde'], dia: [18, 'Manhã e tarde'], noite: [22, 'Noite'] };
+function mktAgendaProximo(agenda) {
+  const t = new Date(Date.now() - 3 * 3600000).toISOString(), dia = t.slice(0, 10), hora = Number(t.slice(11, 13)), fim = a => MKT_AGENDA_PERIODOS[a.p][0];
+  return (agenda || []).filter(a => a.d && MKT_AGENDA_PERIODOS[a.p] && (a.d > dia || a.d === dia && hora < fim(a))).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : fim(a) - fim(b))[0] || null;
+}
+const mktAgendaTexto = a => `${new Date(a.d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'numeric' })}, ${MKT_AGENDA_PERIODOS[a.p][1].toLowerCase()}`;
+const mktAgendaLinha = a => `<div class="mkt-agenda-linha" style="display:flex;gap:8px;margin-bottom:8px;">
+  <input type="date" class="form-input" aria-label="Dia" value="${escapeHtml(a.d || '')}" onchange="mktAgendaPintar()" style="flex:1.5 1 0;min-width:0;padding-left:10px;padding-right:8px;">
+  <select class="form-select" aria-label="Período" onchange="mktAgendaPintar()" style="flex:1 1 0;min-width:0;padding-left:10px;">${Object.entries(MKT_AGENDA_PERIODOS).map(([k, x]) => `<option value="${k}"${k === a.p ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>
+  <button type="button" aria-label="Tirar este dia" title="Tirar este dia" onclick="this.parentElement.remove();mktAgendaPintar()" style="${PF_BTN_SEC}">✕</button></div>`;
+const mktAgendaLer = () => [...document.querySelectorAll('#mktAgenda .mkt-agenda-linha')].map(l => ({ d: l.querySelector('input').value, p: l.querySelector('select').value })).filter(a => a.d);
+function mktAgendaMais() { document.getElementById('mktAgenda').insertAdjacentHTML('beforeend', mktAgendaLinha({ d: '', p: 'manha' })); }
+function mktAgendaPintar() {
+  const el = document.getElementById('mktAgendaAviso'), a = mktAgendaProximo(mktAgendaLer());
+  if (el) el.textContent = a ? `A IA informa agora: ${mktAgendaTexto(a)}. Quando esse período terminar, ela passa sozinha para o dia seguinte da lista.` : 'Sem dia futuro na lista: quem perguntar o dia vai esperar você responder.';
 }
 function mktInfoPintar() { const b = document.getElementById('mktInfoBt'); if (b) b.outerHTML = mktInfoHtml(); }
 const MKT_INFO_CAMPOS = [['implante', 'Só a cirurgia, no Pix'], ['completo', 'Completo à vista'], ['boleto', 'Em 6 boletos: 1º implante'], ['boletoMais', 'Em 6 boletos: cada um a mais'], ['entrada', 'Entrada do 1º'], ['entradaMais', 'Entrada de cada um a mais'], ['boletosMax1', 'Máximo de boletos: 1 implante', 1], ['boletosMax', 'Máximo de boletos: vários', 1], ['cirprov', 'Cirurgia + provisório, no Pix'], ['coroadepois', 'Coroa feita depois, no Pix'], ['entradacoroa', 'Entrada da coroa feita depois'], ['boletosCir1', 'Só a cirurgia, máximo de boletos: 1', 1], ['boletosParc1', 'Com provisório ou coroa depois, máximo: 1', 1], ['boletosCir', 'Por partes, máximo de boletos: vários', 1], ['boletoJuros', 'Juros do boleto, % ao mês', 2]];
@@ -22775,6 +22792,10 @@ async function mktInfoAbrir() {
   const campo = ([k, rot, qtd]) => qtd === 1 ? orcCampo(rot, 'mktInfo_' + k, i.valores[k], { req: true, attrs: 'inputmode="numeric" maxlength="2" oninput="this.value=this.value.replace(/\\D/g,\'\');mktInfoTotal()"' }) : orcCampo(rot + (qtd ? '' : ' (R$)'), 'mktInfo_' + k, orcValorInput(i.valores[k]), { req: true, cls: 'campo-reais', attrs: 'inputmode="decimal" placeholder="0,00" oninput="mktInfoTotal()"', style: qtd ? 'grid-column:1/-1;' : '' });
   finOverlay('mktInfoOv', 'Valores e informações', `<div data-keep-case>
     <div class="form-hint" style="margin-bottom:14px;">Todo preço do atendimento automático sai daqui. Salvou, a próxima resposta já sai com o valor novo.</div>
+    <div class="form-label">Próximos dias de atendimento</div>
+    <div id="mktAgenda">${(i.agenda.filter(a => mktAgendaProximo([a])).length ? i.agenda.filter(a => mktAgendaProximo([a])) : [{ d: '', p: 'manha' }]).map(mktAgendaLinha).join('')}</div>
+    <button type="button" onclick="mktAgendaMais()" style="${PF_BTN_SEC}">+ Adicionar dia</button>
+    <div class="form-hint" id="mktAgendaAviso" style="margin:8px 0 18px;"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:end;">${MKT_INFO_CAMPOS.map(campo).join('')}</div>
     <div class="form-hint" id="mktInfoTotal" style="margin:10px 0 16px;"></div>
     <label class="form-label" for="mktInfoTexto">Outras informações, uma por linha</label>
@@ -22784,6 +22805,7 @@ async function mktInfoAbrir() {
     <div id="mktIaLista">${mktIaHtmlLista()}</div>
   </div>`, `<button onclick="mktInfoSalvar(this)" style="${PF_BTN_PRI}">Salvar</button>`);
   mktInfoTotal();
+  mktAgendaPintar();
 }
 const mktInfoLer = () => Object.fromEntries(MKT_INFO_CAMPOS.map(([k]) => [k, orcParseValor(document.getElementById('mktInfo_' + k)?.value || '')]));
 function mktInfoTotal() {
@@ -22792,13 +22814,13 @@ function mktInfoTotal() {
   if (el) el.textContent = v.completo > 0 ? `Implante, coroa e provisório, para 1 dente: ${mktInfoFaixa(v.completo, v.completo)} à vista no Pix ou no cartão: ${Array.from({ length: 11 }, (_, i) => i + 2).map(n => `${n}x de ${mktParcela(v.completo, n)}`).join(', ')}. Vários implantes: o Pix é este valor vezes a quantidade (2 implantes, ${mktInfoFaixa(v.completo * 2, v.completo * 2)}) e o cartão sai da mesma conta (2 implantes, 12x de ${mktParcela(v.completo * 2, 12)}). As parcelas saem das taxas do Financeiro, para você receber o valor à vista.${v.boleto > v.entrada && v.boletosMax >= 6 && v.boletosMax1 >= 6 ? `\n\nNo boleto: 1 implante, ${mktBoleto(v, 1)}. 2 implantes, ${mktBoleto(v, 2)}. 5 implantes, ${mktBoleto(v, 5)}. O preço é para 6 boletos; acima disso entram os juros e a tarifa de cada boleto.\n\n${[['c', 'Só a cirurgia, sem provisório e sem coroa'], ['p', 'Cirurgia + provisório, sem a coroa'], ['d', 'Coroa feita depois']].map(([c, nome]) => `${nome}: ${[1, 2, 5].map(q => mktParte(v, c, q)).join('. ')}.`).join('\n\n')}` : ''}` : '';
 }
 async function mktInfoSalvar(btn) {
-  const valores = mktInfoLer(), texto = document.getElementById('mktInfoTexto').value.trim();
+  const valores = mktInfoLer(), agenda = mktAgendaLer(), texto = document.getElementById('mktInfoTexto').value.trim();
   if (MKT_INFO_CAMPOS.some(([k, , q]) => !(valores[k] > 0 || q === 2 && document.getElementById('mktInfo_' + k).value.trim()))) { toast('Preencha todos os valores', 'warning'); return; }
   if (Math.min(valores.boletosMax1, valores.boletosMax) < 6 || Math.max(valores.boletosMax1, valores.boletosMax) > 24) { toast('O máximo de boletos vai de 6 a 24', 'warning'); return; }
   if (valores.entrada >= valores.boleto || valores.entradaMais > valores.boletoMais) { toast('A entrada do boleto está maior que o preço', 'warning'); return; }
   if (!texto) { toast('Escreva ao menos uma informação', 'warning'); return; }
   btn.disabled = true;
-  const ok = await mktSalvarCfgParcial(c => { c.madrugada = { ...(c.madrugada || {}), info: { valores, texto, em: Date.now() } }; });
+  const ok = await mktSalvarCfgParcial(c => { c.madrugada = { ...(c.madrugada || {}), info: { valores, texto, agenda, em: Date.now() } }; });
   btn.disabled = false;
   if (!ok) return;
   document.getElementById('mktInfoOv')?.remove();

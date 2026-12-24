@@ -198,6 +198,24 @@
       "texto": "Infelizmente, a entrada mínima para pagamento no boleto{paraquantos} é {entradaminima}\n\nNão conseguimos fazer com uma entrada menor do que essa\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "agenda",
+      "titulo": "Pergunta que dia ou horário o doutor atende",
+      "assuntos": [
+        "como",
+        "valor"
+      ],
+      "texto": "O próximo atendimento do doutor é {proximodia}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "agendaoutro",
+      "titulo": "Pergunta se tem à tarde, no sábado ou em outro dia",
+      "assuntos": [
+        "como",
+        "valor"
+      ],
+      "texto": "Infelizmente não. O próximo atendimento do doutor é {proximodia}\n\nNo momento, esse é o único dia disponível na agenda dele\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "socoroa",
       "titulo": "Quer só a coroa ou só o provisório",
       "texto": "Não fazemos apenas a coroa nem apenas o provisório\n\nNesse caso você precisa procurar um especialista em prótese, que é o profissional que faz isso\n\nInfelizmente não podemos te ajudar nisso"
