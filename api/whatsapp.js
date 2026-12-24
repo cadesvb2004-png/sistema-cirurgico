@@ -22,6 +22,8 @@ const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, p
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { panVagaVale, panDia, panTexto, panBotoesDia, PAN_FEITO, panEscolha, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
+const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
+const { PONTUAIS } = require('../lib/pontuais.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -351,6 +353,58 @@ async function retornoChamar(id, a, agora) {
 }
 // Datas que leads disseram antes de o sistema ler sozinho (conferidas nas conversas em 24/12/2026). Pode sair depois de 09/01/2027
 const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30', ld_my1t4aan6ghkz: '2026-12-26' };
+// Tarefas pontuais (lib/pontuais.js): reserva a linha antes de agir, então nunca roda duas vezes
+async function pontuaisRodar(agora) {
+  const vale = PONTUAIS.filter(p => agora >= p.desde && agora < p.ate);
+  if (!vale.length) return;
+  const feitas = (await supa(`/images?select=key&key=like.${encodeURIComponent('pontual:')}%25&limit=100`) || []).map(r => r.key);
+  const faltam = vale.filter(p => !feitas.includes('pontual:' + p.id));
+  if (!faltam.length) return;
+  const leads = await lerPrefixo('lead:');
+  for (const p of faltam) {
+    const K = 'pontual:' + p.id;
+    try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
+    catch { continue; } // outra chamada já pegou
+    let st, id = '', ck = '';
+    try {
+      const achados = [];
+      for (const x of leads.filter(x => x.wa && p.lead(x))) {
+        const conv = await ler(`wa:conv:${digitos(x.wa)}`), ult = (conv?.msgs || []).filter(y => y.de === 'paciente' && y.tipo !== 'reaction').pop();
+        if (ult && (!p.ultima || p.ultima(ult))) achados.push({ x, conv });
+      }
+      const { x, conv } = achados[0] || {}, l = x && await ler(`lead:${x.id}`);
+      if (achados.length !== 1 || !l) st = `achou ${achados.length}`;
+      else if (l.optout || l.pid || !p.etapas.includes(l.etapa)) st = `etapa ${l.etapa}`;
+      else if (conv.msgs.some(y => y.de === 'clinica' && !y.auto && y.status !== 'failed' && y.em > p.pessoaAte)) st = 'a clínica já escreveu';
+      else {
+        ck = `wa:conv:${digitos(l.wa)}`;
+        if (p.perder) {
+          l.motivoPerda = p.perder; delete l.retorno;
+          setEtapa(l, 'perdido', `Perdido: ${p.perder}. Conversa arquivada`);
+          l.arquivadoEm = l.etapaEm;
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          for (const k of ['', 'sumiu:', 'volta:', 'pan:']) await supa(`/images?key=eq.${encodeURIComponent(`auto:${k}${digitos(l.wa)}`)}`, { method: 'DELETE' });
+          st = 'perdido';
+        } else if (agora - (conv.ultimaRecebidaEm || 0) > DIA - 60000) st = 'passou das 24 h';
+        else {
+          const texto = p.texto.replace('{nome}', primeiro(l.nome || conv.nome));
+          if (p.convite) await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, convite: { ...p.convite, em: agora } }; });
+          ({ id } = await enviar({ para: conv.wa, leadId: l.id, auto: true, passo: p.convite ? 'convite' : 'pontual', ...(p.convite ? { interativo: { texto, botoes: conviteBotoes(p.convite.d) } } : { texto }) }));
+          st = 'enviada';
+        }
+      }
+    } catch (e) { st = 'falhou: ' + e.message; }
+    await gravar(K, { st, em: agora, id, ck }, agora);
+    if (!['enviada', 'perdido'].includes(st)) console.error('pontual', p.id, st);
+  }
+}
+// Consegue ou não vir no dia do convite: confirma e pergunta o dia da panorâmica, oferece o segundo dia ou passa para o doutor
+async function conviteResponder(conv, l, x) {
+  const base = { para: conv.wa, leadId: l.id, auto: true, passo: x.reserva ? 'panquando' : x.d ? 'convite' : 'convitefim' }, partes = x.partes.map(texto => ({ texto }));
+  if (x.reserva) await panMarcar(conv.wa, l.id, { pan: 'limite', em: panQuandoLimite(x.reserva, Date.now()) });
+  if (x.pergunta) partes.push({ interativo: { texto: x.pergunta, botoes: x.reserva ? panBotoesDia(Date.now(), x.reserva) : conviteBotoes(x.d) } });
+  await enviarPartes(base, partes);
+}
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
   const rows = await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`);
@@ -436,6 +490,7 @@ async function tick() {
   }
   await lado;
   await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
+  await pontuaisRodar(Date.now()).catch(e => console.error('pontuais', e.message));
   await relerDados(Date.now()).catch(e => console.error('reler', e.message));
   return { ativo: true, enviadas };
 }
@@ -814,7 +869,8 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (!r?.pessoa) partes = noiteLembrarDados(n, c, id, partes);
     const aj = !r?.pessoa && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
-    if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
+    if (PLANO[id] && c.noite?.livre) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
+    else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
@@ -975,7 +1031,7 @@ async function receber(value) {
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^[np]\|/.test(msgNova?.botao || '');
-    const peloBotao = botaoAuto && l.criadoEmMs >= nCfg.agoraEm;
+    const peloBotao = botaoAuto && (l.criadoEmMs >= nCfg.agoraEm || conv.noite?.livre > 0);
     const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
     // Recebeu o pedido da panorâmica e respondeu que dia vai fazer, ou se já fez. O celular só toca quando já fez
@@ -985,7 +1041,17 @@ async function receber(value) {
       const txt = pan.dia ? `Vai fazer a panorâmica: ${panDia(pan.dia)}` : pan.feito ? 'Disse que já fez a panorâmica' : pan.outro ? 'Vai escolher outro dia para a panorâmica' : 'Ainda não fez a panorâmica';
       hist(l, txt); aviso.texto = txt; aviso.mudo = !pan.feito;
     }
-    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+    // Respondeu ao convite para um dia certo (lib/convite.js)
+    const disse = aCfg.ativo && !leadNovo && !pan && !pedeMotivo && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
+    const convite = disse ? conviteSeguir(conv.noite.convite, disse, l.nome || conv.nome) : null;
+    if (convite) {
+      const d = conv.noite.convite.d;
+      if (convite.reserva) l.reserva = { ...convite.reserva, em: quando };
+      if (convite.d) conv.noite.convite = { d: convite.d, ...(convite.outro ? { outro: convite.outro } : {}), em: quando }; else delete conv.noite.convite;
+      const txt = disse === 'denovo' ? 'Tocou em "Quero agendar": o sistema repetiu o convite' : convite.reserva ? `Consegue vir ${panDia(d)}, pela manhã. Falta a panorâmica` : `Não consegue vir ${panDia(d)}${convite.d ? `: o sistema ofereceu ${panDia(convite.d)}` : '. Combine outra data'}`;
+      hist(l, txt); aviso.texto = txt; aviso.mudo = !!convite.d;
+    }
+    if (!convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
@@ -1000,7 +1066,7 @@ async function receber(value) {
     }
     let noiteMsg = null, iaReserva = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
+    if (!convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
@@ -1046,6 +1112,10 @@ async function receber(value) {
     if (volta) {
       try { await voltaMarcar(wa, l.id, volta, conv, cfg, aCfg); }
       catch (e) { console.error('volta', e.message); aviso.mudo = false; aviso.texto = `Prefere conversar ${PERIODOS[volta].nome}. A resposta automática não saiu.`; }
+    }
+    if (convite) {
+      try { await esperarVez(ck); await conviteResponder(conv, l, convite); }
+      catch (e) { console.error('convite', e.message); aviso.mudo = false; aviso.texto += '. A resposta automática não saiu.'; }
     }
     if (pan) {
       try { await esperarVez(ck); await panResponder(conv, l, pan, nCfg); }
@@ -1376,6 +1446,15 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && q.tick !== undefined) {
       await tick();
       return res.status(200).json({ ok: true });
+    }
+    // Resultado das tarefas pontuais, sem dado de ninguém: só o andamento e se a mensagem chegou
+    if (req.method === 'GET' && q.pontuais !== undefined) {
+      const saida = {};
+      for (const p of PONTUAIS) {
+        const x = await ler('pontual:' + p.id), msg = x?.id && (await ler(x.ck))?.msgs?.find(y => y.id === x.id);
+        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(msg ? { entrega: msg.status } : {}) } : null;
+      }
+      return res.status(200).json(saida);
     }
     // Prova da IA com perguntas inventadas: uma vez por versão da IA, não por publicação (a linha gravada antes de rodar segura as repetições)
     if (req.method === 'GET' && q.iateste !== undefined) {
