@@ -350,7 +350,7 @@ async function retornoChamar(id, a, agora) {
   if (!saiu) await avisarAparelhos({ titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para falar hoje. O sistema não conseguiu mandar sozinho: chame você.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
 }
 // Datas que leads disseram antes de o sistema ler sozinho (conferidas nas conversas em 24/12/2026). Pode sair depois de 09/01/2027
-const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30' };
+const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30', ld_my1t4aan6ghkz: '2026-12-26' };
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
   const rows = await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`);
@@ -364,7 +364,15 @@ async function varrerSilencio(a, agora) {
     const lida = RETORNOS_LIDOS[x.id];
     if (lida && !x.retorno && !x.retornoLido && !x.pid && x.etapa !== 'perdido' && retornoEm(lida) > agora - DIA) {
       const l = await ler(`lead:${x.id}`).catch(() => null);
-      if (l && !l.retorno) { l.retornoLido = true; marcarRetorno(l, lida); await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {}); }
+      if (l && !l.retorno) {
+        l.retornoLido = true; marcarRetorno(l, lida);
+        const dia = String(Number(lida.slice(8)));
+        if (String(l.perfil?.quantos) === dia) { // "dia 26 falamos" tinha virado 26 implantes
+          delete l.perfil.quantos;
+          await atualizarConv(`wa:conv:${digitos(l.wa)}`, c => { if (!c.noite) return false; delete c.noite.q; if (c.noite.perfil) delete c.noite.perfil.quantos; }).catch(() => {});
+        }
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {});
+      }
     }
     if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa'].includes(x.etapa)) continue;
     try {
@@ -978,7 +986,7 @@ async function receber(value) {
     }
     if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
-      perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null);
+      perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);

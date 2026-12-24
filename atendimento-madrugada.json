@@ -85,9 +85,14 @@
       "texto": "Em qual cidade ou bairro você mora? Por exemplo: Taguatinga, Planaltina, Asa Norte"
     },
     {
+      "id": "pfoi",
+      "titulo": "Perguntas iniciais: a pessoa só cumprimentou (\"boa tarde\"). Responde e repete a pergunta",
+      "texto": "{cumprimento}! Tudo bem?\n\nVou te mandar as opções de novo, é só tocar em uma delas"
+    },
+    {
       "id": "pfdenovo",
       "titulo": "Perguntas iniciais: não deu para entender a resposta",
-      "texto": "Desculpe, não entendi"
+      "texto": "Só para eu anotar certinho"
     },
     {
       "id": "pffim",
