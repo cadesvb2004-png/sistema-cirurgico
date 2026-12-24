@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
-const { iaProvar, iaSimular, CONVERSA2 } = require('../lib/ia-teste.js');
+const { iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -386,7 +386,7 @@ async function voltaLinha(row, st, cfg, a, agora) {
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv) }) : null, quanto = null;
+  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
     if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; quanto = r; }
@@ -987,7 +987,7 @@ module.exports = async (req, res) => {
       if (feito) return res.status(200).json(feito);
       try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
       catch { return res.status(200).json({ ok: false, rodando: true }); }
-      const n = noiteCfg(cfg), [casos, conversa, conversa2] = await Promise.all([iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2)]), saida = { ok: true, em: Date.now(), casos, conversa, conversa2 };
+      const n = noiteCfg(cfg), [casos, conversa, conversa2, conversa3] = await Promise.all([iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), casos, conversa, conversa2, conversa3 };
       await gravar(ck, saida);
       return res.status(200).json(saida);
     }

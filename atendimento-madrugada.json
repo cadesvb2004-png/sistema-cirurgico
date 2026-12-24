@@ -160,6 +160,21 @@
       "texto": "{limite}\n\nNo boleto, os {quantos} implantes completos ficam com entrada de {entrada} + {boletos}, fazendo todos no mesmo tratamento\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "totalcirurgia",
+      "titulo": "Só a cirurgia: preço no Pix",
+      "texto": "Para fazer {oque}, sem o provisório e sem a coroa, fica {total} à vista no Pix\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "parceladocirurgia",
+      "titulo": "Só a cirurgia: parcelado no cartão",
+      "texto": "No cartão de crédito, {oque} fica em {parcela}\n\nO total no cartão é {totalcartao}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "boletocirurgia",
+      "titulo": "Só a cirurgia: simulação no boleto",
+      "texto": "{limite}\n\nNo boleto, {oque} fica com entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "jurosboleto",
       "titulo": "Pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
