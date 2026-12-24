@@ -31,7 +31,8 @@
     "qualfenelon": "Clínica Fenelon",
     "qualclinica": "Consultório",
     "sopesquisa": "Só pesquisando",
-    "semint": "Não tenho interesse"
+    "semint": "Não tenho interesse",
+    "fimja": "Encerrar"
   },
   "mensagens": [
     {
@@ -494,10 +495,15 @@
       "titulo": "Agradeceu e parou (\"obrigado\", \"ok\"): pergunta se quer continuar",
       "opcoes": [
         "comecar",
-        "duvida",
-        "sopesquisa"
+        "sopesquisa",
+        "fimja"
       ],
-      "texto": "Você quer continuar com o atendimento? Posso tirar alguma dúvida ou marcar uma consulta de avaliação, para o doutor te explicar melhor todo o procedimento"
+      "texto": "Você quer continuar com o atendimento? Se tiver alguma dúvida, é só escrever aqui. Também posso marcar uma consulta de avaliação, para o doutor te explicar melhor todo o procedimento"
+    },
+    {
+      "id": "fimja",
+      "titulo": "Tocou em \"Encerrar\" depois do preço: agradece (vai para Perdido, sem perguntar o motivo)",
+      "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
     },
     {
       "id": "sopesquisa",
