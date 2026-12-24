@@ -20,7 +20,7 @@ const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, cumprimentou } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
-const { panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
+const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroAchou, caroAbrir, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
@@ -450,7 +450,8 @@ async function pontuaisRodar(agora) {
         else {
           const texto = String(p.texto || '').replace('{nome}', primeiro(l.nome || conv.nome));
           if (p.convite) await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, convite: { ...p.convite, em: agora } }; });
-          if (p.partes) { // retoma o atendimento automático num ponto da conversa
+          if (p.fecho) { const n = noiteCfg(await lerCfg()); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'panquando' }, [{ interativo: { texto: emPartes(n.mensagens.find(m => m.id === 'panquando').texto).pop(), botoes: PAN_FIM } }]); }
+          else if (p.partes) { // retoma o atendimento automático num ponto da conversa
             const nome = sumiuNome(l.dadosLidos?.nome || conv.nome);
             await atualizarConv(ck, c => { c.noite = { ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, ...p.noite(c.noite || {}) }; });
             if (p.perfil) { l.perfil = { ...(l.perfil || {}), ...p.perfil }; await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -720,6 +721,7 @@ function panEnviar(wa, leadId, n, id, vaga, dia, botoes) {
 }
 // Resposta dele a uma das perguntas: manda a mensagem e marca o próximo lembrete
 async function panResponder(conv, l, x, n) {
+  if (x.pergunta || x.tchau) return panEnviar(conv.wa, l.id, n, x.pergunta ? 'panduvida' : 'pantchau', null); // o lembrete de saber do exame continua valendo
   const agora = Date.now(), vaga = panVagaDe(l, n), wa = conv.wa, limite = { pan: 'limite', em: panQuandoLimite(vaga, agora) };
   // Marca antes de mandar: se a mensagem falhar, o lembrete continua valendo
   await panMarcar(wa, l.id, x.dia ? { ...panQuandoLembrar(x.dia, agora), dia: x.dia } : x.feito ? limite : panQuandoVoltar(x.volta, agora));
@@ -733,6 +735,7 @@ async function panResponder(conv, l, x, n) {
 }
 // Guarda na ficha o que ele respondeu sobre o dia do exame; devolve a frase do histórico e do aviso
 function panAnotar(l, x) {
+  if (x.pergunta || x.tchau) { const t = x.tchau ? 'Encerrou o atendimento depois de receber o pedido da panorâmica' : 'Tem uma dúvida depois de receber o pedido da panorâmica'; hist(l, t); return t; }
   if (x.dia) l.panDia = x.dia; else if (!x.feito) delete l.panDia;
   const txt = x.dia ? `Vai fazer a panorâmica: ${panDia(x.dia)}` : x.feito ? 'Disse que já fez a panorâmica' : x.outro ? 'Vai escolher outro dia para a panorâmica' : x.feriado ? `Quis fazer a panorâmica num feriado (${panDia(x.feriado)}): o sistema pediu outro dia`
     : x.volta || x.depois ? `${x.volta ? `Vai fazer a panorâmica ${x.quando}` : 'Não disse o dia da panorâmica'}: o sistema pergunta de novo em ${panDia(diaBrasilia(panQuandoVoltar(x.volta, Date.now()).em))}` : 'Ainda não fez a panorâmica';
@@ -833,7 +836,7 @@ async function panLinha(row, st, cfg, a, agora) {
       const m = d.modelo && await modeloEmUso(CHAMAR.find(x => x.id === 'panoramica'));
       if (m && (await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('a Meta ainda não aprovou o modelo');
       if (m) await enviar({ para: st.wa, leadId: l.id, auto: true, passo: 'panlimite', template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: 'chamar|panoramica' } });
-      else if (st.pan === 'perguntar') await panEnviar(st.wa, l.id, n, 'panquando', vaga);
+      else if (st.pan === 'perguntar') await panEnviar(st.wa, l.id, n, 'panquando', vaga, '', PAN_FIM);
       else if (st.pan === 'dia') await panEnviar(st.wa, l.id, n, 'panhoje', vaga);
       else await panEnviar(st.wa, l.id, n, st.pan === 'feito' ? 'panfeito' : 'panlimite', vaga, '', PAN_FEITO);
     } catch (e) { falha = e.message; }
@@ -854,7 +857,7 @@ async function panLinha(row, st, cfg, a, agora) {
   return (d.manda || d.modelo) && !falha;
 }
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
-const livreDe = c => c.noite?.livre ? { livre: c.noite.livre } : {};
+const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado ? { ligado: c.noite.ligado } : {}) } : {};
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
   const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
@@ -1004,6 +1007,11 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
     if (l && r?.desfecho && !l.pid && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  }
+  // Já recebeu o pedido da panorâmica: depois da dúvida, volta ao fechamento no lugar dos botões de quem ainda vai agendar
+  if (partes?.length && !r?.pessoa && !r?.desfecho && !caro && !noMotivo) {
+    const l = await ler(`lead:${leadId}`);
+    if (l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm) partes = [...(partes.some(p => p.texto) ? partes.filter(p => p.texto) : partes.map(p => ({ texto: p.interativo?.texto })).filter(p => p.texto)), { interativo: { texto: 'Posso ajudar com mais alguma dúvida?', botoes: PAN_FIM } }];
   }
   if (partes) {
     try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); await anotarVagaNoLead(leadId, n, id); }
@@ -1187,7 +1195,7 @@ async function receber(value) {
         const antiga = conv.msgs.some(x => x.de === 'clinica');
         setEtapa(l, antiga ? 'conversa' : 'novo', 'Voltou a chamar no WhatsApp');
         // Perdido que volta não recebe as boas-vindas: o sistema continua a conversa, mesmo que antes uma pessoa atendesse
-        if (antiga && !conv.filtro && !l.pid && !l.optout && !pedeMotivo) {
+        if (antiga && !conv.filtro && !conv.noite?.manual && !l.pid && !l.optout && !pedeMotivo) {
           voltou = true;
           const { motivo, nada, plano, convite, ...noite } = conv.noite || {};
           const respondeMotivo = conv.msgs.filter(x => x.de === 'clinica').pop()?.noite === 'motivo' && !cumprimentou(r.texto); // demorou, mas é a resposta do que pesou na decisão
@@ -1202,7 +1210,7 @@ async function receber(value) {
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
       const nunca = !conv.noite && !conv.msgs.some(x => x.de === 'clinica'), faz = quando - conversaram;
-      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
+      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !conv.noite?.manual && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
         leadNovo = true;
         if (!nunca) conv.recomeco = quando;
         aviso.titulo = '🆕 Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
@@ -1229,14 +1237,17 @@ async function receber(value) {
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^[np]\|/.test(msgNova?.botao || '');
-    const peloBotao = botaoAuto; // quem uma pessoa já atende fica de fora em noiteAtende
-    const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
+    const manual = !!conv.noite?.manual, peloBotao = botaoAuto || !!conv.noite?.ligado && aCfg.ativo; // quem uma pessoa já atende fica de fora em noiteAtende
+    const volta = !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
     // Recebeu o pedido da panorâmica e respondeu que dia vai fazer, ou se já fez. O celular só toca quando já fez
-    let pan = aCfg.ativo && !leadNovo && !l.optout && l.etapa === 'pan_solicitada' ? panEscolha(conv, msgNova, panVagaDe(l, nCfg), Date.now()) : null;
+    const noFim = panFechou(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()), tocouFim = ['pan|duvida', 'pan|tchau'].includes(msgNova.botao);
+    let pan = (!manual || tocouFim) && aCfg.ativo && !leadNovo && !l.optout && l.etapa === 'pan_solicitada' ? panEscolha(conv, msgNova, panVagaDe(l, nCfg), Date.now()) : null;
     if (pan?.duvida && !iaLigada(cfg)) pan = null;
     if (pan?.duvida) aviso.mudo = true; // a IA lê depois de gravar (panLerComIA)
-    else if (pan) { aviso.texto = panAnotar(l, pan); aviso.mudo = !pan.feito; }
+    else if (pan) { aviso.texto = panAnotar(l, pan); aviso.mudo = !pan.feito && !(pan.pergunta && manual); }
+    // Perguntamos se ainda tem dúvida: a que ele escrever é o automático que responde, mesmo se o pedido saiu pela mão da clínica
+    if (!manual && !l.pid && !l.optout && l.etapa === 'pan_solicitada' && (pan?.pergunta || !pan && noFim && msgNova.tipo === 'text' && !soCortesia(msgNova))) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 };
     // Respondeu ao convite para um dia certo (lib/convite.js)
     const disse = aCfg.ativo && !leadNovo && !pan && !pedeMotivo && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
     const convite = disse ? conviteSeguir(conv.noite.convite, disse, l.nome || conv.nome) : null;
@@ -1557,6 +1568,7 @@ async function enviar(b) {
     conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = em;
+    if (b.auto !== true && conv.noite?.ligado) delete conv.noite.ligado; // a clínica escreveu: a conversa volta a ser dela
     delete conv.vez; // a mensagem saiu: quem espera a vez agora olha para ela
     if (b.leadId) conv.leadId = b.leadId;
     return conv;
@@ -1564,6 +1576,29 @@ async function enviar(b) {
   if (b.noite && !b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
+}
+
+// Botão verde/vermelho no alto da conversa. Ligar: o automático responde a partir da próxima mensagem dele. Desligar: só a clínica responde
+async function conversaAutomatico(wa, ligar) {
+  const ck = 'wa:conv:' + wa, antes = wa.length >= 10 && await ler(ck), l = antes?.leadId && await ler(`lead:${antes.leadId}`);
+  if (!antes) return { erro: 'Conversa não encontrada' };
+  if (ligar && (!l || l.pid || l.optout)) return { erro: l?.pid ? 'Já é paciente cadastrado: só a clínica responde' : l ? 'Pediu para não receber mensagens' : 'Esta conversa não está ligada a um lead' };
+  const agora = Date.now();
+  const conv = await atualizarConv(ck, c => {
+    const { manual, ligado, ...noite } = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora };
+    if (!ligar) { c.noite = { ...noite, manual: agora }; return; }
+    c.noite = { ...noite, livre: agora, ligado: agora };
+    delete c.filtro;
+    if (c.msgs.some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && m.em > (noite.livre || 0))) { // uma pessoa conversou: as perguntas que o automático tinha deixado abertas não valem mais
+      for (const k of ['motivo', 'nada', 'plano', 'convite', 'caro']) delete c.noite[k];
+      c.noite.vistos = noite.vistos.filter(x => !['pessoa', 'dados', 'falta', 'motivo', 'contorno'].includes(x));
+      perfilFechar(c.noite.perfil);
+    }
+  });
+  if (!ligar) for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message));
+  if (l) { hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  await avisarTelas([wa]);
+  return { ok: true, noite: conv.noite };
 }
 
 // Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
@@ -1816,6 +1851,10 @@ module.exports = async (req, res) => {
         if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });
         await avisarTelas([d]);
         return res.status(200).json({ ok: true });
+      }
+      if (b.automatico) {
+        const x = await conversaAutomatico(digitos(b.automatico.wa), !!b.automatico.ligar);
+        return res.status(x.erro ? 400 : 200).json(x);
       }
       if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
       if (b.push) {

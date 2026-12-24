@@ -461,7 +461,7 @@
     {
       "id": "panpedido",
       "titulo": "Panorâmica: legenda do pedido enviado sozinho (sem plano)",
-      "texto": "Prontinho, {nome}! Este é o seu pedido da panorâmica. Não precisa imprimir, é só mostrar no celular\nOs endereços e os telefones da Fenelon estão no pedido"
+      "texto": "Olá, {nome}! Segue o seu pedido de radiografia panorâmica.\n\nTemos convênio com a clínica Fenelon: nossos pacientes têm 30% de desconto, com unidades em todo o Distrito Federal.\n\nNão precisa imprimir, é só mostrar o pedido no celular. Para saber os horários de atendimento, recomendamos entrar em contato com a clínica: o telefone está no pedido."
     },
     {
       "id": "qual",
@@ -659,7 +659,17 @@
     {
       "id": "panquando",
       "titulo": "Panorâmica: logo depois de você enviar o pedido",
-      "texto": "O resultado fica pronto no mesmo dia, e recebemos tudo via on-line/sistema, não precisa ir buscar\n\nAssim que eu receber já passo para o doutor analisar e te informar dos próximos passos"
+      "texto": "O resultado fica pronto no mesmo dia, e recebemos tudo via on-line/sistema, não precisa ir buscar\n\nAssim que eu receber já passo para o doutor analisar e te informar dos próximos passos\n\nMuito obrigado pelas informações e pelo seu interesse! Esperamos ter você em breve como nosso paciente. Posso ajudar com mais alguma dúvida?"
+    },
+    {
+      "id": "panduvida",
+      "titulo": "Panorâmica: tocou em Tirar dúvida",
+      "texto": "Pode escrever sua dúvida"
+    },
+    {
+      "id": "pantchau",
+      "titulo": "Panorâmica: tocou em Encerrar atendimento depois do pedido",
+      "texto": "Muito obrigado, até logo!"
     },
     {
       "id": "pandia",

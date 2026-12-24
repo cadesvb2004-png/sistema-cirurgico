@@ -1163,6 +1163,17 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-vazia { padding:30px 20px; text-align:center; color:var(--wa-sec); font-size:14px; line-height:1.5; }
 .mkt-wa-chat { display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--wa-fundo); }
 .mkt-wa-cab { display:flex; align-items:center; gap:13px; padding:10px 16px; height:60px; background:var(--wa-cab); border-left:1px solid var(--wa-borda); flex:0 0 auto; }
+.mkt-wa-robo { display:flex; align-items:center; gap:12px; width:100%; padding:9px 16px; border:0; font:inherit; color:#fff; text-align:left; cursor:pointer; flex:0 0 auto; }
+.mkt-wa-robo > span { flex:1; min-width:0; }
+.mkt-wa-robo b { display:block; font-size:14.5px; font-weight:700; letter-spacing:.3px; }
+.mkt-wa-robo small { display:block; font-size:12.5px; line-height:1.35; }
+.mkt-wa-robo i { flex:0 0 auto; width:46px; height:26px; border-radius:13px; background:rgba(0,0,0,.28); position:relative; }
+.mkt-wa-robo i::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition:left .15s; }
+.mkt-wa-robo.on { background:#0b7a3b; }
+.mkt-wa-robo.on i::after { left:23px; }
+.mkt-wa-robo.off { background:#c5221f; }
+.mkt-wa-robo:disabled { opacity:.6; }
+.mkt-wa-robo.nao { background:var(--wa-linha); color:var(--wa-sec); font-size:12.5px; cursor:default; }
 .mkt-wa-cab-txt { flex:1; min-width:0; }
 .mkt-wa-cab-nome { font-size:16px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mkt-wa-cab-sub { font-size:13px; line-height:20px; color:var(--wa-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -23673,6 +23684,7 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn" onclick="odAbrirConversa('${c.wa}')" title="Ditar orçamento" aria-label="Ditar orçamento">${odMic}</button>
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
+    <div id="mktWaRobo">${mktWaRoboHtml(c, l)}</div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
     <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, a conversa só reabre com uma mensagem aprovada ou quando ele escrever.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
@@ -23685,6 +23697,40 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
+}
+// ---------- Automático ou manual, em cada conversa ----------
+// Verde: o automático responde as próximas mensagens. Vermelho: só a clínica. Mandar mensagem à mão desliga (a mesma regra de noiteAtende, em lib/madrugada.js)
+function mktWaRobo(c, l) {
+  if (!l) return { nao: 'esta conversa não está no funil' };
+  if (l.pid) return { nao: 'já é paciente cadastrado' };
+  if (l.optout) return { nao: 'pediu para não receber mensagens' };
+  const n = c.noite || {}, base = ['novo', 'sem_resposta', 'conversa', 'perdido'];
+  const pode = [...base, 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
+  if (!pode.includes(l.etapa)) return { nao: 'na etapa ' + mktEtapa(l.etapa).nome + ' só você responde' };
+  const humana = (c.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && !(m.em <= n.livre)) || mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro');
+  const geral = Number(mkt.cfg?.madrugada?.agora?.em) > 0;
+  const fim = ((c.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.botoes || []).includes('Tirar dúvida') && l.etapa === 'pan_solicitada'; // perguntamos se tem dúvida: o sistema responde
+  if (fim && !n.manual && geral && mktCfg().auto.ativo && !mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro')) return { on: true };
+  return { on: !n.manual && !humana && mktCfg().auto.ativo && (n.ligado ? true : geral && (n.livre ? [...base, 'pan_solicitada'] : base).includes(l.etapa)) };
+}
+function mktWaRoboHtml(c, l) {
+  const r = mktWaRobo(c, l);
+  if (r.nao) return `<div class="mkt-wa-robo nao">Sem atendimento automático: ${escapeHtml(r.nao)}</div>`;
+  return `<button class="mkt-wa-robo ${r.on ? 'on' : 'off'}" role="switch" aria-checked="${r.on}" onclick="mktWaRoboTrocar(this)"><span><b>AUTOMÁTICO ${r.on ? 'LIGADO' : 'DESLIGADO'}</b><small>${r.on ? 'O sistema responde. Toque para você assumir' : 'Você responde. Toque para o sistema assumir'}</small></span><i></i></button>`;
+}
+async function mktWaRoboTrocar(btn) {
+  const wa = mktWa.aberta, c = mktWa.convs.find(x => x.wa === wa), ligar = btn.classList.contains('off');
+  if (!c) return;
+  if (ligar && !mktCfg().auto.ativo) { toast('Ligue antes as Mensagens automáticas na Régua', 'danger'); return; }
+  btn.disabled = true; btn.classList.add('ocupado');
+  try {
+    const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ automatico: { wa, ligar } }) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    (mktWa.convs.find(x => x.wa === wa) || c).noite = j.noite;
+    toast(ligar ? 'Automático ligado: o sistema responde a próxima mensagem dele' : 'Automático desligado: agora é você que responde');
+  } catch (e) { toast('Não mudou: ' + e.message, 'danger'); }
+  btn.disabled = false; btn.classList.remove('ocupado');
+  mktWaRedesenharMsgs();
 }
 // ---------- "Chamar de novo": passadas as 24 h, a clínica escolhe um modelo aprovado (chamar-de-novo.json) ----------
 // Só no prazo grátis do anúncio, que a Meta informa (c.gratisAte): regra do Dr. Cádes, não pagar por mensagem. O servidor confere de novo.
@@ -24228,6 +24274,8 @@ function mktWaRedesenharMsgs(rolar) {
   const tmp = document.createElement('div'); tmp.innerHTML = mktHtmlWaChat(c);
   const novo = tmp.querySelector('#mktWaMsgs');
   if (novo && novo.innerHTML !== box.innerHTML) box.innerHTML = novo.innerHTML;
+  const robo = document.getElementById('mktWaRobo'), robo2 = tmp.querySelector('#mktWaRobo');
+  if (robo && robo2 && !robo.querySelector('.ocupado') && robo2.innerHTML !== robo.innerHTML) robo.innerHTML = robo2.innerHTML;
   if (noFim) box.scrollTop = box.scrollHeight;
 }
 // Busca só a conversa aberta (rápido) e redesenha se mudou
@@ -24237,7 +24285,7 @@ async function mktWaAtualizarConversa() {
   const d = rows?.[0]?.data; if (!d) return;
   let c; try { c = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
   const i = mktWa.convs.findIndex(x => x.wa === wa);
-  const sig = x => x ? (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
+  const sig = x => x ? [x.noite?.manual, x.noite?.livre, x.noite?.ligado].join() + (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
   if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
   if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
   if (mktWa.aberta === wa) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
