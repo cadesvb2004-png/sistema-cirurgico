@@ -1099,6 +1099,11 @@ body:not(.logado) #rail { display:none; }
 .mkt-wa-auto em { flex:0 0 auto; font-style:normal; font-size:13px; font-weight:600; color:var(--wa-verde); }
 .mkt-wa-itens { flex:1; overflow-y:auto; }
 .mkt-wa-item { display:flex; align-items:center; gap:13px; padding:0 0 0 13px; cursor:pointer; height:72px; }
+.mkt-wa-item.achada { height:auto; min-height:72px; }
+.mkt-wa-item.achada .mkt-wa-icorpo { padding-top:9px; padding-bottom:9px; }
+.mkt-wa-sec { padding:14px 16px 6px; font-size:13px; font-weight:600; color:#008069; }
+.mkt-wa-trecho { margin-top:2px; font-size:14px; line-height:19px; color:var(--wa-sec); overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+.mkt-wa-trecho mark { background:none; color:#008069; font-weight:600; }
 .mkt-wa-item:hover { background:#f5f6f6; }
 .mkt-wa-item.ativa { background:var(--wa-cab); }
 .mkt-wa-av { flex:0 0 auto; width:49px; height:49px; border-radius:50%; background:#dfe5e7; display:flex; align-items:flex-end; justify-content:center; overflow:hidden; }
@@ -21914,6 +21919,7 @@ function mktRender() {
   const abas = [['funil', 'Funil'], ['conversas', `Conversas${nWa ? ` <b class="mkt-badge">${nWa}</b>` : ''}`], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
   const corpo = { funil: mktHtmlFunil, conversas: mktHtmlConversas, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
   const scroll = el.querySelector('.mkt-board')?.scrollLeft || 0;
+  const rolagem = mktWaGuardarRolagem();
   el.innerHTML = `<div class="mkt-topo">
       <div class="mkt-abas">${abas.map(([id, t]) => `<button class="mkt-aba ${mkt.aba === id ? 'ativa' : ''}" onclick="mkt.aba='${id}';mktRender()">${t}</button>`).join('')}</div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -21924,8 +21930,22 @@ function mktRender() {
     </div>
     <div id="mktCorpo">${corpo()}</div>`;
   const b = el.querySelector('.mkt-board'); if (b) b.scrollLeft = scroll;
+  mktWaVoltarRolagem(rolagem);
   const mais = document.getElementById('mktWaMaisSel'); if (mais) mais.selectedIndex = -1;
   if (mkt.aba === 'funil' && mkt.busca) { const i = document.getElementById('mktBusca'); i?.focus(); i?.setSelectionRange(i.value.length, i.value.length); }
+}
+// Refazer a tela não pode mexer na rolagem: a lista de contatos e a conversa aberta ficam onde estavam.
+// No celular a lista some com a conversa aberta, por isso a última posição dela fica guardada até voltar.
+function mktWaGuardarRolagem() {
+  const itens = document.getElementById('mktWaItens'), msgs = document.getElementById('mktWaMsgs');
+  if (!itens) { mktWa._rolLista = null; return null; }
+  if (itens.offsetParent) mktWa._rolLista = { itens: itens.scrollTop, pagina: document.scrollingElement.scrollTop };
+  return msgs && { wa: msgs.dataset.wa, topo: msgs.scrollTop, noFim: msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 60 };
+}
+function mktWaVoltarRolagem(r) {
+  const itens = document.getElementById('mktWaItens'), msgs = document.getElementById('mktWaMsgs'), lista = mktWa._rolLista;
+  if (itens?.offsetParent && lista) { itens.scrollTop = lista.itens; document.scrollingElement.scrollTop = lista.pagina; }
+  if (msgs && r && r.wa === msgs.dataset.wa) msgs.scrollTop = r.noFim ? msgs.scrollHeight : r.topo;
 }
 function mktRenderBoard() { const c = document.getElementById('mktCorpo'); if (c && mkt.aba === 'funil') { const s = c.querySelector('.mkt-board')?.scrollLeft || 0; c.innerHTML = mktHtmlFunil(); const b = c.querySelector('.mkt-board'); if (b) b.scrollLeft = s; } }
 const mktDiasTxt = ms => { const d = Math.floor((Date.now() - ms) / 86400000); return d <= 0 ? 'hoje' : d === 1 ? '1 dia' : `${d} dias`; };
@@ -22907,7 +22927,7 @@ function mktHtmlConversas() {
         <div class="mkt-wa-ltit" style="display:flex;justify-content:space-between;align-items:center;">Conversas<span style="display:flex;align-items:center;gap:4px;"><button class="mkt-wa-icbtn" onclick="mktWaAvisos()" title="Avisos no celular (som e vibração)">${MKT_WA_IC.sino}</button><button class="mkt-wa-icbtn" onclick="mktWaNovaConversa()" title="Nova conversa">${MKT_WA_IC.nova}</button><button class="mkt-wa-icbtn" onclick="mktWaPerfil()" title="Perfil do WhatsApp (foto, recado, descrição)">${mktWa.perfil?.profile_picture_url ? `<img src="${escapeHtml(mktWa.perfil.profile_picture_url)}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;">` : `<span style="width:34px;height:34px;display:block;">${mktWaAvatar(true).replace('mkt-wa-av p', 'mkt-wa-av" style="width:34px;height:34px;')}</span>`}</button></span></div>
         ${mktWaAutoHtml()}
         ${mktInfoHtml()}
-        <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar()" autocomplete="off"></div>
+        <div class="mkt-wa-busca">${MKT_WA_IC.busca}<input id="mktWaBusca" placeholder="Pesquisar nome, telefone ou mensagem" value="${escapeHtml(mktWa.busca || '')}" oninput="mktWa.busca=this.value;mktWaListaAtualizar();document.getElementById('mktWaItens').scrollTop=0" autocomplete="off"></div>
         <div class="mkt-wa-filtros">
           <button class="mkt-wa-filtro ${!mktWa.filtro ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'')">Tudo</button>
           <button class="mkt-wa-filtro ${mktWa.filtro === 'nl' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'nl')">Não lidas</button>
@@ -22923,15 +22943,17 @@ function mktHtmlConversas() {
 // Lead perdido por falta de resposta sai da lista principal; se ele escrever de novo, a etapa muda e a conversa volta
 const mktWaArquivada = l => !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
 function mktHtmlWaItens() {
-  const q = solNorm(mktWa.busca || ''), dig = (mktWa.busca || '').replace(/\D/g, '');
+  const q = mktWaBuscaNorm(mktWa.busca).trim(), dig = (mktWa.busca || '').replace(/\D/g, '');
   const lista = mktWa.convs.filter(c => {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     if (mktWa.filtro === 'nl' && !mktWaNaoLidas(c)) return false;
     if (!q) return mktWa.filtro === 'nl' || mktWaArquivada(l) === (mktWa.filtro === 'arq');
     return solNorm(l?.nome || c.nome || '').includes(q) || (dig.length >= 3 && String(c.wa).includes(dig));
   });
+  const achadas = mktWaHtmlAchadas(q);
+  if (!lista.length && achadas) return achadas;
   if (!lista.length) return `<div class="mkt-wa-vazia">${mktWa.convs.length ? 'Nenhuma conversa encontrada.' : 'Nenhuma conversa ainda. Quando alguém mandar mensagem para o número, aparece aqui e vira lead no funil.'}</div>`;
-  return lista.map(c => {
+  return (achadas ? '<div class="mkt-wa-sec">Contatos</div>' : '') + lista.map(c => {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
     const prev = ult ? escapeHtml((ult.texto || (ult.apagada ? 'Mensagem apagada' : '') || (ult.midia ? { image: '📷 Foto', audio: '🎤 Áudio', video: '🎥 Vídeo', sticker: 'Figurinha', document: '📄 Documento' }[ult.midia.tipo] || '📎 Arquivo' : '')).replace(/\s+/g, ' ').slice(0, 80)) : '';
@@ -22943,7 +22965,41 @@ function mktHtmlWaItens() {
         ${l ? `<span class="mkt-wa-etq" style="background:${mktTemp(l).cor}">${mktEtapa(l.etapa).nome}</span>` : ''}
       </div>
     </div>`;
-  }).join('');
+  }).join('') + achadas;
+}
+// Busca dentro das mensagens, dos dois lados da conversa: cada mensagem achada vira uma linha, como no WhatsApp
+const MKT_WA_ACHADAS_MAX = 100;
+const mktWaBuscaNorm = t => solNorm(t).replace(/\s+/g, ' ');
+const mktWaMsgTexto = m => [m.texto, m.midia?.nome !== m.texto && m.midia?.nome].filter(Boolean).join(' ').normalize('NFC').replace(/\s+/g, ' ');
+function mktWaHtmlAchadas(q) {
+  if (q.length < 2) return '';
+  const achadas = [];
+  mktWa.convs.forEach(c => {
+    if (mktWa.filtro === 'nl' && !mktWaNaoLidas(c)) return;
+    (c.msgs || []).forEach(m => { if (!m.apagada && mktWaBuscaNorm(mktWaMsgTexto(m)).includes(q)) achadas.push({ c, m }); });
+  });
+  if (!achadas.length) return '';
+  achadas.sort((a, b) => b.m.em - a.m.em);
+  return `<div class="mkt-wa-sec">Mensagens (${achadas.length})</div>` + achadas.slice(0, MKT_WA_ACHADAS_MAX).map(({ c, m }) => {
+    const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    return `<div class="mkt-wa-item achada" data-wa="${escapeHtml(c.wa)}" data-msg="${escapeHtml(m.id || '')}" onclick="mktWaAbrirNaMsg(this.dataset.wa,this.dataset.msg)">
+      <div class="mkt-wa-icorpo">
+        <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando">${mktWaQuando(m.em, true)}</span></div>
+        <div class="mkt-wa-trecho">${m.de === 'clinica' ? 'Você: ' : ''}${mktWaTrecho(mktWaMsgTexto(m), q)}</div>
+      </div>
+    </div>`;
+  }).join('') + (achadas.length > MKT_WA_ACHADAS_MAX ? `<div class="mkt-wa-vazia">Mostrando as ${MKT_WA_ACHADAS_MAX} mais recentes. Escreva mais uma palavra para refinar.</div>` : '');
+}
+// Pedaço da mensagem em volta do que foi buscado, com a palavra em destaque
+function mktWaTrecho(t, q) {
+  const n = mktWaBuscaNorm(t), i = n.indexOf(q);
+  if (n.length !== t.length || i < 0) return escapeHtml(t.slice(0, 120)); // letra que muda de tamanho sem acento: mostra sem destaque
+  const ini = i > 30 ? t.lastIndexOf(' ', i - 20) + 1 : 0, fim = i + q.length;
+  return `${ini ? '…' : ''}${escapeHtml(t.slice(ini, i))}<mark>${escapeHtml(t.slice(i, fim))}</mark>${escapeHtml(t.slice(fim, fim + 90))}`;
+}
+function mktWaAbrirNaMsg(wa, id) {
+  mktWaAbrir(wa);
+  if (id) mktWaIrPara(id, true);
 }
 function mktWaFiltrar(btn, filtro) {
   mktWa.filtro = filtro;
@@ -23124,10 +23180,10 @@ function mktWaTomarResp(wa) {
   return resp;
 }
 // Toque na citação: vai até a mensagem original
-function mktWaIrPara(id) {
+function mktWaIrPara(id, direto) {
   const el = id && [...document.querySelectorAll('#mktWaMsgs .mkt-wa-msg')].find(x => x.dataset.id === id);
   if (!el) { toast('A mensagem original não está mais nesta conversa', 'warning'); return; }
-  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.scrollIntoView({ block: 'center', behavior: direto ? 'instant' : 'smooth' });
   el.classList.add('destaque'); setTimeout(() => el.classList.remove('destaque'), 1500);
 }
 // Arquivo (PDF etc.) como no WhatsApp: cartão com ícone, nome e tipo; o toque abre
@@ -23229,7 +23285,7 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
-    <div class="mkt-wa-msgs" id="mktWaMsgs">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
+    <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
     <div class="mkt-wa-envio" id="mktWaEnvio">
       <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
@@ -23766,11 +23822,8 @@ async function mktWaAtualizar(forcar) {
   if (!forcar && antes === depois) return;
   if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); }
   const txt = document.getElementById('mktWaTexto')?.value || '';
-  const box = document.getElementById('mktWaMsgs');
-  const noFim = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 60;
   mktRender();
   const t2 = document.getElementById('mktWaTexto'); if (t2 && txt) t2.value = txt;
-  const b2 = document.getElementById('mktWaMsgs'); if (b2 && noFim) b2.scrollTop = b2.scrollHeight;
 }
 // ---------- Tempo real: o servidor avisa na hora (Supabase Realtime) e a tela busca só a conversa que mudou ----------
 function mktWaTempoReal() {
@@ -23838,7 +23891,10 @@ async function mktWaAtualizarSilencioso() {
   if (!c || !box) return;
   const tmp = document.createElement('div'); tmp.innerHTML = mktHtmlWaChat(c);
   const novo = tmp.querySelector('#mktWaMsgs');
-  if (novo && novo.innerHTML !== box.innerHTML) { box.innerHTML = novo.innerHTML; box.scrollTop = box.scrollHeight; }
+  if (novo && novo.innerHTML !== box.innerHTML) {
+    const noFim = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = novo.innerHTML; if (noFim) box.scrollTop = box.scrollHeight;
+  }
 }
 function mktHtmlWaConfig() {
   const s = mktWa.status;
