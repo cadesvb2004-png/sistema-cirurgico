@@ -823,7 +823,7 @@ async function panLinha(row, st, cfg, a, agora) {
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'DELETE', prefer: 'return=representation' });
   if (d.fim || !reservou || !reservou.length) return false;
   const n = noiteCfg(cfg), vaga = panVagaDe(l, n), limite = { pan: 'limite', em: panQuandoLimite(vaga, agora) };
-  if (st.pan === 'perguntar') await panMarcar(st.wa, st.leadId, { ...limite, modelo: true });
+  if (st.pan === 'perguntar') await panMarcar(st.wa, st.leadId, panQuandoVoltar(null, agora)); // sem dia combinado: em 3 dias pergunta se conseguiu fazer
   if (st.pan === 'dia' && (d.manda || d.adia)) await panMarcar(st.wa, st.leadId, { pan: 'feito', dia: st.dia, em: Math.max(agora + 2 * 3600000, st.em - st.em % DIA + 21 * 3600000) }); // 21h UTC = 18h em Brasília
   if (st.pan === 'feito' || st.pan === 'dia' && !d.manda && !d.adia) await panMarcar(st.wa, st.leadId, limite);
   if (d.pula || d.adia) return false;
@@ -841,14 +841,14 @@ async function panLinha(row, st, cfg, a, agora) {
   l = await ler(`lead:${st.leadId}`);
   if (l) {
     if (st.pan === 'perguntar' && !falha && vaga && !panVagaVale(l.reserva)) l.reserva = { ...vaga, em: agora };
-    const nome = { perguntar: 'que dia vai fazer', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'o exame não chegou', assinar: 'falta enviar o pedido' }[st.pan];
+    const nome = { perguntar: 'o resultado sai no mesmo dia', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'o exame não chegou', assinar: 'falta enviar o pedido' }[st.pan];
     hist(l, falha ? `Lembrete da panorâmica não saiu (${nome}): ${falha}` : d.manda || d.modelo ? `Lembrete da panorâmica enviado: ${nome}` : `Lembrete da panorâmica para a clínica: ${nome}`);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
   if (d.avisa || falha) {
     const oque = st.pan === 'dia' ? 'Ficou de fazer a panorâmica hoje.' : st.pan === 'feito' ? 'Ficou de fazer a panorâmica hoje. Veja se deu certo.'
       : st.pan === 'assinar' ? 'O pedido da panorâmica ainda não foi enviado. Abra a conversa para assinar ou enviar.'
-      : st.pan === 'limite' ? vaga ? `O prazo da panorâmica é ${panDia(vaga.prazo)} e o exame não chegou.` : 'Recebeu o pedido da panorâmica e o exame não chegou.' : 'A pergunta do dia da panorâmica não saiu. Chame pelo sistema.';
+      : st.pan === 'limite' ? vaga ? `O prazo da panorâmica é ${panDia(vaga.prazo)} e o exame não chegou.` : 'Recebeu o pedido da panorâmica e o exame não chegou.' : 'As mensagens depois do pedido da panorâmica não saíram. Chame pelo sistema.';
     await avisarAparelhos({ titulo: '🦷 ' + (l?.nome || conv.nome || conv.fone), texto: oque, wa: conv.wa, tag: `wa-${st.wa}-pan-${st.pan}`, grupo: 'wa-' + st.wa }).catch(() => {});
   }
   return (d.manda || d.modelo) && !falha;
