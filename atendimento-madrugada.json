@@ -164,17 +164,17 @@
     },
     {
       "id": "totalcirurgia",
-      "titulo": "Só a cirurgia: preço no Pix",
-      "texto": "Para fazer {oque}, sem o provisório e sem a coroa, fica {total} à vista no Pix\n\nQuer saber mais alguma coisa?"
+      "titulo": "Tratamento por partes: preço no Pix",
+      "texto": "Para fazer {oque}, fica {total} à vista no Pix\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "parceladocirurgia",
-      "titulo": "Só a cirurgia: parcelado no cartão",
+      "titulo": "Tratamento por partes: parcelado no cartão",
       "texto": "No cartão de crédito, {oque} fica em {parcela}\n\nO total no cartão é {totalcartao}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "boletocirurgia",
-      "titulo": "Só a cirurgia: simulação no boleto",
+      "titulo": "Tratamento por partes: simulação no boleto",
       "texto": "{limite}\n\nNo boleto, {oque} fica com entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
