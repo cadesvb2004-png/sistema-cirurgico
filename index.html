@@ -1024,7 +1024,8 @@ body:not(.logado) #rail { display:none; }
 .mkt-card-reg.fim { color:var(--danger); }
 .mkt-vazio { font-family:var(--sans); font-size:13px; color:var(--text-dim); padding:30px; border:1px dashed var(--border); text-align:center; line-height:1.7; }
 .mkt-motivos { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-family:var(--sans); font-size:13px; }
-.mkt-ag { margin-top:12px; padding:8px 10px; border:1px solid var(--border); font-family:var(--sans); font-size:12px; cursor:pointer; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.mkt-perfil{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}@media(max-width:560px){.mkt-perfil{grid-template-columns:1fr 1fr}.mkt-perfil>:first-child{grid-column:1/-1}}
+  .mkt-ag { margin-top:12px; padding:8px 10px; border:1px solid var(--border); font-family:var(--sans); font-size:12px; cursor:pointer; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .mkt-ag:hover { border-color:var(--champagne); }
 .mkt-pass { font-size:11px; color:var(--text-dim); }
 .mkt-pass.ok { color:var(--success); }
@@ -21531,6 +21532,11 @@ const MKT_TEMP = {
   paciente: { nome: 'Paciente', cor: '#1e8e3e' },
   arquivo: { nome: 'Arquivo', cor: '#6b6560' }
 };
+// Respostas das perguntas iniciais do atendimento automático (l.perfil, gravadas pelo lib/perfil.js)
+const MKT_PERFIL = {
+  implante: { um: 'Um implante', alguns: 'Mais de um implante', mais: 'Mais de um implante', boca: 'Implante na boca toda', sodente: 'Já tem implante, quer só o dente', outro: 'Já tem implante, quer outro', ja: 'Já tem implante' },
+  exame: { pan: 'Tem raio-X', tomo: 'Tem tomografia', sem: 'Não tem exame' }
+};
 const MKT_FILTRO_ROTULO = { entrada_cartao: 'Dá a entrada', entrada_boleto: 'Dá a entrada', restricao: 'Restrição no nome', avalista: 'Avalista' };
 const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
 const MKT_ORIGENS_PADRAO = [
@@ -22059,6 +22065,10 @@ function mktAbrirLead(id) {
       ${l.pid ? '<div><label class="form-label">Data de nascimento</label><div class="form-hint" style="padding:12px 0;">Usa a do cadastro do paciente</div></div>' : orcCampo('Data de nascimento', 'mktLdNasc', l.nascimento || '', { type: 'date', attrs: `min="1900-01-01" max="${fluxoHoje()}"` })}
       <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;${panEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}" title="${panEm ? 'Pedido de PAN enviado: ' + mktWaHora(new Date(panEm).getTime()) + '. Clique para enviar de novo' : 'Gera o pedido de radiografia panorâmica para assinar e enviar'}">${panEm ? '✓ ' : ''}Solicitar PAN</button>
     </div>
+    <div class="mkt-perfil">
+      ${[['implante', 'Precisa de'], ['exame', 'Exame']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
+      ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
+    </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${l.reserva || l.panDia ? `<div class="form-hint" style="margin-top:10px;">${[l.reserva ? `Nome anotado para <b>${formatDate(l.reserva.d)}</b> (panorâmica até ${formatDate(l.reserva.prazo)})` : '', l.panDia ? `Vai fazer a panorâmica em <b>${formatDate(l.panDia)}</b>` : ''].filter(Boolean).join('<br>')}</div>` : ''}
@@ -22102,6 +22112,9 @@ async function mktSalvarLead(id) {
   if (novaOrig && novaOrig !== l.origem) mktHist(l, `Origem: ${mktOrigem(novaOrig).nome}`);
   Object.assign(l, { nome: toUpperNoAccent(v('mktLdNome')), fone: v('mktLdFone'), origem: novaOrig || l.origem, notas: v('mktLdNotas') });
   if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
+  const pf = { ...(l.perfil || {}) };
+  for (const k of ['implante', 'exame', 'cidade']) { const x = v('mktLdPf_' + k); if (x) pf[k] = x; else delete pf[k]; }
+  if (Object.keys(pf).length) l.perfil = pf;
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('mktLead')?.remove();
   toast('Lead salvo');

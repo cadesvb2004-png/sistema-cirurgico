@@ -12,11 +12,12 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, PLANO } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
 const { iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
+const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { panVagaVale, panDia, panTexto, panBotoesDia, PAN_FEITO, panEscolha, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -546,10 +547,21 @@ async function panLinha(row, st, cfg, a, agora) {
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
+  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
     if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; quanto = r; }
+  }
+  if (perfil) {
+    const l = await ler(`lead:${st.leadId}`);
+    if (l) { l.perfil = { v: perfil.v, em: perfil.em }; const h = perfilNaFicha(l, contou); if (h) hist(l, h); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    const x = { ...conv, noite: { ...(conv.noite || {}), perfil } }, r = resposta ? perfilResposta(n, x, id, resposta, st.dia) : perfilAbrir(n, perfil);
+    let vistos = [];
+    if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
+    await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
+    await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
+    return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
   await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
@@ -641,14 +653,16 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   let r = null;
   try { r = await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
   if (r?.nada) return;
-  const id = r ? r.id : reserva.regra;
+  let id = r ? r.id : reserva.regra;
   let avisar = r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false;
   conv = await atualizarConv(ck, c => {
     mandar = valeAinda(c);
     if (!mandar) return false;
-    const vistos = c.noite?.vistos || [], hoje = new Date().toISOString().slice(0, 10);
+    const vistos = [...(c.noite?.vistos || [])], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
+    const aj = !r?.pessoa && partes && perfilResposta(n, c, id, partes, dia);
+    if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
@@ -745,7 +759,7 @@ async function receber(value) {
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
     // Botão "Atendimento automático" ligado: vale a qualquer hora, só para quem chamou pela primeira vez depois dele
     const botaoAuto = nCfg.agoraEm > 0 && aCfg.ativo;
-    let noiteId = null;
+    let noiteId = null, perfil = null;
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
     const leadNovo = !l;
@@ -791,7 +805,7 @@ async function receber(value) {
     if (['SAIR', 'PARAR', 'STOP', 'CANCELAR MENSAGENS'].includes(cmd) && !l.optout) { l.optout = new Date().toISOString(); hist(l, 'Pediu para não receber mais mensagens (régua parada)'); }
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
-    const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^n\|/.test(msgNova?.botao || '');
+    const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^[np]\|/.test(msgNova?.botao || '');
     const peloBotao = botaoAuto && l.criadoEmMs >= nCfg.agoraEm;
     const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
@@ -803,18 +817,30 @@ async function receber(value) {
       hist(l, txt); aviso.texto = txt; aviso.mudo = !pan.feito;
     }
     if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
-      noiteId = noiteDecidir(conv, msgNova);
+      // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
+      perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null);
+      const linha = perfil && perfilNaFicha(l, perfil.grava);
+      if (linha) hist(l, linha);
+      if (perfil?.partes) {
+        aviso.mudo = true;
+        if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Quer implante na boca toda e respondeu as perguntas. Prepare a simulação.'; }
+      } else noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
     let noiteMsg = null, iaReserva = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
+    if (!perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
-    if (noiteId) {
-      const vistos = conv.noite?.vistos || [];
+    if (perfil?.partes?.length) {
+      noiteMsg = perfil.partes; noiteId = perfil.id;
+      conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), perfil.id])];
+    } else if (noiteId) {
+      let vistos = conv.noite?.vistos || [];
       noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv));
+      const aj = perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
+      if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
@@ -973,6 +999,11 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'audio', audio: { id: m.id, ...(m.mime === 'audio/ogg' ? { voice: true } : {}) } };
     const onda = Array.isArray(b.audio.onda) ? b.audio.onda.slice(0, 64).map(v => Math.max(0, Math.min(100, Math.round(Number(v) || 0)))) : null;
     resumo = { midia: { id: m.id, tipo: 'audio', mime: m.mime }, ...(b.audio.dur ? { dur: Math.round(b.audio.dur) } : {}), ...(onda && onda.length ? { onda } : {}) };
+  } else if (b.interativo?.lista) {
+    const { botao, itens } = b.interativo.lista; // limites da Meta: 10 opções, 24 letras no título, 72 na explicação
+    corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'list', body: { text: String(b.interativo.texto).slice(0, 1024) },
+      action: { button: String(botao).slice(0, 20), sections: [{ rows: itens.slice(0, 10).map(x => ({ id: x.id, title: String(x.t).slice(0, 24), ...(x.d ? { description: String(x.d).slice(0, 72) } : {}) })) }] } } };
+    resumo = { texto: b.interativo.texto, botoes: itens.map(x => x.t), lista: true };
   } else if (b.interativo) {
     const botoes = b.interativo.botoes.slice(0, 3); // limites da Meta: 3 botões, 20 letras cada
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'button', body: { text: String(b.interativo.texto).slice(0, 1024) },

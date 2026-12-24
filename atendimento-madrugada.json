@@ -1,5 +1,6 @@
 {
   "ligado": true,
+  "perfil": true,
   "ini": 0,
   "fim": 6,
   "botoes": {
@@ -36,6 +37,66 @@
         "como"
       ],
       "texto": "Olá! Tudo bem?\n\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
+    },
+    {
+      "id": "pfimplante",
+      "titulo": "Pergunta 1: o que precisa (botões: um, mais de um, já tenho; na lista, também boca toda)",
+      "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"
+    },
+    {
+      "id": "pfmais",
+      "titulo": "Pergunta 1: tocou em \"Mais de um implante\" (só no grupo dos botões)",
+      "texto": "É para alguns dentes ou para a boca toda?"
+    },
+    {
+      "id": "pfja",
+      "titulo": "Pergunta 1: já tem o implante",
+      "texto": "Você quer colocar só o dente em cima desse implante, ou fazer outro implante?"
+    },
+    {
+      "id": "pfexame",
+      "titulo": "Pergunta 2: já tem exame",
+      "texto": "Você já tem algum exame para nos enviar? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
+    },
+    {
+      "id": "pfnasc",
+      "titulo": "Pergunta 3: data de nascimento",
+      "texto": "Qual é a sua data de nascimento? Escreva com dia, mês e ano"
+    },
+    {
+      "id": "pfnascdenovo",
+      "titulo": "Pergunta 3: a data veio incompleta",
+      "texto": "Preciso da data completa, com dia, mês e ano. Por exemplo: 25/08/1970"
+    },
+    {
+      "id": "pfcidade",
+      "titulo": "Pergunta 4: onde mora",
+      "texto": "Em qual cidade ou bairro você mora? Por exemplo: Taguatinga, Planaltina, Asa Norte"
+    },
+    {
+      "id": "pfdenovo",
+      "titulo": "Perguntas iniciais: não deu para entender a resposta",
+      "texto": "Desculpe, não entendi"
+    },
+    {
+      "id": "pffim",
+      "titulo": "Perguntas iniciais: terminou",
+      "texto": "Obrigado! Já anotei os seus dados\n\nAgora é só tocar em um botão para ver o valor ou tirar uma dúvida"
+    },
+    {
+      "id": "pffimboca",
+      "titulo": "Perguntas iniciais: terminou e é para a boca toda",
+      "texto": "Obrigado! Já anotei os seus dados\n\nPara a boca toda, é o doutor que prepara a simulação. Eu te envio por aqui\n\nEnquanto isso, posso te adiantar alguma destas informações?"
+    },
+    {
+      "id": "pfboca",
+      "titulo": "Pergunta o preço da boca toda",
+      "texto": "Para a boca toda, é o doutor que prepara a simulação. De manhã eu te envio por aqui"
+    },
+    {
+      "id": "pftemexame",
+      "titulo": "Quero agendar: já disse que tem exame",
+      "texto": "Você me disse que já tem um exame. Pode enviar o arquivo ou uma foto por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
     },
     {
       "id": "valor",
