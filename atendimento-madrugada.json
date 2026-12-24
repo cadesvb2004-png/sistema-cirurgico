@@ -89,6 +89,11 @@
       "texto": "Obrigado! Já anotei os seus dados\n\nAgora é só tocar em um botão para ver o valor ou tirar uma dúvida"
     },
     {
+      "id": "pfsimulacao1",
+      "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
+      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}, no total de {totalcartao}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
       "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}, no total de {totalcartao}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
