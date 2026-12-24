@@ -115,12 +115,14 @@ function odHtmlPag(r) {
   if (r.faltas.length || !(r.pix > 0)) return `<div class="fx-aviso" style="margin-top:10px;">Preencha ${r.faltas.length > 1 ? 'os preços que faltam' : 'o preço que falta'} para ver as formas de pagamento.</div>`;
   return `<div class="od-pag">
       ${r.formas.includes('pix') ? `<div><span>À vista no Pix</span><b>${orcFmtBRL(r.pix)}</b></div>` : ''}
-      ${r.cartao.map(c => `<div><span>Cartão de crédito</span><b>${c.n}x de ${orcFmtBRL(c.parcela)}</b><small>total ${orcFmtBRL(c.total)}</small></div>`).join('')}
-      ${r.boletos.map(b => `<div><span>Boleto</span><b>entrada de ${orcFmtBRL(r.entrada)} + ${b.k}x de ${orcFmtBRL(b.parcela)}</b><small>total ${orcFmtBRL(b.total)}</small></div>`).join('')}
-      ${r.semBoleto ? `<div class="od-sem"><span>Boleto</span><em>${escapeHtml(r.semBoleto)}</em></div>` : ''}</div>`;
+      ${r.cartao.map(c => `<div><span>Cartão de crédito</span><b>${c.n}x de ${orcFmtBRL(c.parcela)}</b></div>`).join('')}
+      ${r.boletos.map(b => `<div><span>Boleto</span><b>entrada de ${orcFmtBRL(r.entrada)} + ${b.k}x de ${orcFmtBRL(b.parcela)}</b></div>`).join('')}
+      ${r.semBoleto ? `<div class="od-sem"><span>Boleto</span><em>${escapeHtml(r.semBoleto)}</em></div>` : ''}</div>
+      ${r.cartao.length + r.boletos.length ? `<details class="od-tot"><summary>Se o paciente perguntar o total</summary>${[...r.cartao.map(c => `Cartão em ${c.n}x: ${orcFmtBRL(c.total)}`), ...r.boletos.map(b => `Boleto em ${b.k}x: ${orcFmtBRL(b.total)}`)].join('<br>')}</details>` : ''}`;
 }
 const odHtmlAvisos = r => r.avisos.length ? `<div class="fx-aviso" style="margin-top:10px;">Só para você: ${escapeHtml(r.avisos.join(' '))}</div>` : '';
 const odFalta = l => l.some(r => r.faltas.length || !(r.pix > 0));
+// Regra do doutor (24/12/2026): o total do cartão e do boleto não vai no texto nem no PDF. Só o Pix mostra o valor total.
 // Refaz só as contas, sem trocar os campos: quem está digitando não perde o lugar nem o toque no botão
 let _odEspera = null;
 function odRecalcular() {
@@ -334,9 +336,9 @@ function odTextoZap() {
   const varios = od.opcoes.length > 1, r = odCalcular();
   return r.map((o, n) => [`*${varios ? `ORÇAMENTO ${n + 1}: ` : 'ORÇAMENTO: '}${o.titulo.toUpperCase()}*`,
     ...odLista(o, n).map(t => `- ${t}`), ...(o.observacao ? [o.observacao] : []), '',
-    o.formas.includes('pix') ? `Pix à vista: ${orcFmtBRL(o.pix)}` : '',
-    ...o.cartao.map(c => `Cartão: ${c.n}x de ${orcFmtBRL(c.parcela)} (total de ${orcFmtBRL(c.total)})`),
-    ...o.boletos.map(b => `Boleto: entrada de ${orcFmtBRL(o.entrada)} + ${b.k} boletos de ${orcFmtBRL(b.parcela)} (total de ${orcFmtBRL(b.total)})`)].filter((x, k, l) => x || (k && l[k - 1] && l[k - 1].startsWith('- ')) || (o.observacao && l[k - 1] === o.observacao)).join('\n')).join('\n\n')
+    o.formas.includes('pix') ? `Valor total à vista no Pix: ${orcFmtBRL(o.pix)}` : '',
+    ...o.cartao.map(c => `Cartão: ${c.n}x de ${orcFmtBRL(c.parcela)}`),
+    ...o.boletos.map(b => `Boleto: entrada de ${orcFmtBRL(o.entrada)} + ${b.k} boletos de ${orcFmtBRL(b.parcela)}`)].filter((x, k, l) => x || (k && l[k - 1] && l[k - 1].startsWith('- ')) || (o.observacao && l[k - 1] === o.observacao)).join('\n')).join('\n\n')
     + `\n\n${r.some(o => o.boletos.length) ? 'Boleto sujeito a análise de crédito.\n' : ''}Orçamento prévio, válido por 7 dias. Pode mudar após a avaliação.`;
 }
 async function odCopiar() {
@@ -346,17 +348,17 @@ async function odCopiar() {
 function odHtmlPdf(hoje) {
   const e = escapeHtml, r = odCalcular(), varios = r.length > 1;
   const linhas = o => [
-    o.formas.includes('pix') ? `<tr><td>À vista no Pix</td><td class="r">—</td><td class="r"><b>${orcFmtBRL(o.pix)}</b></td><td class="r">${orcFmtBRL(o.pix)}</td></tr>` : '',
-    ...o.cartao.map(c => `<tr><td>Cartão de crédito</td><td class="r">—</td><td class="r"><b>${c.n}x de ${orcFmtBRL(c.parcela)}</b></td><td class="r">${orcFmtBRL(c.total)}</td></tr>`),
-    ...o.boletos.map(b => `<tr><td>Boleto mensal</td><td class="r">${orcFmtBRL(o.entrada)}</td><td class="r"><b>${b.k}x de ${orcFmtBRL(b.parcela)}</b></td><td class="r">${orcFmtBRL(b.total)}</td></tr>`)].join('');
+    o.formas.includes('pix') ? `<tr><td>Valor total à vista no Pix</td><td class="r">—</td><td class="r"><b>${orcFmtBRL(o.pix)}</b></td></tr>` : '',
+    ...o.cartao.map(c => `<tr><td>Cartão de crédito</td><td class="r">—</td><td class="r"><b>${c.n}x de ${orcFmtBRL(c.parcela)}</b></td></tr>`),
+    ...o.boletos.map(b => `<tr><td>Boleto mensal</td><td class="r">${orcFmtBRL(o.entrada)}</td><td class="r"><b>${b.k}x de ${orcFmtBRL(b.parcela)}</b></td></tr>`)].join('');
   return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Orçamento prévio - ${e(od.nome)}</title><style>${DOC_A4_CSS} .doc-a4 .op{font-weight:700;background:#f9f8f6;}</style></head><body><div class="doc-a4">
   ${cabecalhoDocA4(hoje)}
   <div class="doc-title">Orçamento prévio</div>
   <div class="parte"><div class="parte-titulo">Paciente</div><p class="campo"><b>${e(od.nome)}</b></p></div>
   ${r.map((o, n) => `<h2>${varios ? n + 1 + ' · ' : ''}${e(o.titulo)}</h2>${od.opcoes[n].junta.length && !od.opcoes[n].itens.length ? `<p>${e(odLista(o, n)[0])}.</p>` : o.itens.map((i, k) => `<p class="campo">${o.itens.length > 1 ? k + 1 + '. ' : ''}${e(i.texto)}</p>`).join('')}${o.observacao ? `<p>${e(o.observacao)}</p>` : ''}`).join('')}
   <h2>Formas de pagamento</h2>
-  <table><thead><tr><th>Forma</th><th class="r">Entrada</th><th class="r">Valor</th><th class="r">Total</th></tr></thead><tbody>
-  ${r.map((o, n) => (varios ? `<tr><td colspan="4" class="op">${n + 1} · ${e(o.titulo)}</td></tr>` : '') + linhas(o)).join('')}</tbody></table>
+  <table><thead><tr><th>Forma</th><th class="r">Entrada</th><th class="r">Valor</th></tr></thead><tbody>
+  ${r.map((o, n) => (varios ? `<tr><td colspan="3" class="op">${n + 1} · ${e(o.titulo)}</td></tr>` : '') + linhas(o)).join('')}</tbody></table>
   ${r.some(o => o.boletos.length) ? '<p class="nota">Boleto sujeito a análise de crédito.</p>' : ''}
   <p style="margin-top:16px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${odValidade(hoje)}).</p>
   <p style="font-size:12px;">Este é um orçamento prévio e pode sofrer alterações após a avaliação presencial.</p>
