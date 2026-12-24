@@ -25,6 +25,7 @@ const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReser
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroAchou, caroAbrir, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -325,7 +326,7 @@ function silencioDecidir(l, conv, a, agora) {
   if (l.retorno && !l.retorno.avisado) return null; // combinou um dia para falar
   if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
   if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
-  const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
+  const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0, ...clinica.filter(m => m.passo === 'tarefa').map(m => m.em)); // a tarefa do doutor recomeça a contagem
   if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
   if (!autoNaJanela(a, agora) || !(conv.gratisAte > agora + 3600000)) return null;
   // Datas sem modelo (a.semModelo, ex.: Natal): sai no dia seguinte. E nunca antes de a.modeloDesde horas
@@ -359,7 +360,7 @@ const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026
 // ---------- "Chamar de novo" (chamar-de-novo.json): modelos enviados uma vez para a Meta aprovar; quem manda é a clínica, na conversa ----------
 const WABA_ID = process.env.WHATSAPP_WABA_ID || '989157504060698'; // conta do WhatsApp na Meta (não é segredo)
 // Todos os que precisam existir na Meta: os do botão, os do 3º e 6º dia e o do dia combinado (o mesmo nome aparece uma vez só)
-const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, ...CHAMAR].filter(m => m.nome).map(m => [m.nome, m])).values()];
+const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, RECADO, ...CHAMAR].filter(m => m.nome).map(m => [m.nome, m])).values()];
 let modelosVistos = null, modelosCriados = false;
 async function modelosStatus() {
   if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
@@ -390,7 +391,7 @@ async function modelosCriar(agora) {
     try {
       if (erro) throw new Error(erro);
       if (!ha[m.nome]) await graph(`/${WABA_ID}/message_templates`, { name: m.nome, language: 'pt_BR', category: 'MARKETING',
-        components: [{ type: 'BODY', text: m.texto }, { type: 'BUTTONS', buttons: m.botoes.map(text => ({ type: 'QUICK_REPLY', text })) }] });
+        components: [{ type: 'BODY', text: m.texto, ...(m.exemplo ? { example: { body_text: [m.exemplo] } } : {}) }, ...(m.botoes.length ? [{ type: 'BUTTONS', buttons: m.botoes.map(text => ({ type: 'QUICK_REPLY', text })) }] : [])] });
       feito[m.nome].ok = true;
     } catch (e) { feito[m.nome].erro = e.message; console.error('modelo', m.nome, e.message); }
   }
@@ -492,7 +493,7 @@ async function varrerSilencio(a, agora) {
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.contraproposta?.avisar;
       if (av) { delete l.contraproposta.avisar; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
     }
-    if (x.retorno && !x.retorno.avisado && x.retorno.em <= agora) await retornoChamar(x.id, a, agora).catch(e => console.error('retorno', x.id, e.message));
+    if (x.retorno && !x.retorno.avisado && !x.retorno.tarefa && x.retorno.em <= agora) await retornoChamar(x.id, a, agora).catch(e => console.error('retorno', x.id, e.message));
     const lida = RETORNOS_LIDOS[x.id];
     if (lida && !x.retorno && !x.retornoLido && !x.pid && x.etapa !== 'perdido' && retornoEm(lida) > agora - DIA) {
       const l = await ler(`lead:${x.id}`).catch(() => null);
@@ -553,7 +554,99 @@ async function resgatarNovos(cfg, a, rows, agora) {
   }
   return novas;
 }
+// ---------- Tarefas que o doutor dita na conversa (lib/tarefa.js) ----------
+// tarefa:<id>: created_at é a hora de agir. Terminada, vai para TAREFA_FIM e nunca mais é lida pelo agendador. Só fica com quem conseguir mudar o created_at
+const TAREFA_FIM = 8640000000000000;
+const tarefaMudar = async (id, versao, t, quando) => !!(await supa(`/images?key=eq.${encodeURIComponent('tarefa:' + id)}&created_at=eq.${versao}`, { method: 'PATCH', prefer: 'return=representation',
+  body: JSON.stringify({ data: JSON.stringify(t), created_at: quando }) }))?.length;
+async function tarefaLer(id) {
+  const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent('tarefa:' + String(id))}&limit=1`))?.[0];
+  return row ? { t: parse(row.data), versao: Number(row.created_at) } : null;
+}
+async function tarefasRodar(agora) {
+  const rows = await supa(`/images?select=data,created_at&key=like.${encodeURIComponent('tarefa:')}%25&created_at=lte.${agora}&order=created_at&limit=30`) || [];
+  for (const r of rows) {
+    const t = parse(r.data);
+    try { await tarefaCumprir(t, Number(r.created_at), agora); } catch (e) { console.error('tarefa', t?.id, e.message); }
+  }
+}
+async function tarefaCumprir(t, versao, agora, forcar) {
+  const parou = t.st === 'rodando'; // a função caiu no meio: não dá para saber se a mensagem saiu, então não repete
+  if (!await tarefaMudar(t.id, versao, { ...t, st: 'rodando' }, agora + 10 * 60000)) return null;
+  const conv = await ler(`wa:conv:${t.wa}`), l = t.leadId ? await ler(`lead:${t.leadId}`) : null;
+  const d = parou ? { avisar: 'O envio parou no meio. Confira na conversa se a mensagem saiu.' } : tarefaDecidir(t, conv, l, agora, soCortesia, forcar);
+  let fim;
+  if (d.enviar) {
+    const texto = tarefaTexto(t.nome, t.texto);
+    try {
+      if (d.enviar === 'modelo' && (await modelosStatus())[RECADO.nome]?.st !== 'APPROVED') throw new Error('A Meta ainda não aprovou o modelo desta mensagem');
+      const { id } = await enviar({ para: t.wa, leadId: t.leadId || undefined, auto: true, passo: 'tarefa', ...(d.enviar === 'livre' ? { texto } : { template: { nome: RECADO.nome, texto, params: tarefaPartes(t.nome, t.texto) } }) });
+      fim = { st: 'enviada', msgId: id };
+    } catch (e) { fim = { st: 'falhou', porque: e.message.slice(0, 200) }; }
+  } else fim = t.tipo === 'lembrete' && !parou ? { st: 'lembrada' } : { st: 'parada', porque: d.avisar };
+  const nova = { ...t, ...fim, fimEm: Date.now() };
+  await gravar('tarefa:' + t.id, nova, TAREFA_FIM);
+  const atual = t.leadId && await ler(`lead:${t.leadId}`);
+  if (atual) {
+    if (atual.retorno?.tarefa === t.id) atual.retorno.avisado = agora;
+    hist(atual, fim.st === 'enviada' ? 'Tarefa cumprida: mensagem enviada pelo sistema' : fim.st === 'lembrada' ? `Lembrete: ${t.texto}` : `Tarefa não enviada: ${fim.porque}`);
+    await gravar(`lead:${atual.id}`, atual, atual.criadoEmMs);
+  }
+  if (fim.st !== 'enviada' && !forcar) {
+    const nome = l?.nome || conv?.nome || foneBonito(t.wa);
+    await avisarAparelhos({ titulo: (fim.st === 'lembrada' ? '⏰ Lembrete: ' : '⚠️ Tarefa não enviada: ') + nome, texto: fim.st === 'lembrada' ? t.texto : fim.porque + ' Abra a conversa para decidir.', wa: t.wa, tag: `wa-${t.wa}-tarefa-${t.id}`, grupo: 'wa-' + t.wa }).catch(e => console.error('push', e.message));
+  }
+  await avisarTelas([t.wa]);
+  return nova;
+}
+async function tarefaPedido(b) {
+  const agora = Date.now();
+  if (b.interpretar) {
+    const ditado = String(b.interpretar.texto || '').trim().slice(0, 2000), conv = await ler(`wa:conv:${digitos(b.interpretar.wa)}`);
+    if (!ditado) throw new Error('Dite ou escreva a tarefa');
+    if (!conv) throw new Error('Conversa não encontrada');
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error('Falta a chave da IA na Vercel');
+    try { return { tarefa: await iaTarefa(conv, ditado, agora) }; }
+    catch (e) { console.error('tarefa IA', e.message); throw new Error(/credit balance/i.test(e.message) ? 'Os créditos da IA acabaram. Coloque mais créditos na conta da Anthropic.' : /^A IA/.test(e.message) ? e.message : 'A IA não respondeu agora. Tente de novo.'); }
+  }
+  if (b.criar) {
+    const conv = await ler(`wa:conv:${digitos(b.criar.wa)}`);
+    if (!conv) throw new Error('Conversa não encontrada');
+    const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null, t = { id: uid(), ...tarefaNova(b.criar, conv, l, agora) };
+    t.wa = digitos(b.criar.wa);
+    if (b.criar.trocar && !await tarefaCancelar(b.criar.trocar)) throw new Error('A tarefa antiga já foi cumprida ou cancelada');
+    await supa('/images', { method: 'POST', body: JSON.stringify({ key: 'tarefa:' + t.id, data: JSON.stringify(t), created_at: t.em }) });
+    const atual = l && await ler(`lead:${l.id}`);
+    if (atual) {
+      // A mensagem do doutor vale no lugar do "oi" automático do dia combinado (lib/retorno.js): a pessoa não recebe as duas
+      if (t.tipo === 'mensagem' && !atual.pid) atual.retorno = { em: t.em, dito: true, tarefa: t.id, ...(t.sempre ? { sempre: true } : {}), ...(atual.retorno && !atual.retorno.avisado && !atual.retorno.tarefa ? { antes: atual.retorno } : {}) };
+      hist(atual, `Tarefa criada (${t.tipo}) para ${new Date(t.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}`);
+      await gravar(`lead:${atual.id}`, atual, atual.criadoEmMs);
+    }
+    return { tarefa: t };
+  }
+  if (b.cancelar) { if (!await tarefaCancelar(b.cancelar)) throw new Error('Esta tarefa já foi cumprida ou cancelada'); return {}; }
+  const id = b.enviarJa || b.visto, x = id && await tarefaLer(id);
+  if (!x?.t) throw new Error('Tarefa não encontrada');
+  if (b.visto) { await tarefaMudar(x.t.id, x.versao, { ...x.t, visto: agora }, x.versao); return {}; }
+  if (!['parada', 'falhou'].includes(x.t.st) || x.t.tipo !== 'mensagem') throw new Error('Esta tarefa já foi resolvida');
+  const t = await tarefaCumprir({ ...x.t, porque: undefined, pago: x.t.pago || b.pago === true }, x.versao, agora, true);
+  if (t?.st !== 'enviada') throw new Error(t?.porque || 'A tarefa já está sendo enviada');
+  return { tarefa: t };
+}
+async function tarefaCancelar(id) {
+  const x = await tarefaLer(id);
+  if (x?.t?.st !== 'agendada' || !await tarefaMudar(x.t.id, x.versao, { ...x.t, st: 'cancelada', fimEm: Date.now() }, TAREFA_FIM)) return false;
+  const l = x.t.leadId && await ler(`lead:${x.t.leadId}`);
+  if (l) {
+    if (l.retorno?.tarefa === x.t.id) { if (l.retorno.antes?.em > Date.now()) l.retorno = l.retorno.antes; else delete l.retorno; }
+    hist(l, 'Tarefa cancelada');
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  }
+  return true;
+}
 async function tick() {
+  await tarefasRodar(Date.now()).catch(e => console.error('tarefas', e.message)); // valem mesmo com as mensagens automáticas desligadas
   const cfg = await lerCfg();
   const a = autoCfg(cfg);
   if (!a.ativo) return { ativo: false };
@@ -610,6 +703,7 @@ function perderNomeSujo(l, porque) {
 }
 const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa);
 function marcarRetorno(l, dia) {
+  if (l.retorno?.sempre && !l.retorno.avisado) return; // o doutor já deixou uma tarefa que sai de qualquer jeito
   const x = dia || diaDe(Date.now() + RETORNO_DIAS * DIA);
   l.retorno = { em: retornoEm(x), dito: !!dia };
   hist(l, `Prefere deixar para depois: chamar de novo em ${x.split('-').reverse().join('/')}`);
@@ -1205,7 +1299,7 @@ async function receber(value) {
         }
       }
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
-      if (l.retorno && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
+      if (l.retorno && !l.retorno.sempre && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
@@ -1785,6 +1879,15 @@ module.exports = async (req, res) => {
       await gravar(ck, saida);
       return res.status(200).json(saida);
     }
+    if (req.method === 'GET' && q.tarefateste !== undefined) {
+      const ck = 'ia:teste:tarefa:' + tarefaVersao, feito = await ler(ck);
+      if (feito || !process.env.ANTHROPIC_API_KEY) return res.status(200).json(feito || { ok: false });
+      try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
+      catch { return res.status(200).json({ ok: false, rodando: true }); }
+      const saida = { ok: true, em: Date.now(), casos: await tarefaProvar(Date.now()) };
+      await gravar(ck, saida);
+      return res.status(200).json(saida);
+    }
     if (req.method === 'GET' && q.vapid !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       return res.status(200).json({ ok: true, chave: (await vapid()).publica });
@@ -1851,6 +1954,11 @@ module.exports = async (req, res) => {
         if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });
         await avisarTelas([d]);
         return res.status(200).json({ ok: true });
+      }
+      if (b.tarefa) {
+        const x = await tarefaPedido(b.tarefa), wa = digitos(b.tarefa.interpretar ? '' : b.tarefa.wa || b.tarefa.criar?.wa);
+        if (wa) await avisarTelas([wa]);
+        return res.status(200).json({ ok: true, ...x });
       }
       if (b.automatico) {
         const x = await conversaAutomatico(digitos(b.automatico.wa), !!b.automatico.ligar);

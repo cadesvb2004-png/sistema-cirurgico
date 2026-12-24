@@ -1174,6 +1174,16 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-robo.off { background:#c5221f; }
 .mkt-wa-robo:disabled { opacity:.6; }
 .mkt-wa-robo.nao { background:var(--wa-linha); color:var(--wa-sec); font-size:12.5px; cursor:default; }
+/* Tarefa ditada (tarefa-ditada.js) */
+.tf-novo { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:40px; padding:6px 16px; border:0; border-bottom:1px solid var(--wa-borda); background:var(--wa-cab); color:var(--wa-txt); font:inherit; font-size:14px; font-weight:600; cursor:pointer; } .tf-novo svg { width:18px; height:18px; color:var(--wa-verde); }
+.tf-linha { display:flex; align-items:center; gap:8px; padding:8px 16px; background:#e7f3ff; border-bottom:1px solid #bcd7f0; color:#1a1a1a; font-size:13px; line-height:1.4; } .tf-linha.ver { background:#fff1d6; border-color:#e6c98a; }
+.tf-linha > div { flex:1; min-width:0; } .tf-linha b { display:block; } .tf-linha span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.tf-linha button { flex:0 0 auto; max-width:110px; min-height:36px; padding:6px 10px; border:1px solid #8aa; border-radius:8px; background:#fff; color:#1a1a1a; font:inherit; font-size:12.5px; cursor:pointer; }
+.tf-op { display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:14px; font-size:14px; } .tf-op input,.tf-custo input,.tf-sempre input { accent-color:var(--champagne); width:18px; height:18px; flex:0 0 auto; } .tf-op label,.tf-custo label,.tf-sempre { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.tf-campos { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; } .tf-campos > div { flex:1 1 140px; min-width:0; } .tf-campos input { font-size:16px; }
+.tf-previa { white-space:pre-wrap; overflow-wrap:anywhere; background:#d9fdd3; color:#111b21; border-radius:8px; padding:8px 12px; font-size:14px; line-height:1.45; } .tf-sempre { margin-top:12px; font-size:13px; }
+.tf-custo { margin-top:14px; padding:12px 14px; border:1px solid var(--border); font-size:13px; line-height:1.5; color:var(--text); } .tf-custo b { display:block; font-size:16px; } .tf-custo label { margin-top:10px; font-size:14px; }
+.tf-custo.gratis { background:#e3f5e8; border-color:#0b7a3b; color:#0b3d20; } .tf-custo.paga { background:#fdeceb; border-color:#c5221f; color:#5c1210; }
 .mkt-wa-cab-txt { flex:1; min-width:0; }
 .mkt-wa-cab-nome { font-size:16px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mkt-wa-cab-sub { font-size:13px; line-height:20px; color:var(--wa-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -23018,6 +23028,7 @@ const mktWaLida = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
 const mktWaNaoLidas = c => (c.msgs || []).filter(m => m.de === 'paciente' && m.em > mktWaLida(c.wa)).length;
 const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
 async function mktWaCarregar() {
+  tfCarregar(); // tarefas ditadas (tarefa-ditada.js), sem segurar as conversas
   const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:conv:')}%25&limit=5000`);
   mktWa.convs = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean)
     .sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
@@ -23685,6 +23696,7 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
     <div id="mktWaRobo">${mktWaRoboHtml(c, l)}</div>
+    <div id="mktWaTarefa">${tfFaixa(c)}</div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
     <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, a conversa só reabre com uma mensagem aprovada ou quando ele escrever.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
@@ -24432,5 +24444,6 @@ function mktAgendaMudou() {
 
 </script>
 <script src="/orcamento-ditado.js"></script>
+<script src="/tarefa-ditada.js"></script>
 </body>
 </html>
