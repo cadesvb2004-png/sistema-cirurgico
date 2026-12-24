@@ -285,14 +285,35 @@ body { padding-bottom: 16px; }
 .brand-name { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.12em; color: #f1ece2; }
 .brand-sub { font-weight: 400; font-size: 9px; text-transform: uppercase; letter-spacing: 0.18em; color: var(--champagne); margin-top: 2px; }
 @media (max-width: 700px) { .fx-novo-grid { grid-template-columns:1fr !important; } }
-.hdr-busca { display:none; position:relative; flex:1; max-width:560px; margin:0 24px; }
+.hdr-busca { display:none; position:relative; flex:1; max-width:560px; margin:0 68px 0 24px; }
 body.logado .hdr-busca { display:block; }
 .hdr-busca svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#6f6a62; pointer-events:none; z-index:1; }
 .hdr-busca input { width:100%; box-sizing:border-box; height:34px; padding:0 14px 0 36px; border-radius:99px; border:1px solid #ffffff; background:#ffffff; color:#1b1b1b; font-family:var(--sans); font-size:13px; outline:none; }
 .hdr-busca input::placeholder { color:#8a857c; }
 .hdr-busca input:focus { border-color:var(--champagne); box-shadow:0 0 0 2px color-mix(in srgb, var(--champagne) 45%, transparent); }
 #hdrBuscaSug { position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:60; background:var(--bg-card); border:1px solid var(--border); max-height:60vh; overflow-y:auto; display:none; box-shadow:0 8px 24px rgba(0,0,0,.18); border-radius:10px; }
-@media (max-width: 600px) { .hdr-busca { margin:0 8px; } .hdr-busca input { font-size:16px; } body.logado .brand-text { display:none; } }
+.hdr-atualizar { position:absolute; left:calc(100% + 8px); top:0; width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; background:transparent; border:1px solid #3a3a3a; border-radius:50%; color:#f1ece2; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.hdr-atualizar:hover { color:var(--champagne); border-color:var(--champagne); }
+.hdr-atualizar svg { position:static; transform:none; width:18px; height:18px; color:inherit; }
+.hdr-atualizar.girando svg { animation:hdrGira .8s linear infinite; }
+@keyframes hdrGira { to { transform:rotate(360deg); } }
+/* Documento aberto dentro do sistema (celular e tablet), com X para fechar */
+.docver { position:fixed; inset:0; z-index:9600; background:#2b2b2b; display:flex; flex-direction:column; }
+.docver-topo { flex:0 0 auto; display:flex; align-items:center; gap:4px; padding:calc(6px + env(safe-area-inset-top)) 8px 6px; background:#111; color:#fff; font-family:var(--sans); }
+.docver-nome { flex:1; min-width:0; font-size:14px; padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.docver-topo button { flex:0 0 auto; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:50%; color:#fff; cursor:pointer; }
+.docver-topo button:active { background:#333; }
+.docver-topo button[hidden] { display:none; }
+.docver-topo button.docver-x { background:#3a3a3a; }
+.docver-topo svg { width:22px; height:22px; }
+.docver-corpo { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; padding-bottom:env(safe-area-inset-bottom); }
+.docver-folhas { margin:0 auto; }
+.docver-folha { background:#fff; margin:0 0 8px; overflow:hidden; }
+.docver-folha canvas, .docver-folhas > img { display:block; width:100%; height:auto; }
+.docver-corpo iframe { display:block; width:100%; height:100%; border:0; background:#fff; }
+.docver-aviso { color:#eee; font-family:var(--sans); font-size:15px; line-height:1.6; text-align:center; padding:60px 24px; }
+.docver-aviso button { margin-top:18px; padding:12px 20px; border:0; border-radius:22px; background:#fff; color:#111; font:600 15px var(--sans); }
+@media (max-width: 600px) { .hdr-busca { margin:0 50px 0 8px; } .hdr-busca input { font-size:16px; } body.logado .brand-text { display:none; } }
 .header-user { display:none; align-items:center; gap:12px; font-family:var(--sans); font-size:12px; color:#bdb6a8; }
 body.logado .header-user { display:flex; }
 .header-user button { font-family:var(--sans); font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#bdb6a8; background:transparent; border:1px solid #3a3a3a; padding:5px 12px; cursor:pointer; }
@@ -1882,6 +1903,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <input type="text" id="hdrBusca" placeholder="Buscar paciente por nome ou CPF" autocomplete="off"
         oninput="pacBuscaDigitando('hdrBusca','hdrBuscaSug')" onfocus="pacBuscaDigitando('hdrBusca','hdrBuscaSug')" onkeydown="hdrBuscaTecla(event)">
       <div id="hdrBuscaSug"></div>
+      <button type="button" class="hdr-atualizar" onclick="sistemaAtualizar(this)" title="Atualizar o sistema" aria-label="Atualizar o sistema"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-.7 4.5"/><path d="M20.5 4.5V11H14"/></svg></button>
     </div>
     <div class="header-user"><span id="hdrUserName"></span><button onclick="fazerLogout()">Sair</button></div>
   </div>
@@ -4779,7 +4801,7 @@ function comIndicadorDeSalvamento(fn) {
       const b = document.createElement('button');
       b.id = 'versaoNova'; b.textContent = 'Sistema atualizado · toque para carregar';
       b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));z-index:9500;background:#1e8e3e;color:#fff;border:0;border-radius:20px;padding:10px 18px;font:600 13px var(--sans);box-shadow:0 4px 16px rgba(0,0,0,.3);cursor:pointer;white-space:nowrap;';
-      b.onclick = () => location.reload();
+      b.onclick = () => sistemaAtualizar();
       document.body.appendChild(b);
     } catch (_) { /* sem internet: tenta na próxima */ }
   };
@@ -7599,10 +7621,134 @@ function gerarHtmlRecomendacoes(paciente) {
 </html>`;
 }
 
+/* Documento dentro do sistema, com X para fechar. No celular uma aba nova (ou o sistema instalado na tela de início)
+   ficava presa no arquivo, sem como voltar. No computador os arquivos continuam abrindo em outra aba. */
+const docNoCelular = () => matchMedia('(pointer:coarse)').matches;
+let _docVerN = 0;
+function docVerAbrir(nome, msg = 'Abrindo...') {
+  const ov = document.createElement('div');
+  ov.className = 'docver'; ov.id = `doc${++_docVerN}Overlay`; ov.dataset.esc = '1';
+  ov.innerHTML = `<div class="docver-topo">
+      <button type="button" class="docver-x" aria-label="Fechar" title="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+      <span class="docver-nome">${escapeHtml(nome || 'Documento')}</span>
+      <button type="button" class="docver-menos" aria-label="Diminuir" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6M7 10h6"/></svg></button>
+      <button type="button" class="docver-mais" aria-label="Aumentar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M21 21l-6-6M7 10h6M10 7v6"/></svg></button>
+      <button type="button" class="docver-env" aria-label="Salvar ou compartilhar" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M7.5 7.5L12 3l4.5 4.5M5 12v8h14v-8"/></svg></button>
+    </div><div class="docver-corpo"><div class="docver-aviso">${escapeHtml(msg)}</div></div>`;
+  document.body.appendChild(ov);
+  const doc = { ov, nome: nome || 'Documento', corpo: ov.querySelector('.docver-corpo'), fechar() { doc.obs?.disconnect(); doc.pdf?.destroy(); if (doc.url) URL.revokeObjectURL(doc.url); ov.remove(); } };
+  ov.querySelector('.docver-x').onclick = doc.fechar;
+  ov.querySelector('.docver-env').onclick = () => docVerCompartilhar(doc);
+  return doc;
+}
+// PDF e foto aparecem na tela; outro tipo de arquivo só pode ser salvo ou aberto em outro aplicativo
+async function docVerMostrar(doc, blob) {
+  doc.blob = blob;
+  const ini = new Uint8Array(await blob.slice(0, 1024).arrayBuffer()), pdf = new TextDecoder('latin1').decode(ini).includes('%PDF-');
+  if (!doc.ov.isConnected) return;
+  doc.tipo = pdf ? 'application/pdf' : blob.type || 'application/octet-stream';
+  doc.ov.querySelector('.docver-env').hidden = false;
+  if (/^text\/html/.test(doc.tipo)) {
+    const f = document.createElement('iframe'); f.src = doc.url = URL.createObjectURL(blob);
+    doc.corpo.replaceChildren(f);
+    doc.imprimir = () => f.contentWindow.print();
+    return;
+  }
+  const folhas = document.createElement('div'); folhas.className = 'docver-folhas';
+  if (pdf) await docVerPdf(doc, folhas);
+  else if (/^image\//.test(doc.tipo)) {
+    const img = new Image(); img.alt = doc.nome; img.src = doc.url = URL.createObjectURL(blob);
+    await img.decode();
+    folhas.appendChild(img); doc.corpo.replaceChildren(folhas);
+  } else {
+    doc.corpo.innerHTML = '<div class="docver-aviso">Este tipo de arquivo não abre aqui na tela.<br><button type="button">Salvar ou abrir em outro aplicativo</button></div>';
+    doc.corpo.querySelector('button').onclick = () => docVerCompartilhar(doc);
+    return;
+  }
+  let zoom = 1;
+  const menos = doc.ov.querySelector('.docver-menos'), mais = doc.ov.querySelector('.docver-mais');
+  const mudar = z => {
+    const c = doc.corpo, x = (c.scrollLeft + c.clientWidth / 2) / c.scrollWidth, y = (c.scrollTop + c.clientHeight / 2) / c.scrollHeight;
+    zoom = Math.min(4, Math.max(1, z)); folhas.style.width = zoom * 100 + '%';
+    menos.disabled = zoom <= 1; mais.disabled = zoom >= 4;
+    menos.style.opacity = menos.disabled ? .35 : 1; mais.style.opacity = mais.disabled ? .35 : 1;
+    c.scrollLeft = x * c.scrollWidth - c.clientWidth / 2; c.scrollTop = y * c.scrollHeight - c.clientHeight / 2;
+    doc.redesenhar?.();
+  };
+  menos.hidden = mais.hidden = false;
+  menos.onclick = () => mudar(zoom / 1.5); mais.onclick = () => mudar(zoom * 1.5);
+  mudar(1);
+}
+// Só as folhas perto da tela ficam desenhadas: um exame com muitas folhas travaria o celular
+async function docVerPdf(doc, folhas) {
+  const pdfjs = await carregarPdfJs();
+  const pdf = doc.pdf = await pdfjs.getDocument({ data: new Uint8Array(await doc.blob.arrayBuffer()) }).promise;
+  if (!doc.ov.isConnected) { pdf.destroy(); return; }
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const f = document.createElement('div'); f.className = 'docver-folha'; f.dataset.n = n;
+    f.style.aspectRatio = '210/297';
+    folhas.appendChild(f);
+  }
+  doc.corpo.replaceChildren(folhas);
+  const desenhar = async f => {
+    const vez = f._vez = (f._vez || 0) + 1, vale = () => f._vez === vez && f._perto && doc.ov.isConnected;
+    try {
+      const pg = await pdf.getPage(Number(f.dataset.n)), base = pg.getViewport({ scale: 1 });
+      if (!vale()) return;
+      f.style.aspectRatio = `${base.width}/${base.height}`;
+      const larg = Math.min(2400, f.clientWidth * Math.min(3, devicePixelRatio || 1)), esc = Math.min(larg / base.width, Math.sqrt(9e6 / (base.width * base.height)));
+      if (f._larg === Math.round(larg) && f.firstChild) return;
+      const vp = pg.getViewport({ scale: esc }), cv = document.createElement('canvas');
+      cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      if (!vale()) { cv.width = 0; return; }
+      if (f.firstChild) f.firstChild.width = 0;
+      f._larg = Math.round(larg); f.replaceChildren(cv);
+    } catch (e) { console.error('folha do PDF', e); }
+  };
+  doc.obs = new IntersectionObserver(es => es.forEach(({ target: f, isIntersecting }) => {
+    f._perto = isIntersecting;
+    if (isIntersecting) desenhar(f);
+    else if (f.firstChild) { f._vez++; f.firstChild.width = 0; f.replaceChildren(); }
+  }), { root: doc.corpo, rootMargin: '600px' });
+  folhas.querySelectorAll('.docver-folha').forEach(f => doc.obs.observe(f));
+  doc.redesenhar = () => folhas.querySelectorAll('.docver-folha').forEach(f => { if (f._perto) desenhar(f); });
+}
+async function docVerCompartilhar(doc) {
+  if (doc.imprimir) { doc.imprimir(); return; }
+  const ext = { 'application/pdf': '.pdf', 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' }[doc.tipo] || '';
+  const nome = doc.nome.replace(/[\\/:*?"<>|]/g, '') + (/\.[a-z0-9]{2,5}$/i.test(doc.nome) ? '' : ext);
+  const arq = new File([doc.blob], nome, { type: doc.tipo });
+  if (navigator.canShare?.({ files: [arq] })) {
+    try { await navigator.share({ files: [arq] }); } catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar: ' + e.message, 'danger'); }
+    return;
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = nome;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function docVerCarregar(doc, url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status === 413 ? 'arquivo grande demais' : `erro ${r.status}`);
+    await docVerMostrar(doc, await r.blob());
+  } catch (e) {
+    console.error('documento', e);
+    if (doc.ov.isConnected) doc.corpo.innerHTML = `<div class="docver-aviso">Não consegui abrir o documento (${escapeHtml(e.message)}).<br>Toque no X para voltar.</div>`;
+  }
+}
+// Foto, PDF e imagem de anúncio dentro das conversas
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('#mktWaMsgs a[target="_blank"]');
+  if (!a || !docNoCelular() || !/^(blob:|https?:)/.test(a.href) || (!a.href.startsWith('blob:') && a.origin !== location.origin)) return;
+  e.preventDefault();
+  docVerCarregar(docVerAbrir(a.querySelector('b')?.textContent || (a.querySelector('img') ? 'Foto' : 'Documento')), a.href);
+});
+
 /* Abrir PDF em nova janela para impressão */
 function abrirPdfJanela(htmlContent, titulo) {
   try {
     const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    if (docNoCelular()) { docVerMostrar(docVerAbrir(titulo), blob); return; }
     const url  = URL.createObjectURL(blob);
     const win  = window.open(url, '_blank');
     if (!win || win.closed) {
@@ -13091,6 +13237,50 @@ function inicializarSistema() {
   // Mostrar apenas o login
   const login = document.getElementById('view-login');
   if (login) login.style.display = 'flex';
+  sessaoRetomar();
+}
+
+// ── Atualizar a página sem pedir o login de novo ──
+// Fica só nesta aba (sessionStorage): vale ao atualizar e acaba ao fechar o navegador ou tocar em Sair.
+// Guarda quem entrou e em que tela estava, nunca a senha.
+const SESSAO_KEY = 'sc_sessao', TELA_KEY = 'sc_tela';
+const sessaoLer = k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (_) { return null; } };
+function telaAtual() {
+  const ficha = document.getElementById('view-patient-ficha');
+  if (ficha && getComputedStyle(ficha).display !== 'none') return { v: 'ficha', pid: state.fichaPacienteId, aba: state.fichaAba };
+  const lista = document.getElementById('view-patient-list');
+  if (lista && getComputedStyle(lista).display !== 'none') return { v: 'pacientes' };
+  const v = document.querySelector('section.view.active')?.id;
+  if (v === 'view-marketing') return { v: 'marketing', aba: mkt.aba, wa: mkt.aba === 'conversas' ? mktWa.aberta : null };
+  return { 'view-fluxo': { v: 'fluxo' }, 'view-almox': { v: 'almox' }, 'view-financeiro': { v: 'financeiro' } }[v] || null;
+}
+window.addEventListener('pagehide', () => {
+  if (!authCurrentUser) return;
+  try { sessionStorage.setItem(TELA_KEY, JSON.stringify(telaAtual())); } catch (_) {}
+});
+function sessaoRetomar() {
+  const s = sessaoLer(SESSAO_KEY), user = s && AUTH_USERS.find(u => u.email === s.email);
+  if (!user) return;
+  const tela = sessaoLer(TELA_KEY), aviso = sessionStorage.getItem('mkt_abrir_wa');
+  entrarNoSistema(user);
+  if (tela && !aviso) telaRetomar(tela).catch(e => { console.error('retomar tela:', e); irParaHome(); });
+}
+async function telaRetomar(t) {
+  if (t.v === 'ficha' && t.pid) { state.fichaPacienteId = t.pid; state.fichaAba = t.aba; await abrirFichaPaciente(t.pid); }
+  else if (t.v === 'pacientes') setView('list');
+  else if (t.v === 'fluxo') await abrirFluxo();
+  else if (t.v === 'almox') await abrirAlmoxarifado();
+  else if (t.v === 'financeiro') await abrirFinanceiroGeral();
+  else if (t.v === 'marketing') { await abrirMarketing(t.aba); if (t.wa && mktAtivo() && mktWa.convs.some(c => c.wa === t.wa)) mktWaAbrir(t.wa); }
+}
+// Campos em que se digitou e que ainda estão na tela: atualizar perderia o texto, então pergunta antes
+const camposMexidos = new Set();
+document.addEventListener('input', e => { if (e.isTrusted && !['hdrBusca', 'mktWaBusca', 'mktBusca', 'mktWaEtapa', 'loginUser', 'loginPass'].includes(e.target.id)) camposMexidos.add(e.target); }, true);
+function sistemaAtualizar(btn) {
+  const falta = mktWa.grav || mktWa.pendentes.some(p => p.status === 'enviando') || [...camposMexidos].some(c => c.isConnected && c.offsetParent && String(c.value || '').trim());
+  if (falta && !confirm('Há algo digitado ou sendo enviado que ainda não foi salvo. Atualizar mesmo assim?')) return;
+  btn?.classList.add('girando');
+  location.reload();
 }
 
 function toggleLoginSenha() {
@@ -13187,6 +13377,7 @@ function entrarNoSistema(user) {
   if (un) un.textContent = user.nome;
 
   authCurrentUser = user;
+  try { sessionStorage.setItem(SESSAO_KEY, JSON.stringify({ email: user.email })); } catch (_) {}
   document.body.classList.add('logado');
   const hu = document.getElementById('hdrUserName');
   if (hu) hu.textContent = user.nome;
@@ -13245,6 +13436,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#rail, #railZon
 
 function fazerLogout() {
   authCurrentUser = null;
+  sessionStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(TELA_KEY);
   document.body.classList.remove('logado');
   railFechar(true);
   renderFilaLateral();
@@ -16525,7 +16717,7 @@ function htmlAbaFinanceiro(p) {
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape' || e.target?.id === 'hdrBusca') return;
   const abertas = document.querySelectorAll('[data-esc="1"]');
-  if (abertas.length) { abertas[abertas.length - 1].remove(); e.preventDefault(); }
+  if (abertas.length) { const ult = abertas[abertas.length - 1], x = ult.querySelector('.docver-x'); if (x) x.click(); else ult.remove(); e.preventDefault(); }
 });
 function finOverlay(id, titulo, corpo, botoes) {
   document.getElementById(id)?.remove();
@@ -18864,7 +19056,9 @@ function abrirArquivoDataUrl(d) {
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+  const blob = new Blob([bytes], { type: mime });
+  if (docNoCelular()) { const doc = docVerAbrir(d.nome); docVerMostrar(doc, blob).catch(e => { doc.fechar(); toast('Não consegui abrir: ' + e.message, 'danger'); }); return; }
+  const url = URL.createObjectURL(blob);
   window.open(url, '_blank');
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
@@ -19452,6 +19646,10 @@ function carregarScript(src, win = window) {
 }
 
 function abrirJanelaPdf(msg) {
+  if (docNoCelular()) { // no celular a "janela" é o documento aberto dentro do sistema
+    const doc = docVerAbrir('Documento', msg);
+    return { get closed() { return !doc.ov.isConnected; }, close: doc.fechar, nome(n) { doc.nome = n; doc.ov.querySelector('.docver-nome').textContent = n; }, location: { set href(u) { docVerCarregar(doc, u); } } };
+  }
   const w = window.open('', '_blank');
   if (w) {
     try { w.document.write(`<title>${msg}</title><div style="font-family:Montserrat,Arial,sans-serif;padding:60px;text-align:center;color:#888;">${msg}</div>`); } catch (_) {}
@@ -19611,7 +19809,8 @@ async function mostrarPdf(janela, html, nome, opts = {}) {
   try {
     const blob = await SaveOverlay.durante('Gerando PDF...', () => gerarPdfDocA4(html, opts));
     const url = URL.createObjectURL(blob);
-    if (janela && !janela.closed) janela.location.href = url;
+    if (janela && !janela.closed) { if (typeof janela.nome === 'function') janela.nome(nome || 'Documento'); janela.location.href = url; }
+    else if (janela && docNoCelular()) { /* fechou no X antes de ficar pronto */ }
     else {
       const a = document.createElement('a');
       a.href = url; a.download = (nome || 'documento').replace(/[\\/:*?"<>|]/g, '') + '.pdf';

@@ -1497,6 +1497,11 @@ module.exports = async (req, res) => {
       if (!r.ok) return res.status(502).send('Não foi possível baixar a mídia');
       res.setHeader('Content-Type', info.mime_type || r.headers.get('content-type') || 'application/octet-stream');
       res.setHeader('Cache-Control', 'private, max-age=86400');
+      // A Vercel recusa resposta inteira acima de 4,5 MB (tomografia em PDF passa disso): arquivo grande vai aos pedaços
+      if (Number(r.headers.get('content-length') || info.file_size) > 4e6) {
+        res.statusCode = 200;
+        return await require('stream/promises').pipeline(require('stream').Readable.fromWeb(r.body), res);
+      }
       return res.status(200).send(Buffer.from(await r.arrayBuffer()));
     }
     if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
