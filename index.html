@@ -1109,6 +1109,8 @@ body:not(.logado) #rail { display:none; }
 select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-right:28px; outline-offset:2px; appearance:none; -webkit-appearance:none; text-overflow:ellipsis;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6' fill='none' stroke='%23667781' stroke-width='1.6'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 11px center; background-size:10px 6px; }
 .mkt-wa-filtro.ativo { background-color:#d9fdd3; color:#008069; }
+.mkt-wa-frobo::before { content:''; display:inline-block; width:8px; height:8px; margin-right:6px; border-radius:50%; background:#00a884; }
+.mkt-wa-frobo.off::before { background:#d93025; }
 .mkt-wa-auto { display:flex; align-items:center; gap:12px; width:100%; margin:0 0 12px; padding:10px 12px; border:1px solid var(--wa-linha); border-radius:10px; background:var(--wa-cab); font:inherit; color:var(--wa-txt); text-align:left; cursor:pointer; }
 .mkt-wa-auto > span:first-child { flex:1; min-width:0; }
 .mkt-wa-auto b { display:block; font-size:14.5px; font-weight:600; }
@@ -23196,7 +23198,7 @@ async function mktWaAutoTrocar(btn) {
   btn.disabled = true;
   const ok = await mktSalvarCfgParcial(c => { const n = { ...(c.madrugada || {}) }; if (ligar) n.agora = { em: Date.now() }; else delete n.agora; c.madrugada = n; });
   btn.disabled = false;
-  mktWaAutoPintar();
+  mktWaAutoPintar(); mktWaListaAtualizar();
   if (ok) toast(ligar ? 'Atendimento automático ligado para os leads novos' : 'Atendimento automático desligado');
 }
 // O botão pode ter sido trocado em outro aparelho: relê a configuração e só redesenha ele
@@ -23207,6 +23209,7 @@ async function mktWaAutoReler() {
     mkt.cfg = typeof d === 'string' ? JSON.parse(d) : d;
     mktWaAutoPintar();
     mktInfoPintar();
+    if (document.getElementById('mktWaItens')) mktWaListaAtualizar(); // o filtro do automático depende desta configuração
   } catch (_) { /* tenta de novo na próxima atualização */ }
 }
 // Quadro "Valores e informações": o único lugar de onde o atendimento automático (botões e IA) tira preço e informação
@@ -23300,7 +23303,7 @@ async function mktInfoSalvar(btn) {
 function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   mktWaCarregarOpus();
-  const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta), porEtapa = mktWaContarEtapas();
+  const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta), porEtapa = mktWaContarEtapas(), porRobo = mktWaContarRobo();
   return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
@@ -23312,6 +23315,7 @@ function mktHtmlConversas() {
           <button class="mkt-wa-filtro ${!mktWa.filtro ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'')">Tudo</button>
           <button class="mkt-wa-filtro ${mktWa.filtro === 'nl' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'nl')">Não lidas</button>
           <button class="mkt-wa-filtro ${mktWa.filtro === 'arq' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'arq')">Arquivadas</button>
+          ${['on', 'off'].map(v => `<button class="mkt-wa-filtro mkt-wa-frobo ${v} ${mktWa.filtro === 'robo:' + v ? 'ativo' : ''}" data-robo="${v}" title="Conversas com o automático ${v === 'on' ? 'ligado' : 'desligado'}" onclick="mktWaFiltrar(this,'robo:${v}')">${mktWaRoboRotulo(v, porRobo)}</button>`).join('')}
           <select class="mkt-wa-filtro ${mktWaFiltroEtapa() ? 'ativo' : ''}" id="mktWaEtapa" aria-label="Filtrar por etapa do funil" onchange="mktWaFiltrar(this,this.value);this.blur()">
             <option value="">Etapa do funil</option>
             ${[...MKT_ETAPAS].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(e => `<option value="et:${e.id}"${mktWaFiltroEtapa() === e.id ? ' selected' : ''}>${escapeHtml(e.nome)} (${porEtapa[e.id] || 0})</option>`).join('')}
@@ -23337,7 +23341,21 @@ function mktWaContarEtapas() {
   });
   return n;
 }
+// Filtro do automático ("robo:on" e "robo:off"): a mesma resposta do botão da conversa (mktWaRobo). Quem não tem o botão conta como
+// desligado, porque só a clínica responde. Arquivadas ficam de fora, então os dois juntos dão o "Tudo"
+const mktWaRoboDe = (c, l) => mktWaRobo(c, l).on ? 'on' : 'off';
+const mktWaRoboRotulo = (v, n) => `Auto ${v === 'on' ? 'ligado' : 'desligado'} (${n[v]})`;
+function mktWaContarRobo() {
+  const n = { on: 0, off: 0 };
+  mktWa.convs.forEach(c => {
+    const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    if (!mktWaArquivada(l)) n[mktWaRoboDe(c, l)]++;
+  });
+  return n;
+}
 function mktWaEtapasAtualizar() {
+  const nr = mktWaContarRobo();
+  document.querySelectorAll('.mkt-wa-frobo').forEach(b => { b.textContent = mktWaRoboRotulo(b.dataset.robo, nr); });
   const sel = document.getElementById('mktWaEtapa'); if (!sel) return;
   const n = mktWaContarEtapas();
   [...sel.options].slice(1).forEach(o => {
@@ -23347,6 +23365,7 @@ function mktWaEtapasAtualizar() {
 }
 function mktWaPassaFiltro(c, l) {
   const et = mktWaFiltroEtapa();
+  if (mktWa.filtro.startsWith('robo:')) return !mktWaArquivada(l) && mktWaRoboDe(c, l) === mktWa.filtro.slice(5);
   return et ? !!l && mktEtapa(l.etapa).id === et : mktWa.filtro !== 'nl' || mktWaNaoLidas(c) > 0;
 }
 function mktHtmlWaItens() {
@@ -23354,7 +23373,7 @@ function mktHtmlWaItens() {
   const lista = mktWa.convs.filter(c => {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     if (!mktWaPassaFiltro(c, l)) return false;
-    if (!q) return mktWa.filtro === 'nl' || !!mktWaFiltroEtapa() || mktWaArquivada(l) === (mktWa.filtro === 'arq');
+    if (!q) return mktWa.filtro === 'nl' || mktWa.filtro.startsWith('robo:') || !!mktWaFiltroEtapa() || mktWaArquivada(l) === (mktWa.filtro === 'arq');
     return solNorm(l?.nome || c.nome || '').includes(q) || (dig.length >= 3 && String(c.wa).includes(dig));
   });
   const achadas = mktWaHtmlAchadas(q);
@@ -23742,7 +23761,7 @@ async function mktWaRoboTrocar(btn) {
     toast(ligar ? 'Automático ligado: o sistema responde a próxima mensagem dele' : 'Automático desligado: agora é você que responde');
   } catch (e) { toast('Não mudou: ' + e.message, 'danger'); }
   btn.disabled = false; btn.classList.remove('ocupado');
-  mktWaRedesenharMsgs();
+  mktWaRedesenharMsgs(); mktWaListaAtualizar();
 }
 // ---------- "Chamar de novo": passadas as 24 h, a clínica escolhe um modelo aprovado (chamar-de-novo.json) ----------
 // Só no prazo grátis do anúncio, que a Meta informa (c.gratisAte): regra do Dr. Cádes, não pagar por mensagem. O servidor confere de novo.
