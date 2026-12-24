@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
-const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaRetomar } = require('../lib/ia.js');
+const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
@@ -421,6 +421,12 @@ async function pontuaisRodar(agora) {
     try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
     catch { continue; } // outra chamada já pegou
     let st, id = '', ck = '';
+    if (p.imagens) {
+      const fotos = (await lerPrefixo('wa:conv:')).flatMap(c => (c.msgs || []).filter(x => x.de === 'paciente' && !x.apagada && IMAGENS.includes(x.midia?.mime) && agora - x.em < 6 * DIA)).sort((a, b) => b.em - a.em).slice(0, p.imagens);
+      const vistas = await Promise.all(fotos.map(async x => ({ em: x.em, ...(await verImagem(x.midia).catch(e => ({ tipo: 'erro: ' + e.message.slice(0, 80) })) || { tipo: 'sem resposta' }) })));
+      await gravar(K, { st: 'conferida', em: agora, vistas }, agora);
+      continue;
+    }
     try {
       const achados = [];
       for (const x of leads.filter(x => x.wa && p.lead(x))) {
@@ -672,7 +678,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
-  const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez);
+  const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta);
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'Quer continuar com o atendimento?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
@@ -969,7 +975,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (caro) r.partes = caro.partes;
   let id = r ? r.id : reserva.regra;
   const jaPediu = PLANO[id] && !!(await ler(`lead:${leadId}`))?.pan?.enviadoEm;
-  let avisar = caro ? false : r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false;
+  let avisar = caro ? false : r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false, semExame = false;
   conv = await atualizarConv(ck, c => {
     mandar = valeAinda(c);
     if (!mandar) return false;
@@ -983,6 +989,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
+    if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
@@ -991,6 +998,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
+  if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
@@ -1003,6 +1011,56 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   }
   if (PLANO[id]) await panAutomatico(ck, leadId, n, dia).catch(e => console.error('pan', e.message));
   if (avisar && dia) await avisarAparelhos(reserva.aviso).catch(e => console.error('push', e.message));
+}
+
+// Imagem que veio quando o assunto é o exame. Parece raio-X ou tomografia, ou ficou a dúvida: segue como antes e o celular da clínica avisa.
+// Com certeza é outra coisa: diz com educação e pede o exame. Recusa no máximo 2 vezes; depois quem responde é a clínica.
+const IMAGENS = ['image/jpeg', 'image/png', 'image/webp'];
+async function verImagem(midia) {
+  const info = await graph(`/${midia.id}`);
+  if (Number(info.file_size) > 3.7e6) return null; // limite da IA
+  const r = await fetch(info.url, { headers: { Authorization: `Bearer ${WA_TOKEN}` } });
+  return r.ok ? iaImagem(Buffer.from(await r.arrayBuffer()).toString('base64'), midia.mime) : null;
+}
+async function fotoConferir(ck, leadId, foto, n, dia) {
+  await espera(4000); // costuma mandar várias fotos seguidas
+  let tipo = 'duvida';
+  try { tipo = (await verImagem(foto.midia))?.tipo || 'duvida'; } catch (e) { console.error('ia imagem', e.message); }
+  const recusa = ['boca', 'outra'].includes(tipo), textos = id => emPartes(n.mensagens.find(m => m.id === id).texto);
+  let partes = null, noite = '', calado = false;
+  const conv = await atualizarConv(ck, c => {
+    partes = null; noite = ''; calado = false;
+    const msg = c.msgs.find(x => x.id === foto.id), vez = c.noite?.fotos || 0;
+    if (!msg) return false;
+    if (recusa) msg.naoExame = true; else msg.exame = tipo;
+    if (noiteAssumida(c)) return;
+    const outras = c.msgs.filter(x => x !== msg && x.de === 'paciente' && x.midia && !x.naoExame && Math.abs(x.em - msg.em) < 120000 && (x.exame || x.em > msg.em)); // a foto certa veio junto, ou chegou outra depois
+    if (!recusa) {
+      if (!foto.pan && (foto.partes || !c.msgs.some(x => x.de === 'clinica' && x.noite === 'arquivo' && x.em > msg.em - 120000) && (c.noite?.fotos || 0) > 0)) { partes = foto.partes || noiteMensagem(n, 'arquivo', [], dia); noite = foto.noite || 'arquivo'; }
+      return;
+    }
+    if (outras.length) { calado = true; return; }
+    if (vez >= 2) return; // já pedimos duas vezes
+    const id = tipo === 'boca' ? 'fotoboca' : 'naoexame', t = textos(id), p = c.noite?.perfil;
+    c.noite = { ...(c.noite || {}), em: c.noite?.em || Date.now(), fotos: vez + 1, vistos: [...new Set([...(c.noite?.vistos || []).filter(x => x !== 'arquivo'), id])] };
+    noite = id;
+    if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
+    else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
+      if (foto.perguntou && p.q === 'pfnasc') { delete p.exame; p.q = 'pfexame'; }
+      noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
+    } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Vou enviar' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
+  });
+  if (!conv) return;
+  const l = await ler(`lead:${leadId}`);
+  if (l) {
+    if (recusa && foto.perguntou && !conv.noite?.perfil?.exame && l.perfil) delete l.perfil.exame;
+    hist(l, 'Imagem recebida: ' + { exame: 'parece um raio-X ou tomografia', boca: 'foto dos dentes, não é o exame', outra: 'não parece raio-X nem tomografia', duvida: 'não deu para saber se é o exame' }[tipo]);
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  }
+  let falhou = false;
+  if (partes) try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite }, partes); } catch (e) { falhou = true; console.error('foto', e.message); }
+  if (calado || foto.madrugada && !falhou || recusa && partes && !falhou && tipo === 'outra') return;
+  await avisarAparelhos({ ...foto.aviso, mudo: false, texto: falhou ? 'Mandou uma imagem e a resposta automática não saiu.' : { exame: 'Mandou uma imagem que parece o raio-X ou a tomografia', boca: 'Mandou uma foto dos dentes. O sistema pediu o exame', outra: 'Mandou de novo uma imagem que não parece o exame. Responda pelo sistema', duvida: 'Mandou uma imagem. Confira se é o exame' }[tipo] }).catch(e => console.error('push', e.message));
 }
 
 // Paciente respondeu nome completo e/ou nascimento: grava na ficha do lead sem ninguém clicar. Se a conversa
@@ -1190,7 +1248,7 @@ async function receber(value) {
       hist(l, txt); aviso.texto = txt; aviso.mudo = !!convite.d;
     }
     // Achou caro, ou está respondendo às perguntas da contraproposta (lib/caro.js)
-    let caro = null;
+    let caro = null, perguntouExame = false;
     if (!convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
       caro = caroAchou(conv, msgNova) ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando) : caroSeguir(conv, msgNova, nCfg);
       if (caro) {
@@ -1210,6 +1268,7 @@ async function receber(value) {
       }
     }
     if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+      perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
@@ -1222,7 +1281,7 @@ async function receber(value) {
       } else noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
-    let noiteMsg = null, iaReserva = null;
+    let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
     if (!caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
@@ -1266,6 +1325,12 @@ async function receber(value) {
         else if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
       }
     }
+    // Pedimos o exame e veio uma imagem: antes de responder "Recebi!", vê se parece raio-X ou tomografia (fotoConferir)
+    if (!caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
+      && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
+      foto = { id: m.id, midia: msgNova.midia, partes: noiteMsg, noite: noiteId, perguntou: perguntouExame, pan: l.etapa === 'pan_solicitada', madrugada, aviso: { ...aviso } };
+      noiteMsg = null; aviso.mudo = true;
+    }
     // Uma pessoa da clínica já está na conversa e ele disse o dia em que volta: só anota, sem responder
     if (m.type === 'text' && !leadNovo && !iaReserva && !noiteMsg && noiteAssumida(conv) && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada', 'qualificado'].includes(l.etapa)) {
       const dia = retornoDito(msgNova.texto, quando);
@@ -1305,6 +1370,7 @@ async function receber(value) {
       if (temPlano) await panAutomatico(ck, l.id, nCfg, !naHora).catch(e => console.error('pan', e.message));
     });
     if (!noiteMsg && !iaReserva && aCfg.ativo && !leadNovo && m.type === 'text') await sumiuMarcar(conv, l.id).catch(e => console.error('sumiu', e.message)); // só agradeceu
+    if (foto) iaTarefas.push(() => fotoConferir(ck, l.id, foto, nCfg, !naHora));
     if (iaReserva) iaTarefas.push(() => iaAtender(ck, l.id, m.id, iaReserva, nCfg, !naHora));
     if (filtroManda && !l.optout) {
       const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };

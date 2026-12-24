@@ -578,9 +578,29 @@
       "texto": "Vou passar essas condições para o doutor, para ver se a gente consegue fazer algo\n\nVocê tem interesse que ele veja ou prefere encerrar o atendimento?"
     },
     {
+      "id": "carorecebi",
+      "titulo": "Orçamento caro: mandou o outro orçamento (seu celular avisa)",
+      "texto": "Obrigado pelo envio! Vou passar para o doutor analisar e entro em contato com você novamente assim que possível"
+    },
+    {
       "id": "caroveja",
       "titulo": "Orçamento caro: quer que o doutor veja (seu celular avisa)",
       "texto": "Combinado! Vou passar para o doutor analisar e te respondo por aqui"
+    },
+    {
+      "id": "pfexamequal",
+      "titulo": "Pergunta 2: escreveu só \"raio-X\" e não dá para saber se já tem",
+      "texto": "Só para eu entender: você já tem o exame para me enviar ou precisa fazer um?"
+    },
+    {
+      "id": "naoexame",
+      "titulo": "Mandou uma imagem que não parece raio-X nem tomografia",
+      "texto": "Recebi a sua imagem, mas aparentemente ela não é um raio-X nem uma tomografia\n\nPode me enviar outra foto, bem nítida, ou o arquivo do exame?"
+    },
+    {
+      "id": "fotoboca",
+      "titulo": "Mandou uma foto dos dentes no lugar do exame",
+      "texto": "Recebi a foto, obrigado! Mas, para montar o seu orçamento, o doutor precisa do raio-X da boca toda (panorâmica) ou da tomografia\n\nVocê já tem um desses exames para me enviar?"
     },
     {
       "id": "semint",

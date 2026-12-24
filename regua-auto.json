@@ -84,6 +84,7 @@
         "{nome}, pode escrever a sua dúvida, estou por aqui",
         "{nome}, ainda ficou com alguma dúvida sobre o implante?"
       ],
+      "carofoto": ["Se for mais fácil, é só enviar a foto por aqui mesmo", "Oi, {nome}! Conseguiu encontrar o orçamento? Se preferir, pode deixar para me enviar outro dia, sem problema nenhum"],
       "paraque": "{nome}, o nome e a data de nascimento são só para conseguir gerar o seu orçamento e te mandar por aqui\n\nNesta etapa, não pedimos nenhum dado como CPF ou RG. Pode ficar tranquilo",
       "fim": "{nome}, você ainda tem interesse no implante?\n\nSe quiser continuar, é só me responder por aqui"
     }
