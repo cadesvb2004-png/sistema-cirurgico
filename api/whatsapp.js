@@ -12,11 +12,12 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes } = require('../lib/madrugada.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, PLANO } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
 const { iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
+const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { panVagaVale, panDia, panTexto, panBotoesDia, PAN_FEITO, panEscolha, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
@@ -416,7 +417,69 @@ async function panResponder(conv, l, x, n) {
   else if (x.feito) await panEnviar(wa, l.id, n, 'panfiz', vaga);
   else await panEnviar(wa, l.id, n, 'pannaofiz', vaga, '', panBotoesDia(agora, vaga, true));
 }
+// Nome e nascimento completos depois da pergunta do plano. Sem plano: gera o pedido e manda na hora. Pelo plano: avisa o doutor, que
+// assina no gov.br. Lê tudo de novo do banco e anota "dados" na conversa antes de mandar: duas mensagens juntas não mandam duas vezes
+async function panAutomatico(ck, leadId, n, dia) {
+  let l = await ler(`lead:${leadId}`), d = null, vez = false;
+  const antes = await ler(ck);
+  if (!antes?.noite?.plano || !l || l.pan?.enviadoEm || !noiteAtende(antes, l)) return;
+  const conv = await atualizarConv(ck, c => {
+    d = noiteDados(c);
+    vez = !!(d?.nome && d.nascimento) && !noiteAssumida(c) && !(c.noite?.vistos || []).includes('dados');
+    if (!vez) return false;
+    c.noite = { ...c.noite, vistos: [...(c.noite.vistos || []), 'dados'] };
+  });
+  if (!vez) { // só um dos dois: espera um pouco pelo outro e depois pede
+    if (d && !(conv.noite.vistos || []).some(x => ['dados', 'falta'].includes(x))) await panMarcar(conv.wa, leadId, { pan: 'falta', em: Date.now() + 60000 });
+    return;
+  }
+  const plano = conv.noite.plano === 'sim', base = { para: conv.wa, leadId, auto: true }, grupo = 'wa-' + digitos(conv.wa);
+  const falar = id => enviarPartes({ ...base, noite: id }, noiteMensagem(n, id, [], dia));
+  let falha = '';
+  try {
+    await esperarVez(ck);
+    if (plano) await falar('dadosplano');
+    else {
+      const primeiro = d.nome.split(' ')[0], texto = n.mensagens.find(m => m.id === 'panpedido').texto.replace(/\{nome\}/g, primeiro[0] + primeiro.slice(1).toLowerCase());
+      await enviar({ ...base, noite: 'panpedido', texto, documento: { nome: pedidoPanNome(d.nome), b64: pedidoPan({ nome: d.nome, nascimento: d.nascimento, fone: l.fone }).toString('base64') } });
+    }
+  } catch (e) { falha = e.message; console.error('pedido pan', falha); }
+  if (falha && !plano) await falar('dados').catch(() => {});
+  l = await ler(`lead:${leadId}`);
+  Object.assign(l, { nome: l.nome || d.nome, nascimento: l.nascimento || d.nascimento });
+  if (plano || falha) {
+    l.panPronta = { em: Date.now(), ...(plano ? { plano: true } : {}) };
+    hist(l, plano ? 'Vai fazer a panorâmica pelo plano: falta o doutor assinar o pedido' : `O pedido de PAN não saiu sozinho: ${falha}`);
+  } else {
+    delete l.panPronta;
+    l.pan = { enviadoEm: new Date().toISOString(), auto: true };
+    hist(l, 'Pedido de PAN enviado pelo atendimento automático, sem plano');
+    setEtapa(l, 'pan_solicitada', 'Pedido de PAN enviado: etapa PAN solicitada');
+  }
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  await panMarcar(conv.wa, leadId, plano || falha ? { pan: 'assinar', em: Date.now() + 3600000 } : { pan: 'perguntar', em: Date.now() + 60000 });
+  if (dia) await avisarAparelhos({ titulo: (plano ? '✍ Assinar panorâmica: ' : falha ? '🦷 Panorâmica pronta: ' : '🦷 Panorâmica pedida: ') + l.nome, wa: conv.wa, tag: grupo + '-pan', grupo,
+    texto: plano ? 'Vai fazer pelo plano. Toque para assinar no gov.br e enviar.' : falha ? 'O pedido não saiu sozinho. Toque para enviar.' : 'O sistema já enviou o pedido na conversa.' }).catch(e => console.error('push', e.message));
+}
+// Mandou só o nome ou só o nascimento e parou: pede o que falta, uma vez. Vale também de madrugada
+async function panFalta(row, st, cfg, agora) {
+  if (agora < st.em) return false;
+  const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'DELETE', prefer: 'return=representation' });
+  const ck = `wa:conv:${st.wa}`, l = await ler(`lead:${st.leadId}`), n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora));
+  if (!reservou || !reservou.length || !l) return false;
+  let id = '';
+  const conv = await atualizarConv(ck, c => {
+    const d = noiteDados(c), vistos = c.noite?.vistos || [];
+    id = !d || d.nome && d.nascimento || vistos.includes('falta') || vistos.includes('dados') || !noiteAtende(c, l) ? '' : d.nome ? 'faltanasc' : 'faltanome';
+    if (!id) return false;
+    c.noite = { ...c.noite, vistos: [...vistos, 'falta'] };
+  });
+  if (!id) return false;
+  await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: id }, noiteMensagem(n, id, [], dia));
+  return true;
+}
 async function panLinha(row, st, cfg, a, agora) {
+  if (st.pan === 'falta') return panFalta(row, st, cfg, agora);
   const conv = await ler(`wa:conv:${st.wa}`);
   let l = await ler(`lead:${st.leadId}`);
   const d = panDecidir(st, conv, l, agora);
@@ -440,12 +503,13 @@ async function panLinha(row, st, cfg, a, agora) {
   l = await ler(`lead:${st.leadId}`);
   if (l) {
     if (st.pan === 'perguntar' && !falha && vaga && !panVagaVale(l.reserva)) l.reserva = { ...vaga, em: agora };
-    const nome = { perguntar: 'que dia vai fazer', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'o exame não chegou' }[st.pan];
+    const nome = { perguntar: 'que dia vai fazer', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'o exame não chegou', assinar: 'falta enviar o pedido' }[st.pan];
     hist(l, falha ? `Lembrete da panorâmica não saiu (${nome}): ${falha}` : d.manda ? `Lembrete da panorâmica enviado: ${nome}` : `Lembrete da panorâmica para a clínica: ${nome}`);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
   if (d.avisa || falha) {
     const oque = st.pan === 'dia' ? 'Ficou de fazer a panorâmica hoje.' : st.pan === 'feito' ? 'Ficou de fazer a panorâmica hoje. Veja se deu certo.'
+      : st.pan === 'assinar' ? 'O pedido da panorâmica ainda não foi enviado. Abra a conversa para assinar ou enviar.'
       : st.pan === 'limite' ? vaga ? `O prazo da panorâmica é ${panDia(vaga.prazo)} e o exame não chegou.` : 'Recebeu o pedido da panorâmica e o exame não chegou.' : 'A pergunta do dia da panorâmica não saiu. Chame pelo sistema.';
     await avisarAparelhos({ titulo: '🦷 ' + (l?.nome || conv.nome || conv.fone), texto: oque, wa: conv.wa, tag: `wa-${st.wa}-pan-${st.pan}`, grupo: 'wa-' + st.wa }).catch(() => {});
   }
@@ -470,11 +534,13 @@ async function autoLinha(row, cfg, a) {
   if (st.volta) return voltaLinha(row, st, cfg, a, agora);
   if (st.pan) return panLinha(row, st, cfg, a, agora);
   const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
-  const conv = await ler(`wa:conv:${st.wa}`);
+  const conv = await ler(`wa:conv:${st.wa}`), novinha = agora - (st.desde || 0) < 2 * 60000;
+  if (!conv && novinha) return false; // o webhook grava esta linha antes da conversa e do lead: o agendador pode passar bem no meio
   const d = autoDecidir(st, conv, a, agora);
   if (d.fim) { await apagar(); return false; }
   if (d.espera) { await autoNaoRespondeu(row, st, conv, agora); return false; }
   const l = await ler(`lead:${st.leadId}`);
+  if (!l && novinha) return false;
   if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
   // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
@@ -555,6 +621,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const vistos = c.noite?.vistos || [], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
+    if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
@@ -563,6 +630,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); await anotarVagaNoLead(leadId, n, id); }
     catch (e) { console.error('ia envio', e.message); avisar = true; reserva.aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
   }
+  if (PLANO[id]) await panAutomatico(ck, leadId, n, dia).catch(e => console.error('pan', e.message));
   if (avisar && dia) await avisarAparelhos(reserva.aviso).catch(e => console.error('push', e.message));
 }
 
@@ -584,7 +652,7 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
   l.dadosLidos = { ...lido, ...novo, em: Date.now() };
   const partes = [novo.nome && `nome ${novo.nome}${antes && antes !== novo.nome ? ` (antes: ${antes})` : ''}`, novo.nascimento && `nascimento ${novo.nascimento.split('-').reverse().join('/')}`].filter(Boolean);
   hist(l, `Lido da conversa: ${partes.join(' e ')}`);
-  if (d.pan && l.dadosLidos.nome && l.dadosLidos.nascimento && !l.pan?.enviadoEm) {
+  if (d.pan && l.dadosLidos.nome && l.dadosLidos.nascimento && !l.pan?.enviadoEm && !(conv.noite?.plano && noiteAtende(conv, l))) { // com o plano respondido, quem cuida é o panAutomatico
     l.panPronta = { em: Date.now() };
     const g = 'wa-' + digitos(conv.wa);
     avisos.push({ titulo: '🦷 Panorâmica pronta: ' + l.nome, texto: 'Nome e nascimento salvos. Toque para conferir e enviar o pedido.', wa: conv.wa, tag: g + '-pan', grupo: g });
@@ -602,12 +670,12 @@ async function relerDados(agora) {
       body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
     if (!reservou || !reservou.length) return;
   } else await gravar(K, { hora });
-  const avisos = [];
+  const avisos = [], nCfgAgora = noiteCfg(await lerCfg().catch(() => null));
   for (const x of await lerPrefixo('lead:')) {
     if (!x.wa || x.pid || x.dadosLidos?.nome && x.dadosLidos?.nascimento || agora - (x.ultimaMsgEm || 0) > 3 * DIA) continue;
     try {
       const ck = `wa:conv:${digitos(x.wa)}`, conv = await ler(ck);
-      if (conv?.noite?.vistos?.includes('naotenho')) await guardarDadosPaciente(ck, x.id, avisos);
+      if (conv?.noite?.vistos?.includes('naotenho')) { await guardarDadosPaciente(ck, x.id, avisos); await panAutomatico(ck, x.id, nCfgAgora, horaBrasilia(agora) >= 6); }
     } catch (e) { console.error('reler', x.id, e.message); }
   }
   const h = horaBrasilia(agora);
@@ -723,6 +791,11 @@ async function receber(value) {
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
+      if (PLANO[noiteId]) {
+        conv.noite.plano = PLANO[noiteId];
+        const d = noiteDados(conv);
+        if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
+      }
     }
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;
@@ -747,6 +820,7 @@ async function receber(value) {
       try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
       catch (e) { console.error('madrugada', e.message); aviso.mudo = false; aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
     }
+    if (conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type)) await panAutomatico(ck, l.id, nCfg, !naHora).catch(e => console.error('pan', e.message));
     if (iaReserva) iaTarefas.push(() => iaAtender(ck, l.id, m.id, iaReserva, nCfg, !naHora));
     if (filtroManda && !l.optout) {
       const linha = { wa: digitos(wa), leadId: l.id, passo: 1, desde: Date.now(), filtro: true };

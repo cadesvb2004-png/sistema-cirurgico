@@ -23076,9 +23076,9 @@ function mktWaHtmlArquivo(url, nome, mime) {
 // Faixa "Panorâmica pronta": aparece quando o servidor leu nome e nascimento na conversa (l.panPronta)
 function mktWaHtmlPanPronta(l) {
   if (!l?.panPronta || l.pan?.enviadoEm || l.pid) return '';
-  return `<div class="mkt-wa-pan"><div><b>Panorâmica pronta para enviar</b><br>${escapeHtml(l.nome || '')} · ${l.nascimento ? formatDate(l.nascimento) : 'sem data de nascimento'}</div>
-    <button onclick="mktPanPronta('${l.id}',true)" style="${PF_BTN_PRI}padding:9px 14px;">Enviar pedido</button>
-    <button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_SEC}padding:9px 14px;">Assinar antes</button>
+  return `<div class="mkt-wa-pan"><div><b>${l.panPronta.plano ? 'Panorâmica pelo plano: assine no gov.br' : 'Panorâmica pronta para enviar'}</b><br>${escapeHtml(l.nome || '')} · ${l.nascimento ? formatDate(l.nascimento) : 'sem data de nascimento'}</div>
+    ${l.panPronta.plano ? `<button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_PRI}padding:9px 14px;">Assinar e enviar</button>` : `<button onclick="mktPanPronta('${l.id}',true)" style="${PF_BTN_PRI}padding:9px 14px;">Enviar pedido</button>
+    <button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_SEC}padding:9px 14px;">Assinar antes</button>`}
     <button onclick="mktPanDispensar('${l.id}')" title="Dispensar" aria-label="Dispensar" style="background:none;border:none;font-size:20px;line-height:1;color:var(--text-dim);cursor:pointer;padding:6px;">×</button></div>`;
 }
 // direto: gera e manda na conversa; senão abre a janela de assinar no gov.br

@@ -18,8 +18,12 @@
     "local": "Local",
     "como": "Como funciona",
     "comecar": "Quero agendar",
-    "tenho": "Já tenho",
+    "tenho": "Sim, já tenho",
     "naotenho": "Não tenho",
+    "pedir": "Pode enviar",
+    "depois": "Agora não",
+    "complano": "Sim, pelo plano",
+    "semplano": "Não, sem plano",
     "duvida": "Tenho uma dúvida"
   },
   "mensagens": [
@@ -270,17 +274,69 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Para marcar, o doutor primeiro analisa a sua panorâmica (raio-X da boca toda), aqui mesmo pelo WhatsApp\n\nCom ela, já te passo o valor total e as formas de pagamento, sem você precisar vir à clínica\n\nSe você quiser fazer, marcamos a avaliação com tempo reservado para a cirurgia no mesmo dia\n\nO agendamento só é confirmado depois que a panorâmica chegar. Você já tem uma?"
+      "texto": "Ótimo! Para economizar o seu tempo e o nosso, antes de marcar a consulta precisamos de um raio-X da boca toda (panorâmica), enviado aqui mesmo pelo WhatsApp\n\nCom ele já sabemos o que você precisa e te passamos o orçamento completo, com o valor e as formas de pagamento\n\nSe você aceitar o orçamento, na consulta o doutor explica o seu caso em detalhes e tira as suas dúvidas. E já deixamos um horário estendido para fazer a cirurgia no mesmo dia, se você quiser\n\nAssim fica tudo ágil e prático, sem ninguém perder tempo\n\nVocê já tem uma panorâmica para nos enviar por aqui?"
     },
     {
       "id": "tenho",
       "titulo": "Já tem a panorâmica",
-      "texto": "Pode mandar uma foto ou o arquivo por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
+      "texto": "Perfeito! Pode enviar o arquivo ou uma foto por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
     },
     {
       "id": "naotenho",
       "titulo": "Não tem a panorâmica",
-      "texto": "Sem problema! Você pode fazer em qualquer clínica Fenelon, que tem em quase todo o DF\n\nO resultado sai no mesmo dia e chega direto para nós pelo sistema\n\nMe manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido"
+      "opcoes": [
+        "pedir",
+        "depois"
+      ],
+      "texto": "Sem problema! Fazemos os nossos raios-X na clínica Fenelon, que tem unidades em quase todas as cidades satélites do Distrito Federal\n\nNossos pacientes têm 30% de desconto lá. E, se você tiver plano de saúde, também pode fazer pelo plano\n\nPosso te enviar o pedido da panorâmica agora, por aqui?"
+    },
+    {
+      "id": "pedir",
+      "titulo": "Panorâmica: aceitou receber o pedido (pergunta do plano)",
+      "opcoes": [
+        "complano",
+        "semplano"
+      ],
+      "texto": "Você quer fazer a panorâmica pelo plano de saúde?"
+    },
+    {
+      "id": "depois",
+      "titulo": "Panorâmica: tocou em Agora não",
+      "opcoes": [
+        "pedir",
+        "duvida"
+      ],
+      "texto": "Sem problema! Quando quiser o pedido da panorâmica, é só tocar no botão ou me chamar por aqui"
+    },
+    {
+      "id": "semplano",
+      "titulo": "Panorâmica: sem plano (pede os dados)",
+      "texto": "Certo! Para gerar o seu pedido, me manda por favor seu nome completo e sua data de nascimento"
+    },
+    {
+      "id": "complano",
+      "titulo": "Panorâmica: pelo plano (pede os dados)",
+      "texto": "Certo! Para o plano, o pedido precisa ir assinado pelo doutor\n\nMe manda por favor seu nome completo e sua data de nascimento"
+    },
+    {
+      "id": "faltanome",
+      "titulo": "Panorâmica: mandou só a data de nascimento",
+      "texto": "Obrigado! Me manda também seu nome completo, com o sobrenome, por favor"
+    },
+    {
+      "id": "faltanasc",
+      "titulo": "Panorâmica: mandou só o nome",
+      "texto": "Obrigado! Me manda também sua data de nascimento, com dia, mês e ano, por favor"
+    },
+    {
+      "id": "panpedido",
+      "titulo": "Panorâmica: legenda do pedido enviado sozinho (sem plano)",
+      "texto": "Prontinho, {nome}! Este é o seu pedido da panorâmica. Não precisa imprimir, é só mostrar no celular\nOs endereços e os telefones da Fenelon estão no pedido"
+    },
+    {
+      "id": "dadosplano",
+      "titulo": "Panorâmica: mandou os dados e vai fazer pelo plano",
+      "texto": "Recebi, obrigado! Vou passar para o doutor assinar e te envio o pedido por aqui"
     },
     {
       "id": "duvida",
@@ -294,7 +350,7 @@
     },
     {
       "id": "dados",
-      "titulo": "Mandou nome e nascimento",
+      "titulo": "Panorâmica: mandou os dados, mas o pedido não saiu sozinho",
       "texto": "Recebi, obrigado! De manhã te envio o pedido da panorâmica por aqui"
     },
     {
