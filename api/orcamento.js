@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const { modelo } = require('../conhecimento-ia.json');
 const { limpar, conferirValores, pedido } = require('../lib/orcamento-ia.js');
+const { versao, provar } = require('../lib/orcamento-teste.js');
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const SUPA_KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -42,8 +43,35 @@ async function chamar(corpo) {
   return r.json();
 }
 
+// Uma ida à IA (com uma segunda tentativa) já conferida
+async function montar(corpo, texto, atual) {
+  let usd = 0;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const j = await chamar(corpo);
+      usd += custoUsd(j.usage || {});
+      if (j.stop_reason === 'end_turn') return { usd, orcamento: conferirValores(limpar(JSON.parse((j.content || []).filter(x => x.type === 'text').map(x => x.text).join(''))), texto, atual) };
+    } catch (e) { if (i || e.repetir === false) throw e; }
+  }
+  throw new Error('A IA não conseguiu montar o orçamento. Tente ditar de outro jeito.');
+}
+// Prova com falas inventadas: uma vez por versão das regras (a linha gravada antes de rodar segura as repetições)
+async function prova(res) {
+  const chave = 'ia:teste:orcamento:' + versao(modelo), rows = await supa(`/images?select=data&key=eq.${encodeURIComponent(chave)}&limit=1`), d = rows?.[0]?.data;
+  if (d) return res.status(200).json(typeof d === 'string' ? JSON.parse(d) : d);
+  const r = await fetch(`${SUPA_URL}/rest/v1/images`, { method: 'POST', body: JSON.stringify({ key: chave, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }),
+    headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' } });
+  if (!r.ok) return res.status(200).json({ ok: false, rodando: true });
+  const casos = await provar((texto, atual) => montar(pedido({ modelo, texto, atual }), texto, atual)), saida = { ok: true, em: Date.now(), usd: casos.reduce((s, c) => s + (c.usd || 0), 0), casos };
+  await supa('/images', { method: 'POST', body: JSON.stringify({ key: chave, data: JSON.stringify(saida), created_at: Date.now() }) });
+  return res.status(200).json(saida);
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
+  if (req.method === 'GET' && req.query?.teste !== undefined && process.env.ANTHROPIC_API_KEY) {
+    try { return await prova(res); } catch (e) { console.error(e); return res.status(500).json({ erro: 'A prova falhou' }); }
+  }
   if (req.method !== 'POST') return res.status(405).json({ erro: 'Método não permitido' });
   if (!CHAVE || !iguais(req.headers['x-sistema-chave'] || '', CHAVE)) return res.status(401).json({ erro: 'Chave do sistema errada' });
   if (!process.env.ANTHROPIC_API_KEY) return res.status(500).json({ erro: 'Falta a chave da IA na Vercel' });
@@ -55,17 +83,9 @@ module.exports = async (req, res) => {
     const chave = 'ia:orcamento:' + new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
     if ((await uso(chave, { n: 1 })).n > MAX_DIA) return res.status(429).json({ erro: `Limite de ${MAX_DIA} usos da IA por dia atingido. Volta amanhã.` });
     const atual = b.atual?.opcoes?.length ? limpar(b.atual) : null, corpo = pedido({ modelo, texto, atual, guardados: b.guardados });
-    let usd = 0, saida = null;
-    for (let i = 0; i < 2 && !saida; i++) {
-      try {
-        const j = await chamar(corpo);
-        usd += custoUsd(j.usage || {});
-        if (j.stop_reason === 'end_turn') saida = JSON.parse((j.content || []).filter(x => x.type === 'text').map(x => x.text).join(''));
-      } catch (e) { if (i || e.repetir === false) throw e; }
-    }
+    const { orcamento, usd } = await montar(corpo, texto, atual);
     if (usd) await uso(chave, { usd }).catch(e => console.error('uso', e.message));
-    if (!saida) throw new Error('A IA não conseguiu montar o orçamento. Tente ditar de outro jeito.');
-    return res.status(200).json({ ok: true, orcamento: conferirValores(limpar(saida), texto, atual), usd });
+    return res.status(200).json({ ok: true, orcamento, usd });
   } catch (e) {
     console.error(e);
     return res.status(500).json({ erro: e.name === 'TimeoutError' ? 'A IA demorou demais. Tente de novo.' : e.message || 'Erro' });
