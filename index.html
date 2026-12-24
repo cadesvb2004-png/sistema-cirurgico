@@ -22366,10 +22366,10 @@ function mktAbrirLead(id) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
       ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
       ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'proposta', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
-      ${l.pid ? B('Abrir ficha', `document.getElementById('mktLead').remove();abrirFichaPaciente('${l.pid}')`) : ''}
       ${B('🎤 Ditar orçamento', `odAbrirLead('${l.id}')`)}
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
+      ${B('Abrir cadastro', `mktCadastrarPaciente('${l.id}')`)}
     </div>
     ${l.orcAvulso ? `<div style="${ORC_SEC}">Orçamento gerado</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
@@ -22439,12 +22439,12 @@ async function abrirConversaDoPaciente() {
   toast('Ainda não há conversa com este paciente', 'warning');
 }
 const mktTemAgendamento = l => { const a = mktAgendamentoDoLead(l); return !!a && FLUXO_ATIVOS.includes(a.status); };
-// "Cadastrar paciente" da ficha do lead: guarda os dados principais e abre o cadastro de pacientes já preenchido
+// "Cadastrar paciente" e "Abrir cadastro" da ficha do lead: quem já é paciente abre no cadastro dele; quem não é, guarda os dados principais e abre o cadastro de pacientes já preenchido
 let _mktCadIndo = false;
 async function mktCadastrarPaciente(id) {
   const l = mkt.leads.find(x => x.id === id);
   if (!l || _mktCadIndo) return;
-  if (l.pid) { document.getElementById('mktLead')?.remove(); return abrirFichaPaciente(l.pid); }
+  if (l.pid) { document.getElementById('mktLead')?.remove(); state.fichaAba = 'cadastro'; return abrirFichaPaciente(l.pid); }
   const v = i => document.getElementById(i)?.value?.trim() ?? '';
   const falta = (campo, txt) => { toast(txt, 'warning'); document.getElementById(campo)?.focus(); };
   if (v('mktLdNome').split(/\s+/).filter(Boolean).length < 2) return falta('mktLdNome', 'Informe o nome completo do paciente');
