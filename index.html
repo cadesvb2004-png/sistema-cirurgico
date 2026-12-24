@@ -2115,6 +2115,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <input type="file" id="inputFotoPaciente" accept="image/*" capture="user" style="display:none;" onchange="processarFotoPaciente(this)">
       <div style="flex:1;">
         <div style="font-family:var(--serif);font-size:24px;color:var(--text);margin-bottom:4px;" id="pfNome">—</div>
+        <button type="button" onclick="abrirConversaDoPaciente()" title="Abre a conversa deste paciente em Marketing, Conversas" style="display:inline-flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:9px 14px;margin:4px 0 10px;cursor:pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Abrir conversa</button>
         <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:12px;" id="pfProntuario">PRONTUÁRIO —</div>
         <div id="pfPerfilFin"></div>
         <div style="display:flex;gap:20px;flex-wrap:wrap;margin-bottom:8px;">
@@ -22418,6 +22419,25 @@ async function mktSalvarLead(id) {
   mktRender();
 }
 /* ---------- Lead vira paciente ---------- */
+// "Abrir conversa", embaixo do nome na ficha do paciente
+async function abrirConversaDoPaciente() {
+  const p = state.currentPatient;
+  if (!p) return;
+  const fone = p.particular?.whatsapp || p.conditions?.whatsapp || '';
+  mktWa.aberta = null;
+  await abrirMarketing('conversas');
+  if (!mktAtivo()) return; // saiu da tela enquanto carregava
+  if (!mktWaAtiva()) { toast('As Conversas não estão ligadas neste aparelho', 'warning'); return; }
+  const l = mkt.leads.find(x => x.pid === p.id);
+  const c = (l && mktWaConvDoLead(l)) || mktWa.convs.find(x => mktMesmoFone(x.wa, fone));
+  if (c) return mktWaAbrir(c.wa);
+  if (mktDig(fone || l?.fone).length < 10) { toast('Este paciente está sem WhatsApp no cadastro', 'warning'); return; }
+  // Ainda sem conversa: deixa a nova pronta para escrever
+  mktWaNovaConversa();
+  document.getElementById('mktWaNovaFone').value = maskPhone(mktDig(fone || l.fone));
+  document.getElementById('mktWaNovaNome').value = p.name || '';
+  toast('Ainda não há conversa com este paciente', 'warning');
+}
 const mktTemAgendamento = l => { const a = mktAgendamentoDoLead(l); return !!a && FLUXO_ATIVOS.includes(a.status); };
 // "Cadastrar paciente" da ficha do lead: guarda os dados principais e abre o cadastro de pacientes já preenchido
 let _mktCadIndo = false;
