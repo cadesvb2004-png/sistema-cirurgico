@@ -304,7 +304,7 @@ body.logado .hdr-busca { display:block; }
 .docver-topo button { flex:0 0 auto; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:50%; color:#fff; cursor:pointer; }
 .docver-topo button:active { background:#333; }
 .docver-topo button[hidden] { display:none; }
-.docver-topo button.docver-x { background:#3a3a3a; }
+.docver-topo button.docver-x { background:#3a3a3a; order:9; }
 .docver-topo svg { width:22px; height:22px; }
 .docver-corpo { flex:1; min-height:0; overflow:auto; -webkit-overflow-scrolling:touch; padding-bottom:env(safe-area-inset-bottom); }
 .docver-folhas { margin:0 auto; }
@@ -1454,6 +1454,10 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 /* Janelas móveis: ver ovMovel */
 :root { --area-topo:env(safe-area-inset-top, 0px); }
 .ov-alca { position:sticky; z-index:2; background:var(--bg-card); cursor:move; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.ov-alca { padding-right:60px !important; }
+.ov-x { position:absolute !important; top:12px; right:12px; z-index:1; width:38px; height:38px; padding:0 !important; display:flex; align-items:center; justify-content:center; background:transparent; border:0; border-radius:50%; color:var(--text-dim) !important; cursor:pointer; }
+.ov-x:hover { background:var(--bg-input) !important; color:var(--text) !important; }
+@media (pointer:coarse) { .ov-x { top:8px; right:8px; width:44px; height:44px; } }
 .ov-movida { align-items:flex-start !important; justify-content:flex-start !important; padding:0 !important; overflow:hidden !important; overflow:clip !important; background:transparent !important; }
 .ov-movida > :first-child { position:relative; left:var(--ovx); top:var(--ovy); flex:none; width:min(var(--ovw), 100vw) !important; max-height:var(--ovh) !important; margin:0 !important; overflow-y:auto !important; overscroll-behavior:contain; }
 .ov-solta { background:transparent !important; pointer-events:none; }
@@ -4047,6 +4051,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 
 <!-- CAMERA MODAL -->
 <div class="camera-modal" id="cameraModal">
+  <button type="button" class="lightbox-close" onclick="closeCamera()" title="Fechar" aria-label="Fechar">×</button>
   <video class="camera-video" id="cameraVideo" autoplay playsinline></video>
   <canvas class="camera-canvas" id="cameraCanvas"></canvas>
   <div class="camera-status" id="cameraStatus">Posicione o rosto e clique em capturar</div>
@@ -16701,6 +16706,21 @@ function ovNova(ov) {
   const c = getComputedStyle(ov);
   return c.position === 'fixed' && c.display === 'flex' && c.top === '0px' && c.left === '0px' && ov.offsetWidth >= innerWidth - 20 && !['saveOverlay', 'view-login'].includes(ov.id);
 }
+// O X no canto superior direito, igual em todas. Faz o mesmo que o Cancelar ou o Fechar da janela; sem eles, só fecha
+function ovX(ov, h) {
+  let x = [...h.querySelectorAll('button')].find(b => /^[×✕]$/.test(b.textContent.trim()));
+  if (!x) {
+    x = document.createElement('button');
+    x.onclick = () => {
+      if (ov._fechar) return ov._fechar();
+      const b = [...ov.querySelectorAll('button')].filter(b => b !== x && /^(cancelar|fechar)$/i.test(b.textContent.trim())).pop();
+      if (b) b.click(); else ov.remove();
+    };
+    h.appendChild(x);
+  }
+  x.type = 'button'; x.title = 'Fechar'; x.setAttribute('aria-label', 'Fechar'); x.classList.add('ov-x');
+  x.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg>';
+}
 function ovMovel(ov) {
   ov.classList.add('ov-janela');
   const vigia = new MutationObserver(() => alca());
@@ -16715,6 +16735,7 @@ function ovMovel(ov) {
       const c = getComputedStyle(cx), t = getComputedStyle(h);
       Object.assign(h.style, { margin: `-${c.paddingTop} -${c.paddingRight} 0 -${c.paddingLeft}`, padding: `${c.paddingTop} ${c.paddingRight} ${t.marginBottom} ${c.paddingLeft}`, top: '-' + c.paddingTop });
     }
+    ovX(ov, h);
     h.classList.add('ov-alca');
   };
   vigia.observe(ov, { childList: true });
@@ -16798,6 +16819,7 @@ function ovDialogo({ titulo = 'Confirmar', texto, campo, valor = '', ok = 'OK', 
       }
     };
     bts.forEach(b => b.onclick = () => fim(b.dataset.r === 'sim'));
+    ov._fechar = () => fim(false);
     addEventListener('keydown', tecla, true);
     document.body.appendChild(ov);
     if (inp) inp.value = valor;
