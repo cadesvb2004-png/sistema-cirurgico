@@ -61,11 +61,11 @@
       },
       "pagamento": {
         "texto": "Qual forma de pagamento fica melhor para você?",
-        "botoes": [{ "t": "Pix", "id": "total" }, { "t": "Cartão", "id": "parcelado" }, { "t": "Boleto", "id": "boleto" }]
+        "botoes": [{ "t": "Pix", "id": "total-1" }, { "t": "Cartão", "id": "parcelado" }, { "t": "Boleto", "id": "boleto" }]
       },
       "boleto": {
         "texto": "Ficou alguma dúvida sobre o boleto?\n\nSe preferir, dá para pagar no Pix ou no cartão de crédito",
-        "botoes": [{ "t": "Valor no Pix", "id": "total" }, { "t": "Valor no cartão", "id": "parcelado" }, "Não tenho interesse"]
+        "botoes": [{ "t": "Valor no Pix", "id": "total-1" }, { "t": "Valor no cartão", "id": "parcelado" }, "Não tenho interesse"]
       },
       "local": {
         "texto": "O endereço fica bom para você?",
