@@ -383,7 +383,7 @@
     {
       "id": "como",
       "titulo": "Como funciona",
-      "texto": "Aqui o processo é bem ágil, porque valorizamos o seu tempo\n\n1. O primeiro passo é solicitarmos um exame de imagem (panorâmica)\n\n2. Quando estiver com o exame em mãos vamos te passar um orçamento com valores totais e formas de pagamento, tudo por aqui pelo WhatsApp mesmo\n\n3. Caso tenha interesse em iniciar o tratamento vamos agendar uma avaliação com o doutor\n\n4. Geralmente a cirurgia já é feita nessa mesma consulta. Dura cerca de 1 hora e pede de 2 a 3 dias de repouso\n\nAntes da cirurgia, podemos pedir exame de sangue e te passar os remédios, para o tratamento ser mais seguro\n\nVamos dar início?",
+      "texto": "Aqui o processo é bem ágil, porque valorizamos o seu tempo\n\n1. O primeiro passo é solicitarmos um exame de imagem (panorâmica)\n\n2. Quando estiver com o exame em mãos vamos te passar um orçamento com valores totais e formas de pagamento, tudo por aqui pelo WhatsApp mesmo\n\n3. Caso tenha interesse em iniciar o tratamento vamos agendar uma avaliação (gratuita) com o doutor\n\n4. Geralmente a cirurgia já é feita nessa mesma consulta. Dura cerca de 1 hora e pede de 2 a 3 dias de repouso\n\nAntes da cirurgia, podemos pedir exame de sangue e te passar os remédios, para o tratamento ser mais seguro\n\nVamos dar início?",
       "opcoes": [
         "comecar",
         "local",
@@ -498,7 +498,7 @@
         "sopesquisa",
         "fimja"
       ],
-      "texto": "Você quer continuar com o atendimento? Se tiver alguma dúvida, é só escrever aqui. Também posso marcar uma consulta de avaliação, para o doutor te explicar melhor todo o procedimento"
+      "texto": "Você quer continuar com o atendimento? Se tiver alguma dúvida, é só escrever aqui. Também posso marcar uma consulta de avaliação (gratuita), para o doutor te explicar melhor todo o procedimento"
     },
     {
       "id": "fimja",
