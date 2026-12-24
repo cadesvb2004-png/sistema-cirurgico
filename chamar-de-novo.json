@@ -6,7 +6,7 @@
   { "id": "panoramica", "titulo": "Panorâmica", "nome": "chamar_panoramica_2", "etapas": ["pan_solicitada"],
     "texto": "Olá! Aqui é do atendimento de implantes dentários\nVocê conseguiu fazer a panorâmica?",
     "botoes": ["Já fiz", "Ainda não"] },
-  { "id": "orcamento", "titulo": "Orçamento", "nome": "chamar_orcamento_2", "etapas": ["pensando"],
+  { "id": "orcamento", "titulo": "Orçamento", "nome": "chamar_orcamento_2", "etapas": ["pensando", "proposta"],
     "texto": "Olá! Aqui é do atendimento de implantes dentários\nVocê conseguiu ver o orçamento que te passei? Ficou alguma dúvida?",
     "botoes": ["Tenho uma dúvida", "Quero continuar", "Não, obrigado"] },
   { "id": "avaliacao", "titulo": "Avaliação", "nome": "chamar_avaliacao_2", "etapas": ["qualificado", "faltou"],

@@ -528,6 +528,61 @@
       "texto": "Tudo bem, sem problemas!\n\nSó para eu entender, o que pesou mais na sua decisão de não agendar com a gente?"
     },
     {
+      "id": "caro",
+      "titulo": "Orçamento caro: ele disse que ficou caro ou que não tem condição",
+      "texto": "Compreendo{nome}!\n\nEsse orçamento talvez possa ter alguma alteração depois que o doutor analisar o seu caso\n\nVocê já tem algum outro orçamento em mãos, para fazer uma contraproposta?"
+    },
+    {
+      "id": "carofoto",
+      "titulo": "Orçamento caro: já tem outro orçamento",
+      "texto": "Ótimo! Pode me mandar uma foto ou o arquivo desse orçamento por aqui?"
+    },
+    {
+      "id": "caroentrada",
+      "titulo": "Orçamento caro: pergunta a entrada",
+      "texto": "Como ficaria bom para você esse orçamento?\n\nQual valor você poderia dar de entrada, em reais?"
+    },
+    {
+      "id": "caroentradaok",
+      "titulo": "Orçamento caro: confirma a entrada",
+      "texto": "A entrada boa ficaria {ventrada}?"
+    },
+    {
+      "id": "carosementrada",
+      "titulo": "Orçamento caro: não pode dar entrada",
+      "texto": "Então ficaria bom sem entrada, é isso?"
+    },
+    {
+      "id": "caroparcela",
+      "titulo": "Orçamento caro: pergunta a parcela",
+      "texto": "E a parcela?\n\nQual seria uma parcela que caiba no seu orçamento, para você ficar com tranquilidade com os seus outros compromissos do mês?"
+    },
+    {
+      "id": "caroconfirma",
+      "titulo": "Orçamento caro: confirma a entrada e a parcela",
+      "texto": "Só confirmando: a entrada boa seria {ventrada} e a parcela boa seria {vparcela}\n\nÉ isso mesmo ou você quer corrigir o valor?"
+    },
+    {
+      "id": "carovalorentrada",
+      "titulo": "Orçamento caro: a entrada não veio em reais",
+      "texto": "Pode ser um valor aproximado. Quantos reais você poderia dar de entrada?"
+    },
+    {
+      "id": "carovalorparcela",
+      "titulo": "Orçamento caro: a parcela não veio em reais",
+      "texto": "Pode ser um valor aproximado. Quantos reais por mês ficariam bons para você?"
+    },
+    {
+      "id": "carofim",
+      "titulo": "Orçamento caro: quer que o doutor veja?",
+      "texto": "Vou passar essas condições para o doutor, para ver se a gente consegue fazer algo\n\nVocê tem interesse que ele veja ou prefere encerrar o atendimento?"
+    },
+    {
+      "id": "caroveja",
+      "titulo": "Orçamento caro: quer que o doutor veja (seu celular avisa)",
+      "texto": "Combinado! Vou passar para o doutor analisar e te respondo por aqui"
+    },
+    {
       "id": "semint",
       "titulo": "Despedida de quem não tem interesse (vai para Perdido com o motivo)",
       "texto": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui"
