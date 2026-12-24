@@ -23560,9 +23560,9 @@ async function mktChamarAbrir() {
   const el = document.getElementById('mktChamarLista'); if (!el) return;
   const nesta = m => (m.etapas || []).includes(l?.etapa) ? 0 : 1; // a que combina com a etapa do lead vem primeiro
   el.innerHTML = `<div class="form-hint" style="margin-bottom:14px;">Para ${escapeHtml(l?.nome || c.nome || c.fone)}. Grátis até ${mktChamarAte(c)}. Quando ele responder, a conversa abre por 24 horas.</div>` + [...lista].sort((a, b) => nesta(a) - nesta(b)).map(m => {
-    const s = st.modelos[m.id] || {}, ok = s.st === 'APPROVED', ja = (c.msgs || []).filter(x => x.modelo === m.nome && x.status !== 'failed').pop();
+    const s = st.modelos[m.id] || {}, ok = s.st === 'APPROVED', ja = (c.msgs || []).filter(x => [m.nome, m.antes?.nome].includes(x.modelo) && x.status !== 'failed').pop();
     const sit = ok ? ja ? `Já enviada em ${mktWaHora(ja.em)}` : '' : ['REJECTED', 'DISABLED', 'PAUSED'].includes(s.st) ? 'A Meta não liberou esta mensagem' : s.erro ? 'Ainda não foi para a Meta' : 'Em análise na Meta';
-    return `<div class="mkt-chamar-item"><b>${escapeHtml(m.titulo)}</b><p>${escapeHtml(m.texto)}</p><div class="bt">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</div>
+    return `<div class="mkt-chamar-item"><b>${escapeHtml(m.titulo)}</b><p>${escapeHtml(s.antes ? m.antes.texto : m.texto)}</p><div class="bt">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</div>
       <div class="pe"><small>${sit}</small><button type="button" data-id="${escapeHtml(m.id)}" data-wa="${escapeHtml(c.wa)}" onclick="mktChamarEnviar(this)" ${ok ? '' : 'disabled'}>Enviar</button></div></div>`;
   }).join('');
 }

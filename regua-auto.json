@@ -98,8 +98,12 @@
     {
       "id": "m3",
       "dias": 3,
-      "nome": "retorno_implante_dia3",
-      "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê ainda tem interesse em fazer seu implante?",
+      "nome": "chamar_interesse",
+      "antes": {
+        "nome": "retorno_implante_dia3",
+        "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê ainda tem interesse em fazer seu implante?"
+      },
+      "texto": "Olá! Aqui é do atendimento de implantes dentários\nVocê ainda tem interesse em fazer seu implante?",
       "botoes": [
         "Sim, tenho interesse",
         "Não, obrigado"
@@ -118,10 +122,13 @@
   "recomecar": 30,
   "retorno": {
     "pago": false,
-    "nome": "retorno_combinado",
-    "reserva": "retorno_implante_dia3",
-    "livre": "Oi! Aqui é do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
-    "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
+    "nome": "retorno_combinado_2",
+    "antes": {
+      "nome": "retorno_combinado",
+      "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?"
+    },
+    "reserva": "chamar_interesse",
+    "texto": "Oi! Aqui é do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
     "botoes": [
       "Sim, podemos",
       "Não, obrigado"

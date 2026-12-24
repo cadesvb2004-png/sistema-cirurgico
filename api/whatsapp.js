@@ -271,7 +271,7 @@ function citacao(conv, id) {
 // webhook (primeira resposta) e o agendador do Supabase (pg_cron, a cada minuto).
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
-  const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}) };
+  const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}), modelos: AUTO_PADRAO.modelos, retorno: AUTO_PADRAO.retorno }; // modelos da Meta não são editados na Régua: valem sempre os do arquivo
   a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min || AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
@@ -343,8 +343,8 @@ async function retornoChamar(id, a, agora) {
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   const base = { para: conv?.wa, leadId: l.id, auto: true, noite: 'retorno', lembrete: 'volta' }, r = a.retorno;
   const reserva = (a.modelos || []).find(m => m.nome === r.reserva);
-  const modos = como === 'livre' ? [{ interativo: { texto: r.livre || r.texto, botoes: r.botoes.map(t => ({ id: /^não/i.test(t) ? 'interesse|nao' : 'modelo|sim', t })) } }]
-    : como === 'modelo' ? [{ nome: r.nome, texto: r.texto, botoes: r.botoes }, reserva].filter(m => m?.nome).map(m => ({ template: { nome: m.nome, texto: m.texto, botoes: m.botoes } })) : [];
+  const modos = como === 'livre' ? [{ interativo: { texto: r.texto, botoes: r.botoes.map(t => ({ id: /^não/i.test(t) ? 'interesse|nao' : 'modelo|sim', t })) } }]
+    : como === 'modelo' ? (await Promise.all([r, reserva].filter(m => m?.nome).map(modeloEmUso))).map(m => ({ template: { nome: m.nome, texto: m.texto, botoes: m.botoes } })) : [];
   let saiu = false;
   for (const m of modos) { // o modelo próprio ainda pode estar em análise na Meta: aí vai o do 3º dia, já aprovado
     try { await enviar({ ...base, ...m }); saiu = true; break; } catch (e) { console.error('retorno', e.message); }
@@ -357,19 +357,27 @@ async function retornoChamar(id, a, agora) {
 const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30', ld_my1t4aan6ghkz: '2026-12-26' };
 // ---------- "Chamar de novo" (chamar-de-novo.json): modelos enviados uma vez para a Meta aprovar; quem manda é a clínica, na conversa ----------
 const WABA_ID = process.env.WHATSAPP_WABA_ID || '989157504060698'; // conta do WhatsApp na Meta (não é segredo)
+// Todos os que precisam existir na Meta: os do botão, os do 3º e 6º dia e o do dia combinado (o mesmo nome aparece uma vez só)
+const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, ...CHAMAR].filter(m => m.nome).map(m => [m.nome, m])).values()];
 let modelosVistos = null, modelosCriados = false;
 async function modelosStatus() {
   if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
   const j = await graph(`/${WABA_ID}/message_templates?fields=name,status,category,rejected_reason&limit=200`);
-  const lista = Object.fromEntries((j.data || []).filter(t => CHAMAR.some(m => m.nome === t.name)).map(t => [t.name, { st: t.status, cat: t.category, ...(t.rejected_reason && t.rejected_reason !== 'NONE' ? { motivo: t.rejected_reason } : {}) }]));
+  const lista = Object.fromEntries((j.data || []).filter(t => MODELOS.some(m => m.nome === t.name || m.antes?.nome === t.name)).map(t => [t.name, { st: t.status, cat: t.category, ...(t.rejected_reason && t.rejected_reason !== 'NONE' ? { motivo: t.rejected_reason } : {}) }]));
   modelosVistos = { em: Date.now(), lista };
   return lista;
+}
+// Texto novo em análise na Meta: enquanto não aprova, continua saindo a versão anterior já aprovada (m.antes)
+async function modeloEmUso(m) {
+  if (!m.antes) return m;
+  const st = await modelosStatus().catch(e => { console.error('modelos', e.message); return {}; });
+  return st[m.nome]?.st === 'APPROVED' ? m : { ...m, ...m.antes };
 }
 // O agendador manda para aprovação o que ainda não existe na Meta. Se der erro, tenta de novo 1 hora depois, até 5 vezes
 async function modelosCriar(agora) {
   if (modelosCriados) return;
   const K = 'config:modelos_chamar', feito = await ler(K) || {};
-  const faltam = CHAMAR.filter(m => !feito[m.nome]?.ok);
+  const faltam = MODELOS.filter(m => !feito[m.nome]?.ok);
   if (!faltam.length) { modelosCriados = true; return; }
   const vez = faltam.filter(m => !feito[m.nome] || feito[m.nome].n < 5 && agora - feito[m.nome].em > 3600000);
   if (!vez.length) return;
@@ -390,11 +398,12 @@ async function modelosCriar(agora) {
 }
 // Confere no servidor antes de mandar: modelo aprovado, prazo grátis aberto (conv.gratisAte vem da Meta) e lead que não pediu para parar
 async function chamarDeNovo(b) {
-  const m = CHAMAR.find(x => x.id === b.chamar), conv = await ler(`wa:conv:${digitos(b.para)}`);
-  if (!m || !conv) throw new Error('Conversa ou mensagem não encontrada');
+  const novo = CHAMAR.find(x => x.id === b.chamar), conv = await ler(`wa:conv:${digitos(b.para)}`);
+  if (!novo || !conv) throw new Error('Conversa ou mensagem não encontrada');
   if (!(conv.gratisAte > Date.now() + 5 * 60000)) throw new Error('O prazo grátis desta conversa acabou: a mensagem seria cobrada');
   const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null;
   if (l?.optout) throw new Error('Este lead pediu para não receber mensagens');
+  const m = await modeloEmUso(novo);
   if ((await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('A Meta ainda não aprovou esta mensagem');
   return enviar({ para: conv.wa, leadId: conv.leadId, template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: `chamar|${m.id}` } });
 }
@@ -485,9 +494,10 @@ async function varrerSilencio(a, agora) {
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
       } else {
         l.modelos = { ...(l.modelos || {}), [d.modelo.id]: new Date(agora).toISOString() }; // marca antes: se falhar, não insiste
-        hist(l, `Modelo do ${d.modelo.dias}º dia: ${d.modelo.nome}`);
+        const m = await modeloEmUso(d.modelo);
+        hist(l, `Modelo do ${m.dias}º dia: ${m.nome}`);
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-        await enviar({ para: conv.wa, leadId: l.id, passo: d.modelo.id, auto: true, template: { nome: d.modelo.nome, texto: d.modelo.texto, botoes: d.modelo.botoes } });
+        await enviar({ para: conv.wa, leadId: l.id, passo: m.id, auto: true, template: { nome: m.nome, texto: m.texto, botoes: m.botoes } });
       }
     } catch (e) { console.error('silencio', x.id, e.message); }
   }
@@ -797,7 +807,7 @@ async function panLinha(row, st, cfg, a, agora) {
   let falha = '';
   if (d.manda || d.modelo) {
     try {
-      const m = d.modelo && CHAMAR.find(x => x.id === 'panoramica');
+      const m = d.modelo && await modeloEmUso(CHAMAR.find(x => x.id === 'panoramica'));
       if (m && (await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('a Meta ainda não aprovou o modelo');
       if (m) await enviar({ para: st.wa, leadId: l.id, auto: true, passo: 'panlimite', template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: 'chamar|panoramica' } });
       else if (st.pan === 'perguntar') await panEnviar(st.wa, l.id, n, 'panquando', vaga);
@@ -1604,7 +1614,10 @@ module.exports = async (req, res) => {
     if (req.method === 'GET' && q.modelos !== undefined) {
       const feito = await ler('config:modelos_chamar') || {};
       let st = {}, erro = ''; try { st = await modelosStatus(); } catch (e) { erro = e.message; }
-      return res.status(200).json({ ...(erro ? { erro } : {}), modelos: Object.fromEntries(CHAMAR.map(m => [m.id, st[m.nome] || { st: 'FALTA', ...(feito[m.nome]?.erro ? { erro: feito[m.nome].erro } : {}) }])) });
+      return res.status(200).json({ ...(erro ? { erro } : {}), modelos: Object.fromEntries(MODELOS.map(m => {
+        const s = st[m.nome] || { st: 'FALTA', ...(feito[m.nome]?.erro ? { erro: feito[m.nome].erro } : {}) };
+        return [CHAMAR.includes(m) ? m.id : m.nome, m.antes && s.st !== 'APPROVED' && st[m.antes.nome] ? { ...st[m.antes.nome], antes: true, novo: s } : s]; // antes: ainda sai a versão anterior
+      })) });
     }
     // Resultado das tarefas pontuais, sem dado de ninguém: só o andamento e se a mensagem chegou
     if (req.method === 'GET' && q.pontuais !== undefined) {
