@@ -71,7 +71,8 @@ function tfTela(corpo) {
   if (!ov) {
     ov = document.createElement('div');
     ov.id = 'tfOverlay';
-    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:16px 10px;overflow-y:auto;';
+    ov.className = 'ov-solta'; // sem escurecer e sem travar a conversa, que ele lê enquanto dita
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:16px 10px;overflow-y:auto;';
     document.body.appendChild(ov);
   }
   const c = tfConv(tf.wa), l = tfLead(c);

@@ -52,9 +52,9 @@ function odTela(corpo) {
     ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:9000;display:flex;align-items:flex-start;justify-content:center;padding:16px 10px;overflow-y:auto;';
     document.body.appendChild(ov);
   }
-  const y = ov.scrollTop;
+  const y = ov.scrollTop, yCx = ov.firstElementChild?.scrollTop || 0; // depois de movida, quem rola é a caixa
   ov.innerHTML = `<div class="od-cx"><div class="od-topo"><b>Ditar orçamento</b><button onclick="odFechar()" aria-label="Fechar">×</button></div>${corpo}</div>`;
-  ov.scrollTop = y;
+  ov.scrollTop = y; ov.firstElementChild.scrollTop = yCx;
 }
 function odFechar() { if (_odEspera && od?.opcoes.length && document.getElementById('odPag_0')) odGuardar(); odVozParar(); document.getElementById('odOverlay')?.remove(); }
 

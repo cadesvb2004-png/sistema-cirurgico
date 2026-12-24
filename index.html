@@ -1450,7 +1450,15 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .almox-det-linha span { color:var(--text-dim); }
 .almox-mov { display:flex; gap:12px; font-size:12px; padding:6px 0; border-bottom:1px solid var(--border); color:var(--text); }
 .ov-titulo { position:sticky; top:-28px; z-index:2; margin:-28px -28px 0; padding:28px 28px 16px; background:var(--bg-card); font-family:var(--sans); font-size:18px; font-weight:700; color:var(--text); }
-@media (min-width:700px) { .ov-titulo { cursor:move; user-select:none; } }
+/* Janelas móveis: ver ovMovel */
+:root { --area-topo:env(safe-area-inset-top, 0px); }
+.ov-alca { position:sticky; z-index:2; background:var(--bg-card); cursor:move; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.ov-movida { align-items:flex-start !important; justify-content:flex-start !important; padding:0 !important; overflow:hidden !important; overflow:clip !important; background:transparent !important; }
+.ov-movida > :first-child { position:relative; left:var(--ovx); top:var(--ovy); flex:none; width:min(var(--ovw), 100vw) !important; max-height:var(--ovh) !important; margin:0 !important; overflow-y:auto !important; overscroll-behavior:contain; }
+.ov-solta { background:transparent !important; pointer-events:none; }
+.ov-solta > * { pointer-events:auto; }
+.ov-movida > :first-child, .ov-solta > :first-child { box-shadow:0 12px 40px rgba(0,0,0,.35); }
+@media (pointer:coarse) { .ov-alca::before { content:''; position:absolute; top:7px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:var(--text-faint); opacity:.6; } }
 .almox-mov.entrada span:last-child { color:var(--success); }
 .almox-prod-linha { display:flex; align-items:center; gap:8px; padding:10px; background:var(--bg-input); border:1px solid var(--border); margin-bottom:6px; }
 .exec-prod-op { display:flex; width:100%; justify-content:space-between; gap:10px; text-align:left; background:transparent; border:none; border-bottom:1px solid var(--border); padding:10px 4px; cursor:pointer; font-family:var(--sans); font-size:13px; color:var(--text); }
@@ -1469,14 +1477,6 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .lightbox-close { position: absolute; top: 20px; right: 20px; background: transparent; border: 1px solid var(--champagne); color: var(--champagne); width: 44px; height: 44px; font-size: 20px; cursor: pointer; }
 
-/* MODAL */
-.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); display: none; align-items: center; justify-content: center; z-index: 90; padding: 20px; }
-.modal.active { display: flex; }
-.modal-content { background: var(--bg-card); border: 1px solid var(--border-strong); max-width: 420px; width: 100%; padding: 28px; }
-.modal-title { font-family: var(--serif); font-style: normal; font-weight: 500; font-size: 24px; color: var(--champagne-light); margin-bottom: 8px; }
-.modal-text { font-size: 13px; color: var(--text-dim); margin-bottom: 24px; }
-.modal-actions { display: flex; gap: 10px; }
-.modal-actions .btn { flex: 1; }
 
 /* TOAST */
 .toast {
@@ -4044,17 +4044,6 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   <img id="lightboxImg">
 </div>
 
-<div class="modal" id="confirmModal">
-  <div class="modal-content">
-    <div class="modal-title" id="confirmTitle">Confirmar</div>
-    <div class="modal-text" id="confirmText"></div>
-    <div class="modal-actions">
-      <button class="btn btn-ghost" id="confirmCancel">Cancelar</button>
-      <button class="btn btn-danger" id="confirmOk">Confirmar</button>
-    </div>
-  </div>
-</div>
-
 <!-- CAMERA MODAL -->
 <div class="camera-modal" id="cameraModal">
   <video class="camera-video" id="cameraVideo" autoplay playsinline></video>
@@ -4230,7 +4219,7 @@ function importarCodigoConexao(cod) {
 }
 function aplicarCodigoConexao() {
   const v = document.getElementById('cfg-codigo')?.value;
-  if (importarCodigoConexao(v)) { backupConexao().finally(() => location.reload()); } else alert('Código inválido. Copie de novo no computador (Marketing › Conectar celular).');
+  if (importarCodigoConexao(v)) { backupConexao().finally(() => location.reload()); } else ovAviso('Código inválido. Copie de novo no computador (Marketing › Conectar celular).');
 }
 
 function showConfigScreen() {
@@ -4287,7 +4276,7 @@ async function applyConfig() {
   const anon    = document.getElementById('cfg-anon').value.trim();
   const service = document.getElementById('cfg-service').value.trim();
 
-  if (!url || !anon || !service) { alert('Preencha todos os campos.'); return; }
+  if (!url || !anon || !service) { ovAviso('Preencha todos os campos.'); return; }
 
   const btn = document.getElementById('cfg-btn');
   btn.textContent = 'Testando conexão...';
@@ -4307,12 +4296,12 @@ async function applyConfig() {
     } else {
       btn.textContent = 'Conectar e Entrar';
       btn.disabled = false;
-      alert(`Erro de conexão (${res.status}). Verifique as chaves e tente novamente.`);
+      ovAviso(`Erro de conexão (${res.status}). Verifique as chaves e tente novamente.`);
     }
   } catch(e) {
     btn.textContent = 'Conectar e Entrar';
     btn.disabled = false;
-    alert('Erro de rede. Verifique sua conexão com a internet.');
+    ovAviso('Erro de rede. Verifique sua conexão com a internet.');
   }
 }
 
@@ -4967,21 +4956,7 @@ async function compressImage(file, maxWidth = 1600, quality = 0.78) {
 
 /* Confirm modal */
 function confirmAction(title, text, onOk) {
-  document.getElementById('confirmTitle').textContent = title;
-  document.getElementById('confirmText').textContent = text;
-  const modal = document.getElementById('confirmModal');
-  modal.classList.add('active');
-  const okBtn = document.getElementById('confirmOk');
-  const cancelBtn = document.getElementById('confirmCancel');
-  const close = () => modal.classList.remove('active');
-  const okHandler = () => { close(); onOk(); cleanup(); };
-  const cancelHandler = () => { close(); cleanup(); };
-  const cleanup = () => {
-    okBtn.removeEventListener('click', okHandler);
-    cancelBtn.removeEventListener('click', cancelHandler);
-  };
-  okBtn.addEventListener('click', okHandler);
-  cancelBtn.addEventListener('click', cancelHandler);
+  ovConfirmar(text, { titulo: title, ok: 'Confirmar', perigo: true }).then(sim => { if (sim) onOk(); });
 }
 
 /* =====================================================
@@ -10166,7 +10141,7 @@ document.getElementById('deleteSurgeryBtn')?.addEventListener('click', () => {
       <button onclick="this.closest('[style*=fixed]').remove()" class="btn btn-ghost" style="flex:1;">Cancelar</button>
       <button onclick="
         const just = document.getElementById('del-surg-justificativa').value;
-        if (!just.trim()) { alert('Informe a justificativa'); return; }
+        if (!just.trim()) { ovAviso('Informe a justificativa'); return; }
         this.closest('[style*=fixed]').remove();
         deleteSurgery(just);
       " class="btn btn-danger" style="flex:1;">Confirmar Exclusão</button>
@@ -10553,10 +10528,10 @@ document.getElementById('plFichaBtn')?.addEventListener('click', () => {
   document.querySelectorAll('section.view').forEach(el => el.style.display = 'none');
   if (state.currentPatient) abrirFichaPaciente(state.currentPatient.id);
 });
-document.getElementById('novoPlanejamentoBtn')?.addEventListener('click', () => {
+document.getElementById('novoPlanejamentoBtn')?.addEventListener('click', async () => {
   const p = state.currentPatient;
   if (p?.planejamento) {
-    if (confirm('Criar um novo planejamento vai substituir o atual. O histórico será mantido. Confirma?')) {
+    if (await ovConfirmar('Criar um novo planejamento vai substituir o atual. O histórico será mantido. Confirma?')) {
       openPlanejamentoForm('novo');
     }
   } else {
@@ -10567,7 +10542,7 @@ document.getElementById('editPlanejamentoBtn')?.addEventListener('click', () => 
 document.getElementById('excluirPlanejamentoBtn')?.addEventListener('click', async () => {
   const p = state.currentPatient;
   if (!p?.planejamento) return;
-  if (!confirm('Excluir o planejamento permanentemente? Esta ação não pode ser desfeita.')) return;
+  if (!await ovConfirmar('Excluir o planejamento permanentemente? Esta ação não pode ser desfeita.')) return;
   p.planejamento = null;
   await DB.savePatient(p);
   toast('Planejamento excluído');
@@ -11412,7 +11387,7 @@ async function execImpLeitura(i, valor) {
     if (achados.length === 1) item = achados[0];
   }
   if (item) { execImpAddProduto(i, item, lido); setTimeout(() => document.querySelector(`.exec-imp-almox[data-imp="${i}"] .exec-imp-scan`)?.focus(), 50); return; }
-  if (confirm('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
+  if (await ovConfirmar('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
     almox._aposCadastro = (novo, l) => execImpAddProduto(i, novo, { lote: lido.lote || l?.lote, validade: lido.validade || l?.validade });
     almoxAbrirForm(null, { categoria: 'implantes', codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
   }
@@ -12049,7 +12024,7 @@ async function almoxSalvarFormInterno(id) {
 
 async function almoxExcluir(id) {
   const it = almox.itens.find(x => x.id === id);
-  if (!it || !confirm(`Excluir "${it.nome}" do almoxarifado? O histórico de uso nas cirurgias continua no prontuário.`)) return;
+  if (!it || !await ovConfirmar(`Excluir "${it.nome}" do almoxarifado? O histórico de uso nas cirurgias continua no prontuário.`)) return;
   await AlmoxDB.excluir(id);
   toast('Item excluído');
   almoxFecharModal();
@@ -12380,7 +12355,7 @@ async function execLeituraProduto(valor) {
   if (inp) inp.value = '';
   if (item) { execAdicionarProduto(item, lido); inp?.focus(); return; }
   // código desconhecido: cadastrar agora e já incluir na cirurgia
-  if (confirm('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
+  if (await ovConfirmar('Este código não está no almoxarifado. Cadastrar o produto agora?')) {
     almox._aposCadastro = (novo, l) => { execAdicionarProduto(novo, { lote: lido.lote || l.lote, validade: lido.validade || l.validade }); setTimeout(() => document.getElementById('exec-produto-scan')?.focus(), 50); };
     almoxAbrirForm(null, { categoria: lido.gtin ? 'implantes' : 'insumos', codigoBarras: lido.codigo, loteInicial: lido.lote, validadeInicial: lido.validade });
   }
@@ -12466,7 +12441,7 @@ async function salvarExecucao(gerarRelatorio=false) {
   const s = execState.surgery;
   if (!p||!s) return;
   const pendImp = execImpPendencias();
-  if (pendImp.length) { alert('Não dá para salvar. Faltam informações dos implantes:\n\n' + pendImp.join('\n') + '\n\nVolte à tela Confirmar Implantes.'); return; }
+  if (pendImp.length) { ovAviso('Não dá para salvar. Faltam informações dos implantes:\n\n' + pendImp.join('\n') + '\n\nVolte à tela Confirmar Implantes.'); return; }
 
   const jaRegistrada = !!s.executada && !!s.registradoEm;
   s.executada = true;
@@ -13061,7 +13036,7 @@ function abrirModalRetorno(onSave) {
       <button onclick="
         const data = document.getElementById('retorno-data-input').value;
         const obs = document.getElementById('retorno-obs-input').value;
-        if (!data) { alert('Informe a data'); return; }
+        if (!data) { ovAviso('Informe a data'); return; }
         this.closest('[style*=fixed]').remove();
         (${onSave.toString()})(data, obs);
       " class="btn btn-primary" style="flex:1;">Salvar</button>
@@ -13250,9 +13225,9 @@ async function telaRetomar(t) {
 // Campos em que se digitou e que ainda estão na tela: atualizar perderia o texto, então pergunta antes
 const camposMexidos = new Set();
 document.addEventListener('input', e => { if (e.isTrusted && !['hdrBusca', 'mktWaBusca', 'mktBusca', 'mktWaEtapa', 'loginUser', 'loginPass'].includes(e.target.id)) camposMexidos.add(e.target); }, true);
-function sistemaAtualizar(btn) {
+async function sistemaAtualizar(btn) {
   const falta = mktWa.grav || mktWa.pendentes.some(p => p.status === 'enviando') || [...camposMexidos].some(c => c.isConnected && c.offsetParent && String(c.value || '').trim());
-  if (falta && !confirm('Há algo digitado ou sendo enviado que ainda não foi salvo. Atualizar mesmo assim?')) return;
+  if (falta && !await ovConfirmar('Há algo digitado ou sendo enviado que ainda não foi salvo. Atualizar mesmo assim?')) return;
   btn?.classList.add('girando');
   location.reload();
 }
@@ -13327,7 +13302,7 @@ function confirmarNovaSenha(email) {
   if (s1 !== s2) { errEl.style.display='block'; errEl.textContent='As senhas não coincidem'; return; }
   const user = AUTH_USERS.find(u => u.email === email);
   if (user) { user.senha = s1; user.primeiroAcesso = false; }
-  document.querySelector('[style*="position:fixed;inset:0;background:rgba(0,0,0,0.9)"]')?.remove();
+  document.getElementById('novaSenha1')?.closest('.ov-janela')?.remove();
   entrarNoSistema(user);
 }
 
@@ -14053,7 +14028,7 @@ async function fluxoPanAssinado(file) {
   if (!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) { toast('Este PDF ainda não está assinado. Escolha o que você baixou do gov.br.', 'warning'); return; }
   // Evita mandar o pedido assinado de outro paciente
   const limpo = t => toUpperNoAccent(t).replace(/[^A-Z]/g, '');
-  if (!limpo(file.name).includes(limpo(x.a.nome || '')) && !confirm(`O arquivo "${file.name}" não tem o nome de ${x.a.nome}. É o pedido deste paciente?`)) return;
+  if (!limpo(file.name).includes(limpo(x.a.nome || '')) && !await ovConfirmar(`O arquivo "${file.name}" não tem o nome de ${x.a.nome}. É o pedido deste paciente?`)) return;
   if (window._fxPan !== x) return;
   const arquivo = new File([file], file.name, { type: 'application/pdf' });
   Object.assign(x, { arquivo, nome: file.name, url: URL.createObjectURL(arquivo), assinado: true });
@@ -14170,7 +14145,7 @@ async function fluxoDesfazer(id) {
 async function fluxoChegou(id) {
   const a = fluxo.itens.find(x => x.id === id);
   if (!a || !FLUXO_ATIVOS.includes(a.status)) return;
-  if (a.data !== fluxoHoje() && !confirm(`Este agendamento é do dia ${formatDate(a.data)}. Marcar a chegada hoje mesmo assim?`)) return;
+  if (a.data !== fluxoHoje() && !await ovConfirmar(`Este agendamento é do dia ${formatDate(a.data)}. Marcar a chegada hoje mesmo assim?`)) return;
   fluxoGuardarAntes(a);
   a.status = 'aguardando'; a.chegadaEm = Date.now();
   fluxoHist(a, 'Chegou na recepção');
@@ -14209,7 +14184,7 @@ async function fluxoChamar(id) {
   const a = fluxo.itens.find(x => x.id === id);
   if (!a || a.status !== 'aguardando') return;
   const outro = fluxo.itens.find(x => x.status === 'em_atendimento' && x.id !== id);
-  if (outro && !confirm(`${outro.nome} ainda está em atendimento. Chamar ${a.nome} mesmo assim?`)) return;
+  if (outro && !await ovConfirmar(`${outro.nome} ainda está em atendimento. Chamar ${a.nome} mesmo assim?`)) return;
   fluxoGuardarAntes(a);
   a.status = 'em_atendimento'; a.chamadoEm = Date.now();
   fluxoHist(a, `Chamado para o consultório (esperou ${fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)})`);
@@ -14257,7 +14232,7 @@ async function fluxoMudarStatus(id, st) {
   const a = fluxo.itens.find(x => x.id === id);
   if (!a) return;
   const nomes = { desmarcou: 'Desmarcou', faltou: 'Faltou', nao_confirmado: 'Voltou para não confirmado', confirmado1: 'Confirmou', confirmado2: 'Confirmou pela 2ª vez' };
-  if ((st === 'desmarcou' || st === 'faltou') && !confirm(`Marcar ${a.nome} como "${FLUXO_STATUS[st].nome}"?`)) return;
+  if ((st === 'desmarcou' || st === 'faltou') && !await ovConfirmar(`Marcar ${a.nome} como "${FLUXO_STATUS[st].nome}"?`)) return;
   fluxoGuardarAntes(a);
   a.status = st;
   if (st === 'desmarcou') a.desmarcouEm = new Date().toISOString();
@@ -14270,7 +14245,7 @@ async function fluxoMudarStatus(id, st) {
 }
 async function fluxoExcluir(id) {
   const a = fluxo.itens.find(x => x.id === id);
-  if (!a || !confirm(`Excluir o agendamento de ${a.nome}? (Para desmarcação use "Desmarcou", que guarda o histórico.)`)) return;
+  if (!a || !await ovConfirmar(`Excluir o agendamento de ${a.nome}? (Para desmarcação use "Desmarcou", que guarda o histórico.)`)) return;
   try { await FluxoDB.excluir(id); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); return; }
   document.getElementById('fluxoDetalhe')?.remove();
   toast('Agendamento excluído');
@@ -14473,7 +14448,7 @@ async function fluxoSalvarForm() {
       const quem = `${choque.nome} (${fluxoTipo(choque.tipo).nome}) às ${choque.hora}${choque.duracaoMin ? '–' + fluxoHoraFim(choque) : ''}`;
       // Pelo Marketing nunca marca dois no mesmo horário; na agenda da clínica o encaixe continua possível, com confirmação
       if (f.marketing) { toast(`Horário ocupado: ${quem}. Escolha outro`, 'warning'); fluxoEscolhaPintar(); return; }
-      if (!confirm(`Já existe ${quem}. Agendar mesmo assim?`)) return;
+      if (!await ovConfirmar(`Já existe ${quem}. Agendar mesmo assim?`)) return;
     }
   }
   try {
@@ -15069,7 +15044,7 @@ async function assinVerificarAgora(tipo, id) {
 }
 async function assinCancelar(tipo, id) {
   const p = state.currentPatient, alvo = assinAlvo(p, tipo, id);
-  if (!alvo?.assinaturaPaciente || !confirm('Cancelar este link? O paciente não vai mais conseguir assinar por ele.')) return;
+  if (!alvo?.assinaturaPaciente || !await ovConfirmar('Cancelar este link? O paciente não vai mais conseguir assinar por ele.')) return;
   const ap = alvo.assinaturaPaciente;
   if (await assinVerificar(p, alvo)) { toast('O paciente já assinou, não dá para cancelar', 'warning'); document.getElementById('assinLinkOverlay')?.remove(); return assinRecarregar(tipo, id); }
   delete alvo.assinaturaPaciente;
@@ -15278,7 +15253,7 @@ async function atendSalvar(id, pedirAssinatura) {
 async function atendExcluir(id) {
   const p = state.currentPatient;
   const a = (p.atendimentos || []).find(x => x.id === id);
-  if (!a || !confirm(a.assinaturaPaciente?.status === 'assinado' ? 'Este atendimento foi ASSINADO pelo paciente. Excluir mesmo assim?' : 'Excluir este atendimento?')) return;
+  if (!a || !await ovConfirmar(a.assinaturaPaciente?.status === 'assinado' ? 'Este atendimento foi ASSINADO pelo paciente. Excluir mesmo assim?' : 'Excluir este atendimento?')) return;
   const antes = p.atendimentos;
   p.atendimentos = antes.filter(x => x.id !== id);
   try { await SaveOverlay.durante('Excluindo...', () => DB.savePatient(p)); }
@@ -15332,12 +15307,12 @@ async function contratoAssinaturas(orcId) {
            <input type="file" id="ctrAssinInput" accept="application/pdf,.pdf" style="display:none;" onchange="const f=this.files[0];this.value='';contratoEnviarAssinado('${o.id}', f)">`, !!ca)}
     </div>`, '');
 }
-function contratoPdfParaAssinar(orcId) {
+async function contratoPdfParaAssinar(orcId) {
   const p = state.currentPatient;
   const o = (p?.orcamentos || []).find(x => x.id === orcId);
   const ctr = (p?.documentos?.contratos || []).find(c => c.id === o?.contratoId);
   if (!ctr?.html) { toast('Contrato não encontrado', 'danger'); return; }
-  if (o.assinaturaPaciente?.status !== 'assinado' && !confirm('O paciente ainda não assinou. Gerar o PDF sem a assinatura dele?')) return;
+  if (o.assinaturaPaciente?.status !== 'assinado' && !await ovConfirmar('O paciente ainda não assinou. Gerar o PDF sem a assinatura dele?')) return;
   pdfSalvarEAssinar(contratoHtmlComAssinatura(ctr.html, o.assinaturaPaciente), `Contrato ${o.contratoNumero || ''} - ${p.name || ''}`);
 }
 async function contratoEnviarAssinado(orcId, file) {
@@ -15348,7 +15323,7 @@ async function contratoEnviarAssinado(orcId, file) {
   if (file.size > 15 * 1024 * 1024) { toast('Arquivo muito grande (máximo 15 MB)', 'warning'); return; }
   const txt = new TextDecoder('latin1').decode(new Uint8Array(await file.arrayBuffer()));
   if (!txt.startsWith('%PDF')) { toast('Esse arquivo não é um PDF', 'warning'); return; }
-  if ((!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) && !confirm('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
+  if ((!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) && !await ovConfirmar('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
   const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(file); });
   const ref = `assinado:contrato:${p.id}:${o.id}`;
   const antes = o.contratoAssinado;
@@ -15365,7 +15340,7 @@ async function contratoEnviarAssinado(orcId, file) {
 async function contratoRemoverAssinado(orcId) {
   const p = state.currentPatient;
   const o = (p?.orcamentos || []).find(x => x.id === orcId);
-  if (!o?.contratoAssinado || !confirm('Remover o PDF assinado deste contrato?')) return;
+  if (!o?.contratoAssinado || !await ovConfirmar('Remover o PDF assinado deste contrato?')) return;
   const antes = o.contratoAssinado;
   delete o.contratoAssinado;
   try { await DB.savePatient(p); try { await DB.deleteXray(antes.ref); } catch (_) {} toast('PDF assinado removido'); }
@@ -15467,7 +15442,7 @@ async function zerarPacienteTeste() {
     doc: Object.values(p.documentos || {}).reduce((t, l) => t + (Array.isArray(l) ? l.length : 0), 0),
     fin: Object.keys(p.financeiro?.baixas || {}).length + (p.financeiro?.avulsos || []).length
   };
-  const txt = prompt(`ZERAR TUDO de ${p.name}?\n\nApaga para sempre, sem cópia: ${n.pre} pré-cirúrgica(s), ${n.pl} planejamento(s), ${n.orc} orçamento(s)/contrato(s), ${n.fin} recebimento(s) do financeiro, ${n.cir} cirurgia(s), ${n.doc} documento(s) e solicitações, retornos, agendamentos e fotos clínicas.\n\nFica só o cadastro (dados pessoais e foto de perfil).\n\nPara confirmar, digite APAGAR:`);
+  const txt = await ovPerguntar(`ZERAR TUDO de ${p.name}?\n\nApaga para sempre, sem cópia: ${n.pre} pré-cirúrgica(s), ${n.pl} planejamento(s), ${n.orc} orçamento(s)/contrato(s), ${n.fin} recebimento(s) do financeiro, ${n.cir} cirurgia(s), ${n.doc} documento(s) e solicitações, retornos, agendamentos e fotos clínicas.\n\nFica só o cadastro (dados pessoais e foto de perfil).\n\nPara confirmar, digite APAGAR:`);
   if (txt == null) return;
   if (txt.trim().toUpperCase() !== 'APAGAR') { toast('Nada foi apagado (confirmação diferente de APAGAR)', 'warning'); return; }
   const antes = JSON.parse(JSON.stringify({ a: p.anamneses, s: p.surgeries, pl: p.planejamento, pls: p.planejamentos, o: p.orcamentos, f: p.financeiro, d: p.documentos, r: p.retornos, ag: p.agendamentos, fo: p.fotos }));
@@ -15500,7 +15475,7 @@ async function limparHistoricoPaciente(manterCancelados = false) {
     `${(p.orcamentos || []).length - manterOrc.length} orçamento(s) não aprovado(s)`
   ].join(', ');
   const fica = aprovados.map(o => o.contratoNumero).filter(Boolean).join(', ') || 'nenhum contrato';
-  if (!confirm(`Limpar o histórico de ${p.name}?\n\nVai apagar: ${resumo}.\n\nFica: cadastro, fotos, pré-cirúrgicas, documentos e contrato(s) ${fica}.\n\nUma cópia de segurança será baixada antes.`)) return;
+  if (!await ovConfirmar(`Limpar o histórico de ${p.name}?\n\nVai apagar: ${resumo}.\n\nFica: cadastro, fotos, pré-cirúrgicas, documentos e contrato(s) ${fica}.\n\nUma cópia de segurança será baixada antes.`)) return;
   try {
     await SaveOverlay.durante('Limpando o histórico...', async () => {
       // Cópia de segurança do registro completo
@@ -15602,6 +15577,7 @@ function modalDocumentoCadastral(tipo) {
   if (!doc) return;
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.85);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;';
+  overlay.className = 'ov-doc-cadastral';
   const preview = doc.tipo?.includes('image')
     ? `<img src="${doc.data}" style="max-width:80vw;max-height:60vh;object-fit:contain;margin-bottom:16px;">`
     : `<div style="font-size:64px;margin-bottom:16px;">📄</div>`;
@@ -15625,7 +15601,7 @@ async function excluirDocumentoCadastral(tipo) {
   if (!p) return;
   delete p.documentosCadastrais[tipo];
   await DB.savePatient(p);
-  document.querySelector('[style*="position:fixed;inset:0;background:rgba(0,0,0,0.85)"]')?.remove();
+  document.querySelector('.ov-doc-cadastral')?.remove();
   toast(tipo + ' removido');
   abrirAbaPaciente('cadastro', document.querySelectorAll('#pfTabsBar .pf-tab')[0]);
 }
@@ -15672,11 +15648,12 @@ async function uploadFotoAlbum(input, albumId, slotIdx) {
 
 function abrirLightbox(src, onDelete) {
   const overlay = document.createElement('div');
+  overlay.className = 'ov-foto';
   overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;';
   overlay.innerHTML = `<div style="position:relative;max-width:90vw;max-height:90vh;">
     <img src="${src}" style="max-width:100%;max-height:85vh;object-fit:contain;">
-    <button onclick="this.closest('[style*=position:fixed]').remove()" style="position:absolute;top:-40px;right:0;background:transparent;border:none;color:#fff;font-size:28px;cursor:pointer;">×</button>
-    ${onDelete ? `<button onclick="${onDelete};this.closest('[style*=position:fixed]').remove()" style="position:absolute;bottom:-40px;left:50%;transform:translateX(-50%);background:transparent;border:1px solid #c75450;color:#c75450;font-family:var(--sans);font-size:11px;padding:6px 16px;cursor:pointer;text-transform:uppercase;letter-spacing:0.1em;">Excluir foto</button>` : ''}
+    <button onclick="this.closest('.ov-foto').remove()" style="position:absolute;top:-40px;right:0;background:transparent;border:none;color:#fff;font-size:28px;cursor:pointer;">×</button>
+    ${onDelete ? `<button onclick="${onDelete};this.closest('.ov-foto').remove()" style="position:absolute;bottom:-40px;left:50%;transform:translateX(-50%);background:transparent;border:1px solid #c75450;color:#c75450;font-family:var(--sans);font-size:11px;padding:6px 16px;cursor:pointer;text-transform:uppercase;letter-spacing:0.1em;">Excluir foto</button>` : ''}
   </div>`;
   overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
   document.body.appendChild(overlay);
@@ -15816,7 +15793,7 @@ function ativarEdicaoAnamnese() {
 }
 
 async function excluirAnamneseAtual() {
-  if (!confirm('Excluir esta pré-cirúrgica? Esta ação não pode ser desfeita.')) return;
+  if (!await ovConfirmar('Excluir esta pré-cirúrgica? Esta ação não pode ser desfeita.')) return;
   const p = state.currentPatient;
   const a = state.currentAnamnese;
   if (!p || !a) return;
@@ -15974,8 +15951,8 @@ function abrirNovaPreCirurgica() {
   openAnamneseForm(null);
 }
 
-function confirmarExcluirPreCirurgica(idx) {
-  if (!confirm('Excluir esta pré-cirúrgica? Esta ação não pode ser desfeita.')) return;
+async function confirmarExcluirPreCirurgica(idx) {
+  if (!await ovConfirmar('Excluir esta pré-cirúrgica? Esta ação não pode ser desfeita.')) return;
   const p = state.currentPatient;
   const sorted = (p.anamneses||[]).sort(ordemAnamnese);
   const aId = sorted[idx]?.id;
@@ -16030,8 +16007,8 @@ function toggleDiagTabela() {
   if (chevron) chevron.style.transform = isOpen ? 'rotate(0deg)' : 'rotate(180deg)';
 }
 
-function confirmarExcluirDiagnostico() {
-  if (!confirm('Excluir este diagnóstico/planejamento? Esta ação não pode ser desfeita.')) return;
+async function confirmarExcluirDiagnostico() {
+  if (!await ovConfirmar('Excluir este diagnóstico/planejamento? Esta ação não pode ser desfeita.')) return;
   const p = state.currentPatient;
   if (!p) return;
   p.planejamento = null;
@@ -16384,7 +16361,7 @@ function orcHtmlSituacaoFinanceira(p, o) {
 }
 
 // Botão Executar do orçamento: abre direto a tela de início da cirurgia com os procedimentos escolhidos
-function orcExecutar(orcId, itemIdxs) {
+async function orcExecutar(orcId, itemIdxs) {
   const p = state.currentPatient;
   const o = (p?.orcamentos || []).find(x => x.id === orcId);
   if (!o || !p.planejamento) { toast('Planejamento em tratamento não encontrado', 'danger'); return; }
@@ -16400,7 +16377,7 @@ function orcExecutar(orcId, itemIdxs) {
   const saldoPac = orcSaldoPaciente(p);
   const falta = orcR2(custo - saldoPac);
   if (falta > 0.004) {
-    const r = prompt(`O paciente não tem saldo suficiente para executar ${escolhidos.length === 1 ? 'este procedimento' : 'estes ' + escolhidos.length + ' procedimentos'}.\n\nValor dos procedimentos: ${orcFmtBRL(custo)}\nSaldo do paciente (todos os contratos): ${orcFmtBRL(saldoPac)}\nFalta: ${orcFmtBRL(falta)}\n\nPara executar mesmo assim, digite CONFIRMO:`);
+    const r = await ovPerguntar(`O paciente não tem saldo suficiente para executar ${escolhidos.length === 1 ? 'este procedimento' : 'estes ' + escolhidos.length + ' procedimentos'}.\n\nValor dos procedimentos: ${orcFmtBRL(custo)}\nSaldo do paciente (todos os contratos): ${orcFmtBRL(saldoPac)}\nFalta: ${orcFmtBRL(falta)}\n\nPara executar mesmo assim, digite CONFIRMO:`);
     if (r == null) return;
     if (r.trim().toUpperCase() !== 'CONFIRMO') { toast('Execução não liberada (confirmação diferente de CONFIRMO)', 'warning'); return; }
   }
@@ -16708,33 +16685,128 @@ function finOverlay(id, titulo, corpo, botoes) {
     </div>
   </div>`;
   document.body.appendChild(ov);
-  ovMovel(ov);
   return ov;
 }
-// Janela arrastável pelo título (computador). Depois de movida, o fundo clareia; na ficha do lead e no pedido
-// de PAN dá também para usar a tela de trás com a janela aberta. A posição vale até recarregar a página.
-const OV_SOLTAS = ['mktLead', 'fluxoPanOverlay'], ovPos = {};
-function ovMovel(ov) {
-  const cx = ov.firstElementChild, tit = cx.querySelector('.ov-titulo');
-  const mover = (x, y) => {
-    const w = cx.offsetWidth;
-    x = Math.min(Math.max(x, 120 - w), innerWidth - 120); y = Math.min(Math.max(y, 0), innerHeight - 60);
-    Object.assign(cx.style, { position: 'fixed', left: x + 'px', top: y + 'px', width: w + 'px', maxHeight: Math.max(240, Math.min(innerHeight * 0.9, innerHeight - y - 8)) + 'px', boxShadow: '0 12px 40px rgba(0,0,0,.35)', pointerEvents: 'auto' });
-    ov.style.background = 'transparent';
-    if (OV_SOLTAS.includes(ov.id)) ov.style.pointerEvents = 'none';
-    ovPos[ov.id] = { x, y };
-  };
-  tit.onpointerdown = e => {
-    if (e.button || innerWidth < 700 || e.target.closest('button,a,input,select')) return;
-    e.preventDefault();
-    const r = cx.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
-    tit.setPointerCapture(e.pointerId);
-    tit.onpointermove = m => mover(m.clientX - dx, m.clientY - dy);
-    tit.onpointerup = tit.onpointercancel = () => { tit.onpointermove = tit.onpointerup = tit.onpointercancel = null; };
-  };
-  // Espera quem abriu ajustar a largura da janela antes de voltar para o lugar
-  if (ovPos[ov.id] && innerWidth >= 700) requestAnimationFrame(() => { if (ov.isConnected) mover(ovPos[ov.id].x, ovPos[ov.id].y); });
+// ── Janelas móveis ──
+// Toda janela que se abre no sistema pode ser arrastada pelo título, com o mouse ou com o dedo. Não precisa chamar nada:
+// ovNova reconhece o fundo (position:fixed + flex) com uma caixa dentro assim que ele entra na página, e a alça é o
+// .ov-titulo, o .od-topo ou o primeiro elemento da caixa. A posição fica em variáveis no fundo, e não na caixa, porque
+// algumas telas trocam a caixa inteira a cada passo. Depois de movida, o fundo clareia.
+// Nas de OV_SOLTAS dá também para usar a tela de trás. No computador a posição vale até recarregar a página.
+const OV_SOLTAS = ['mktLead', 'fluxoPanOverlay', 'tfOverlay'], ovPos = {};
+const ovCaixa = ov => ov.firstElementChild;
+function ovNova(ov) {
+  if (ov.nodeType !== 1 || !ov.isConnected || ov.children.length !== 1 || !ovCaixa(ov).firstElementChild || ovCaixa(ov).firstElementChild.tagName === 'IMG') return false;
+  const c = getComputedStyle(ov);
+  return c.position === 'fixed' && c.display === 'flex' && c.top === '0px' && c.left === '0px' && ov.offsetWidth >= innerWidth - 20 && !['saveOverlay', 'view-login'].includes(ov.id);
 }
+function ovMovel(ov) {
+  ov.classList.add('ov-janela');
+  const vigia = new MutationObserver(() => alca());
+  const alca = () => {
+    const cx = ovCaixa(ov);
+    if (!cx) return;
+    vigia.observe(cx, { childList: true });
+    const h = cx.querySelector('.ov-titulo,.od-topo') || cx.firstElementChild;
+    if (!h || h.classList.contains('ov-alca')) return;
+    // O título cresce até as bordas da caixa: é mais fácil de pegar e fica preso no alto quando a janela rola
+    if (!h.classList.contains('ov-titulo')) {
+      const c = getComputedStyle(cx), t = getComputedStyle(h);
+      Object.assign(h.style, { margin: `-${c.paddingTop} -${c.paddingRight} 0 -${c.paddingLeft}`, padding: `${c.paddingTop} ${c.paddingRight} ${t.marginBottom} ${c.paddingLeft}`, top: '-' + c.paddingTop });
+    }
+    h.classList.add('ov-alca');
+  };
+  vigia.observe(ov, { childList: true });
+  alca();
+}
+function ovMover(ov, x, y) {
+  const w = Math.min(parseFloat(ov.style.getPropertyValue('--ovw')), innerWidth), topo = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--area-topo')) || 0;
+  x = Math.min(Math.max(x, 120 - w), innerWidth - 120); y = Math.min(Math.max(y, topo), innerHeight - 60);
+  ov.style.setProperty('--ovx', x + 'px'); ov.style.setProperty('--ovy', y + 'px');
+  ov.style.setProperty('--ovh', Math.max(240, Math.min(innerHeight * 0.9, innerHeight - y - 8)) + 'px');
+  ov.classList.add('ov-movida');
+  if (OV_SOLTAS.includes(ov.id)) ov.classList.add('ov-solta');
+  if (ov.id) ovPos[ov.id] = { x, y };
+}
+new MutationObserver(ms => {
+  const saiu = new Set(ms.flatMap(m => [...m.removedNodes].map(n => n.id)));
+  for (const m of ms) for (const ov of m.addedNodes) {
+    if (!ovNova(ov)) continue;
+    ovMovel(ov);
+    // Volta para onde estava. No celular, só quando a mesma janela foi redesenhada
+    const pos = ov.id && ovPos[ov.id];
+    if (pos && (innerWidth >= 700 || saiu.has(ov.id))) { ov.style.setProperty('--ovw', ovCaixa(ov).offsetWidth + 'px'); ovMover(ov, pos.x, pos.y); }
+    else if (pos) delete ovPos[ov.id];
+  }
+}).observe(document.body, { childList: true });
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest?.('.ov-alca'), ov = h?.closest('.ov-janela');
+  if (!ov || e.button || !e.isPrimary || e.target.closest('button,a,input,select,textarea,label')) return;
+  const cx = ovCaixa(ov), r = cx.getBoundingClientRect(), y0 = Math.max(r.top, 0), dx = e.clientX - r.left, dy = e.clientY - y0;
+  let andou = false;
+  const move = m => {
+    if (m.pointerId !== e.pointerId) return;
+    if (!andou) {
+      if (Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 5) return;
+      andou = true;
+      ov.style.setProperty('--ovw', r.width + 'px');
+      ovMover(ov, r.left, y0);
+      cx.scrollTop += y0 - r.top; // estava rolada: continua no mesmo ponto
+      document.activeElement?.closest?.('.ov-janela') === ov && matchMedia('(pointer:coarse)').matches && document.activeElement.blur(); // recolhe o teclado
+    }
+    ovMover(ov, m.clientX - dx, m.clientY - dy);
+  };
+  const fim = m => {
+    if (m.pointerId !== e.pointerId) return;
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => document.removeEventListener(t, i ? fim : move, true));
+  };
+  document.addEventListener('pointermove', move, true);
+  document.addEventListener('pointerup', fim, true);
+  document.addEventListener('pointercancel', fim, true);
+  try { h.setPointerCapture(e.pointerId); } catch (_) {}
+}, true);
+// Janela movida não fecha com um toque no fundo: ele está claro e parece a tela normal
+['mousedown', 'click'].forEach(t => document.addEventListener(t, e => { if (e.target.classList?.contains('ov-movida')) e.stopPropagation(); }, true));
+addEventListener('resize', () => document.querySelectorAll('.ov-movida').forEach(ov => ovMover(ov, parseFloat(ov.style.getPropertyValue('--ovx')), parseFloat(ov.style.getPropertyValue('--ovy')))));
+
+// ── Perguntas e avisos do sistema ──
+// No lugar de confirm, prompt e alert do navegador, que ficam presos no meio da tela. Devolvem uma promessa:
+// ovConfirmar → true/false, ovPerguntar → texto ou null, ovAviso → quando fechar
+function ovDialogo({ titulo = 'Confirmar', texto, campo, valor = '', ok = 'OK', cancelar = 'Cancelar', perigo }) {
+  return new Promise(res => {
+    const ov = document.createElement('div'), antes = document.activeElement;
+    // Acima de tudo, inclusive do aviso "Salvando"
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:200001;display:flex;align-items:center;justify-content:center;padding:20px;';
+    ov.innerHTML = `<div role="dialog" aria-modal="true" data-keep-case style="background:var(--bg-card);border:1px solid var(--border);padding:28px;max-width:460px;width:100%;max-height:90vh;overflow-y:auto;">
+      <div class="ov-titulo">${escapeHtml(titulo)}</div>
+      <div style="font-family:var(--sans);font-size:14px;line-height:1.55;color:var(--text);white-space:pre-line;overflow-wrap:anywhere;">${escapeHtml(texto)}</div>
+      ${campo ? '<input class="form-input" data-keep-case autocomplete="off" style="margin-top:14px;font-size:16px;">' : ''}
+      <div style="display:flex;gap:10px;margin-top:20px;justify-content:flex-end;">
+        ${cancelar ? `<button type="button" data-r="nao" style="${PF_BTN_SEC}border-color:var(--border);color:var(--text-dim);">${escapeHtml(cancelar)}</button>` : ''}
+        <button type="button" data-r="sim" style="${PF_BTN_PRI}${perigo ? 'background:var(--danger);border-color:var(--danger);color:#fff;' : ''}">${escapeHtml(ok)}</button>
+      </div></div>`;
+    const inp = ov.querySelector('input'), bts = [...ov.querySelectorAll('button')];
+    const fim = sim => { removeEventListener('keydown', tecla, true); ov.remove(); if (antes?.isConnected && !matchMedia('(pointer:coarse)').matches) antes.focus({ preventScroll: true }); res(campo ? (sim ? inp.value : null) : sim); };
+    const tecla = e => {
+      if (!ov.isConnected || ov.nextElementSibling?.classList.contains('ov-janela')) return;
+      if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fim(false); }
+      else if (e.key === 'Enter' && e.target === inp && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); fim(true); }
+      else if (e.key === 'Tab') { // o Tab não sai da pergunta
+        const f = [inp, ...bts].filter(Boolean), k = f.indexOf(document.activeElement);
+        e.preventDefault(); e.stopImmediatePropagation(); f[(k + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+      }
+    };
+    bts.forEach(b => b.onclick = () => fim(b.dataset.r === 'sim'));
+    addEventListener('keydown', tecla, true);
+    document.body.appendChild(ov);
+    if (inp) inp.value = valor;
+    // Um instante depois, para o Enter que abriu a pergunta (leitor de código de barras) não responder por ele
+    setTimeout(() => { if (inp) { inp.focus(); inp.select(); } else bts[bts.length - 1].focus(); }, 80);
+  });
+}
+const ovConfirmar = (texto, op) => ovDialogo({ texto, ...op });
+const ovPerguntar = (texto, valor) => ovDialogo({ titulo: 'Preencha', texto, valor, campo: true });
+const ovAviso = texto => ovDialogo({ titulo: 'Atenção', texto, cancelar: '' });
 
 function finCamposPagamento(pref, forma, valor, parcelas, data) {
   return `<div style="${ORC_GRID}">
@@ -16884,7 +16956,7 @@ async function salvarConferenciaFinanceiro(tipo, id) {
 async function desfazerBaixaFinanceiro(tipo, id) {
   const p = state.currentPatient;
   const fin = finDados(p);
-  if (!confirm(tipo === 'avulso' ? 'Excluir este lançamento avulso?' : 'Desfazer este pagamento? A parcela volta para "em aberto".')) return;
+  if (!await ovConfirmar(tipo === 'avulso' ? 'Excluir este lançamento avulso?' : 'Desfazer este pagamento? A parcela volta para "em aberto".')) return;
   const antes = JSON.stringify(fin);
   if (tipo === 'avulso') fin.avulsos = fin.avulsos.filter(a => a.id !== id);
   else delete fin.baixas[id];
@@ -16981,7 +17053,7 @@ async function finRenegociarBoleto(cobId, d) {
   const o = finOrcDaCobranca(p, c);
   if (asaasAtivo() && String(boletoPagador(p, c.avulso ? null : o).cpf).replace(/\D/g, '').length !== 11) { toast('Falta o CPF do pagador para emitir o boleto', 'warning'); return; }
   const velho = fin.boletos?.[cobId]?.id;
-  if (velho && !confirm('Esta parcela já tem boleto emitido no Asaas. Cancele aquele boleto no Asaas para o paciente não pagar duas vezes.\n\nGerar o boleto novo?')) return;
+  if (velho && !await ovConfirmar('Esta parcela já tem boleto emitido no Asaas. Cancele aquele boleto no Asaas para o paciente não pagar duas vezes.\n\nGerar o boleto novo?')) return;
   const t = { id: 'avt_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     descricao: `${c.contrato}${c.papel ? ' · ' + c.papel : ''} · ${finDescricao(c)} venc. ${orcDataBR(c.venc)} (renegociado)`,
     valor: r.total, qtd: r.t.qtd, primeiroVencimento: d.venc, obs: d.obs, em: new Date().toISOString(),
@@ -17031,7 +17103,7 @@ async function excluirTituloAvulso(tid) {
   const ids = Array.from({ length: t.qtd || 1 }, (_, k) => `${tid}:0:${k}`);
   if (ids.some(id => fin.baixas[id])) { toast('Este lançamento já tem boleto pago: desfaça o pagamento antes de excluir', 'warning'); return; }
   const emitidos = ids.filter(id => fin.boletos?.[id]?.id).length;
-  if (!confirm(`Excluir ${t.origem ? 'o boleto de renegociação' : 'o lançamento avulso'} "${t.descricao}" (${t.qtd || 1} boleto${(t.qtd || 1) > 1 ? 's' : ''})?${emitidos ? `\n\n${emitidos} boleto${emitidos > 1 ? 's já foram emitidos' : ' já foi emitido'} no Asaas: cancele lá também, para o paciente não pagar.` : ''}`)) return;
+  if (!await ovConfirmar(`Excluir ${t.origem ? 'o boleto de renegociação' : 'o lançamento avulso'} "${t.descricao}" (${t.qtd || 1} boleto${(t.qtd || 1) > 1 ? 's' : ''})?${emitidos ? `\n\n${emitidos} boleto${emitidos > 1 ? 's já foram emitidos' : ' já foi emitido'} no Asaas: cancele lá também, para o paciente não pagar.` : ''}`)) return;
   const antes = JSON.stringify(fin);
   fin.titulos = fin.titulos.filter(x => x.id !== tid);
   ids.forEach(id => { if (fin.boletos) delete fin.boletos[id]; });
@@ -18320,7 +18392,7 @@ async function salvarPlanejamentoProposta(gerarOrcamento = false) {
 
 async function excluirPlanejamentoProposta(id) {
   const p = state.currentPatient;
-  if (!confirm('Excluir este planejamento? Os orçamentos em aberto dele também serão excluídos.')) return;
+  if (!await ovConfirmar('Excluir este planejamento? Os orçamentos em aberto dele também serão excluídos.')) return;
   p.planejamentos = (p.planejamentos || []).filter(x => x.id !== id);
   p.orcamentos = (p.orcamentos || []).filter(o => !(o.planejamentoId === id && o.status === 'aberto'));
   try { await DB.savePatient(p); toast('Planejamento excluído'); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); }
@@ -19146,7 +19218,7 @@ async function salvarOrcamento(gerarContrato) {
   const erros = orcValidar(d, gerarContrato);
   orcMostrarErros(erros);
   if (erros.length) return;
-  if (gerarContrato && !confirm('Gerar o contrato agora? Depois de gerado, o orçamento não pode mais ser editado.')) return;
+  if (gerarContrato && !await ovConfirmar('Gerar o contrato agora? Depois de gerado, o orçamento não pode mais ser editado.')) return;
   // A janela do PDF é aberta já no clique, para o navegador não bloquear
   const janela = gerarContrato ? abrirJanelaPdf('Gerando o contrato...') : null;
 
@@ -19802,7 +19874,7 @@ async function mostrarPdf(janela, html, nome, opts = {}) {
 
 async function excluirOrcamento(orcId) {
   const p = state.currentPatient;
-  if (!p || !confirm('Excluir este orçamento?')) return;
+  if (!p || !await ovConfirmar('Excluir este orçamento?')) return;
   p.orcamentos = (p.orcamentos || []).filter(o => o.id !== orcId);
   try { await DB.savePatient(p); toast('Orçamento excluído'); }
   catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); }
@@ -19828,10 +19900,10 @@ async function cancelarContratoOrcamento(orcId) {
   // Trava: contrato com algum procedimento já executado não pode ser cancelado
   const exec = orcProcedimentosExecutados(p, orc);
   if (exec.length) {
-    alert(`O contrato ${orc.contratoNumero} não pode ser cancelado porque existem procedimentos já executados e finalizados:\n\n${exec.join('\n')}`);
+    ovAviso(`O contrato ${orc.contratoNumero} não pode ser cancelado porque existem procedimentos já executados e finalizados:\n\n${exec.join('\n')}`);
     return;
   }
-  if (!confirm(`Cancelar o contrato ${orc.contratoNumero}? Ele continua guardado no histórico, marcado como cancelado.`)) return;
+  if (!await ovConfirmar(`Cancelar o contrato ${orc.contratoNumero}? Ele continua guardado no histórico, marcado como cancelado.`)) return;
   orc.status = 'cancelado';
   orc.canceladoEm = new Date().toISOString();
   const ctr = (p.documentos?.contratos || []).find(c => c.id === orc.contratoId);
@@ -20331,7 +20403,7 @@ async function solExcluir(i) {
   const p = state.currentPatient;
   const d = (window._solDocs || [])[i];
   if (!p || !d) return;
-  if (!confirm(`Excluir este documento (${d.cat} de ${orcDataHora(d.data)})? Ele também sai da aba Documentos.`)) return;
+  if (!await ovConfirmar(`Excluir este documento (${d.cat} de ${orcDataHora(d.data)})? Ele também sai da aba Documentos.`)) return;
   const tira = arr => Array.isArray(arr) ? arr.filter(x => !(x.id === d.id && (x.data || '') === (d.data || ''))) : arr;
   const antes = p.documentos[d.k];
   p.documentos[d.k] = tira(antes);
@@ -21123,7 +21195,7 @@ async function solRecomendacoes() {
   const p = state.currentPatient;
   if (!p || _solRecIndo) return;
   const ult = (p.documentos?.encaminhamentos || []).filter(d => d.origem === 'solicitacoes' && d.enviadoEm).map(d => d.enviadoEm).sort().pop();
-  if (ult && !confirm(`As recomendações já foram enviadas a este paciente em ${orcDataHora(ult)}. Enviar de novo?`)) return;
+  if (ult && !await ovConfirmar(`As recomendações já foram enviadas a este paciente em ${orcDataHora(ult)}. Enviar de novo?`)) return;
   _solRecIndo = true;
   try {
     const x = { p, html: gerarHtmlRecomendacoesA4(p), nome: `Recomendações - ${p.name || ''}`.replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf' };
@@ -21234,7 +21306,7 @@ async function enviarRelatorioAssinado(file) {
   if (!txt.startsWith('%PDF')) { toast('Esse arquivo não é um PDF', 'warning'); return; }
   // PDF assinado tem /ByteRange e o bloco da assinatura (/Sig); se não tiver, provavelmente é o PDF ainda sem assinar
   if (!/\/ByteRange/.test(txt) || !/\/Sig\b/.test(txt)) {
-    if (!confirm('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
+    if (!await ovConfirmar('Não encontrei assinatura digital neste PDF. Ele pode ser o arquivo ainda sem assinar.\n\nEnviar mesmo assim?')) return;
   }
   const dataUrl = await new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro; r.readAsDataURL(file); });
   const ref = `assinado:relatorio:${p.id}:${s.id}`;
@@ -21252,7 +21324,7 @@ async function enviarRelatorioAssinado(file) {
 }
 async function removerRelatorioAssinado() {
   const p = state.currentPatient, s = state.currentSurgery;
-  if (!p || !s?.relatorioAssinado || !confirm('Remover o PDF assinado desta cirurgia?')) return;
+  if (!p || !s?.relatorioAssinado || !await ovConfirmar('Remover o PDF assinado desta cirurgia?')) return;
   const ref = s.relatorioAssinado.ref, antes = s.relatorioAssinado;
   delete s.relatorioAssinado;
   Object.keys(p.documentos || {}).forEach(k => { if (Array.isArray(p.documentos[k])) p.documentos[k] = p.documentos[k].filter(d => d.pdfRef !== ref); });
@@ -21717,7 +21789,7 @@ document.getElementById('editAnamneseBtn')?.addEventListener('click', () => {
       <button onclick="this.closest('[style*=fixed]').remove()" class="btn btn-ghost" style="flex:1;">Cancelar</button>
       <button onclick="
         const just=document.getElementById('edit-justificativa-input').value;
-        if(!just.trim()){alert('Informe o motivo da edição');return;}
+        if(!just.trim()){ovAviso('Informe o motivo da edição');return;}
         if(state.currentAnamnese)state.currentAnamnese.editJustificativa=(state.currentAnamnese.editJustificativa||[]); 
         state.currentAnamnese.editJustificativa.push({data:new Date().toISOString(),texto:just});
         openAnamneseForm(state.currentAnamnese);
@@ -22358,7 +22430,7 @@ async function mktSalvarNovo() {
   if (!origem) { toast('Escolha a origem', 'warning'); return; }
   const dup = mkt.leads.find(l => mktMesmoFone(l.fone, fone));
   if (dup) {
-    if (!confirm(`Já existe um lead com esse WhatsApp: ${dup.nome || dup.fone} (${mktEtapa(dup.etapa).nome}). Abrir esse lead em vez de criar outro?`)) return;
+    if (!await ovConfirmar(`Já existe um lead com esse WhatsApp: ${dup.nome || dup.fone} (${mktEtapa(dup.etapa).nome}). Abrir esse lead em vez de criar outro?`)) return;
     document.getElementById('mktNovo')?.remove();
     if (dup.etapa === 'perdido') { mktSetEtapa(dup, 'novo', 'Voltou a chamar no WhatsApp'); await MktDB.salvar(dup).catch(() => {}); }
     return mktAbrirLead(dup.id);
@@ -22515,7 +22587,7 @@ async function mktCadastrarPaciente(id) {
     catch (e) { toast('Não consegui conferir os cadastros: ' + e.message, 'danger'); return; }
     const cpf = mktDig(l.cpf);
     const ja = (rows || []).find(r => cpf && mktDig(r.particular?.cpf) === cpf) || (rows || []).find(r => mktMesmoFone(r.particular?.whatsapp, l.fone));
-    if (ja && confirm(`${ja.name} já tem cadastro com este ${cpf && mktDig(ja.particular?.cpf) === cpf ? 'CPF' : 'WhatsApp'}.\n\nOK: é a mesma pessoa, usar esse cadastro.\nCancelar: é outra pessoa, fazer um cadastro novo.`)) {
+    if (ja && await ovConfirmar(`${ja.name} já tem cadastro com este ${cpf && mktDig(ja.particular?.cpf) === cpf ? 'CPF' : 'WhatsApp'}.\n\nOK: é a mesma pessoa, usar esse cadastro.\nCancelar: é outra pessoa, fazer um cadastro novo.`)) {
       if (!await mktLigarPaciente(l.id, { id: ja.id, name: ja.name })) return;
       document.getElementById('mktLead')?.remove();
       return await abrirFichaPaciente(ja.id);
@@ -22579,7 +22651,7 @@ async function mktSolicitarPan(id) {
 }
 async function mktExcluir(id) {
   const l = mkt.leads.find(x => x.id === id);
-  if (!l || !confirm(`Excluir o lead ${l.nome || l.fone}? Para quem desistiu use "Perdido", que conta no relatório.`)) return;
+  if (!l || !await ovConfirmar(`Excluir o lead ${l.nome || l.fone}? Para quem desistiu use "Perdido", que conta no relatório.`)) return;
   try { await MktDB.excluir(id); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); return; }
   document.getElementById('mktLead')?.remove();
   toast('Lead excluído');
@@ -22678,7 +22750,7 @@ async function mktOrigemCampo(i, campo, valor) {
   if (await mktSalvarCfgParcial(c => { c.origens = lista; })) mktRender();
 }
 async function mktOrigemNova() {
-  const nome = prompt('Nome do canal (ex.: Outdoor EPTG, Parceria Academia X):');
+  const nome = await ovPerguntar('Nome do canal (ex.: Outdoor EPTG, Parceria Academia X):');
   if (!nome || !nome.trim()) return;
   const lista = mktCfg().origens.map(o => ({ ...o }));
   lista.push({ id: 'o_' + uid(), nome: nome.trim(), frase: `Olá! Vi ${nome.trim()} e quero saber mais sobre implantes.` });
@@ -22686,12 +22758,12 @@ async function mktOrigemNova() {
 }
 async function mktOrigemExcluir(i) {
   const lista = mktCfg().origens.map(o => ({ ...o }));
-  if (!lista[i] || !confirm(`Excluir o canal "${lista[i].nome}"? Os leads que vieram dele continuam no relatório.`)) return;
+  if (!lista[i] || !await ovConfirmar(`Excluir o canal "${lista[i].nome}"? Os leads que vieram dele continuam no relatório.`)) return;
   lista.splice(i, 1);
   if (await mktSalvarCfgParcial(c => { c.origens = lista; })) mktRender();
 }
 function mktCopiar(txt) {
-  navigator.clipboard?.writeText(txt).then(() => toast('Link copiado')).catch(() => prompt('Copie o link:', txt));
+  navigator.clipboard?.writeText(txt).then(() => toast('Link copiado')).catch(() => ovPerguntar('Copie o link:', txt));
 }
 function mktCarregarQrLib() {
   if (window.QRCode) return Promise.resolve();
@@ -22732,7 +22804,7 @@ async function mktConectarCelular() {
 }
 function mktCopiarCodigo() {
   const cod = gerarCodigoConexao();
-  navigator.clipboard?.writeText(cod).then(() => toast('Código copiado')).catch(() => prompt('Copie o código:', cod));
+  navigator.clipboard?.writeText(cod).then(() => toast('Código copiado')).catch(() => ovPerguntar('Copie o código:', cod));
 }
 function mktQrBaixar(nome) {
   const cv = document.querySelector('#mktQrBox canvas');
@@ -22934,12 +23006,12 @@ async function mktPassoNovo(et) {
 }
 async function mktPassoExcluir(et, i) {
   const lista = (mktCfg().regua[et] || []).map(p => ({ ...p }));
-  if (!lista[i] || !confirm(`Excluir a mensagem "${lista[i].titulo}"?`)) return;
+  if (!lista[i] || !await ovConfirmar(`Excluir a mensagem "${lista[i].titulo}"?`)) return;
   lista.splice(i, 1);
   if (await mktSalvarCfgParcial(c => { c.regua = { ...(c.regua || {}), [et]: lista }; })) mktRender();
 }
 async function mktReguaPadrao(et) {
-  if (!confirm('Voltar os textos desta etapa para o padrão?')) return;
+  if (!await ovConfirmar('Voltar os textos desta etapa para o padrão?')) return;
   if (await mktSalvarCfgParcial(c => { const r = { ...(c.regua || {}) }; delete r[et]; c.regua = r; })) mktRender();
 }
 
@@ -23577,7 +23649,7 @@ async function mktIaSalvar(btn, x) {
   const preco = r.match(/R\$\s*\d[\d.,]*|\d[\d.,]*\s*(?:reais|mil)\b/i);
   if (preco) { toast(`Tire o preço "${preco[0].trim()}": ele não está no quadro "Valores e informações" e ficaria velho`, 'warning'); return; }
   const num = r.match(/(?<![\d.,/-])\d{1,2}\.?\d{3}(?![\d/-])|(?<![\d.,/-])\d{3}(?![\d/-])/);
-  if (num && !confirm(`O número ${num[0]} é um preço?\n\nSe for, clique em Cancelar e tire: preço ensinado fica velho. Se não for, clique em OK para salvar.`)) return;
+  if (num && !await ovConfirmar(`O número ${num[0]} é um preço?\n\nSe for, clique em Cancelar e tire: preço ensinado fica velho. Se não for, clique em OK para salvar.`)) return;
   btn.disabled = true;
   const ok = await mktSalvarCfgParcial(c => {
     const l = [...(c.madrugada?.ensinadas || [])], novo = { id: x.id || 'e' + Date.now().toString(36), p, r, em: Date.now(), ...(x.msg ? { msg: x.msg } : {}) }, i = l.findIndex(e => e.id === novo.id);
@@ -23592,7 +23664,7 @@ async function mktIaSalvar(btn, x) {
 }
 async function mktIaEsquecer(id) {
   const x = mktIaEnsinadas().find(e => e.id === id);
-  if (!x || !confirm(`A IA vai esquecer esta resposta?\n\n${x.p}`)) return;
+  if (!x || !await ovConfirmar(`A IA vai esquecer esta resposta?\n\n${x.p}`)) return;
   if (await mktSalvarCfgParcial(c => { c.madrugada = { ...(c.madrugada || {}), ensinadas: (c.madrugada?.ensinadas || []).filter(e => e.id !== id) }; })) { mktIaPintar(); toast('A IA esqueceu esta resposta'); }
 }
 function mktIaPintar() { const el = document.getElementById('mktIaLista'); if (el) el.innerHTML = mktIaHtmlLista(); mktWaRedesenharMsgs(); }
@@ -24132,7 +24204,7 @@ async function mktWaNovaEnviar() {
 }
 async function mktWaApagarConversa(wa) {
   const c = mktWa.convs.find(x => x.wa === wa); if (!c) return;
-  if (!confirm(`Apagar a conversa com ${c.nome || c.fone || wa}?\n\nSome do sistema. O lead no funil continua. Não apaga nada no celular do paciente.`)) return;
+  if (!await ovConfirmar(`Apagar a conversa com ${c.nome || c.fone || wa}?\n\nSome do sistema. O lead no funil continua. Não apaga nada no celular do paciente.`)) return;
   try {
     await SaveOverlay.durante('Apagando...', async () => {
       const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ apagarConversa: wa }) });
