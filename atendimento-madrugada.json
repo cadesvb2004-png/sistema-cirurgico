@@ -96,12 +96,12 @@
     {
       "id": "pfsimulacao1",
       "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
-      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}, no total de {totalcartao}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}, no total de {totalcartao}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pffimboca",
@@ -168,7 +168,7 @@
         "como",
         "local"
       ],
-      "texto": "No cartão de crédito, o implante completo de 1 dente fica em {parcela}\n\nO total no cartão é {totalcartao}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
+      "texto": "No cartão de crédito, o implante completo de 1 dente fica em {parcela}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "parceladovarios",
@@ -178,7 +178,7 @@
         "como",
         "local"
       ],
-      "texto": "No cartão de crédito, os {quantos} implantes completos ficam em {parcela}\n\nO total no cartão é {totalcartao}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
+      "texto": "No cartão de crédito, os {quantos} implantes completos ficam em {parcela}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "semcartao",
@@ -265,7 +265,7 @@
     {
       "id": "parceladocirurgia",
       "titulo": "Tratamento por partes: parcelado no cartão",
-      "texto": "No cartão de crédito, {oque} fica em {parcela}\n\nO total no cartão é {totalcartao}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
+      "texto": "No cartão de crédito, {oque} fica em {parcela}\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "boletocirurgia",
@@ -280,6 +280,24 @@
         "local"
       ],
       "texto": "No boleto tem um pequeno acréscimo, fica no valor total de {totalboleto}{emvezes}{paraquantos}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "juroscartao",
+      "titulo": "Pergunta se tem juros ou quanto fica tudo no cartão",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No cartão tem um pequeno acréscimo: fica {parcela}, no valor total de {totalcartao}{paraquantos}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "jurosambos",
+      "titulo": "Pergunta se tem juros ou quanto fica tudo, sem dizer se é no cartão ou no boleto",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No cartão e no boleto tem um pequeno acréscimo\n\nNo cartão fica {parcela}, no valor total de {totalcartao}{paraquantos}\n\nNo boleto fica no valor total de {totalboleto}{emvezes}{paraquantos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "entradamaior",
