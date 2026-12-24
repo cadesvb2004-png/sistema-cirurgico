@@ -1,0 +1,17 @@
+[
+  { "id": "interesse", "titulo": "Interesse", "nome": "retorno_implante_dia3",
+    "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê ainda tem interesse em fazer seu implante?",
+    "botoes": ["Sim, tenho interesse", "Não, obrigado"] },
+  { "id": "panoramica", "titulo": "Panorâmica", "nome": "chamar_panoramica", "etapas": ["pan_solicitada"],
+    "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê conseguiu fazer a panorâmica?",
+    "botoes": ["Já fiz", "Ainda não"] },
+  { "id": "orcamento", "titulo": "Orçamento", "nome": "chamar_orcamento", "etapas": ["pensando"],
+    "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nVocê conseguiu ver o orçamento que te passei? Ficou alguma dúvida?",
+    "botoes": ["Tenho uma dúvida", "Quero continuar", "Não, obrigado"] },
+  { "id": "avaliacao", "titulo": "Avaliação", "nome": "chamar_avaliacao", "etapas": ["qualificado", "faltou"],
+    "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nQuer que eu veja um horário para a sua avaliação gratuita?",
+    "botoes": ["Sim, quero", "Não, obrigado"] },
+  { "id": "conversa", "titulo": "Qualquer assunto", "nome": "chamar_conversa",
+    "texto": "Olá! Aqui é o Lucas, do atendimento de implantes dentários\nFicou faltando a gente terminar a nossa conversa. Podemos continuar por aqui?",
+    "botoes": ["Sim, podemos", "Não, obrigado"] }
+]

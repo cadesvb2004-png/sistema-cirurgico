@@ -25,6 +25,7 @@ const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReser
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
+const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -354,6 +355,49 @@ async function retornoChamar(id, a, agora) {
 }
 // Datas que leads disseram antes de o sistema ler sozinho (conferidas nas conversas em 24/12/2026). Pode sair depois de 09/01/2027
 const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30', ld_my1t4aan6ghkz: '2026-12-26' };
+// ---------- "Chamar de novo" (chamar-de-novo.json): modelos enviados uma vez para a Meta aprovar; quem manda é a clínica, na conversa ----------
+const WABA_ID = process.env.WHATSAPP_WABA_ID || '989157504060698'; // conta do WhatsApp na Meta (não é segredo)
+let modelosVistos = null, modelosCriados = false;
+async function modelosStatus() {
+  if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
+  const j = await graph(`/${WABA_ID}/message_templates?fields=name,status,category,rejected_reason&limit=200`);
+  const lista = Object.fromEntries((j.data || []).filter(t => CHAMAR.some(m => m.nome === t.name)).map(t => [t.name, { st: t.status, cat: t.category, ...(t.rejected_reason && t.rejected_reason !== 'NONE' ? { motivo: t.rejected_reason } : {}) }]));
+  modelosVistos = { em: Date.now(), lista };
+  return lista;
+}
+// O agendador manda para aprovação o que ainda não existe na Meta. Se der erro, tenta de novo 1 hora depois, até 5 vezes
+async function modelosCriar(agora) {
+  if (modelosCriados) return;
+  const K = 'config:modelos_chamar', feito = await ler(K) || {};
+  const faltam = CHAMAR.filter(m => !feito[m.nome]?.ok);
+  if (!faltam.length) { modelosCriados = true; return; }
+  const vez = faltam.filter(m => !feito[m.nome] || feito[m.nome].n < 5 && agora - feito[m.nome].em > 3600000);
+  if (!vez.length) return;
+  for (const m of vez) feito[m.nome] = { em: agora, n: (feito[m.nome]?.n || 0) + 1 };
+  await gravar(K, feito); // marca antes: a próxima chamada não repete
+  let ha = {}, erro = '';
+  try { ha = await modelosStatus(); } catch (e) { erro = e.message; }
+  for (const m of vez) {
+    try {
+      if (erro) throw new Error(erro);
+      if (!ha[m.nome]) await graph(`/${WABA_ID}/message_templates`, { name: m.nome, language: 'pt_BR', category: 'MARKETING',
+        components: [{ type: 'BODY', text: m.texto }, { type: 'BUTTONS', buttons: m.botoes.map(text => ({ type: 'QUICK_REPLY', text })) }] });
+      feito[m.nome].ok = true;
+    } catch (e) { feito[m.nome].erro = e.message; console.error('modelo', m.nome, e.message); }
+  }
+  modelosVistos = null;
+  await gravar(K, feito);
+}
+// Confere no servidor antes de mandar: modelo aprovado, prazo grátis aberto (conv.gratisAte vem da Meta) e lead que não pediu para parar
+async function chamarDeNovo(b) {
+  const m = CHAMAR.find(x => x.id === b.chamar), conv = await ler(`wa:conv:${digitos(b.para)}`);
+  if (!m || !conv) throw new Error('Conversa ou mensagem não encontrada');
+  if (!(conv.gratisAte > Date.now() + 5 * 60000)) throw new Error('O prazo grátis desta conversa acabou: a mensagem seria cobrada');
+  const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null;
+  if (l?.optout) throw new Error('Este lead pediu para não receber mensagens');
+  if ((await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('A Meta ainda não aprovou esta mensagem');
+  return enviar({ para: conv.wa, leadId: conv.leadId, template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: `chamar|${m.id}` } });
+}
 // Tarefas pontuais (lib/pontuais.js): reserva a linha antes de agir, então nunca roda duas vezes
 async function pontuaisRodar(agora) {
   const vale = PONTUAIS.filter(p => agora >= p.desde && agora < p.ate);
@@ -492,6 +536,7 @@ async function tick() {
   await lado;
   await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
   await pontuaisRodar(Date.now()).catch(e => console.error('pontuais', e.message));
+  await modelosCriar(Date.now()).catch(e => console.error('modelos', e.message));
   await relerDados(Date.now()).catch(e => console.error('reler', e.message));
   return { ativo: true, enviadas };
 }
@@ -1288,7 +1333,7 @@ async function enviar(b) {
     const botoes = Array.isArray(b.template.botoes) ? b.template.botoes : []; // os mesmos do modelo aprovado, na mesma ordem
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'template', template: { name: String(b.template.nome), language: { code: b.template.idioma || 'pt_BR' },
       ...(params.length || botoes.length ? { components: [...(params.length ? [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] : []),
-        ...botoes.map((t, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: `modelo|${/^nao\b/.test(norm(t)) ? 'nao' : 'sim'}` }] }))] } : {}) } };
+        ...botoes.map((t, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: /^nao\b/.test(norm(t)) ? 'modelo|nao' : b.template.toque || 'modelo|sim' }] }))] } : {}) } };
     resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome, ...(botoes.length ? { botoes } : {}) };
   } else if (b.audio && b.audio.b64) {
     const m = await subirAudio(b.audio);
@@ -1494,6 +1539,12 @@ module.exports = async (req, res) => {
       await tick();
       return res.status(200).json({ ok: true });
     }
+    // Situação na Meta dos modelos do "Chamar de novo" (nenhum dado de paciente)
+    if (req.method === 'GET' && q.modelos !== undefined) {
+      const feito = await ler('config:modelos_chamar') || {};
+      let st = {}, erro = ''; try { st = await modelosStatus(); } catch (e) { erro = e.message; }
+      return res.status(200).json({ ...(erro ? { erro } : {}), modelos: Object.fromEntries(CHAMAR.map(m => [m.id, st[m.nome] || { st: 'FALTA', ...(feito[m.nome]?.erro ? { erro: feito[m.nome].erro } : {}) }])) });
+    }
     // Resultado das tarefas pontuais, sem dado de ninguém: só o andamento e se a mensagem chegou
     if (req.method === 'GET' && q.pontuais !== undefined) {
       const saida = {};
@@ -1596,6 +1647,7 @@ module.exports = async (req, res) => {
         if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste' })) });
         return res.status(400).json({ erro: 'Pedido inválido' });
       }
+      if (b.chamar) return res.status(200).json({ ok: true, ...(await chamarDeNovo(b)) });
       const enviada = await enviar(b);
       // Pedido da panorâmica enviado: em 1 minuto o sistema pergunta que dia ele vai fazer (lib/panoramica.js)
       if (b.leadId && panPedido(b)) await panMarcar(enviada.wa, b.leadId, { pan: 'perguntar', em: Date.now() + 60000, pedido: Date.now() }).catch(e => console.error('pan', e.message));

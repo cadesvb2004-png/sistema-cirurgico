@@ -1230,6 +1230,16 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-arq b { display:block; font-weight:500; overflow-wrap:anywhere; line-height:1.3; }
 .mkt-wa-arq small { font-size:12px; opacity:.65; }
 .mkt-wa-msg audio { max-width:260px; }
+.mkt-wa-envio.fechada > :not(.mkt-wa-chamar) { display:none; }
+.mkt-wa-chamar { flex:1; display:flex; align-items:center; justify-content:center; gap:10px 16px; flex-wrap:wrap; padding:8px 0; font-size:14px; line-height:1.4; color:var(--wa-sec); }
+.mkt-wa-chamar button, .mkt-chamar-item button { border:0; border-radius:20px; padding:11px 22px; font:600 14px var(--sans); background:#00a884; color:#fff; cursor:pointer; }
+.mkt-wa-chamar button:disabled, .mkt-chamar-item button:disabled { background:#c9d0d3; cursor:default; }
+.mkt-chamar-item { border:1px solid var(--border); border-radius:10px; padding:14px; margin-bottom:12px; font-family:var(--sans); font-size:14px; line-height:1.5; }
+.mkt-chamar-item p { margin:6px 0 8px; white-space:pre-line; }
+.mkt-chamar-item .bt { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; }
+.mkt-chamar-item .bt i { font-style:normal; font-size:12px; border:1px solid var(--border); border-radius:14px; padding:3px 10px; color:var(--text-dim); }
+.mkt-chamar-item .pe { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+.mkt-chamar-item small { color:var(--text-dim); font-size:12px; }
 .mkt-wa-envio { display:flex; gap:8px; align-items:flex-end; padding:5px 16px; min-height:62px; background:var(--wa-cab); flex:0 0 auto; }
 .mkt-wa-mais { position:relative; flex:0 0 auto; width:42px; height:42px; margin-bottom:5px; }
 .mkt-wa-mais select { position:absolute; inset:0; opacity:0; cursor:pointer; font-size:16px; }
@@ -23517,9 +23527,10 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
-    <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, agora só dá para mandar um modelo aprovado.</div>`}</div>
+    <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, a conversa só reabre com uma mensagem aprovada ou quando ele escrever.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
-    <div class="mkt-wa-envio" id="mktWaEnvio">
+    <div class="mkt-wa-envio ${aberta ? '' : 'fechada'}" id="mktWaEnvio" data-aberta="${aberta ? 1 : ''}">
+      ${aberta ? '' : mktChamarHtml(c, l)}
       <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select id="mktWaMaisSel" onpointerdown="this.selectedIndex=-1" onfocus="this.selectedIndex=-1" aria-label="Mensagens prontas" onchange="const v=this.value;this.selectedIndex=-1;mktWaMaisEscolher('${l ? l.id : ''}',v)">${mktWaMaisOpcoes(l, aberta)}</select></div>
       <div class="mkt-wa-caixa"><textarea id="mktWaTexto" data-frase autocapitalize="sentences" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
@@ -23527,6 +23538,45 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
+}
+// ---------- "Chamar de novo": passadas as 24 h, a clínica escolhe um modelo aprovado (chamar-de-novo.json) ----------
+// Só no prazo grátis do anúncio, que a Meta informa (c.gratisAte): regra do Dr. Cádes, não pagar por mensagem. O servidor confere de novo.
+const mktChamarGratis = c => c?.gratisAte > Date.now() + 5 * 60000;
+const mktChamarAte = c => new Date(c.gratisAte).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
+function mktChamarHtml(c, l) {
+  const pode = mktChamarGratis(c) && !l?.optout;
+  const txt = l?.optout ? 'Este lead pediu para não receber mensagens.' : pode ? `Grátis até ${mktChamarAte(c)}` : c.gratisAte ? `O prazo grátis acabou em ${mktChamarAte(c)}.` : 'Sem prazo grátis informado pela Meta: a mensagem seria cobrada.';
+  return `<div class="mkt-wa-chamar"><button type="button" onclick="mktChamarAbrir()" ${pode ? '' : 'disabled'}>Chamar de novo</button><span>${txt}</span></div>`;
+}
+async function mktChamarAbrir() {
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (!c) return;
+  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  finOverlay('mktChamarOv', 'Chamar de novo', '<div id="mktChamarLista"><div class="loading">Abrindo...</div></div>', '');
+  let lista, st;
+  try {
+    [lista, st] = await Promise.all(['/chamar-de-novo.json', `${MKT_WA_API}?modelos=1`].map(async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(`erro ${r.status}`); return r.json(); }));
+    if (st.erro) throw new Error(st.erro);
+  } catch (e) { const el = document.getElementById('mktChamarLista'); if (el) el.textContent = 'Não consegui abrir as mensagens: ' + e.message; return; }
+  const el = document.getElementById('mktChamarLista'); if (!el) return;
+  const nesta = m => (m.etapas || []).includes(l?.etapa) ? 0 : 1; // a que combina com a etapa do lead vem primeiro
+  el.innerHTML = `<div class="form-hint" style="margin-bottom:14px;">Para ${escapeHtml(l?.nome || c.nome || c.fone)}. Grátis até ${mktChamarAte(c)}. Quando ele responder, a conversa abre por 24 horas.</div>` + [...lista].sort((a, b) => nesta(a) - nesta(b)).map(m => {
+    const s = st.modelos[m.id] || {}, ok = s.st === 'APPROVED', ja = (c.msgs || []).filter(x => x.modelo === m.nome && x.status !== 'failed').pop();
+    const sit = ok ? ja ? `Já enviada em ${mktWaHora(ja.em)}` : '' : ['REJECTED', 'DISABLED', 'PAUSED'].includes(s.st) ? 'A Meta não liberou esta mensagem' : s.erro ? 'Ainda não foi para a Meta' : 'Em análise na Meta';
+    return `<div class="mkt-chamar-item"><b>${escapeHtml(m.titulo)}</b><p>${escapeHtml(m.texto)}</p><div class="bt">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</div>
+      <div class="pe"><small>${sit}</small><button type="button" data-id="${escapeHtml(m.id)}" data-wa="${escapeHtml(c.wa)}" onclick="mktChamarEnviar(this)" ${ok ? '' : 'disabled'}>Enviar</button></div></div>`;
+  }).join('');
+}
+async function mktChamarEnviar(btn) {
+  const { id, wa } = btn.dataset;
+  document.querySelectorAll('#mktChamarLista button').forEach(b => { b.disabled = true; });
+  try {
+    await SaveOverlay.durante('Enviando...', async () => {
+      const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ chamar: id, para: wa }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
+    });
+    document.getElementById('mktChamarOv')?.remove();
+    toast('Mensagem enviada'); mktWaAtualizarConversa();
+  } catch (e) { document.getElementById('mktChamarOv')?.remove(); toast('Não enviou: ' + e.message, 'danger'); }
 }
 // ---------- Áudio nas Conversas ----------
 // O Chrome/Edge gravam em WebM (Opus), que o WhatsApp não aceita. Aqui o Opus é só trocado de "caixa"
@@ -24024,6 +24074,9 @@ function mktSomEnviado() {
 function mktWaRedesenharMsgs(rolar) {
   const c = mktWa.convs.find(x => x.wa === mktWa.aberta), box = document.getElementById('mktWaMsgs');
   if (!c || !box || mktWa.tocando) return;
+  // Ele respondeu (ou passaram as 24 h): troca a barra de escrever, sem perder o que estiver digitado
+  const env = document.getElementById('mktWaEnvio');
+  if (env && !!env.dataset.aberta !== mktWaJanelaAberta(c) && !mktWa.grav && !document.getElementById('mktWaTexto')?.value) { mktRender(); return; }
   const noFim = rolar || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
   const tmp = document.createElement('div'); tmp.innerHTML = mktHtmlWaChat(c);
   const novo = tmp.querySelector('#mktWaMsgs');
