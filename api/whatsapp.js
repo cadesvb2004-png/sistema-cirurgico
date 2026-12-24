@@ -13,13 +13,14 @@
 const crypto = require('crypto');
 const { dadosDaConversa } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
-const { iaLigada, iaAtende, iaResponder } = require('../lib/ia.js');
-const { iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
+const { iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
+const { iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { panVagaVale, panDia, panTexto, panBotoesDia, PAN_FEITO, panEscolha, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
+const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuDesistiu } = require('../lib/sumiu.js');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -266,6 +267,7 @@ function citacao(conv, id) {
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
   const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}) };
+  a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min || AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
@@ -292,6 +294,9 @@ function autoDecidir(st, conv, a, agora) {
   }
   const passo = daClinica.length ? Math.max(1, st.passo) : st.passo;
   if (!st.filtro && daClinica.length && conv.msgs.some(m => m.de === 'paciente' && m.em > daClinica[0].em)) return { fim: 'respondeu' };
+  // As boas-vindas já responderam a pergunta dele: quem chama de novo é a retomada (auto:sumiu), não a régua de quem nunca respondeu.
+  // Esta linha só espera marcar "Não respondeu" (autoNaoRespondeu) e acaba
+  if (a.sumiu.ligado && !st.filtro && daClinica.some(m => m.noite && !/^pf/.test(m.noite))) return st.nr || !daClinica[daClinica.length - 1].auto ? { fim: 'segue na retomada' } : { espera: true };
   const p = a.passos[passo];
   if (!p || !String(p.texto || '').trim()) return { fim: 'terminou' };
   if (agora - (conv.ultimaRecebidaEm || st.desde) > JANELA_META) return { fim: 'passou das 24 h' };
@@ -311,6 +316,7 @@ const DIA = 24 * 3600000;
 function silencioDecidir(l, conv, a, agora) {
   if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) return null;
   const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
+  if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
   if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
   if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
@@ -384,9 +390,14 @@ async function tick() {
   const rows = await supa(`/images?select=key,data,created_at&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || [];
   await resgatarNovos(cfg, a, rows, Date.now()).then(x => rows.push(...x)).catch(e => console.error('resgate', e.message));
   let enviadas = 0;
-  for (const row of rows) {
+  await sumiuVarrer(rows, a, Date.now()).then(x => rows.push(...x)).catch(e => console.error('sumiu', e.message));
+  // A retomada chama a IA, que leva alguns segundos: corre ao lado das outras, 5 conversas por vez
+  const retomar = rows.filter(r => r.key.startsWith('auto:sumiu:'));
+  const lado = Promise.all([0, 1, 2, 3, 4].map(async () => { for (let r; (r = retomar.shift());) try { if (await sumiuLinha(r, parse(r.data), cfg, a, Date.now())) enviadas++; } catch (e) { console.error('sumiu', r.key, e.message); } }));
+  for (const row of rows.filter(r => !r.key.startsWith('auto:sumiu:'))) {
     try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
   }
+  await lado;
   await varrerSilencio(a, Date.now()).catch(e => console.error('silencio', e.message));
   await relerDados(Date.now()).catch(e => console.error('reler', e.message));
   return { ativo: true, enviadas };
@@ -412,6 +423,61 @@ async function voltaLinha(row, st, cfg, a, agora) {
   l = await ler(`lead:${st.leadId}`);
   if (l) { hist(l, falha ? `Retorno no período escolhido não saiu: ${falha}` : `Retorno no período que ele escolheu (${PERIODOS[st.volta].nome})`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   if (falha) await avisarAparelhos({ titulo: conv.nome || conv.fone, texto: `Pediu para ser chamado ${PERIODOS[st.volta].nome} e a mensagem não saiu. Chame pelo sistema.`, wa: conv.wa, tag: 'wa-' + st.wa + '-volta', grupo: 'wa-' + st.wa }).catch(() => {});
+  return !falha;
+}
+// ---------- Estava interessado e parou de responder (lib/sumiu.js): cada resposta automática recomeça a linha auto:sumiu:<numero> ----------
+const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa);
+async function sumiuMarcar(conv, leadId) {
+  if (leadId && sumiuOnde(conv)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
+}
+// Uma vez por hora: quem parou nas últimas 3 horas e ficou sem a linha (a gravação falhou, ou parou antes de isto existir)
+async function sumiuVarrer(rows, a, agora) {
+  const K = 'config:varredura-sumiu', hora = Math.floor(agora / 3600000), novas = [];
+  if (!a.sumiu.ligado) return novas;
+  const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
+  if (row && parse(row.data)?.hora === hora) return novas;
+  const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
+    : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora }), created_at: agora }) });
+  if (!reservou?.length) return novas;
+  for (const x of await lerPrefixo('lead:')) {
+    const wa = digitos(x.wa), key = `auto:sumiu:${wa}`;
+    if (!wa || !sumiuEtapa(x) || agora - (x.ultimaMsgEm || 0) > 3 * 3600000 || rows.some(r => r.key === key)) continue;
+    const conv = await ler(`wa:conv:${wa}`);
+    if (conv?.leadId !== x.id || !sumiuOnde(conv)) continue;
+    const nova = { key, data: JSON.stringify({ sumiu: true, wa, leadId: x.id }), created_at: agora };
+    const criou = await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify(nova) });
+    if (criou?.length) novas.push(nova);
+  }
+  return novas;
+}
+async function sumiuLinha(row, st, cfg, a, agora) {
+  if (!st) return false;
+  const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, ck = `wa:conv:${st.wa}`;
+  let conv = await ler(ck);
+  const d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
+  if (d.espera) return false;
+  let l = d.fim ? null : await ler(`lead:${st.leadId}`);
+  if (!sumiuEtapa(l)) { await supa(versao, { method: 'DELETE' }); return false; }
+  // Reserva antes de escrever: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
+  const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+  if (!reservou?.length) return false;
+  const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
+  const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
+  let textos = iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const daIA = !!textos;
+  textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
+  // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
+  const era = conv.msgs[conv.msgs.length - 1].id;
+  conv = await ler(ck);
+  if (!conv || conv.msgs[conv.msgs.length - 1].id !== era) return false;
+  const partes = textos.map(texto => ({ texto }));
+  if (titulos.length) partes.push({ interativo: { texto: partes.pop().texto, ...opcoes } });
+  let falha = '';
+  // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"
+  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, lembrete: 's' + (d.vez + 1), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
+  catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
+  l = await ler(`lead:${st.leadId}`);
+  if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   return !falha;
 }
 // ---------- Panorâmica: vaga provisória e lembretes (lib/panoramica.js) ----------
@@ -1034,12 +1100,13 @@ async function enviar(b) {
   const conv = await mudarConv(ck, atual => {
     const conv = atual || { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: em, ...(b.semFunil ? { semFunil: true } : {}) };
     const cit = citacao(conv, citada);
-    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}) });
+    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = em;
     if (b.leadId) conv.leadId = b.leadId;
     return conv;
   });
+  if (b.noite && !b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
 }
@@ -1203,7 +1270,7 @@ module.exports = async (req, res) => {
       if (feito) return res.status(200).json(feito);
       try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
       catch { return res.status(200).json({ ok: false, rodando: true }); }
-      const n = noiteCfg(cfg), [casos, conversa, conversa2, conversa3] = await Promise.all([iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), casos, conversa, conversa2, conversa3 };
+      const n = noiteCfg(cfg), [retomadas, casos, conversa, conversa2, conversa3] = await Promise.all([iaProvarRetomar(n), iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), retomadas, casos, conversa, conversa2, conversa3 };
       await gravar(ck, saida);
       return res.status(200).json(saida);
     }
@@ -1261,8 +1328,8 @@ module.exports = async (req, res) => {
           const i = (c.msgs || []).findIndex(m => m.id === id);
           achou = i >= 0;
           if (!achou || c.msgs[i].apagada) return false;
-          const { de, em, tipo, status, auto, botao, passo } = c.msgs[i];
-          c.msgs[i] = JSON.parse(JSON.stringify({ id, de, em, tipo, status, auto, botao, passo, texto: '', apagada: Date.now() }));
+          const { de, em, tipo, status, auto, botao, passo, noite, segue, lembrete } = c.msgs[i];
+          c.msgs[i] = JSON.parse(JSON.stringify({ id, de, em, tipo, status, auto, botao, passo, noite, segue, lembrete, texto: '', apagada: Date.now() }));
           for (const m of c.msgs) if (m.resp?.id === id) m.resp.texto = 'Mensagem apagada';
         });
         if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });

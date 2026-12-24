@@ -22,8 +22,17 @@
       "titulo": "Sem resposta 2",
       "min": 120,
       "texto": "Imagino que você esteja ocupado(a) agora\nQual o melhor horário para a gente conversar: manhã, tarde ou noite?",
-      "botoes": ["Manhã", "Tarde", "Noite"],
-      "depois": { "texto": "Se não quiser continuar, é só me avisar aqui", "botoes": ["Não tenho interesse"] }
+      "botoes": [
+        "Manhã",
+        "Tarde",
+        "Noite"
+      ],
+      "depois": {
+        "texto": "Se não quiser continuar, é só me avisar aqui",
+        "botoes": [
+          "Não tenho interesse"
+        ]
+      }
     },
     {
       "id": "a3",
@@ -31,16 +40,56 @@
       "min": 180,
       "manha": 8,
       "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?",
-      "botoes": ["Tenho interesse", "Não tenho interesse"]
+      "botoes": [
+        "Tenho interesse",
+        "Não tenho interesse"
+      ]
     }
   ],
   "volta": {
     "confirma": "Combinado! Te chamo {quando}",
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
+  "sumiu": {
+    "ligado": false,
+    "min": [
+      4,
+      60,
+      180
+    ],
+    "madrugada": 1,
+    "manha": 8,
+    "desistir": 7,
+    "maximoPorDia": 6,
+    "textos": {
+      "dados": [
+        "{nome}, você ainda está aí?\n\nEstou aguardando seu {falta} para gerar o seu pedido da panorâmica",
+        "{nome}, ainda quer o pedido da panorâmica?\n\nÉ só me mandar seu {falta}, que eu já envio por aqui"
+      ],
+      "pergunta": [
+        "{nome}, você ainda está aí?\n\n{pergunta}",
+        "{nome}, posso continuar te ajudando?\n\n{pergunta}"
+      ],
+      "info": [
+        "{nome}, ficou alguma dúvida?\n\nSe quiser, eu te explico melhor por aqui",
+        "{nome}, posso te ajudar com mais alguma informação sobre o implante?"
+      ],
+      "exame": [
+        "{nome}, conseguiu encontrar o seu exame?\n\nPode ser uma foto, só precisa estar nítida",
+        "{nome}, assim que você mandar o exame, o doutor analisa e eu te passo o orçamento por aqui"
+      ],
+      "duvida": [
+        "{nome}, pode escrever a sua dúvida, estou por aqui",
+        "{nome}, ainda ficou com alguma dúvida sobre o implante?"
+      ],
+      "fim": "{nome}, você ainda tem interesse no implante?\n\nSe quiser continuar, é só me responder por aqui"
+    }
+  },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
   "desistir": 7,
-  "semModelo": ["2026-12-25"],
+  "semModelo": [
+    "2026-12-25"
+  ],
   "modeloDesde": 8,
   "modelos": [
     {

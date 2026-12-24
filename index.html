@@ -21620,6 +21620,7 @@ function mktNoiteCfg(c = {}) {
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
+  if (mkt.autoPadrao?.sumiu) { const e = c.auto?.sumiu || {}; auto.sumiu = { ligado: e.ligado ?? mkt.autoPadrao.sumiu.ligado, min: e.min || mkt.autoPadrao.sumiu.min }; }
   auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
   // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual
   const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};
@@ -22313,6 +22314,7 @@ function mktHtmlRegua() {
   </div>
   ${mktHtmlFiltro(c.filtro, c.auto)}
   ${mktHtmlAuto(c.auto, c.filtro)}
+  ${mktHtmlSumiu(c.auto)}
   ${mktHtmlNoite(c.madrugada, c.auto)}
   <div class="mkt-bloco" data-keep-case>
     <div class="form-hint" style="margin-bottom:10px;">Cada etapa tem sua sequência. As horas contam a partir da entrada do lead na etapa; nada sai antes das ${MKT_HORA_INI}h nem depois das ${MKT_HORA_FIM}h.
@@ -22428,6 +22430,20 @@ async function mktNoiteTexto(id, valor) {
   await mktNoiteSalvar(c => { c.textos = { ...(c.textos || {}), [id]: valor }; });
   if (/R\$\s*\d/.test(valor)) toast('Preço escrito aqui não muda sozinho. Use {implante}, {total} ou {parcela}', 'warning');
 }
+function mktHtmlSumiu(a) {
+  const s = a.sumiu;
+  if (!s) return '';
+  return `<div class="mkt-bloco" id="mktSumiu" data-keep-case>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="fx-sub">Quem parou de responder: a IA chama de volta · ${s.ligado && a.ativo ? '<span style="color:#2e7d32;">ligada</span>' : '<span style="color:var(--text-dim);">desligada</span>'}</div>
+      <button onclick="mktSumiuLigar(${!s.ligado})" style="${s.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${s.ligado ? 'Desligar' : 'Ligar'}</button>
+    </div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">${s.min.map((m, i) => `<label class="mkt-horas">${i + 1}ª: ${i ? 'mais' : 'depois de'} <input class="form-input" type="number" min="1" step="1" value="${m}" onchange="mktSumiuMin(${i},this.value)"> min</label>`).join('')}</div>
+    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça. De madrugada só sai a 1ª; as outras esperam as 8h.</div>
+  </div>`;
+}
+const mktSumiuLigar = v => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, ligado: v }; });
+const mktSumiuMin = (i, valor) => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, min: a.sumiu.min.map((m, j) => j === i ? Math.max(1, Math.round(Number(valor)) || m) : m) }; });
 async function mktAutoSalvar(muda) {
   const { ativo, ...a } = mktCfg().auto;
   a.passos = a.passos.map(p => ({ ...p }));
