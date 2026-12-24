@@ -270,7 +270,8 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Para agendar, o primeiro passo é a panorâmica (raio-X da boca toda)\n\nVocê já tem uma?"
+      "texto": "Ótimo! Deixo seu nome para {diavaga}\n\nA vaga é confirmada quando a panorâmica (raio-X da boca toda) chegar, até {prazoexame}\n\nVocê já tem uma, mesmo que antiga?",
+      "semVaga": "Ótimo! Para agendar, o primeiro passo é a panorâmica (raio-X da boca toda)\n\nVocê já tem uma, mesmo que antiga?"
     },
     {
       "id": "tenho",
@@ -316,6 +317,46 @@
         "como"
       ],
       "texto": "Recebi sua mensagem! De manhã eu te respondo com calma\n\nEnquanto isso, posso te adiantar alguma destas informações?"
+    },
+    {
+      "id": "panquando",
+      "titulo": "Panorâmica: logo depois de você enviar o pedido",
+      "texto": "Seu nome está anotado para {diavaga}\n\nA vaga é confirmada quando a panorâmica chegar, até {prazoexame}\n\nQue dia você consegue ir fazer?"
+    },
+    {
+      "id": "pandia",
+      "titulo": "Panorâmica: escolheu o dia",
+      "texto": "Combinado, {diaexame}!\n\nQuando fizer, me manda a foto ou o arquivo por aqui"
+    },
+    {
+      "id": "panoutro",
+      "titulo": "Panorâmica: tocou em Outro dia",
+      "texto": "Sem problema! Que dia fica melhor para você?"
+    },
+    {
+      "id": "panhoje",
+      "titulo": "Panorâmica: lembrete na manhã do dia combinado",
+      "texto": "Bom dia! Hoje é o dia da sua panorâmica\n\nÉ só mostrar o pedido no celular, não precisa imprimir"
+    },
+    {
+      "id": "panfeito",
+      "titulo": "Panorâmica: no fim do dia combinado",
+      "texto": "Conseguiu fazer a panorâmica hoje?"
+    },
+    {
+      "id": "panfiz",
+      "titulo": "Panorâmica: tocou em Já fiz",
+      "texto": "Que bom! Se tiver a foto ou o arquivo, pode mandar por aqui\n\nAssim que o exame chegar, confirmamos sua vaga"
+    },
+    {
+      "id": "pannaofiz",
+      "titulo": "Panorâmica: tocou em Ainda não",
+      "texto": "Sem problema! Que dia você consegue ir fazer?"
+    },
+    {
+      "id": "panlimite",
+      "titulo": "Panorâmica: na véspera do prazo",
+      "texto": "Sua vaga de {diavaga} fica guardada até {prazoexame}\n\nConseguiu fazer a panorâmica?"
     }
   ]
 }
