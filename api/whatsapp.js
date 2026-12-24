@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
-const { iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
+const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir } = require('../lib/perfil.js');
@@ -1319,15 +1319,16 @@ module.exports = async (req, res) => {
       await tick();
       return res.status(200).json({ ok: true });
     }
-    // Prova da IA com perguntas inventadas: uma vez por publicação (a linha gravada antes de rodar segura as repetições)
+    // Prova da IA com perguntas inventadas: uma vez por versão da IA, não por publicação (a linha gravada antes de rodar segura as repetições)
     if (req.method === 'GET' && q.iateste !== undefined) {
-      const ck = 'ia:teste:' + (process.env.VERCEL_DEPLOYMENT_ID || process.env.VERCEL_GIT_COMMIT_SHA || 'local'), cfg = (await lerCfg()) || {};
+      const cfg = (await lerCfg()) || {}, n = noiteCfg(cfg), ck = 'ia:teste:v:' + iaProvaVersao(n);
       if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
       const feito = await ler(ck);
       if (feito) return res.status(200).json(feito);
       try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
       catch { return res.status(200).json({ ok: false, rodando: true }); }
-      const n = noiteCfg(cfg), [retomadas, casos, conversa, conversa2, conversa3] = await Promise.all([iaProvarRetomar(n), iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), retomadas, casos, conversa, conversa2, conversa3 };
+      await iaAquecer(n);
+      const [retomadas, casos, conversa, conversa2, conversa3] = await Promise.all([iaProvarRetomar(n), iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), retomadas, casos, conversa, conversa2, conversa3 };
       await gravar(ck, saida);
       return res.status(200).json(saida);
     }
