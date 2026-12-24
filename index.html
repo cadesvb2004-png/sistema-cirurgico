@@ -5504,6 +5504,7 @@ async function renderPatientList() {
    ===================================================== */
 async function openPatientForm(patient = null) {
   window._fluxoCadastroAgId = null; // só vale se vier do Fluxo na clínica (fluxoCadastrar define depois)
+  window._mktCadastroLeadId = null; // idem para a ficha do lead (mktCadastrarPaciente define depois)
   state.currentPatient = patient;
   document.getElementById('patientFormTitle').textContent = patient ? 'Editar Paciente' : 'Novo Paciente';
 
@@ -5722,9 +5723,12 @@ async function savePatient() {
     toast(isNew ? 'Paciente cadastrado' : 'Paciente atualizado');
     state.currentPatient = patient;
     const doFluxo = isNew && window._fluxoCadastroAgId ? await fluxoVincularCadastro(patient) : false;
-    if (isNew) state.fichaAba = doFluxo ? 'agendamentos' : 'diagnostico';
+    const lead = isNew && window._mktCadastroLeadId ? await mktVincularCadastro(patient) : null;
+    if (isNew) state.fichaAba = doFluxo || lead ? 'agendamentos' : 'diagnostico';
+    if (lead) state.fichaPacienteId = patient.id; // abre a ficha já na aba Agendamentos
     await abrirFichaPaciente(patient.id);
-    if (isNew && !doFluxo) novoPlanejamentoProposta();
+    if (lead) { if (!mktTemAgendamento(lead)) await mktAgendar(lead.id); }
+    else if (isNew && !doFluxo) novoPlanejamentoProposta();
 
   } catch(err) {
     console.error('Erro ao salvar paciente:', err);
@@ -10025,6 +10029,14 @@ document.querySelectorAll('.nav-item').forEach(btn => {
 document.querySelectorAll('[data-back]').forEach(btn => {
   btn.addEventListener('click', async () => {
     const target = btn.dataset.back;
+    // Cadastro aberto pela ficha do lead: voltar ou cancelar leva de novo à conversa
+    if (target === 'list' && state.currentView === 'patient-form' && window._mktCadastroLeadId) {
+      window._mktCadastroLeadId = window._fluxoCadastroAgId = null;
+      const wa = mktWa.aberta;
+      await abrirMarketing();
+      if (wa && mkt.aba === 'conversas' && mktWa.convs.some(c => c.wa === wa)) mktWaAbrir(wa);
+      return;
+    }
     if (target === 'list') { await renderPatientList(); setView('list'); }
     if (target === 'settings') { setView('settings'); }
   });
@@ -14236,7 +14248,7 @@ async function fluxoVincularCadastro(p) {
   const a = id && fluxo.itens.find(x => x.id === id);
   if (!a || a.pid) return false;
   Object.assign(a, { pid: p.id, nome: p.name, fone: p.particular?.whatsapp || a.fone });
-  fluxoHist(a, 'Cadastro feito na recepção');
+  fluxoHist(a, window._mktCadastroLeadId ? 'Cadastro feito pela ficha do lead' : 'Cadastro feito na recepção');
   await fluxoSalvarComAviso(a);
   pacCarregarLista(true);
   return true;
@@ -22333,6 +22345,11 @@ function mktAbrirLead(id) {
       ${l.pid ? '<div><label class="form-label">Data de nascimento</label><div class="form-hint" style="padding:12px 0;">Usa a do cadastro do paciente</div></div>' : orcCampo('Data de nascimento', 'mktLdNasc', l.nascimento || '', { type: 'date', attrs: `min="1900-01-01" max="${fluxoHoje()}"` })}
       <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;${panEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}" title="${panEm ? 'Pedido de PAN enviado: ' + mktWaHora(new Date(panEm).getTime()) + '. Clique para enviar de novo' : 'Gera o pedido de radiografia panorâmica para assinar e enviar'}">${panEm ? '✓ ' : ''}Solicitar PAN</button>
     </div>
+    ${l.pid ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+      ${orcCampo('CPF', 'mktLdCpf', l.cpf || '', { attrs: 'inputmode="numeric" placeholder="000.000.000-00"' })}
+      <div><label class="form-label" for="mktLdSexo">Sexo</label><select class="form-select" id="mktLdSexo">${[['', '—'], ['M', 'Masculino'], ['F', 'Feminino'], ['O', 'Outro / Prefiro não informar']].map(([v, t]) => `<option value="${v}" ${v === (l.sexo || '') ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    </div>
+    <button onclick="mktCadastrarPaciente('${l.id}')" style="${PF_BTN_PRI}width:100%;min-height:46px;margin-top:12px;" title="Abre o cadastro de pacientes já preenchido com estes dados">Cadastrar paciente</button>`}
     <div class="mkt-perfil">
       ${[['implante', 'Precisa de'], ['exame', 'Exame']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
@@ -22374,25 +22391,99 @@ function mktAbrirLead(id) {
     `${B('Excluir', `mktExcluir('${l.id}')`, false, 'margin-right:auto;border-color:var(--border);color:var(--text-faint);')}
      <button onclick="mktSalvarLead('${l.id}')" style="${PF_BTN_PRI}">Salvar</button>`);
   ov.dataset.lead = l.id;
+  const cpf = document.getElementById('mktLdCpf'); if (cpf) attachMask(cpf, maskCPF);
   odPintarLista(document.getElementById('odDoLead'), { titulo: 'Orçamentos ditados', leadId: l.id, pid: l.pid });
   ov.querySelector('div').style.maxWidth = '640px';
 }
-async function mktSalvarLead(id) {
-  const l = mkt.leads.find(x => x.id === id);
-  if (!l) return;
+// Passa para o lead o que está na ficha aberta e grava. Devolve false se faltou algo ou deu erro
+async function mktGravarFicha(l) {
   const v = i => document.getElementById(i)?.value?.trim() ?? '';
-  if (mktDig(v('mktLdFone')).length < 10) { toast('Informe o WhatsApp com DDD', 'warning'); return; }
+  if (mktDig(v('mktLdFone')).length < 10) { toast('Informe o WhatsApp com DDD', 'warning'); return false; }
   const novaOrig = v('mktLdOrig');
   if (novaOrig && novaOrig !== l.origem) mktHist(l, `Origem: ${mktOrigem(novaOrig).nome}`);
   Object.assign(l, { nome: toUpperNoAccent(v('mktLdNome')), fone: v('mktLdFone'), origem: novaOrig || l.origem, notas: v('mktLdNotas') });
   if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
+  if (document.getElementById('mktLdCpf')) { l.cpf = v('mktLdCpf'); l.sexo = v('mktLdSexo'); }
   const pf = { ...(l.perfil || {}) };
   for (const k of ['implante', 'exame', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
   if (Object.keys(pf).length) l.perfil = pf;
-  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
+  return true;
+}
+async function mktSalvarLead(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || !await mktGravarFicha(l)) return;
   document.getElementById('mktLead')?.remove();
   toast('Lead salvo');
   mktRender();
+}
+/* ---------- Lead vira paciente ---------- */
+const mktTemAgendamento = l => { const a = mktAgendamentoDoLead(l); return !!a && FLUXO_ATIVOS.includes(a.status); };
+// "Cadastrar paciente" da ficha do lead: guarda os dados principais e abre o cadastro de pacientes já preenchido
+let _mktCadIndo = false;
+async function mktCadastrarPaciente(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || _mktCadIndo) return;
+  if (l.pid) { document.getElementById('mktLead')?.remove(); return abrirFichaPaciente(l.pid); }
+  const v = i => document.getElementById(i)?.value?.trim() ?? '';
+  const falta = (campo, txt) => { toast(txt, 'warning'); document.getElementById(campo)?.focus(); };
+  if (v('mktLdNome').split(/\s+/).filter(Boolean).length < 2) return falta('mktLdNome', 'Informe o nome completo do paciente');
+  const nasc = v('mktLdNasc');
+  if (nasc && (nasc > fluxoHoje() || nasc < '1900-01-01')) return falta('mktLdNasc', 'Confira a data de nascimento');
+  if (v('mktLdCpf') && !validateCPF(v('mktLdCpf'))) return falta('mktLdCpf', 'CPF inválido');
+  _mktCadIndo = true;
+  try {
+    if (!await mktGravarFicha(l)) return;
+    // Já existe cadastro com este CPF ou WhatsApp? Oferece ligar, para não duplicar (parentes podem dividir o WhatsApp)
+    let rows;
+    try { rows = await supaFetch('/patients?select=id,name,particular&limit=5000'); }
+    catch (e) { toast('Não consegui conferir os cadastros: ' + e.message, 'danger'); return; }
+    const cpf = mktDig(l.cpf);
+    const ja = (rows || []).find(r => cpf && mktDig(r.particular?.cpf) === cpf) || (rows || []).find(r => mktMesmoFone(r.particular?.whatsapp, l.fone));
+    if (ja && confirm(`${ja.name} já tem cadastro com este ${cpf && mktDig(ja.particular?.cpf) === cpf ? 'CPF' : 'WhatsApp'}.\n\nOK: é a mesma pessoa, usar esse cadastro.\nCancelar: é outra pessoa, fazer um cadastro novo.`)) {
+      if (!await mktLigarPaciente(l.id, { id: ja.id, name: ja.name })) return;
+      document.getElementById('mktLead')?.remove();
+      return await abrirFichaPaciente(ja.id);
+    }
+    await fluxoGarantirCarregado();
+    const a = mktAgendamentoDoLead(l);
+    await openPatientForm(null);
+    document.getElementById('mktLead')?.remove();
+    window._mktCadastroLeadId = l.id;
+    if (a && !a.pid && FLUXO_ATIVOS.includes(a.status)) window._fluxoCadastroAgId = a.id; // já estava na agenda sem cadastro
+    const por = (campo, valor) => { document.getElementById(campo).value = valor || ''; };
+    por('pf-name', l.nome); por('pf-birth', l.nascimento); por('pf-sex', l.sexo);
+    por('pf-whatsapp', maskPhone(mktDig(l.fone))); por('pf-cpf', l.cpf);
+    const rede = l.origem === 'meta' ? mktRedeAnuncio(l.anuncio) : '';
+    const canal = /facebook/i.test(rede) ? 'facebook' : /instagram/i.test(rede) ? 'instagram' : ['instagram', 'facebook', 'google', 'indicacao', 'outdoor'].includes(l.origem) ? l.origem : l.origem && l.origem !== 'outros' ? 'outros' : '';
+    por('pf-how-found', canal);
+    if (canal === 'outros') por('pf-how-found-other', toUpperNoAccent(mktOrigemLead(l)));
+    if (canal === 'indicacao') por('pf-referrer-name', l.indicadoPor);
+    const r = document.querySelector('input[name="pf-type"][value="particular"]');
+    if (r) r.checked = true;
+    updateConditionalSections(); updateHowFoundFields(); updateAgeHint(); validateCPFInline();
+    toast('Confira os dados, complete o que faltar e toque em Salvar Paciente', 'warning');
+  } finally { _mktCadIndo = false; }
+}
+// Liga o lead ao cadastro. Lê o lead de novo antes, porque a conversa pode ter mudado algo enquanto o cadastro era preenchido
+async function mktLigarPaciente(id, p) {
+  try {
+    const d = (await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + id)}&limit=1`))?.[0]?.data;
+    const l = d ? (typeof d === 'string' ? JSON.parse(d) : d) : mkt.leads.find(x => x.id === id);
+    if (!l) throw new Error('lead não encontrado');
+    l.pid = p.id; l.nome = p.name || l.nome;
+    delete l.cpf; delete l.sexo; // daqui em diante valem os do cadastro
+    mktHist(l, 'Cadastrado como paciente');
+    await MktDB.salvar(l);
+    return l;
+  } catch (e) { toast('O paciente está cadastrado, mas o lead não foi ligado a ele: ' + e.message, 'danger'); return null; }
+}
+// Chamado por savePatient
+async function mktVincularCadastro(p) {
+  const id = window._mktCadastroLeadId;
+  window._mktCadastroLeadId = null;
+  pacCarregarLista(true);
+  return mktLigarPaciente(id, p);
 }
 // Pedido de PAN pela ficha do lead: guarda o que está na tela e abre a janela de assinar e enviar
 async function mktSolicitarPan(id) {
