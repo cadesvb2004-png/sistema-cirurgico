@@ -980,12 +980,12 @@ async function receber(value) {
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
-    // Botão "Atendimento automático" ligado: vale a qualquer hora, só para quem chamou pela primeira vez depois dele
+    // Botão "Atendimento automático" ligado: vale a qualquer hora, para todos os que nenhuma pessoa da clínica atendeu
     const botaoAuto = nCfg.agoraEm > 0 && aCfg.ativo;
     let noiteId = null, perfil = null;
     if (!leads) leads = await lerPrefixo('lead:');
     let l = leads.find(x => mesmoFone(x.fone, wa));
-    const leadNovo = !l;
+    let leadNovo = !l;
     if (!l) {
       const agora = Date.now();
       const origem = origemDoLead(cfg, m, r.texto);
@@ -996,18 +996,6 @@ async function receber(value) {
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
-      // De madrugada: com a.noturno a primeira resposta sai às 6h; sem ele, a linha começa no passo 1 e espera a clínica escrever
-      const a = aCfg;
-      if (a.ativo) {
-        const naJanela = autoNaJanela(a, agora);
-        const robo = madrugada || botaoAuto;
-        const filtro = !robo && f.ativo && (naJanela || f.noturno);
-        if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
-        if (robo) { conv.noite = { em: agora, vistos: [], espera: true }; if (madrugada) aviso.mudo = true; }
-        autoNovo = autoNovo || naJanela || robo;
-        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || robo || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !robo, ...(robo ? { madrugada: true, dia: !naHora } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
-        if (naJanela || robo) autoEspera = Number(a.passos[0].min) * 60000;
-      }
     } else {
       if (!l.wa) l.wa = wa;
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
@@ -1024,6 +1012,26 @@ async function receber(value) {
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (l.retorno && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
+      // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
+      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.noite && !conv.filtro && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) && !conv.msgs.some(x => x.de === 'clinica')) {
+        leadNovo = true;
+        aviso.titulo = '🆕 Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
+        hist(l, 'Atendimento automático começou de novo, como contato novo');
+      }
+    }
+    if (leadNovo) {
+      // De madrugada: com a.noturno a primeira resposta sai às 6h; sem ele, a linha começa no passo 1 e espera a clínica escrever
+      const a = aCfg, agora = Date.now();
+      if (a.ativo) {
+        const naJanela = autoNaJanela(a, agora);
+        const robo = madrugada || botaoAuto;
+        const filtro = !robo && f.ativo && (naJanela || f.noturno);
+        if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
+        if (robo) { conv.noite = { em: agora, vistos: [], espera: true }; if (madrugada) aviso.mudo = true; }
+        autoNovo = autoNovo || naJanela || robo;
+        await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || robo || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !robo, ...(robo ? { madrugada: true, dia: !naHora } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
+        if (naJanela || robo) autoEspera = Number(a.passos[0].min) * 60000;
+      }
     }
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
     const cmd = semAcento(String(r.texto || '')).trim().toUpperCase().replace(/[^A-Z ]/g, '').trim();
@@ -1031,7 +1039,7 @@ async function receber(value) {
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^[np]\|/.test(msgNova?.botao || '');
-    const peloBotao = botaoAuto && (l.criadoEmMs >= nCfg.agoraEm || conv.noite?.livre > 0);
+    const peloBotao = botaoAuto; // quem uma pessoa já atende fica de fora em noiteAtende
     const volta = aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
     // Recebeu o pedido da panorâmica e respondeu que dia vai fazer, ou se já fez. O celular só toca quando já fez
