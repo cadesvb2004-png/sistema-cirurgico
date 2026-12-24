@@ -18,12 +18,13 @@ const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir } = require('../lib/perfil.js');
+const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, cumprimentou } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { panVagaVale, panDia, panTexto, panBotoesDia, PAN_FEITO, panEscolha, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
 const SUPA_URL = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
@@ -744,6 +745,7 @@ async function panLinha(row, st, cfg, a, agora) {
   return d.manda && !falha;
 }
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
+const livreDe = c => c.noite?.livre ? { livre: c.noite.livre } : {};
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
   const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
@@ -758,22 +760,24 @@ async function boasVindas(st, conv, cfg, passo) {
     const x = { ...conv, noite: { ...(conv.noite || {}), perfil } }, r = resposta ? perfilResposta(n, x, id, resposta, st.dia) : perfilAbrir(n, perfil);
     let vistos = [];
     if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
-    await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
+    await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
     await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
-  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
+  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
   await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
   await anotarVagaNoLead(st.leadId, n, id);
 }
+// Recomeçou como lead novo depois de muito tempo: a régua do começo só olha o que veio desde então
+const soRecomeco = conv => conv?.recomeco ? { ...conv, msgs: conv.msgs.filter(x => x.em >= conv.recomeco) } : conv;
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
   if (st.volta) return voltaLinha(row, st, cfg, a, agora);
   if (st.pan) return panLinha(row, st, cfg, a, agora);
   const apagar = () => supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
-  const conv = await ler(`wa:conv:${st.wa}`), novinha = agora - (st.desde || 0) < 2 * 60000;
+  const conv = soRecomeco(await ler(`wa:conv:${st.wa}`)), novinha = agora - (st.desde || 0) < 2 * 60000;
   if (!conv && novinha) return false; // o webhook grava esta linha antes da conversa e do lead: o agendador pode passar bem no meio
   const d = autoDecidir(st, conv, a, agora);
   if (d.fim) { await apagar(); return false; }
@@ -859,6 +863,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     return;
   }
   let id = r ? r.id : reserva.regra;
+  const jaPediu = PLANO[id] && !!(await ler(`lead:${leadId}`))?.pan?.enviadoEm;
   let avisar = r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false;
   conv = await atualizarConv(ck, c => {
     mandar = valeAinda(c);
@@ -869,7 +874,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (!r?.pessoa) partes = noiteLembrarDados(n, c, id, partes);
     const aj = !r?.pessoa && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
-    if (PLANO[id] && c.noite?.livre) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
+    if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
@@ -964,6 +969,8 @@ async function receber(value) {
     const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: nomePerfil, msgs: [], criadoEm: Date.now() };
     if (conv.msgs.some(x => x.id === m.id)) continue; // a Meta às vezes reenvia
     conv.nome = nomePerfil || conv.nome;
+    // Última vez que os dois lados conversaram (o que o sistema mandou sozinho não conta)
+    const conversaram = Math.max(0, ...conv.msgs.filter(x => x.de === 'paciente' || !x.auto && x.status !== 'failed').map(x => x.em || 0));
     const cit = m.type === 'reaction' ? null : citacao(conv, m.context?.id); // paciente respondeu a uma mensagem específica
     conv.msgs.push({ id: m.id, de: 'paciente', em: quando, tipo: m.type, ...r, ...(cit ? { resp: cit } : {}), ...(m.referral ? { anuncio: { titulo: m.referral.headline || '', id: m.referral.source_id || '', url: m.referral.source_url || '' } } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
@@ -976,7 +983,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false, pedeMotivo = false;
+    let filtroManda = false, recusou = false, pedeMotivo = false, voltou = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -1008,13 +1015,29 @@ async function receber(value) {
         l.arquivadoEm = l.etapaEm;
         aviso.mudo = true;
       } else if (l.etapa === 'perdido' && (l.desfecho || l.arquivadoEm && l.motivoPerda === 'Não tem interesse' || l.motivoPerda === NOME_SUJO) && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true;
-      else if (l.etapa === 'perdido') { delete l.desfecho; setEtapa(l, 'novo', 'Voltou a chamar no WhatsApp'); }
+      else if (l.etapa === 'perdido' && soCortesia(conv.msgs.find(x => x.id === m.id) || {})) aviso.mudo = true; // "ok", "obrigado", figurinha: não voltou a conversar
+      else if (l.etapa === 'perdido') {
+        delete l.desfecho;
+        const antiga = conv.msgs.some(x => x.de === 'clinica');
+        setEtapa(l, antiga ? 'conversa' : 'novo', 'Voltou a chamar no WhatsApp');
+        // Perdido que volta não recebe as boas-vindas: o sistema continua a conversa, mesmo que antes uma pessoa atendesse
+        if (antiga && !conv.filtro && !l.pid && !l.optout && !pedeMotivo) {
+          voltou = true;
+          const { motivo, nada, plano, convite, ...noite } = conv.noite || {};
+          conv.noite = { ...noite, em: noite.em || quando, livre: quando - 1, voltou: { em: quando, motivo: l.motivoPerda || '' }, vistos: (noite.vistos || []).filter(x => !['pessoa', 'dados', 'falta', 'motivo', 'contorno'].includes(x)) };
+          perfilFechar(conv.noite.perfil);
+          aviso.titulo = '↩️ Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
+        }
+      }
       else if (l.etapa === 'sem_resposta' || (!noFiltro && l.etapa === 'novo')) setEtapa(l, 'conversa', 'Respondeu no WhatsApp');
       if (l.retorno && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
-      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.noite && !conv.filtro && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) && !conv.msgs.some(x => x.de === 'clinica')) {
+      // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
+      const nunca = !conv.noite && !conv.msgs.some(x => x.de === 'clinica'), faz = quando - conversaram;
+      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
         leadNovo = true;
+        if (!nunca) conv.recomeco = quando;
         aviso.titulo = '🆕 Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
         hist(l, 'Atendimento automático começou de novo, como contato novo');
       }
@@ -1027,7 +1050,7 @@ async function receber(value) {
         const robo = madrugada || botaoAuto;
         const filtro = !robo && f.ativo && (naJanela || f.noturno);
         if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
-        if (robo) { conv.noite = { em: agora, vistos: [], espera: true }; if (madrugada) aviso.mudo = true; }
+        if (robo) { conv.noite = { em: agora, vistos: [], espera: true, ...(conv.recomeco ? { livre: conv.recomeco - 1 } : {}) }; if (madrugada) aviso.mudo = true; }
         autoNovo = autoNovo || naJanela || robo;
         await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || robo || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !robo, ...(robo ? { madrugada: true, dia: !naHora } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
         if (naJanela || robo) autoEspera = Number(a.passos[0].min) * 60000;
@@ -1078,9 +1101,22 @@ async function receber(value) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
+    // Perdido que voltou: só cumprimentou, ou escreveu algo que nem a IA nem as regras respondem
+    let saudacao = null;
+    if (voltou && !convite && !pan && !volta && aCfg.ativo && (madrugada || peloBotao) && noiteAtende(conv, l)) {
+      const oi = m.type === 'text' && cumprimentou(r.texto);
+      if (oi || !iaReserva && !noiteId && !perfil?.partes) {
+        const nome = sumiuNome(l.dadosLidos?.nome || conv.nome);
+        saudacao = emPartes(nCfg.mensagens.find(x => x.id === 'voltou').texto.replace('{cumprimento}', (oi ? oi.texto : 'Oi') + (nome ? ', ' + nome : '')).replace('Tudo bem?', oi?.perguntou ? 'Tudo bem sim, obrigado' : 'Tudo bem?')).map(texto => ({ texto }));
+        iaReserva = null; noiteId = null; perfil = null;
+      }
+      aviso.mudo = madrugada;
+      if (!madrugada) aviso.texto = `${aviso.texto || 'Mandou mensagem'} (estava em Perdido, o atendimento automático está respondendo)`;
+    }
     if (pedeMotivo) { perfil = null; iaReserva = null; noiteId = 'motivo'; conv.noite = { ...(conv.noite || {}), motivo: { em: quando } }; aviso.mudo = true; }
     if (iaReserva && conv.noite?.motivo && !conv.noite.motivo.m) iaReserva.regra = null;
-    if (perfil?.partes?.length) {
+    if (saudacao) { noiteMsg = saudacao; noiteId = 'voltou'; }
+    else if (perfil?.partes?.length) {
       noiteMsg = perfil.partes; noiteId = perfil.id;
       conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), perfil.id])];
     } else if (noiteId) {
@@ -1098,7 +1134,8 @@ async function receber(value) {
       if (PLANO[noiteId]) {
         conv.noite.plano = PLANO[noiteId];
         const d = noiteDados(conv);
-        if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
+        if (l.pan?.enviadoEm) { noiteMsg = [{ texto: FALA_PESSOA }]; aviso.mudo = false; aviso.texto = 'Já tinha recebido o pedido da panorâmica e quer agendar de novo.'; }
+        else if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
       }
     }
     // Uma pessoa da clínica já está na conversa e ele disse o dia em que volta: só anota, sem responder
@@ -1346,7 +1383,9 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
     if (d.msgs?.some(x => x.id === msgId)) return false;
     d.nome = conv.nome; if (conv.leadId) d.leadId = conv.leadId;
     if (conv.filtro) d.filtro = conv.filtro;
-    if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
+    if (conv.recomeco) d.recomeco = conv.recomeco;
+    if (conv.noite && [conv.recomeco, conv.noite.voltou?.em].includes(quando)) d.noite = conv.noite; // recomeçou agora: vale só o estado novo
+    else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
     d.msgs = [...(d.msgs || []), nova].sort((a, b) => a.em - b.em).slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
     d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);

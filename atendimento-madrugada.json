@@ -86,6 +86,11 @@
       "texto": "Em qual cidade ou bairro você mora? Por exemplo: Taguatinga, Planaltina, Asa Norte"
     },
     {
+      "id": "voltou",
+      "titulo": "Estava em Perdido e voltou só com um oi",
+      "texto": "{cumprimento}! Tudo bem?\n\nQue bom falar com você de novo! Como posso te ajudar?"
+    },
+    {
       "id": "pfoi",
       "titulo": "Perguntas iniciais: a pessoa só cumprimentou (\"boa tarde\"). Responde e repete a pergunta",
       "texto": "{cumprimento}! Tudo bem?\n\nVou te mandar as opções de novo, é só tocar em uma delas"

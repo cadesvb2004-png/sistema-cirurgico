@@ -115,6 +115,7 @@
       ]
     }
   ],
+  "recomecar": 30,
   "retorno": {
     "pago": false,
     "nome": "retorno_combinado",
