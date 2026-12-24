@@ -32,7 +32,8 @@
     "qualclinica": "Consultório",
     "sopesquisa": "Só pesquisando",
     "semint": "Não tenho interesse",
-    "fimja": "Encerrar"
+    "fimja": "Encerrar",
+    "encerraratend": "Encerrar atendimento"
   },
   "mensagens": [
     {
@@ -43,7 +44,7 @@
         "local",
         "como"
       ],
-      "texto": "Olá! Tudo bem?\n\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
+      "texto": "Olá, tudo bem?\n\nA partir de agora, vou conduzir seu atendimento automático sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
     },
     {
       "id": "pfimplante",
@@ -414,7 +415,8 @@
       "titulo": "Não tem a panorâmica",
       "opcoes": [
         "pedir",
-        "depois"
+        "depois",
+        "encerraratend"
       ],
       "texto": "Sem problema! Fazemos os nossos raios-X na clínica Fenelon, que tem unidades em quase todas as cidades satélites do Distrito Federal\n\nNossos pacientes têm 30% de desconto lá. E, se você tiver plano de saúde, também pode fazer pelo plano\n\nPosso te enviar o pedido da panorâmica agora, por aqui?"
     },
@@ -521,6 +523,11 @@
       "texto": "Tudo bem, sem problemas!\n\nSó para eu entender, o que pesou mais na sua decisão de não iniciar o tratamento com a gente?"
     },
     {
+      "id": "motivoagendar",
+      "titulo": "Tocou em \"Encerrar atendimento\" na oferta do pedido da panorâmica: pergunta o motivo (ele escreve, a IA tenta contornar uma vez; 1 hora sem resposta = Perdido)",
+      "texto": "Tudo bem, sem problemas!\n\nSó para eu entender, o que pesou mais na sua decisão de não agendar com a gente?"
+    },
+    {
       "id": "semint",
       "titulo": "Despedida de quem não tem interesse (vai para Perdido com o motivo)",
       "texto": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui"
@@ -577,7 +584,7 @@
     {
       "id": "panquando",
       "titulo": "Panorâmica: logo depois de você enviar o pedido",
-      "texto": "Assim que o resultado chegar, o doutor analisa e eu te passo o valor e as formas de pagamento por aqui\n\nQue dia você consegue ir fazer?"
+      "texto": "Assim que o resultado chegar, o doutor analisa e eu te passo o valor e as formas de pagamento por aqui\n\nQue dia você pretende ir até a Fenelon fazer esse exame?"
     },
     {
       "id": "pandia",
@@ -585,9 +592,19 @@
       "texto": "Combinado, {diaexame}!\n\nQuando fizer, me avisa por aqui que eu já confiro o resultado"
     },
     {
+      "id": "pandepois",
+      "titulo": "Panorâmica: não disse o dia (o sistema volta a perguntar em 3 dias)",
+      "texto": "Compreendo, sem problema!\n\nVou entrar em contato mais para frente para saber se você já conseguiu fazer"
+    },
+    {
+      "id": "panferiado",
+      "titulo": "Panorâmica: escolheu um feriado",
+      "texto": "{diaexame} é feriado, e a Fenelon pode estar fechada\n\nQue outro dia você pretende ir?"
+    },
+    {
       "id": "panoutro",
       "titulo": "Panorâmica: tocou em Outro dia",
-      "texto": "Sem problema! Que dia fica melhor para você?"
+      "texto": "Sem problema! Que dia você pretende ir até a Fenelon fazer esse exame?"
     },
     {
       "id": "panhoje",
@@ -597,7 +614,7 @@
     {
       "id": "panfeito",
       "titulo": "Panorâmica: no fim do dia combinado",
-      "texto": "Conseguiu fazer a panorâmica hoje?"
+      "texto": "Oi! Conseguiu fazer a panorâmica?"
     },
     {
       "id": "panfiz",
@@ -607,12 +624,12 @@
     {
       "id": "pannaofiz",
       "titulo": "Panorâmica: tocou em Ainda não",
-      "texto": "Sem problema! Que dia você consegue ir fazer?"
+      "texto": "Sem problema! Que dia você pretende ir até a Fenelon fazer esse exame?"
     },
     {
       "id": "panlimite",
-      "titulo": "Panorâmica: 3 dias depois, se o exame não chegou",
-      "texto": "Para o seu agendamento, só falta a panorâmica\n\nConseguiu fazer?"
+      "titulo": "Panorâmica: 3 dias depois (ou 7, se ele disse semana que vem), se o exame não chegou",
+      "texto": "Oi! Tudo bem?\n\nVocê conseguiu fazer a panorâmica?"
     }
   ]
 }

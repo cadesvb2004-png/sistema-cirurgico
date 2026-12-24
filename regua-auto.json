@@ -8,8 +8,8 @@
     {
       "id": "a0",
       "titulo": "Primeira resposta",
-      "min": 0.5,
-      "texto": "Olá! Tudo bem?\n\nMe chamo Lucas, a partir de agora vou conduzir seu atendimento sobre implantes dentários\n\nVocê quer saber sobre valor, local ou como funciona?"
+      "min": 0.1667,
+      "texto": "Olá, tudo bem?\n\nA partir de agora, vou conduzir seu atendimento automático sobre implantes dentários\n\nVocê quer saber sobre valor, local ou como funciona?"
     },
     {
       "id": "a1",
@@ -48,7 +48,7 @@
   ],
   "volta": {
     "confirma": "Combinado! Te chamo {quando}",
-    "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
+    "texto": "Oi! Aqui é do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
   "sumiu": {
     "ligado": true,
@@ -120,6 +120,7 @@
     "pago": false,
     "nome": "retorno_combinado",
     "reserva": "retorno_implante_dia3",
+    "livre": "Oi! Aqui é do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
     "botoes": [
       "Sim, podemos",
