@@ -51,7 +51,7 @@
     "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\n\nVocê pediu para eu te chamar {periodo}. Podemos conversar agora?"
   },
   "sumiu": {
-    "ligado": false,
+    "ligado": true,
     "min": [
       4,
       60,
