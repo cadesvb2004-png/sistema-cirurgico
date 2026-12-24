@@ -349,11 +349,39 @@ async function varrerSilencio(a, agora) {
     } catch (e) { console.error('silencio', x.id, e.message); }
   }
 }
+// Rede de segurança: lead novo que ficou sem nenhuma mensagem nossa e sem linha no agendador (a linha se perdeu ao gravar).
+// Entre 3 minutos e 24 h depois do contato, recria a linha, uma vez só por lead (l.resgate)
+async function resgatarNovos(cfg, a, rows, agora) {
+  const n = noiteCfg(cfg), naHora = noiteNaHora(n, horaBrasilia(agora)), robo = (n.ligado && naHora) || n.agoraEm > 0, novas = [];
+  if (!robo && !autoNaJanela(a, agora)) return novas;
+  const leads = (await supa(`/images?select=data&key=like.${encodeURIComponent('lead:')}%25&created_at=gte.${agora - JANELA_META}&created_at=lte.${agora - 3 * 60000}&limit=1000`) || []).map(r => parse(r.data));
+  for (const x of leads) {
+    if (!x?.wa || x.etapa !== 'novo' || x.optout || x.pid || x.resgate) continue;
+    const wa = digitos(x.wa), key = `auto:${wa}`, ck = `wa:conv:${wa}`;
+    if (rows.some(r => r.key === key)) continue;
+    const semResposta = c => c?.leadId === x.id && !c.filtro && !(c.msgs || []).some(m => m.de === 'clinica') && agora - (c.ultimaRecebidaEm || 0) < JANELA_META;
+    if (!semResposta(await ler(ck))) continue;
+    const l = await ler(`lead:${x.id}`);
+    if (!l || l.etapa !== 'novo' || l.resgate) continue;
+    l.resgate = agora; // marca antes: se falhar, não insiste a cada minuto
+    hist(l, 'Tinha ficado sem a primeira mensagem automática: mandando agora');
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+    let vale = false;
+    await atualizarConv(ck, c => { vale = semResposta(c); if (!vale || !robo) return false; c.noite = { em: agora, vistos: [], espera: true }; });
+    if (!vale) continue;
+    const st = { wa, leadId: l.id, passo: 0, desde: agora - 3 * 60000, noite: false, ...(robo ? { madrugada: true, dia: !naHora } : {}) };
+    // Só cria se ainda não existir: dois agendamentos juntos não mandam duas vezes
+    const criou = await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key, data: JSON.stringify(st), created_at: agora }) });
+    if (criou?.length) novas.push({ key, data: JSON.stringify(st), created_at: agora });
+  }
+  return novas;
+}
 async function tick() {
   const cfg = await lerCfg();
   const a = autoCfg(cfg);
   if (!a.ativo) return { ativo: false };
   const rows = await supa(`/images?select=key,data,created_at&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || [];
+  await resgatarNovos(cfg, a, rows, Date.now()).then(x => rows.push(...x)).catch(e => console.error('resgate', e.message));
   let enviadas = 0;
   for (const row of rows) {
     try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
