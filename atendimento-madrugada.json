@@ -270,8 +270,7 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Deixo seu nome para {diavaga}\n\nA vaga é confirmada quando a panorâmica (raio-X da boca toda) chegar, até {prazoexame}\n\nVocê já tem uma, mesmo que antiga?",
-      "semVaga": "Ótimo! Para agendar, o primeiro passo é a panorâmica (raio-X da boca toda)\n\nVocê já tem uma, mesmo que antiga?"
+      "texto": "Ótimo! Para marcar, o doutor primeiro analisa a sua panorâmica (raio-X da boca toda), aqui mesmo pelo WhatsApp\n\nCom ela, já te passo o valor total e as formas de pagamento, sem você precisar vir à clínica\n\nSe você quiser fazer, marcamos a avaliação com tempo reservado para a cirurgia no mesmo dia\n\nO agendamento só é confirmado depois que a panorâmica chegar. Você já tem uma?"
     },
     {
       "id": "tenho",
@@ -281,7 +280,7 @@
     {
       "id": "naotenho",
       "titulo": "Não tem a panorâmica",
-      "texto": "Sem problema, eu preparo o pedido para você\n\nMe manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido"
+      "texto": "Sem problema! Você pode fazer em qualquer clínica Fenelon, que tem em quase todo o DF\n\nO resultado sai no mesmo dia e chega direto para nós pelo sistema\n\nMe manda seu nome completo e sua data de nascimento, e de manhã te envio o pedido"
     },
     {
       "id": "duvida",
@@ -321,12 +320,12 @@
     {
       "id": "panquando",
       "titulo": "Panorâmica: logo depois de você enviar o pedido",
-      "texto": "Seu nome está anotado para {diavaga}\n\nA vaga é confirmada quando a panorâmica chegar, até {prazoexame}\n\nQue dia você consegue ir fazer?"
+      "texto": "Assim que o resultado chegar, o doutor analisa e eu te passo o valor e as formas de pagamento por aqui\n\nQue dia você consegue ir fazer?"
     },
     {
       "id": "pandia",
       "titulo": "Panorâmica: escolheu o dia",
-      "texto": "Combinado, {diaexame}!\n\nQuando fizer, me manda a foto ou o arquivo por aqui"
+      "texto": "Combinado, {diaexame}!\n\nQuando fizer, me avisa por aqui que eu já confiro o resultado"
     },
     {
       "id": "panoutro",
@@ -346,7 +345,7 @@
     {
       "id": "panfiz",
       "titulo": "Panorâmica: tocou em Já fiz",
-      "texto": "Que bom! Se tiver a foto ou o arquivo, pode mandar por aqui\n\nAssim que o exame chegar, confirmamos sua vaga"
+      "texto": "Que bom! Vou conferir o resultado e te respondo por aqui\n\nSe tiver a foto ou o arquivo, pode mandar também"
     },
     {
       "id": "pannaofiz",
@@ -355,8 +354,8 @@
     },
     {
       "id": "panlimite",
-      "titulo": "Panorâmica: na véspera do prazo",
-      "texto": "Sua vaga de {diavaga} fica guardada até {prazoexame}\n\nConseguiu fazer a panorâmica?"
+      "titulo": "Panorâmica: 3 dias depois, se o exame não chegou",
+      "texto": "Para o seu agendamento, só falta a panorâmica\n\nConseguiu fazer?"
     }
   ]
 }

@@ -397,7 +397,8 @@ async function anotarVagaNoLead(leadId, n, id) {
   const l = await ler(`lead:${leadId}`);
   if (l && anotarVaga(l, n, id)) await gravar(`lead:${l.id}`, l, l.criadoEmMs);
 }
-const panVagaDe = (l, n) => panVagaVale(l.reserva) ? l.reserva : n.vaga;
+// Só há vaga e prazo se o texto "Quero agendar" informar o dia ({diavaga}); sem isso, o processo segue sem data
+const panVagaDe = (l, n) => !n.anotaNome ? null : panVagaVale(l.reserva) ? l.reserva : n.vaga;
 const panChave = wa => `auto:pan:${digitos(wa)}`;
 const panMarcar = (wa, leadId, x) => gravar(panChave(wa), { ...x, wa: digitos(wa), leadId, pedido: x.pedido || Date.now() });
 function panEnviar(wa, leadId, n, id, vaga, dia, botoes) {
@@ -439,7 +440,7 @@ async function panLinha(row, st, cfg, a, agora) {
   l = await ler(`lead:${st.leadId}`);
   if (l) {
     if (st.pan === 'perguntar' && !falha && vaga && !panVagaVale(l.reserva)) l.reserva = { ...vaga, em: agora };
-    const nome = { perguntar: 'que dia vai fazer', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'véspera do prazo' }[st.pan];
+    const nome = { perguntar: 'que dia vai fazer', dia: 'dia combinado', feito: 'se conseguiu fazer', limite: 'o exame não chegou' }[st.pan];
     hist(l, falha ? `Lembrete da panorâmica não saiu (${nome}): ${falha}` : d.manda ? `Lembrete da panorâmica enviado: ${nome}` : `Lembrete da panorâmica para a clínica: ${nome}`);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
