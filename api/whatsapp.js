@@ -577,10 +577,12 @@ async function tarefaCumprir(t, versao, agora, forcar) {
   const d = parou ? { avisar: 'O envio parou no meio. Confira na conversa se a mensagem saiu.' } : tarefaDecidir(t, conv, l, agora, soCortesia, forcar);
   let fim;
   if (d.enviar) {
-    const texto = tarefaTexto(t.nome, t.texto);
+    const m = t.modelo, texto = m ? m.texto : tarefaTexto(t.nome, t.texto), toque = m && CHAMAR.some(x => x.id === m.id) ? `chamar|${m.id}` : 'modelo|sim';
+    // Nas 24 h o modelo sai como mensagem comum com os mesmos botões: modelo de marketing a Meta cobra mesmo com a conversa aberta
+    const livre = m ? { interativo: { texto, botoes: m.botoes.map(b => ({ id: /^nao\b/.test(norm(b)) ? 'modelo|nao' : toque, t: b })) } } : { texto };
     try {
-      if (d.enviar === 'modelo' && (await modelosStatus())[RECADO.nome]?.st !== 'APPROVED') throw new Error('A Meta ainda não aprovou o modelo desta mensagem');
-      const { id } = await enviar({ para: t.wa, leadId: t.leadId || undefined, auto: true, passo: 'tarefa', ...(d.enviar === 'livre' ? { texto } : { template: { nome: RECADO.nome, texto, params: tarefaPartes(t.nome, t.texto) } }) });
+      if (d.enviar === 'modelo' && (await modelosStatus())[m ? m.nome : RECADO.nome]?.st !== 'APPROVED') throw new Error('A Meta não está com o modelo desta mensagem aprovado');
+      const { id } = await enviar({ para: t.wa, leadId: t.leadId || undefined, auto: true, passo: 'tarefa', ...(d.enviar === 'livre' ? livre : { template: m ? { nome: m.nome, texto, botoes: m.botoes, toque } : { nome: RECADO.nome, texto, params: tarefaPartes(t.nome, t.texto) } }) });
       fim = { st: 'enviada', msgId: id };
     } catch (e) { fim = { st: 'falhou', porque: e.message.slice(0, 200) }; }
   } else fim = t.tipo === 'lembrete' && !parou ? { st: 'lembrada' } : { st: 'parada', porque: d.avisar };
@@ -599,8 +601,15 @@ async function tarefaCumprir(t, versao, agora, forcar) {
   await avisarTelas([t.wa]);
   return nova;
 }
+// Modelos que ele pode escolher no lugar do texto livre, do jeito que estão aprovados agora (a versão nova ou a anterior)
+async function tarefaModelos() {
+  const st = await modelosStatus(), ok = m => st[m.nome]?.st === 'APPROVED';
+  const todos = [...CHAMAR, { ...AUTO_PADRAO.retorno, id: 'retorno', titulo: 'Voltar a falar' }, ...AUTO_PADRAO.modelos.filter(m => m.id === 'm6').map(m => ({ ...m, titulo: 'Encerrar atendimento' }))];
+  return { recado: ok(RECADO), modelos: todos.map(m => { const x = ok(m) || !m.antes ? m : { ...m, ...m.antes }; return { id: m.id, titulo: m.titulo, nome: x.nome, texto: x.texto, botoes: m.botoes, ok: ok(x) }; }) };
+}
 async function tarefaPedido(b) {
   const agora = Date.now();
+  if (b.modelos) return tarefaModelos();
   if (b.interpretar) {
     const ditado = String(b.interpretar.texto || '').trim().slice(0, 2000), conv = await ler(`wa:conv:${digitos(b.interpretar.wa)}`);
     if (!ditado) throw new Error('Dite ou escreva a tarefa');
@@ -612,7 +621,9 @@ async function tarefaPedido(b) {
   if (b.criar) {
     const conv = await ler(`wa:conv:${digitos(b.criar.wa)}`);
     if (!conv) throw new Error('Conversa não encontrada');
-    const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null, t = { id: uid(), ...tarefaNova(b.criar, conv, l, agora) };
+    const escolhido = b.criar.tipo !== 'lembrete' && b.criar.modelo ? (await tarefaModelos()).modelos.find(m => m.id === b.criar.modelo) : null;
+    if (b.criar.tipo !== 'lembrete' && b.criar.modelo && !escolhido?.ok) throw new Error('Este modelo não está aprovado na Meta agora. Escolha outro');
+    const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null, t = { id: uid(), ...tarefaNova(b.criar, conv, l, agora, escolhido) };
     t.wa = digitos(b.criar.wa);
     if (b.criar.trocar && !await tarefaCancelar(b.criar.trocar)) throw new Error('A tarefa antiga já foi cumprida ou cancelada');
     await supa('/images', { method: 'POST', body: JSON.stringify({ key: 'tarefa:' + t.id, data: JSON.stringify(t), created_at: t.em }) });

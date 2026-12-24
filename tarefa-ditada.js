@@ -5,7 +5,7 @@ const TF_CUSTO = 'cerca de R$ 0,32';
 // Prancheta com um certo: diferente do microfone, que é o do orçamento
 const TF_IC = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 13l2.200 2.200L15.500 11"/></svg>';
 let tf = null; // tarefa aberta: { wa, trocar, ditado, tipo, dia, hora, nome, texto, sempre, pago, duvida }
-let tfLista = [];
+let tfLista = [], tfMods = null; // tfMods: { recado: aprovado?, modelos: [{ id, titulo, texto, botoes, ok }] }
 
 const tfConv = wa => mktWa.convs.find(x => x.wa === wa);
 const tfLead = c => mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
@@ -14,7 +14,8 @@ const tfEm = () => tf.dia && tf.hora ? Date.parse(`${tf.dia}T${tf.hora}:00-03:00
 const tfPrimeiro = nome => { const x = String(nome || '').replace(/[^\p{L}' -]/gu, '').trim().split(/\s+/)[0]; return x ? x[0].toUpperCase() + x.slice(1).toLowerCase() : ''; };
 // As mesmas regras de lib/tarefa.js: até 24 h da última mensagem dele, no prazo grátis do anúncio (informado pela Meta), ou cobrada
 const tfVia = (c, em) => em < (c.ultimaRecebidaEm || 0) + 24 * 3600000 - 5 * 60000 ? 'livre' : em < (c.gratisAte || 0) - 10 * 60000 ? 'gratis' : 'paga';
-const tfTextoFinal = () => `Oi, ${tf.nome.trim() || 'tudo bem'}! Aqui é do atendimento de implantes dentários\n${tf.texto.replace(/\s+/g, ' ').trim() || '...'}\nÉ só responder por aqui que a gente continua o seu atendimento`;
+const tfModelo = () => tf.modelo && tfMods?.modelos.find(m => m.id === tf.modelo && m.ok);
+const tfTextoFinal = () => tfModelo()?.texto || `Oi, ${tf.nome.trim() || 'tudo bem'}! Aqui é do atendimento de implantes dentários\n${tf.texto.replace(/\s+/g, ' ').trim() || '...'}\nÉ só responder por aqui que a gente continua o seu atendimento`;
 
 async function tfPedir(tarefa) {
   if (!mktWaChave()) await mktWaChaveDoBanco();
@@ -80,14 +81,32 @@ function tfTela(corpo) {
 function tfFechar() { odVozParar(); document.getElementById('tfOverlay')?.remove(); }
 function tfAbrir(wa) {
   const c = tfConv(wa); if (!c) return;
-  tf = { wa, ditado: '', tipo: 'mensagem', dia: '', hora: '09:00', nome: tfPrimeiro(tfLead(c)?.nome || c.nome), texto: '', sempre: false, duvida: '' };
-  tfDitar();
+  tf = { wa, ditado: '', tipo: 'mensagem', dia: '', hora: '09:00', nome: tfPrimeiro(tfLead(c)?.nome || c.nome), texto: '', modelo: '', sempre: false, duvida: '' };
+  tfDitar(); tfLerModelos();
 }
 function tfMudar(id) {
   const t = tfLista.find(x => x.id === id), c = tfConv(mktWa.aberta); if (!t || !c) return;
   const [dia, hora] = new Date(t.em - 3 * 3600000).toISOString().slice(0, 16).split('T');
-  tf = { wa: c.wa, trocar: id, ditado: t.ditado || '', tipo: t.tipo, dia, hora, nome: t.nome === 'tudo bem' ? '' : t.nome || tfPrimeiro(tfLead(c)?.nome || c.nome), texto: t.texto, sempre: !!t.sempre, pago: tfVia(c, t.em) === 'paga' ? !!t.pago : undefined, duvida: '' };
-  tfConferir();
+  tf = { wa: c.wa, trocar: id, ditado: t.ditado || '', tipo: t.tipo, dia, hora, nome: t.nome === 'tudo bem' ? '' : t.nome || tfPrimeiro(tfLead(c)?.nome || c.nome), texto: t.modelo ? '' : t.texto, modelo: t.modelo?.id || '', sempre: !!t.sempre, pago: tfVia(c, t.em) === 'paga' ? !!t.pago : undefined, duvida: '' };
+  tfConferir(); tfLerModelos();
+}
+// Situação dos modelos na Meta agora. Só os aprovados podem ser escolhidos
+async function tfLerModelos() {
+  const este = tf;
+  try { tfMods = await tfPedir({ modelos: true }); } catch (e) { console.error('modelos', e); tfMods = tfMods || { erro: true, modelos: [] }; }
+  if (tf === este && document.getElementById('tfModelos')) { tfPintarModelos(); tfMexeu(); }
+}
+function tfEscolher(id) { tf.modelo = id; tfPintarModelos(); tfMexeu(); }
+function tfPintarModelos() {
+  const el = document.getElementById('tfModelos'), livre = document.getElementById('tfLivre');
+  if (!el) return;
+  if (tf.modelo && tfMods && !tfModelo()) { if (!tfMods.erro) toast('O modelo desta tarefa não está mais aprovado. Escolha outro', 'warning'); tf.modelo = ''; }
+  const op = (id, tit, sub) => `<label class="tf-mod"><input type="radio" name="tfMod" ${tf.modelo === id ? 'checked' : ''} onchange="tfEscolher('${id}')"><span><b>${tit}</b>${sub}</span></label>`;
+  const prontos = (tfMods?.modelos || []).filter(m => m.ok), espera = (tfMods?.modelos || []).filter(m => !m.ok);
+  el.innerHTML = op('', 'Meu texto', 'O que você ditou. Nenhum modelo novo é criado na Meta por causa dele.')
+    + prontos.map(m => op(escapeHtml(m.id), 'Modelo aprovado: ' + escapeHtml(m.titulo), escapeHtml(m.texto.replace(/^[^\n]*Aqui é[^\n]*\n/, '')))).join('')
+    + `<div class="form-hint">${!tfMods ? 'Vendo os modelos aprovados na Meta...' : tfMods.erro ? 'Não consegui ver os modelos aprovados agora.' : espera.length ? 'Em análise na Meta, aparecem aqui quando forem aprovados: ' + espera.map(m => escapeHtml(m.titulo)).join(', ') + '.' : ''}</div>`;
+  livre.hidden = !!tf.modelo;
 }
 function tfDitar() {
   tfTela(`<div class="od-ditado"><textarea class="form-input" id="odTexto" rows="5" autocapitalize="sentences" placeholder="Ex.: depois das festas, mandar uma mensagem perguntando se ela quer marcar a avaliação. Ou: me lembrar de ligar para ela dia 5 às 10 horas.">${escapeHtml(tf.ditado)}</textarea>
@@ -117,19 +136,26 @@ function tfConferir() {
     <div class="tf-op">${tipo('mensagem', 'Mandar mensagem para o lead')}${tipo('lembrete', 'Só me lembrar')}</div>
     <div class="tf-campos"><div><label class="form-label" for="tfDia">Dia</label><input type="date" class="form-input" id="tfDia" value="${tf.dia}" min="${fluxoHoje()}" oninput="tfMexeu('dia',this.value)"></div>
       <div><label class="form-label" for="tfHora">Hora</label><input type="time" class="form-input" id="tfHora" value="${tf.hora}" oninput="tfMexeu('hora',this.value)"></div>
-      ${msg ? `<div><label class="form-label" for="tfNome">Nome na mensagem</label><input class="form-input" id="tfNome" value="${escapeHtml(tf.nome)}" maxlength="40" autocomplete="off" oninput="tfMexeu('nome',this.value)"></div>` : ''}</div>
+    </div>
+    ${msg ? '<div class="form-label" style="margin-top:14px;">Qual mensagem</div><div id="tfModelos"></div>' : ''}
+    <div id="tfLivre">${msg ? `<div style="margin-top:12px;"><label class="form-label" for="tfNome">Nome na mensagem</label><input class="form-input" id="tfNome" value="${escapeHtml(tf.nome)}" maxlength="40" autocomplete="off" oninput="tfMexeu('nome',this.value)"></div>` : ''}
     <label class="form-label" for="tfTexto" style="margin-top:12px;">${msg ? 'Mensagem' : 'Lembrete'}</label>
-    <textarea class="form-input" id="tfTexto" rows="5" maxlength="500" style="font-size:16px;line-height:1.5;" oninput="tfMexeu('texto',this.value)">${escapeHtml(tf.texto)}</textarea>
-    ${msg ? `<div class="form-label" style="margin-top:12px;">Como vai chegar</div><div class="tf-previa" id="tfPrevia"></div>
+    <textarea class="form-input" id="tfTexto" rows="5" maxlength="500" style="font-size:16px;line-height:1.5;" oninput="tfMexeu('texto',this.value)">${escapeHtml(tf.texto)}</textarea></div>
+    ${msg ? `<div class="form-label" style="margin-top:12px;">Como vai chegar</div><div class="tf-previa" id="tfPrevia"></div><div id="tfAprova"></div>
     <label class="tf-sempre"><input type="checkbox" ${tf.sempre ? '' : 'checked'} onchange="tf.sempre=!this.checked"> Se a pessoa escrever antes desse dia, não mandar e me avisar</label>` : ''}
     <div id="tfCusto"></div>
     <div class="od-fim">${odB('Ditar de novo', 'tfDitar()', false)}${odB(tf.trocar ? 'Salvar mudança' : 'Confirmar tarefa', 'tfConfirmar()', true, '', 'tfConfirmarBt')}</div>`);
+  tfPintarModelos();
   tfMexeu();
 }
 function tfMexeu(campo, v) {
   if (campo) tf[campo] = v;
   const p = document.getElementById('tfPrevia'), el = document.getElementById('tfCusto'), h = tfHtmlCusto();
-  if (p) p.textContent = tfTextoFinal();
+  if (p) {
+    p.innerHTML = escapeHtml(tfTextoFinal()) + (tfModelo() ? `<span class="tf-bts">${tfModelo().botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : '');
+    const em = tfEm(), espera = !tf.modelo && tfMods && !tfMods.erro && !tfMods.recado && em > Date.now() && tfVia(tfConv(tf.wa), em) !== 'livre';
+    document.getElementById('tfAprova').innerHTML = espera ? '<div class="fx-aviso" style="margin-top:8px;">Para sair nesse dia, a Meta ainda precisa aprovar o formato usado em todos os textos ditados. Já foi pedido e vale uma vez só. Se não aprovar até lá, a mensagem não sai, nada é cobrado e você é avisado.</div>' : '';
+  }
   if (el._h !== h) { el.innerHTML = h; el._h = h; }
 }
 // Sempre à vista, antes de confirmar: se a mensagem é grátis ou cobrada no dia escolhido
@@ -145,13 +171,13 @@ function tfHtmlCusto() {
 }
 async function tfConfirmar() {
   const b = document.getElementById('tfConfirmarBt'), em = tfEm(), msg = tf.tipo === 'mensagem', c = tfConv(tf.wa);
-  if (!tf.texto.trim()) return toast(msg ? 'Escreva a mensagem' : 'Escreva o lembrete', 'warning');
+  if (!(msg && tf.modelo) && !tf.texto.trim()) return toast(msg ? 'Escreva a mensagem' : 'Escreva o lembrete', 'warning');
   if (!(em > Date.now())) return toast('Escolha um dia e uma hora que ainda não passaram', 'warning');
   if (msg && tfVia(c, em) === 'paga' && typeof tf.pago !== 'boolean') return toast('Escolha se a mensagem pode ser cobrada', 'warning');
   if (b.disabled) return;
   b.disabled = true;
   try {
-    await SaveOverlay.durante('Guardando a tarefa...', () => tfPedir({ criar: { wa: tf.wa, trocar: tf.trocar, tipo: tf.tipo, em, texto: tf.texto, nome: tf.nome, sempre: tf.sempre, pago: tf.pago, ditado: tf.ditado } }));
+    await SaveOverlay.durante('Guardando a tarefa...', () => tfPedir({ criar: { wa: tf.wa, trocar: tf.trocar, tipo: tf.tipo, em, texto: tf.texto, modelo: msg ? tf.modelo : '', nome: tf.nome, sempre: tf.sempre, pago: tf.pago, ditado: tf.ditado } }));
     tfFechar();
     toast(`Tarefa guardada para ${tfQuando(em)}`);
     await Promise.all([tfCarregar(), MktDB.carregar()]);
