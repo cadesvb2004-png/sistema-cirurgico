@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -1061,7 +1061,9 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (!valeAinda(conv)) return;
   let r = null;
   const noMotivo = conv.noite?.motivo && !conv.noite.motivo.m; // respondeu por que não tem interesse: tenta contornar uma vez
-  try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
+  const doAnuncio = noMotivo ? '' : noiteDoAnuncio(conv, conv.msgs.find(x => x.id === msgId)?.texto); // resposta certa, sem gastar IA
+  if (doAnuncio) { r = { id: 'anuncio', partes: noiteMensagem(n, 'anuncio', conv.noite?.vistos || [], dia) }; if (doAnuncio === 'reclama') r.partes = [{ texto: 'Desculpe a confusão, vou explicar melhor' }, ...r.partes]; }
+  else try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
   if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
   if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
     conv = await atualizarConv(ck, c => { if (!valeAinda(c)) return false; c.noite = { ...(c.noite || {}), nada: msgId }; });
@@ -1383,7 +1385,7 @@ async function receber(value) {
       if (perfil?.partes) {
         aviso.mudo = true;
         if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
-      } else noiteId = noiteDecidir(conv, msgNova);
+      } else noiteId = msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
     let noiteMsg = null, iaReserva = null, foto = null;

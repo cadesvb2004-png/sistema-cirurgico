@@ -150,6 +150,16 @@
       "texto": "O valor de {implante} referente ao anúncio é apenas o implante (pino de titânio) já com a cirurgia\n\nNesse valor não estão inclusos o provisório nem a coroa definitiva"
     },
     {
+      "id": "anuncio",
+      "titulo": "Já viu o preço completo e fala do valor do anúncio",
+      "assuntos": [
+        "pagamento",
+        "como",
+        "local"
+      ],
+      "texto": "O valor de {implante} do anúncio é só da cirurgia do implante, sem o provisório e sem a coroa\n\nO valor de {total} no Pix já é o implante completo de 1 dente, com a coroa e o provisório\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "total",
       "titulo": "Pergunta o preço completo: 1 implante",
       "assuntos": [
