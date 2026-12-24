@@ -7453,83 +7453,43 @@ async function gerarHtmlReceituario(paciente, receituario) {
 }
 
 
+// Texto único das recomendações: vale para a pré-cirúrgica e para a aba Solicitações
+const RECOMENDACOES_PRE = [
+  'Caso sua cirurgia seja de manhã, não durma muito tarde — procure ter pelo menos 8 horas de sono.',
+  'Faça uma boa alimentação na noite anterior. Evite refeições muito pesadas e gordurosas.',
+  'Em hipótese alguma deixe de tomar o café da manhã no dia da cirurgia.',
+  'Caso faça uso de remédio para controlar a pressão alta, não se esqueça de tomá-lo no dia da cirurgia.',
+  'O procedimento pode durar de 30 minutos até 4 horas. Vá ao banheiro e tome água antes, pois após iniciada a cirurgia não é possível parar.',
+  'Caso tenha optado por fazer a cirurgia com médico anestesista, lembre-se de levar seu acompanhante.',
+  'Não se esqueça de levar todos os remédios prescritos — 2 deles precisam ser tomados 1 hora antes da cirurgia.',
+  'Leve uma blusa de frio, pois a sala possui ar-condicionado.'
+];
+const RECOMENDACOES_POS = [
+  'Siga corretamente o tempo de repouso e atestado médico.',
+  'Evite exposição ao sol, passar ferro e ficar próximo a fontes de calor intenso.',
+  'Evite afazeres domésticos como limpeza da casa.',
+  'Caso tenha filhos pequenos, evite ficar abaixando para pegá-los.',
+  'Evite qualquer atividade física durante 10 dias.',
+  'Evite movimentos que abaixem a cabeça.',
+  'Durma nos primeiros dias de barriga para cima, com um travesseiro maior para manter a cabeça levemente inclinada.',
+  'Durante os 3 primeiros dias, fale apenas o necessário. Evite cantar e gritar — esses movimentos podem estimular o rompimento dos pontos.',
+  'A remoção dos pontos é feita de 10 a 15 dias após a cirurgia. Ligue para a recepção para agendar.',
+  'Caso tenha prótese antiga, evite usá-la sobre a região operada durante os 15 primeiros dias.',
+  'É normal sentir leve dor na região operada. Tome os remédios conforme prescrição.',
+  'É normal a região ficar inchada. Faça compressas de gelo: 5 minutos de gelo, 10 minutos de descanso.',
+  'É normal sangramento nos 2 primeiros dias. Faça um rolete com gaze e morda fazendo pressão por pelo menos 5 minutos.',
+  'É normal o rosto ficar roxo. A coloração vai evoluindo de roxo para marrom, depois amarelo, até desaparecer.',
+  'Não faça bochechos durante os 3 primeiros dias. A partir do terceiro dia, use clorexidina conforme prescrição.',
+  'Higienize bem todos os dentes. Na região operada, limpe com gaze embebida em clorexidina.',
+  'Carne de porco e derivados: PROIBIDOS durante os 10 primeiros dias.',
+  'Líquidos e refeições quentes: PROIBIDOS.',
+  'Alimentos liberados: sorvete, açaí, vitamina, leite, iogurte, mingau, omelete, sopa, macarrão, carne desfiada, carne moída, frutas amassadas.',
+  'Em caso de qualquer dúvida ou emergência, entre em contato com a recepção imediatamente.'
+];
+
 /* Gera o HTML das recomendações para PDF */
 function gerarHtmlRecomendacoes(paciente) {
   const hoje = new Date().toLocaleDateString('pt-BR');
-
-  const preItems = [
-    'Caso sua cirurgia seja de manhã, não durma muito tarde — procure ter pelo menos 8 horas de sono.',
-    'Faça uma boa alimentação na noite anterior. Evite refeições muito pesadas e gordurosas.',
-    'Em hipótese alguma deixe de tomar o café da manhã no dia da cirurgia.',
-    'Caso faça uso de remédio para controlar a pressão alta, não se esqueça de tomá-lo no dia da cirurgia.',
-    'O procedimento pode durar de 30 minutos até 4 horas. Vá ao banheiro e tome água antes de iniciar.',
-    'Caso tenha optado por cirurgia com médico anestesista, lembre-se de trazer acompanhante.',
-    'Não se esqueça de trazer todos os remédios prescritos — 2 deles precisam ser tomados 1 hora antes.',
-    'Leve uma blusa de frio, pois a sala possui ar-condicionado.'
-  ];
-
-  const posItems = [
-    'Siga corretamente o tempo de repouso e utilize o atestado médico fornecido.',
-    'Evite exposição ao sol, passar ferro e ficar próximo a fontes de calor intenso.',
-    'Evite afazeres domésticos pesados, como limpeza da casa.',
-    'Caso tenha filhos pequenos, evite abaixar para pegá-los.',
-    'Evite qualquer atividade física durante 10 dias.',
-    'Evite movimentos que inclinem a cabeça para baixo.',
-    'Durma nos primeiros dias em decúbito dorsal (barriga para cima) com um travesseiro maior.',
-    'Durante os 3 primeiros dias, fale apenas o necessário — evite cantar e gritar.',
-    'A remoção dos pontos ocorre entre 10 e 15 dias. Ligue para a recepção para agendar.',
-    'Caso possua prótese antiga, evite usá-la sobre a região operada nos 15 primeiros dias.',
-    'É normal sentir dor leve na região operada — tome os medicamentos conforme prescrito.',
-    'É normal inchaço na região. Aplique compressas de gelo: 5 min de gelo, 10 min de descanso.',
-    'É normal sangramento nos 2 primeiros dias. Faça rolo de gaze com pressão por 5 minutos.',
-    'É normal equimose (roxidão) no rosto — evolui de roxo para amarelo até desaparecer.',
-    'NÃO faça bochechos nos 3 primeiros dias. A partir do 3º dia, use clorexidina conforme prescrito.',
-    'Higienize bem todos os dentes. Na região operada, limpe com gaze embebida em clorexidina.',
-    'PROIBIDO: carne de porco e derivados nos 10 primeiros dias.',
-    'PROIBIDO: líquidos e alimentos quentes.',
-    'Alimentos liberados: sorvete, açaí, vitaminas, iogurte, mingau, omelete, sopa, carne moída, frutas amassadas.',
-    'Em caso de dúvida ou emergência, entre em contato com a recepção imediatamente.'
-  ];
-
-  const cabecalho = (titulo) => `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; padding-bottom:14px; border-bottom:2px solid #111;">
-      <div style="display:flex; align-items:center; gap:12px;">
-        <div style="width:40px; height:40px; border:2px solid #c9a96e; display:flex; align-items:center; justify-content:center; font-size:16px; font-weight:700; color:#c9a96e;">CV</div>
-        <div>
-          <div style="font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em;">Dr. Cádes Viana Barros</div>
-          <div style="font-size:10px; text-transform:uppercase; letter-spacing:0.15em; color:#c9a96e;">Implantodontista · CRO-DF 9547</div>
-        </div>
-      </div>
-      <div style="text-align:right; font-size:11px; color:#666; line-height:1.6;">
-        Paciente: ${paciente?.name || '—'}<br>
-        Prontuário: ${paciente?.prontuario || '—'}<br>
-        ${hoje}
-      </div>
-    </div>
-    <div style="background:#f0f0f0; padding:8px 14px; margin-bottom:18px; font-size:12px; color:#555; font-style:normal;">
-      Pensando no sucesso do seu tratamento, preparamos estas orientações com muito cuidado.
-      Siga cada recomendação fielmente — o resultado depende tanto do profissional quanto do paciente.
-    </div>
-    <div style="font-size:16px; font-weight:700; text-transform:uppercase; letter-spacing:0.12em; color:#c9a96e; margin-bottom:14px; border-bottom:1px solid #c9a96e; padding-bottom:6px;">${titulo}</div>`;
-
-  const renderItems = (items) => items.map(t =>
-    `<div style="display:flex; gap:10px; margin-bottom:10px; font-size:13px; line-height:1.6; color:#333;">
-      <span style="color:#c9a96e; font-weight:700; flex-shrink:0; margin-top:1px;">•</span>
-      <span>${t}</span>
-    </div>`
-  ).join('');
-
-  const assinatura = `
-    <div style="margin-top:30px; text-align:center;">
-      <div style="border-top:1px solid #333; width:260px; margin:0 auto 8px;"></div>
-      <div style="font-size:13px; font-weight:700;">Dr. Cádes Viana Barros</div>
-      <div style="font-size:11px; color:#666;">CRO-DF 9547 · Implantodontista</div>
-    </div>
-    <div style="margin-top:16px; text-align:center; font-size:10px; color:#999; border-top:1px solid #eee; padding-top:8px;">
-      Sistema Cirúrgico — Dr. Cádes Viana · ${hoje}
-    </div>`;
-
-  
 
   return `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -7583,40 +7543,10 @@ function gerarHtmlRecomendacoes(paciente) {
   </div>
 
   <div class="section-title">Recomendações Pré-Operatórias</div>
-  ${[
-    'Caso sua cirurgia seja de manhã, não durma muito tarde — procure ter pelo menos 8 horas de sono.',
-    'Faça uma boa alimentação na noite anterior. Evite refeições muito pesadas e gordurosas.',
-    'Em hipótese alguma deixe de tomar o café da manhã no dia da cirurgia.',
-    'Caso faça uso de remédio para controlar a pressão alta, não se esqueça de tomá-lo no dia da cirurgia.',
-    'O procedimento pode durar de 30 minutos até 4 horas. Vá ao banheiro e tome água antes, pois após iniciada a cirurgia não é possível parar.',
-    'Caso tenha optado por fazer a cirurgia com médico anestesista, lembre-se de levar seu acompanhante.',
-    'Não se esqueça de levar todos os remédios prescritos — 2 deles precisam ser tomados 1 hora antes da cirurgia.',
-    'Leve uma blusa de frio, pois a sala possui ar-condicionado.'
-  ].map(t => `<div class="item"><span>${t}</span></div>`).join('')}
+  ${RECOMENDACOES_PRE.map(t => `<div class="item"><span>${t}</span></div>`).join('')}
 
   <div class="section-title">Recomendações Pós-Operatórias</div>
-  ${[
-    'Siga corretamente o tempo de repouso e atestado médico.',
-    'Evite exposição ao sol, passar ferro e ficar próximo a fontes de calor intenso.',
-    'Evite afazeres domésticos como limpeza da casa.',
-    'Caso tenha filhos pequenos, evite ficar abaixando para pegá-los.',
-    'Evite qualquer atividade física durante 10 dias.',
-    'Evite movimentos que abaixem a cabeça.',
-    'Durma nos primeiros dias de barriga para cima, com um travesseiro maior para manter a cabeça levemente inclinada.',
-    'Durante os 3 primeiros dias, fale apenas o necessário. Evite cantar e gritar — esses movimentos podem estimular o rompimento dos pontos.',
-    'A remoção dos pontos é feita de 10 a 15 dias após a cirurgia. Ligue para a recepção para agendar.',
-    'Caso tenha prótese antiga, evite usá-la sobre a região operada durante os 15 primeiros dias.',
-    'É normal sentir leve dor na região operada. Tome os remédios conforme prescrição.',
-    'É normal a região ficar inchada. Faça compressas de gelo: 5 minutos de gelo, 10 minutos de descanso.',
-    'É normal sangramento nos 2 primeiros dias. Faça um rolete com gaze e morda fazendo pressão por pelo menos 5 minutos.',
-    'É normal o rosto ficar roxo. A coloração vai evoluindo de roxo para marrom, depois amarelo, até desaparecer.',
-    'Não faça bochechos durante os 3 primeiros dias. A partir do terceiro dia, use clorexidina conforme prescrição.',
-    'Higienize bem todos os dentes. Na região operada, limpe com gaze embebida em clorexidina.',
-    'Carne de porco e derivados: PROIBIDOS durante os 10 primeiros dias.',
-    'Líquidos e refeições quentes: PROIBIDOS.',
-    'Alimentos liberados: sorvete, açaí, vitamina, leite, iogurte, mingau, omelete, sopa, macarrão, carne desfiada, carne moída, frutas amassadas.',
-    'Em caso de qualquer dúvida ou emergência, entre em contato com a recepção imediatamente.'
-  ].map(t => `<div class="item"><span>${t}</span></div>`).join('')}
+  ${RECOMENDACOES_POS.map(t => `<div class="item"><span>${t}</span></div>`).join('')}
 
   <div style="margin-top:24px; font-size:13px; color:#555; font-style:normal; text-align:center;">
     Desejamos que você tenha uma excelente recuperação e que em breve possamos nos encontrar
@@ -20340,17 +20270,18 @@ function renderAbaSolicitacoes(p) {
   const lista = [
     ...(docs.receituarios || []).filter(d => d.origem === 'solicitacoes').map(d => ({ ...d, cat: 'Receituário', k: 'receituarios' })),
     ...(docs.solicitacoes || []).map(d => ({ ...d, cat: 'Exames', k: 'solicitacoes' })),
-    ...(docs.atestados || []).map(d => ({ ...d, cat: 'Atestado', k: 'atestados' }))
+    ...(docs.atestados || []).map(d => ({ ...d, cat: 'Atestado', k: 'atestados' })),
+    ...(docs.encaminhamentos || []).filter(d => d.origem === 'solicitacoes').map(d => ({ ...d, cat: 'Recomendações', k: 'encaminhamentos' }))
   ].sort((a, b) => (b.data || '').localeCompare(a.data || ''));
   window._solDocs = lista;
   const itens = lista.length ? lista.map((d, i) => `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);">
       <div>
         <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${orcDataHora(d.data)} · <span style="color:var(--champagne);font-weight:600;">${d.cat}</span></div>
-        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${escapeHtml(d.resumo || d.descricao || '')}</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:2px;">${escapeHtml(d.resumo || d.descricao || '')}${d.enviadoEm ? ` · <span style="color:var(--success);">Enviado pelo WhatsApp em ${orcDataHora(d.enviadoEm)}</span>` : ''}</div>
       </div>
       <div style="display:flex;gap:6px;flex-shrink:0;">
         <button class="sol-ver" onclick="solReimprimir(${i})" title="Abrir para ver ou imprimir" style="${PF_BTN_SEC}padding:6px 12px;">👁 Ver</button>
-        <button class="sol-pdf" onclick="solPdfAssinar(${i})" title="Salva o PDF e abre o Assinador gov.br" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>
+        ${d.k === 'encaminhamentos' ? '' : `<button class="sol-pdf" onclick="solPdfAssinar(${i})" title="Salva o PDF e abre o Assinador gov.br" style="${PF_BTN_SEC}padding:6px 12px;">🖨 PDF</button>`}
         <button class="sol-excluir" onclick="solExcluir(${i})" title="Excluir" style="${PF_BTN_SEC}padding:6px 12px;color:var(--danger);border-color:var(--danger);">✕ Excluir</button>
       </div>
     </div>`).join('') : `<div style="font-family:var(--sans);font-size:12px;color:var(--text-faint);padding:8px 0;">Nenhuma solicitação ainda</div>`;
@@ -20361,6 +20292,7 @@ function renderAbaSolicitacoes(p) {
       <button onclick="abrirFormExames()" style="${PF_BTN_SEC}">+ Solicitar exames</button>
       <button onclick="abrirFormImagem()" style="${PF_BTN_SEC}">+ Exames de imagem</button>
       <button onclick="abrirFormAtestado()" style="${PF_BTN_SEC}">+ Atestado</button>
+      <button id="solRecBtn" onclick="solRecomendacoes()" title="Gera o PDF e envia ao paciente pelo WhatsApp" style="${PF_BTN_SEC}">📲 Enviar recomendações</button>
     </div>
     <div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 16px;margin-bottom:18px;font-family:var(--sans);font-size:12px;color:var(--text-dim);line-height:1.6;">
       <b style="color:var(--text);">Assinatura digital:</b> o botão <b>PDF</b> salva o arquivo (na pasta Downloads) e já abre o Assinador gov.br em outra aba: é só arrastar o arquivo para lá (conta prata ou ouro). A farmácia confere em validar.iti.gov.br.
@@ -21132,6 +21064,108 @@ async function gerarAtestado() {
   const resumo = tipo === 'comparecimento' ? `Comparecimento em ${orcDataBR(dataISO)}, das ${ini} às ${fim}` : `Afastamento de ${dias} dia${dias > 1 ? 's' : ''} a partir de ${orcDataBR(dataISO)}`;
   await registrarDocPaciente(p, 'atestado', { descricao: `${titulo} — ${resumo}`, resumo, html, origem: 'solicitacoes' });
   recarregarAba('solicitacoes');
+}
+
+// ── Recomendações pré e pós-operatórias: um toque gera o PDF e manda na conversa do paciente ──
+function gerarHtmlRecomendacoesA4(p) {
+  const dataBR = new Date().toLocaleDateString('pt-BR');
+  const lista = itens => itens.map(t => `<div class="item rec">${escapeHtml(t)}</div>`).join('');
+  return solDocHtml('Recomendações', `<style>
+      .doc-a4 .item.rec { position:relative; padding:0 0 0 16px; margin-bottom:7px; border:0; font-size:12.5px; line-height:1.5; color:#333; }
+      .doc-a4 .item.rec::before { content:"•"; position:absolute; left:2px; color:#c9a96e; font-weight:700; }
+      .doc-a4 .section-title { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.1em; color:#c9a96e; margin:18px 0 10px; padding-bottom:5px; border-bottom:1px solid #e0e0e0; }
+    </style>
+    ${solCabecalho(dataBR)}
+    <div class="doc-title">Recomendações pré e pós-operatórias</div>
+    ${solDadosPaciente(p)}
+    <p>Pensando no sucesso do seu tratamento, elaboramos com bastante cuidado essas recomendações. É fundamental que você siga fielmente cada item. Lembre-se: o pleno sucesso do tratamento não depende somente do profissional, mas também do paciente.</p>
+    <div class="section-title">Recomendações pré-operatórias</div>${lista(RECOMENDACOES_PRE)}
+    <div class="section-title">Recomendações pós-operatórias</div>${lista(RECOMENDACOES_POS)}
+    <p style="margin-top:18px;text-align:center;color:#555;">Desejamos que você tenha uma excelente recuperação e que em breve possamos nos encontrar novamente para dar continuidade a esse processo de mudança de vida que já iniciou.</p>
+    <div class="footer">Sistema Cirúrgico — Dr. Cádes Viana · ${dataBR}</div>`);
+}
+const solRecFone = p => p.particular?.whatsapp || p.conditions?.whatsapp || '';
+function solRecTexto(p) {
+  const n = (p.name || '').trim().split(/\s+/)[0] || '';
+  return `Olá${n ? ', ' + n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : ''}! Seguem as suas recomendações pré e pós-operatórias. Leia com atenção antes da cirurgia e guarde para consultar depois. Qualquer dúvida, é só chamar.`;
+}
+// Guarda em Solicitações e Documentos (uma linha por dia; reenviar não apaga a data do envio)
+async function solRecRegistrar(x, enviado) {
+  const dia = new Date().toISOString().slice(0, 10), descricao = 'Recomendações Pré e Pós-Cirúrgicas';
+  const antes = (x.p.documentos?.encaminhamentos || []).find(d => d.descricao === descricao && (d.data || '').startsWith(dia));
+  const enviadoEm = enviado ? new Date().toISOString() : antes?.enviadoEm;
+  await registrarDocPaciente(x.p, 'encaminhamento', { descricao, resumo: 'Pré e pós-operatórias', html: x.html, origem: 'solicitacoes', ...(enviadoEm ? { enviadoEm } : {}) });
+  if (state.currentPatient?.id === x.p.id && state.fichaAba === 'solicitacoes') recarregarAba('solicitacoes');
+}
+let _solRecIndo = false;
+async function solRecomendacoes() {
+  const p = state.currentPatient;
+  if (!p || _solRecIndo) return;
+  const ult = (p.documentos?.encaminhamentos || []).filter(d => d.origem === 'solicitacoes' && d.enviadoEm).map(d => d.enviadoEm).sort().pop();
+  if (ult && !confirm(`As recomendações já foram enviadas a este paciente em ${orcDataHora(ult)}. Enviar de novo?`)) return;
+  _solRecIndo = true;
+  try {
+    const x = { p, html: gerarHtmlRecomendacoesA4(p), nome: `Recomendações - ${p.name || ''}`.replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf' };
+    let c = null;
+    await SaveOverlay.durante('Gerando as recomendações...', async () => {
+      x.arquivo = new File([await gerarPdfDocA4(x.html)], x.nome, { type: 'application/pdf' });
+      // Relê as conversas: ele pode ter escrito agora há pouco e aberto as 24 h
+      if (mktDig(solRecFone(p)).length >= 10) {
+        try { if (!mktWaChave()) await mktWaChaveDoBanco(); if (mktWaChave()) await mktWaCarregar(); } catch (e) { console.error('recomendações, conversas:', e); }
+        c = await fluxoConversaDe(solRecFone(p));
+      }
+    });
+    x.url = URL.createObjectURL(x.arquivo);
+    x.temConversa = !!c;
+    if (mktWaJanelaAberta(c)) {
+      const texto = solRecTexto(p);
+      let j = null;
+      try {
+        const l = mkt.leads.find(i => i.id === c.leadId || mktMesmoFone(i.fone, c.wa));
+        j = await SaveOverlay.durante('Enviando ao paciente...', async () => {
+          const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(x.arquivo); });
+          return mktWaEnviar({ para: c.wa, documento: { b64, nome: x.nome }, texto, leadId: l?.id || c.leadId, nome: c.nome, semFunil: true });
+        });
+      } catch (e) { console.error('recomendações:', e); x.erro = e.message || String(e); }
+      if (j) { // já foi: daqui em diante nenhum erro pode aparecer como "não enviou"
+        mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq: x.nome, localUrl: x.url, status: 'sent' });
+        toast(`Recomendações enviadas para ${p.name || 'o paciente'}`);
+        await solRecRegistrar(x, true).catch(e => { console.error('recomendações, registro:', e); toast('Enviado ao paciente, mas não consegui anotar na ficha: ' + e.message, 'warning'); });
+        return;
+      }
+    }
+    solRecTela(x);
+    await solRecRegistrar(x, false);
+  } catch (e) { console.error('recomendações:', e); toast('Erro ao gerar as recomendações: ' + (e.message || e), 'danger'); }
+  finally { _solRecIndo = false; }
+}
+// Quando o sistema não pode mandar sozinho: envio pelo WhatsApp do aparelho
+function solRecTela(x) {
+  window._solRec = x;
+  const fone = mktDig(solRecFone(x.p)).length >= 10;
+  const motivo = x.erro ? `O envio automático falhou: ${escapeHtml(x.erro)}.`
+    : !fone ? 'Este paciente está sem WhatsApp no cadastro.'
+    : x.temConversa ? 'Passaram 24 h da última mensagem deste paciente e a Meta não deixa o sistema enviar sozinho.'
+    : 'Este paciente ainda não tem conversa no WhatsApp do sistema, e a Meta só deixa enviar sozinho para quem escreveu nas últimas 24 h.';
+  const comp = !!navigator.canShare?.({ files: [x.arquivo] });
+  const ov = finOverlay('solRecOverlay', 'Enviar recomendações', `<div class="fx-aviso" style="margin-bottom:12px;">${motivo}</div>
+    <div style="font-size:13px;line-height:1.6;">O PDF de <b>${escapeHtml(x.p.name || '')}</b> está pronto. ${comp ? 'Toque em <b>Compartilhar</b> e escolha o WhatsApp do paciente.' : fone ? 'Ao tocar em <b>Baixar e abrir conversa</b>, a conversa abre com a mensagem escrita: arraste o PDF para ela.' : 'Baixe o PDF para enviar.'}</div>`,
+    `<button onclick="window.open(window._solRec.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
+     <button onclick="solRecManual()" style="${comp ? PF_BTN_SEC : PF_BTN_PRI}">${fone ? 'Baixar e abrir conversa' : 'Baixar PDF'}</button>
+     ${comp ? `<button onclick="solRecManual(true)" style="${PF_BTN_PRI}">Compartilhar</button>` : ''}`);
+  ov.firstElementChild.lastElementChild.style.flexWrap = 'wrap';
+}
+async function solRecManual(compartilhar) {
+  const x = window._solRec, num = fluxoNumero({ fone: solRecFone(x.p) }), texto = solRecTexto(x.p);
+  if (compartilhar) {
+    try { await navigator.share({ files: [x.arquivo], title: x.nome, text: texto }); }
+    catch (e) { if (e.name !== 'AbortError') toast('Não consegui compartilhar: ' + e.message, 'danger'); return; }
+  } else {
+    const a = document.createElement('a'); a.href = x.url; a.download = x.nome; document.body.appendChild(a); a.click(); a.remove();
+    if (num.length >= 12) window.open(`https://wa.me/${num}?text=${encodeURIComponent(texto)}`, '_blank');
+    toast(num.length >= 12 ? 'PDF baixado: arraste para a conversa do WhatsApp' : 'PDF baixado');
+  }
+  document.getElementById('solRecOverlay')?.remove();
 }
 
 // ── Relatório cirúrgico assinado no gov.br (PDF enviado pelo usuário) ──
