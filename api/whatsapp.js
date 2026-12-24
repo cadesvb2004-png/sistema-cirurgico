@@ -11,8 +11,8 @@
 // WHATSAPP_PHONE_ID, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN, WHATSAPP_SISTEMA_CHAVE.
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
-const { dadosDaConversa } = require('../lib/dados-paciente.js');
-const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
+const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
 const { iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
@@ -462,6 +462,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   let conv = await ler(ck);
   const d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
   if (d.espera) return false;
+  if (!d.fim) await guardarDadosPaciente(ck, st.leadId, []).catch(() => {}); // corrige antes um nome lido errado
   let l = d.fim ? null : await ler(`lead:${st.leadId}`);
   if (!sumiuEtapa(l)) { await supa(versao, { method: 'DELETE' }); return false; }
   // Reserva antes de escrever: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
@@ -475,8 +476,8 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   }
   const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
-  let textos = iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
-  const daIA = !!textos;
+  let textos = d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const daIA = !!textos && !d.onde.ja;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
   const era = conv.msgs[conv.msgs.length - 1].id;
@@ -486,7 +487,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   if (titulos.length) partes.push({ interativo: { texto: partes.pop().texto, ...opcoes } });
   let falha = '';
   // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"
-  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, lembrete: 's' + (d.vez + 1), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
+  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1) }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
   catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
   l = await ler(`lead:${st.leadId}`);
   if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -739,6 +740,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const vistos = [...(c.noite?.vistos || [])], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
+    if (!r?.pessoa) partes = noiteLembrarDados(n, c, id, partes);
     const aj = !r?.pessoa && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
@@ -759,9 +761,15 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
 // Lê tudo de novo do banco: nome e data costumam chegar em duas mensagens ao mesmo tempo.
 async function guardarDadosPaciente(ck, leadId, avisos) {
   const conv = await ler(ck), d = conv && dadosDaConversa(conv.msgs);
-  if (!d || (!d.nome && !d.nascimento)) return;
-  const l = await ler(`lead:${leadId}`);
+  const l = d && await ler(`lead:${leadId}`);
   if (!l || l.pid) return; // já é paciente: vale o cadastro
+  // Nome lido errado antes ("Funciona sábado"): volta o do perfil do WhatsApp
+  if (l.dadosLidos?.nome && !nomeServe(l.dadosLidos.nome)) {
+    if (l.nome === l.dadosLidos.nome) { hist(l, `Nome lido errado da conversa (${l.nome}): voltou o do perfil`); l.nome = semAcento(conv.nome || '').toUpperCase(); }
+    delete l.dadosLidos.nome;
+    if (!d.nome && !d.nascimento) await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  }
+  if (!d.nome && !d.nascimento) return;
   const lido = l.dadosLidos || {}, novo = {};
   // Só o que mudou desde a última leitura: o que a clínica corrigir à mão não é desfeito
   if (d.nome && d.nome !== lido.nome) novo.nome = d.nome;
@@ -917,7 +925,7 @@ async function receber(value) {
       conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), perfil.id])];
     } else if (noiteId) {
       let vistos = conv.noite?.vistos || [];
-      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv));
+      noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv)));
       const aj = perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };

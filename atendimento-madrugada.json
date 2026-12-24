@@ -27,7 +27,9 @@
     "depois": "Agora não",
     "complano": "Sim, pelo plano",
     "semplano": "Não, sem plano",
-    "duvida": "Tenho uma dúvida"
+    "duvida": "Tenho uma dúvida",
+    "qualfenelon": "Clínica Fenelon",
+    "qualclinica": "Consultório"
   },
   "mensagens": [
     {
@@ -423,6 +425,30 @@
       "id": "panpedido",
       "titulo": "Panorâmica: legenda do pedido enviado sozinho (sem plano)",
       "texto": "Prontinho, {nome}! Este é o seu pedido da panorâmica. Não precisa imprimir, é só mostrar no celular\nOs endereços e os telefones da Fenelon estão no pedido"
+    },
+    {
+      "id": "qual",
+      "titulo": "Panorâmica: perguntou de dia, horário ou endereço e não dá para saber se é da Fenelon ou do consultório",
+      "opcoes": [
+        "qualfenelon",
+        "qualclinica"
+      ],
+      "texto": "Você está falando da clínica Fenelon, para fazer a panorâmica, ou do nosso consultório, para a consulta?"
+    },
+    {
+      "id": "fenelonhora",
+      "titulo": "Panorâmica: dia ou horário da Fenelon",
+      "texto": "Para confirmar o horário e se abre no sábado, é só chamar a Fenelon no telefone (61) 3030-5400 ou no WhatsApp (61) 99619-2026. Eles informam a unidade mais perto de você"
+    },
+    {
+      "id": "fenelonlocal",
+      "titulo": "Panorâmica: endereço da Fenelon",
+      "texto": "A Fenelon tem unidades em quase todas as cidades satélites do Distrito Federal\n\nOs endereços e os telefones vão no seu pedido da panorâmica"
+    },
+    {
+      "id": "faltadados",
+      "titulo": "Panorâmica: respondeu uma pergunta e ainda faltam os dados",
+      "texto": "Para eu gerar o seu pedido da panorâmica, me manda por favor {falta}"
     },
     {
       "id": "dadosplano",
