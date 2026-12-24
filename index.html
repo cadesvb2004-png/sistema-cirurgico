@@ -22922,7 +22922,7 @@ async function mktInfoSalvar(btn) {
 function mktHtmlConversas() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   mktWaCarregarOpus();
-  const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta);
+  const ab = mktWa.aberta && mktWa.convs.find(c => c.wa === mktWa.aberta), porEtapa = mktWaContarEtapas();
   return `<div class="mkt-wa ${ab ? 'com-chat' : ''}" data-keep-case>
     <div class="mkt-wa-lista">
       <div class="mkt-wa-ltopo">
@@ -22936,7 +22936,7 @@ function mktHtmlConversas() {
           <button class="mkt-wa-filtro ${mktWa.filtro === 'arq' ? 'ativo' : ''}" onclick="mktWaFiltrar(this,'arq')">Arquivadas</button>
           <select class="mkt-wa-filtro ${mktWaFiltroEtapa() ? 'ativo' : ''}" id="mktWaEtapa" aria-label="Filtrar por etapa do funil" onchange="mktWaFiltrar(this,this.value);this.blur()">
             <option value="">Etapa do funil</option>
-            ${[...MKT_ETAPAS].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(e => `<option value="et:${e.id}"${mktWaFiltroEtapa() === e.id ? ' selected' : ''}>${escapeHtml(e.nome)}</option>`).join('')}
+            ${[...MKT_ETAPAS].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(e => `<option value="et:${e.id}"${mktWaFiltroEtapa() === e.id ? ' selected' : ''}>${escapeHtml(e.nome)} (${porEtapa[e.id] || 0})</option>`).join('')}
           </select>
         </div>
       </div>
@@ -22950,6 +22950,23 @@ function mktHtmlConversas() {
 const mktWaArquivada = l => !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
 // Filtro por etapa do funil ("et:perdido"): inclui as arquivadas, porque o perdido por falta de resposta fica lá
 const mktWaFiltroEtapa = () => mktWa.filtro.startsWith('et:') ? mktWa.filtro.slice(3) : '';
+// Quantas conversas há em cada etapa, para o número ao lado do nome no filtro
+function mktWaContarEtapas() {
+  const n = {};
+  mktWa.convs.forEach(c => {
+    const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+    if (l) { const id = mktEtapa(l.etapa).id; n[id] = (n[id] || 0) + 1; }
+  });
+  return n;
+}
+function mktWaEtapasAtualizar() {
+  const sel = document.getElementById('mktWaEtapa'); if (!sel) return;
+  const n = mktWaContarEtapas();
+  [...sel.options].slice(1).forEach(o => {
+    const id = o.value.slice(3), t = `${mktEtapa(id).nome} (${n[id] || 0})`;
+    if (o.textContent !== t) o.textContent = t;
+  });
+}
 function mktWaPassaFiltro(c, l) {
   const et = mktWaFiltroEtapa();
   return et ? !!l && mktEtapa(l.etapa).id === et : mktWa.filtro !== 'nl' || mktWaNaoLidas(c) > 0;
@@ -23022,7 +23039,7 @@ function mktWaFiltrar(btn, filtro) {
   mktWaListaAtualizar();
   document.getElementById('mktWaItens').scrollTop = 0;
 }
-function mktWaListaAtualizar() { const el = document.getElementById('mktWaItens'); if (el) el.innerHTML = mktHtmlWaItens(); else mktRender(); }
+function mktWaListaAtualizar() { const el = document.getElementById('mktWaItens'); if (el) { el.innerHTML = mktHtmlWaItens(); mktWaEtapasAtualizar(); } else mktRender(); }
 // ---------- Primeira letra de cada frase em maiúscula ao digitar (campos com data-frase), como no WhatsApp ----------
 // Só mexe na letra que acabou de ser digitada. Quem apagar a maiúscula e digitar de novo fica com a minúscula.
 (function () {
