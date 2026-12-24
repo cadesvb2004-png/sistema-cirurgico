@@ -90,6 +90,11 @@
       "texto": "{cumprimento}! Tudo bem?\n\nVou te mandar as opções de novo, é só tocar em uma delas"
     },
     {
+      "id": "pfentendi",
+      "titulo": "Perguntas iniciais: escreveu algo da pergunta anterior (\"unitário\"). Mostra que entendeu e repete a pergunta",
+      "texto": "Entendi que você {entendido}\n\nAgora eu preciso que você aperte um dos botões abaixo"
+    },
+    {
       "id": "pfdenovo",
       "titulo": "Perguntas iniciais: não deu para entender a resposta",
       "texto": "Só para eu anotar certinho"
