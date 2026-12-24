@@ -1171,6 +1171,15 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-robo.on i { background:#0b8f45; }
 .mkt-wa-robo.on i::after { left:23px; }
 .mkt-wa-robo:disabled { opacity:.5; }
+/* Tarefa ditada (tarefa-ditada.js) */
+.tf-linha { display:flex; align-items:center; gap:8px; padding:8px 16px; background:#e7f3ff; border-bottom:1px solid #bcd7f0; color:#1a1a1a; font-size:13px; line-height:1.4; } .tf-linha.ver { background:#fff1d6; border-color:#e6c98a; }
+.tf-linha > div { flex:1; min-width:0; } .tf-linha b { display:block; } .tf-linha span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.tf-linha button { flex:0 0 auto; max-width:110px; min-height:36px; padding:6px 10px; border:1px solid #8aa; border-radius:8px; background:#fff; color:#1a1a1a; font:inherit; font-size:12.5px; cursor:pointer; }
+.tf-op { display:flex; flex-wrap:wrap; gap:10px 20px; margin-top:14px; font-size:14px; } .tf-op input,.tf-custo input,.tf-sempre input { accent-color:var(--champagne); width:18px; height:18px; flex:0 0 auto; } .tf-op label,.tf-custo label,.tf-sempre { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.tf-campos { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; } .tf-campos > div { flex:1 1 140px; min-width:0; } .tf-campos input { font-size:16px; }
+.tf-previa { white-space:pre-wrap; overflow-wrap:anywhere; background:#d9fdd3; color:#111b21; border-radius:8px; padding:8px 12px; font-size:14px; line-height:1.45; } .tf-sempre { margin-top:12px; font-size:13px; }
+.tf-custo { margin-top:14px; padding:12px 14px; border:1px solid var(--border); font-size:13px; line-height:1.5; color:var(--text); } .tf-custo b { display:block; font-size:16px; } .tf-custo label { margin-top:10px; font-size:14px; }
+.tf-custo.gratis { background:#e3f5e8; border-color:#0b7a3b; color:#0b3d20; } .tf-custo.paga { background:#fdeceb; border-color:#c5221f; color:#5c1210; }
 .mkt-wa-cab-txt { flex:1; min-width:0; }
 .mkt-wa-cab-nome { font-size:16px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .mkt-wa-cab-sub { font-size:13px; line-height:20px; color:var(--wa-sec); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -1272,7 +1281,9 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
   .mkt-wa.com-chat { position:fixed; inset:0; z-index:8500; height:100dvh; }
   .mkt-wa.com-chat .mkt-wa-lista { display:none; }
   .mkt-wa-voltar { display:flex; margin-left:-8px; }
-  .mkt-wa-cab { height:auto; padding:calc(6px + env(safe-area-inset-top)) 10px 6px; border-left:0; gap:8px; }
+  .mkt-wa-cab { height:auto; padding:calc(6px + env(safe-area-inset-top)) 10px 6px; border-left:0; gap:3px; }
+  .mkt-wa-cab .mkt-wa-icbtn { padding:8px 5px; } .mkt-wa-cab-txt { margin-left:5px; }
+  .mkt-wa-cab-nome { font-size:14px; line-height:17px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .mkt-wa-msgs { padding:12px 4% 8px; }
   .mkt-wa-msg { max-width:85%; font-size:16px; line-height:21px; }
   .mkt-wa-envio { padding:5px 6px calc(5px + env(safe-area-inset-bottom)); gap:6px; }
@@ -23696,6 +23707,7 @@ function mktHtmlWaChat(c) {
       ${mktWaAvatarConv(c, l, true)}
       <div class="mkt-wa-cab-txt"><div class="mkt-wa-cab-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</div><div class="mkt-wa-cab-sub">${escapeHtml(sub)}</div></div>
       <span id="mktWaRobo">${mktWaRoboHtml(c, l)}</span>
+      <button class="mkt-wa-icbtn" onclick="tfAbrir('${c.wa}')" title="Gravar tarefa" aria-label="Gravar tarefa">${TF_IC}</button>
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
       <button class="mkt-wa-icbtn" onclick="odAbrirConversa('${c.wa}')" title="Ditar orçamento" aria-label="Ditar orçamento">${odMic}</button>
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>

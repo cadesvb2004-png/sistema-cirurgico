@@ -2,6 +2,8 @@
 // Quem cumpre é o servidor (tarefasRodar, em api/whatsapp.js), mesmo com o computador desligado. Cada tarefa fica em tarefa:<id>.
 // O microfone é o mesmo do orçamento ditado (orcamento-ditado.js), por isso os campos usam os mesmos ids: odTexto, odMicBt e odVozTxt.
 const TF_CUSTO = 'cerca de R$ 0,32';
+// Prancheta com um certo: diferente do microfone, que é o do orçamento
+const TF_IC = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0M9 13l2.200 2.200L15.500 11"/></svg>';
 let tf = null; // tarefa aberta: { wa, trocar, ditado, tipo, dia, hora, nome, texto, sempre, pago, duvida }
 let tfLista = [];
 
@@ -22,7 +24,7 @@ async function tfPedir(tarefa) {
   return j;
 }
 
-/* ---------- Faixa no alto da conversa ---------- */
+/* ---------- Faixa no alto da conversa: só aparece quando há tarefa ---------- */
 async function tfCarregar() {
   try { tfLista = ((await supaFetch(`/images?select=data&key=like.${encodeURIComponent('tarefa:')}%25&order=created_at&limit=2000`)) || []).map(r => odLinha(r.data)).filter(Boolean); } catch (_) { return; }
   tfPintarFaixa();
@@ -41,7 +43,7 @@ function tfFaixa(c) {
     const tit = t.st === 'agendada' ? `${msg ? 'Mensagem' : 'Lembrete'} em ${tfQuando(t.em)}${custo}` : t.st === 'rodando' ? 'Cumprindo a tarefa agora' : t.st === 'lembrada' ? 'Lembrete' : 'Mensagem não enviada: ' + (t.porque || '');
     return `<div class="tf-linha ${['parada', 'falhou', 'lembrada'].includes(t.st) ? 'ver' : ''}"><div><b>${escapeHtml(tit)}</b><span>${escapeHtml(t.texto)}</span></div>
       ${t.st === 'agendada' ? bt(t, 'tfMudar(this.dataset.id)', 'Mudar') + bt(t, 'tfCancelar(this)', 'Cancelar') : t.st === 'rodando' ? '' : (msg ? bt(t, 'tfEnviarJa(this)', 'Enviar agora') : '') + bt(t, 'tfVisto(this)', msg ? 'Não enviar' : 'Feito')}</div>`;
-  }).join('') + `<button class="tf-novo" onclick="tfAbrir('${c.wa}')">${odMic}Gravar tarefa</button>`;
+  }).join('');
 }
 async function tfAcao(btn, pedido, ok) {
   btn.disabled = true;
