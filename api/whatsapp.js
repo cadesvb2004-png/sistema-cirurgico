@@ -13,8 +13,9 @@
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
-const { desfechoDe, iaLigada, iaAtende, iaResponder, iaRetomar } = require('../lib/ia.js');
+const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaRetomar } = require('../lib/ia.js');
 const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
+const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir } = require('../lib/perfil.js');
@@ -316,6 +317,7 @@ const DIA = 24 * 3600000;
 function silencioDecidir(l, conv, a, agora) {
   if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) return null;
   const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
+  if (l.retorno && !l.retorno.avisado) return null; // combinou um dia para falar
   if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
   if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0);
@@ -328,6 +330,27 @@ function silencioDecidir(l, conv, a, agora) {
   // Só no dia dele: o que passou mais de um dia não é mandado atrasado
   return m && idade < (m.dias + 1) * DIA && agora - clinica[clinica.length - 1].em > DIA / 2 ? { modelo: m } : null;
 }
+// Pediu para deixar para depois e o dia chegou: manda o "oi". Sem mensagem grátis possível (ou se ela falhar), avisa o celular da clínica
+async function retornoChamar(id, a, agora) {
+  const l = await ler(`lead:${id}`), conv = l && await ler(`wa:conv:${digitos(l.wa)}`), como = l && retornoComo(l, conv, a, agora, horaBrasilia);
+  if (!como) return;
+  l.retorno.avisado = agora; // marca antes: se falhar, não repete a cada hora
+  hist(l, 'Chegou o dia de chamar de novo');
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  const base = { para: conv?.wa, leadId: l.id, auto: true, noite: 'retorno', lembrete: 'volta' }, r = a.retorno;
+  const reserva = (a.modelos || []).find(m => m.nome === r.reserva);
+  const modos = como === 'livre' ? [{ interativo: { texto: r.texto, botoes: r.botoes.map(t => ({ id: /^não/i.test(t) ? 'interesse|nao' : 'modelo|sim', t })) } }]
+    : como === 'modelo' ? [{ nome: r.nome, texto: r.texto, botoes: r.botoes }, reserva].filter(m => m?.nome).map(m => ({ template: { nome: m.nome, texto: m.texto, botoes: m.botoes } })) : [];
+  let saiu = false;
+  for (const m of modos) { // o modelo próprio ainda pode estar em análise na Meta: aí vai o do 3º dia, já aprovado
+    try { await enviar({ ...base, ...m }); saiu = true; break; } catch (e) { console.error('retorno', e.message); }
+  }
+  const atual = await ler(`lead:${id}`);
+  if (atual) { hist(atual, saiu ? 'Mensagem do dia combinado enviada pelo sistema' : 'A mensagem do dia combinado precisa ser enviada pela clínica'); await gravar(`lead:${id}`, atual, atual.criadoEmMs); }
+  if (!saiu) await avisarAparelhos({ titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para falar hoje. O sistema não conseguiu mandar sozinho: chame você.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
+}
+// Datas que leads disseram antes de o sistema ler sozinho (conferidas nas conversas em 24/12/2026). Pode sair depois de 09/01/2027
+const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30' };
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
   const rows = await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`);
@@ -337,15 +360,11 @@ async function varrerSilencio(a, agora) {
     body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(rows[0].created_at) + 1) }) });
   if (!reservou || !reservou.length) return;
   for (const x of await lerPrefixo('lead:')) {
-    // Pediu para deixar para depois e o dia chegou: avisa a clínica (fora das 24 h da Meta a mensagem não pode sair sozinha)
-    if (x.retorno && !x.retorno.avisado && x.retorno.em <= agora && !x.optout && !x.pid && x.etapa !== 'perdido' && autoNaJanela(a, agora)) {
+    if (x.retorno && !x.retorno.avisado && x.retorno.em <= agora) await retornoChamar(x.id, a, agora).catch(e => console.error('retorno', x.id, e.message));
+    const lida = RETORNOS_LIDOS[x.id];
+    if (lida && !x.retorno && !x.retornoLido && !x.pid && x.etapa !== 'perdido' && retornoEm(lida) > agora - DIA) {
       const l = await ler(`lead:${x.id}`).catch(() => null);
-      if (l?.retorno && !l.retorno.avisado) {
-        l.retorno.avisado = agora;
-        hist(l, 'Chegou o dia de chamar de novo');
-        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-        await avisarAparelhos({ titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para deixar para depois. Hoje é o dia de voltar a falar.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
-      }
+      if (l && !l.retorno) { l.retornoLido = true; marcarRetorno(l, lida); await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {}); }
     }
     if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa'].includes(x.etapa)) continue;
     try {
@@ -443,17 +462,26 @@ function perderNomeSujo(l, porque) {
   setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
 }
 const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa);
+function marcarRetorno(l, dia) {
+  const x = dia || diaDe(Date.now() + RETORNO_DIAS * DIA);
+  l.retorno = { em: retornoEm(x), dito: !!dia };
+  hist(l, `Prefere deixar para depois: chamar de novo em ${x.split('-').reverse().join('/')}`);
+}
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
+// Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
+const querMotivo = (conv, l, msg, cfg) => (['n|semint', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b/i.test(msg.texto))
+  && iaLigada(cfg) && !conv.noite?.motivo && !noiteAssumida(conv) && noiteAtende(conv, { ...l, etapa: l.etapa === 'perdido' ? 'conversa' : l.etapa })
+  && (conv.noite?.vistos || []).some(x => x === 'pfsimulacao' || !/^(pf|inicio|audio|naoentendi)/.test(x));
+// O motivo que ele escreveu vale mais que o "Não tem interesse" do botão
+const comMotivo = (conv, d) => d?.motivo === 'Não tem interesse' && conv.noite?.motivo?.m ? { ...d, motivo: conv.noite.motivo.m } : d;
 function aplicarDesfecho(l, d) {
   if (d.motivo) {
     l.motivoPerda = d.motivo; l.desfecho = true; delete l.retorno;
-    setEtapa(l, 'perdido', `Perdido: ${d.motivo} (disse na conversa). Conversa arquivada`);
+    setEtapa(l, 'perdido', `Perdido: ${d.motivo} (${d.porque || 'disse na conversa'}). Conversa arquivada`);
     l.arquivadoEm = l.etapaEm;
   } else {
-    const em = Date.parse(diaBrasilia(Date.now() + (d.dias || RETORNO_DIAS) * DIA) + 'T09:00:00-03:00');
-    l.retorno = { em, dito: !!d.dias };
-    hist(l, `Prefere deixar para depois: chamar de novo em ${diaBrasilia(em).split('-').reverse().join('/')}`);
+    marcarRetorno(l, d.dia);
   }
 }
 async function sumiuMarcar(conv, leadId) {
@@ -493,7 +521,8 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou?.length) return false;
   if (d.perder) {
-    perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
+    if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
+    else aplicarDesfecho(l, comMotivo(conv, { motivo: 'Não tem interesse', porque: d.onde.id === 'motivo' ? 'tocou em "Não tenho interesse" e não disse o motivo' : 'não respondeu depois que tentamos contornar' }));
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
@@ -501,8 +530,10 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   const continuar = d.onde.id === 'continuar' && !d.vez;
-  let textos = continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
-  const daIA = !!textos && !d.onde.ja && !continuar;
+  // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
+  const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
+  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'Quer continuar com o atendimento?'] : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const daIA = !!textos && !doisPrecos && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
   const era = conv.msgs[conv.msgs.length - 1].id;
@@ -755,7 +786,9 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   let conv = await ler(ck);
   if (!valeAinda(conv)) return;
   let r = null;
-  try { r = await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
+  const noMotivo = conv.noite?.motivo && !conv.noite.motivo.m; // respondeu por que não tem interesse: tenta contornar uma vez
+  try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
+  if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
   if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
     conv = await atualizarConv(ck, c => { if (!valeAinda(c)) return false; c.noite = { ...(c.noite || {}), nada: msgId }; });
     if (conv?.noite?.nada === msgId) await sumiuMarcar(conv, leadId).catch(e => console.error('sumiu', e.message));
@@ -770,16 +803,22 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
     if (!r?.pessoa) partes = noiteLembrarDados(n, c, id, partes);
-    const aj = !r?.pessoa && !r?.desfecho && partes && perfilResposta(n, c, id, partes, dia);
+    const aj = !r?.pessoa && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
+    if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
   if (!mandar) return;
-  if (r?.desfecho) {
-    const l = await ler(`lead:${leadId}`);
-    if (l && !l.pid && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  if (r?.desfecho?.dia && partes) { // só promete o dia se a mensagem vai poder sair sozinha
+    const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
+    if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
+  }
+  if (r?.desfecho || noMotivo) {
+    const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
+    if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    if (l && r?.desfecho && !l.pid && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   }
   if (partes) {
     try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); await anotarVagaNoLead(leadId, n, id); }
@@ -872,7 +911,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false;
+    let filtroManda = false, recusou = false, pedeMotivo = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -908,7 +947,8 @@ async function receber(value) {
       if (!l.wa) l.wa = wa;
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
-      if (['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
+      pedeMotivo = aCfg.ativo && !conv.filtro && querMotivo(conv, l, conv.msgs.find(x => x.id === m.id), cfg);
+      if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
         recusou = r.botao === 'interesse|nao' && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
@@ -954,13 +994,16 @@ async function receber(value) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
+    if (pedeMotivo) { perfil = null; iaReserva = null; noiteId = 'motivo'; conv.noite = { ...(conv.noite || {}), motivo: { em: quando } }; aviso.mudo = true; }
+    if (iaReserva && conv.noite?.motivo && !conv.noite.motivo.m) iaReserva.regra = null;
     if (perfil?.partes?.length) {
       noiteMsg = perfil.partes; noiteId = perfil.id;
       conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), perfil.id])];
     } else if (noiteId) {
       let vistos = conv.noite?.vistos || [];
-      noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv)));
-      const fecho = desfechoDe(noiteId), aj = !fecho && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
+      noiteMsg = noiteMensagem(nCfg, noiteId, vistos, !naHora, noiteQuanto(conv));
+      if (!pedeMotivo) noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMsg);
+      const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
@@ -973,6 +1016,11 @@ async function receber(value) {
         const d = noiteDados(conv);
         if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
       }
+    }
+    // Uma pessoa da clínica já está na conversa e ele disse o dia em que volta: só anota, sem responder
+    if (m.type === 'text' && !leadNovo && !iaReserva && !noiteMsg && noiteAssumida(conv) && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'pan_solicitada', 'qualificado'].includes(l.etapa)) {
+      const dia = retornoDito(msgNova.texto, quando);
+      if (dia) marcarRetorno(l, dia);
     }
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;

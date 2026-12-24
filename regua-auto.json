@@ -62,6 +62,7 @@
     "desistir": 7,
     "maximoPorDia": 6,
     "perder": 10,
+    "motivo": 60,
     "textos": {
       "dados": [
         "{nome}, você ainda está aí?\n\nEstou aguardando seu {falta} para gerar o seu pedido da panorâmica",
@@ -112,5 +113,15 @@
         "Quero continuar"
       ]
     }
-  ]
+  ],
+  "retorno": {
+    "pago": false,
+    "nome": "retorno_combinado",
+    "reserva": "retorno_implante_dia3",
+    "texto": "Oi! Aqui é o Lucas, do atendimento de implantes dentários\nVocê pediu para a gente conversar depois. Podemos voltar a falar sobre o seu implante?",
+    "botoes": [
+      "Sim, podemos",
+      "Não, obrigado"
+    ]
+  }
 }
