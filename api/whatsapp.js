@@ -819,11 +819,12 @@ async function receber(value) {
     if (!volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null);
+      if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
       if (perfil?.partes) {
         aviso.mudo = true;
-        if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Quer implante na boca toda e respondeu as perguntas. Prepare a simulação.'; }
+        if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
       } else noiteId = noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }

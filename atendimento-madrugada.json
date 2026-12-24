@@ -49,6 +49,11 @@
       "texto": "É para alguns dentes ou para a boca toda?"
     },
     {
+      "id": "pfquantos",
+      "titulo": "Pergunta 1: quantos implantes (nos botões ele escreve o número; na lista, escolhe de 2 a 10)",
+      "texto": "Você sabe quantos implantes precisa? Se souber, me diga o número. Por exemplo: 4"
+    },
+    {
       "id": "pfja",
       "titulo": "Pergunta 1: já tem o implante",
       "texto": "Você quer colocar só o dente em cima desse implante, ou fazer outro implante?"
@@ -82,6 +87,11 @@
       "id": "pffim",
       "titulo": "Perguntas iniciais: terminou",
       "texto": "Obrigado! Já anotei os seus dados\n\nAgora é só tocar em um botão para ver o valor ou tirar uma dúvida"
+    },
+    {
+      "id": "pfsimulacao",
+      "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
+      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}, no total de {totalcartao}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pffimboca",

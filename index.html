@@ -1024,7 +1024,7 @@ body:not(.logado) #rail { display:none; }
 .mkt-card-reg.fim { color:var(--danger); }
 .mkt-vazio { font-family:var(--sans); font-size:13px; color:var(--text-dim); padding:30px; border:1px dashed var(--border); text-align:center; line-height:1.7; }
 .mkt-motivos { display:grid; grid-template-columns:1fr 1fr; gap:6px 12px; font-family:var(--sans); font-size:13px; }
-.mkt-perfil{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}@media(max-width:560px){.mkt-perfil{grid-template-columns:1fr 1fr}.mkt-perfil>:first-child{grid-column:1/-1}}
+.mkt-perfil{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
   .mkt-ag { margin-top:12px; padding:8px 10px; border:1px solid var(--border); font-family:var(--sans); font-size:12px; cursor:pointer; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
 .mkt-ag:hover { border-color:var(--champagne); }
 .mkt-pass { font-size:11px; color:var(--text-dim); }
@@ -22067,6 +22067,7 @@ function mktAbrirLead(id) {
     </div>
     <div class="mkt-perfil">
       ${[['implante', 'Precisa de'], ['exame', 'Exame']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
+      ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
     ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
@@ -22113,7 +22114,7 @@ async function mktSalvarLead(id) {
   Object.assign(l, { nome: toUpperNoAccent(v('mktLdNome')), fone: v('mktLdFone'), origem: novaOrig || l.origem, notas: v('mktLdNotas') });
   if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
   const pf = { ...(l.perfil || {}) };
-  for (const k of ['implante', 'exame', 'cidade']) { const x = v('mktLdPf_' + k); if (x) pf[k] = x; else delete pf[k]; }
+  for (const k of ['implante', 'exame', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
   if (Object.keys(pf).length) l.perfil = pf;
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('mktLead')?.remove();
