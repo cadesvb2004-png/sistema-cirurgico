@@ -16259,6 +16259,7 @@ async function salvarTabelaValores() {
     await SaveOverlay.durante('Salvando...', async () => { for (const [key, v] of mudou) await salvarPrecoChave(key, v); });
     await carregarPrecos(true);
     document.getElementById('precosOverlay')?.remove();
+    orcAvulsoTabelaMudou();
     toast('Tabela de valores salva');
     if (state.fichaAba === 'diagnostico') recarregarAba('diagnostico');
   } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
@@ -18832,6 +18833,7 @@ function orcLerItens() {
     const inc = document.getElementById(`orcInc_${i}`);
     if (inc) it.incluir = inc.checked;
     if (f.avulso) {
+      if (it.base > 0 && !it.manual) return; // segue a lista
       const v = orcParseValor(document.getElementById(`orcAvulsoValor_${i}`)?.value);
       Object.keys(FAIXAS_PRECO).forEach(k => it.precos[k] = v);
       return;
@@ -18905,8 +18907,8 @@ function orcRenderPartes() {
       dinheiro: campoData('Data do pagamento'),
       debito: campoData('Data do pagamento'),
       boleto_vista: campoData('Vencimento'),
-      credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: 'min="1" max="18" oninput="orcLerPartes();orcAtualizarInfo()"' }),
-      boleto: orcCampo('Qtd. de boletos', `orcPtQtd_${i}`, pt.qtd || '', { type: 'number', req: true, attrs: 'min="1" max="60" oninput="orcLerPartes();orcAtualizarInfo()"' }) +
+      credito: orcCampo('Parcelas', `orcPtParc_${i}`, pt.parcelas || 1, { type: 'number', req: true, attrs: `min="1" max="18" oninput="orcLerPartes();${f.avulso ? 'orcRecalcularPartes' : 'orcAtualizarInfo'}()"` }),
+      boleto: orcCampo('Qtd. de boletos', `orcPtQtd_${i}`, pt.qtd || '', { type: 'number', req: true, attrs: `min="1" max="60" oninput="orcLerPartes();${f.avulso ? 'orcRecalcularPartes' : 'orcAtualizarInfo'}()"` }) +
               orcCampo('1º vencimento', `orcPtVenc_${i}`, pt.primeiroVencimento, { type: 'date', req: true, attrs: 'onchange="orcLerPartes()"' })
     }[pt.forma] || '';
     return `<div style="background:var(--bg-input);border:1px solid var(--border);padding:12px 14px;margin-bottom:10px;">
@@ -18966,6 +18968,7 @@ function orcFormaAlterada(i) {
 function orcRecalcularPartes() {
   const f = window._orcForm;
   if (!f) return;
+  if (f.avulso) orcAvulsoPrecificar(f);
   const tot = orcTotaisFaixa();
   orcCalcularPartes(f.partes);
   const ativo = document.activeElement;
@@ -19058,6 +19061,7 @@ function orcAddParte() {
   const f = window._orcForm;
   const usadas = f.partes.map(p => p.forma);
   const forma = ['credito', 'boleto', 'debito', 'pix'].find(x => !usadas.includes(x)) || 'credito';
+  if (f.avulso) orcAvulsoPrecificar(f);
   // O restante é calculado já com o valor do tratamento da nova forma (ex.: cartão)
   const restNovo = orcR2(orcTotalBase([...f.partes, { forma }]) - f.partes.reduce((s, pt) => s + (pt.valor || 0), 0));
   if (restNovo <= 0) { toast('O pagamento já fecha o valor do tratamento', 'warning'); return; }
@@ -19343,15 +19347,110 @@ function orcAvulsoSair() {
   mktRender();
 }
 
-function orcAvulsoAbrirForm() {
+// ── Preços da lista no orçamento avulso ──
+// Implante completo e protocolo vêm do quadro "Valores e informações"; seio, dos preços guardados; o resto, da Tabela de valores.
+// Item com it.base (preço no Pix) e sem it.manual acompanha a forma de pagamento: o cartão e o boleto levam o acréscimo.
+async function orcAvulsoCarregarLista() {
+  await Promise.all([window.OrcConta || carregarScript('/orcamento-conta.js'), mktGarantirCarregado(), carregarTaxas(), carregarPrecos(),
+    DB.getXray(OD_PRECOS_KEY).then(x => { odPrecos = odLinha(x) || {}; })]);
+}
+function orcAvulsoBase(it) {
+  const v = mktInfo()?.valores || {}, tabela = window._precos?.[it.tipo]?.pix || 0;
+  const um = it.tipo === 'implante_unitario' ? v.completo : it.tipo === 'protocolo_convencional' ? v.protocolo
+    : it.tipo === 'enxerto_seio' ? odPrecos.seio?.pix || window.OrcConta?.PRECOS_PADRAO.seio.pix : 0;
+  return orcR2((um || tabela) * (it.un || 1));
+}
+const orcAvulsoAutos = f => f.itens.filter(it => it.incluir && it.base > 0 && !it.manual);
+// Conta do boleto dos itens da lista, com as mesmas regras do orçamento ditado
+function orcAvulsoBoleto(autos, entrada, qtd) {
+  const TIPO = { implante_unitario: 'implante_completo', protocolo_convencional: 'protocolo', enxerto_seio: 'seio' };
+  const itens = autos.map(it => TIPO[it.tipo] && (it.tipo !== 'protocolo_convencional' || mktInfo().valores.protocolo > 0)
+    ? { tipo: TIPO[it.tipo], qtd: it.un || 1 } : { tipo: 'outro', nome: PROC_TIPOS[it.tipo], qtd: 1, valor: it.base, valor_por: 'total' });
+  return OrcConta.calcular([{ titulo: '', itens, junta: [], formas: ['boleto'], cartao: [], boletos: qtd ? [qtd] : [], entrada: entrada || 0, total_pix: 0 }], odCtx())[0];
+}
+// Refaz o valor dos itens da lista para a forma de pagamento escolhida
+function orcAvulsoPrecificar(f) {
+  const autos = orcAvulsoAutos(f), P = autos.reduce((s, it) => s + it.base, 0), aviso = document.getElementById('orcAvulsoAviso');
+  const por = (it, x) => Object.keys(FAIXAS_PRECO).forEach(k => it.precos[k] = x);
+  f.itens.filter(it => it.base > 0 && !it.manual).forEach(it => por(it, it.base));
+  const cred = f.partes.filter(pt => pt.forma === 'credito'), bol = f.partes.filter(pt => pt.forma === 'boleto');
+  let msg = '';
+  if (P > 0 && cred.length && bol.length) msg = 'Com cartão e boleto juntos eu não calculo o acréscimo: os valores da lista ficam no preço do Pix. Confira antes de enviar.';
+  else if (P > 0 && (cred.length || bol.length)) {
+    const M = f.itens.filter(it => it.incluir && !autos.includes(it)).reduce((s, it) => s + (it.precos.pix || 0), 0);
+    let T = P;
+    for (let i = 0; i < 12; i++) { // a entrada em % muda junto com o total, por isso repete até assentar
+      orcCalcularPartes(f.partes);
+      const E = f.partes.filter(pt => !cred.includes(pt) && !bol.includes(pt)).reduce((s, pt) => s + (pt.valor || 0), 0);
+      const Ea = Math.min(P, M > 1500 ? E : Math.max(0, E - M)); // valor digitado à mão não leva acréscimo; o pequeno entra na entrada
+      let novo = P;
+      if (P - Ea > 0.004 && cred.length) {
+        const n = Math.max(...cred.map(pt => pt.parcelas || 1)), taxa = window._taxas.credito[n];
+        if (taxa == null) msg = `Não tenho a taxa do cartão em ${n} vezes.`;
+        else novo = Ea + n * Math.ceil((P - Ea) / (1 - taxa / 100) / n - 1e-6);
+      } else if (P - Ea > 0.004) {
+        const r = orcAvulsoBoleto(autos, Ea || 0.01, Math.max(...bol.map(pt => pt.qtd || 0))), b = r.boletos[0];
+        if (b) novo = Ea + b.parcela * b.k;
+        msg = r.avisos.join(' ');
+      }
+      if (Math.abs(novo - T) < 0.005) break;
+      T = novo;
+      let falta = orcR2(T);
+      autos.forEach((it, k) => { const x = k === autos.length - 1 ? falta : orcR2(T * it.base / P); por(it, x); falta = orcR2(falta - x); });
+    }
+  }
+  if (aviso) aviso.textContent = msg;
+  f.itens.forEach((it, i) => {
+    const campo = document.getElementById(`orcAvulsoValor_${i}`), dica = document.getElementById(`orcAvulsoDica_${i}`);
+    if (campo && !it.manual && it.base > 0) reaisDefinir(campo, it.precos.pix);
+    if (dica) dica.innerHTML = !(it.base > 0) ? 'Sem preço na lista. <a href="#" onclick="abrirTabelaValores();return false;">Colocar na Tabela de valores</a>'
+      : it.manual ? `Digitado: vale igual em qualquer forma de pagamento. <a href="#" onclick="orcAvulsoUsarLista(${i});return false;">Usar o da lista (${orcFmtBRL(it.base)})</a>`
+      : (it.tipo === 'implante_unitario' ? 'Completo, com provisório e coroa. ' : '') + `Da lista: ${orcFmtBRL(it.base)} no Pix` + (it.precos.pix > it.base + 0.004 ? '; aqui já com o acréscimo desta forma de pagamento' : '');
+  });
+}
+function orcAvulsoDigitado(i) { const it = window._orcForm.itens[i]; it.manual = true; orcLerItens(); orcRecalcularPartes(); }
+function orcAvulsoUsarLista(i) { window._orcForm.itens[i].manual = false; orcRecalcularPartes(); }
+// A Tabela de valores foi mudada com o orçamento aberto
+function orcAvulsoTabelaMudou() {
+  const f = window._orcForm;
+  if (!f?.avulso) return;
+  f.itens.forEach(it => { it.base = orcAvulsoBase(it); if (!(it.precos.pix > 0)) it.manual = false; });
+  orcRecalcularPartes();
+}
+// Monta o pagamento inteiro com um toque
+function orcAvulsoForma(forma) {
+  orcLerItens(); orcLerPartes();
+  const f = window._orcForm, hoje = orcHojeISO(), autos = orcAvulsoAutos(f);
+  let partes = [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: hoje }];
+  if (forma === 'credito') partes = [{ forma, parcelas: 12, fracao: 1, valor: 0, modo: 'pct' }];
+  if (forma === 'boleto') {
+    const M = f.itens.filter(it => it.incluir && !autos.includes(it)).reduce((s, it) => s + (it.precos.pix || 0), 0);
+    let r = autos.length ? orcAvulsoBoleto(autos, 0, 0) : {};
+    const ent = r.entradaNormal || 0;
+    if (r.pedeEntrada && ent) r = orcAvulsoBoleto(autos, ent, 0);
+    const E = orcR2(ent + (M <= 1500 ? M : 0));
+    partes = [{ forma: 'pix', valor: E, fracao: 0, modo: 'valor', data: hoje }, { forma, modo: 'resto', valor: 0, fracao: 0, qtd: r.maxBoletos || mktInfo().valores.boletosMax }];
+    orcDatasPadrao(partes[1], 1);
+    if (!E) toast('Digite o valor da entrada', 'warning');
+  }
+  f.partes.splice(0, f.partes.length, ...partes);
+  orcRenderPartes();
+}
+
+async function orcAvulsoAbrirForm() {
   const av = window._avulso, procs = av && pfProcedimentosProntos();
-  if (!procs) return;
+  if (!procs || av.abrindo) return;
+  av.abrindo = true;
+  try { await SaveOverlay.durante('Buscando os preços...', orcAvulsoCarregarLista); }
+  catch (e) { console.error('preços do avulso:', e); toast('Não consegui buscar os preços da lista. Digite os valores.', 'warning'); }
+  finally { av.abrindo = false; }
+  if (window._avulso !== av || document.getElementById('orcOverlay')) return;
   const chave = x => [x.tipo, x.regiao].join('|');
   const digitados = {};
   av.itens.forEach(it => digitados[chave(it)] = it);
   av.itens = procs.map(pr => {
-    const it = { tipo: pr.tipo, dentes: pr.dentes || [], regiao: regiaoProcedimento(pr), marca: '' }, ja = digitados[chave(it)];
-    return { ...it, precos: ja?.precos || { pix: 0, cartao: 0, boleto: 0 }, incluir: ja ? ja.incluir : true };
+    const it = { tipo: pr.tipo, dentes: pr.dentes || [], regiao: regiaoProcedimento(pr), marca: '', un: precoUnidades(pr) }, ja = digitados[chave(it)];
+    return { ...it, base: orcAvulsoBase(it), manual: ja ? ja.manual ?? ja.precos.pix > 0 : false, precos: ja?.precos || { pix: 0, cartao: 0, boleto: 0 }, incluir: ja ? ja.incluir : true };
   });
   av.partes = av.partes || [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: orcHojeISO() }];
   window._orcForm = { id: null, planejamentoId: null, avulso: true, itens: av.itens, partes: av.partes, avDocs: {} };
@@ -19369,7 +19468,10 @@ function orcAvulsoAbrirForm() {
     <div style="margin-top:18px;">${orcCampo('Nome no orçamento', 'orcPacNome', av.nome, { req: true, attrs: 'oninput="_avulso.nome=this.value"' })}</div>
     <div style="${ORC_SEC}">Procedimentos</div>
     <div id="orcItens"></div>
+    <div style="${ORC_SEC}">Montar o pagamento pela lista</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${[['pix', 'Pix'], ['credito', 'Cartão em 12x'], ['boleto', 'Entrada + boletos']].map(([k, n]) => `<button onclick="orcAvulsoForma('${k}')" style="${PF_BTN_SEC}">${n}</button>`).join('')}</div>
     ${orcHtmlPagamento()}
+    <div id="orcAvulsoAviso" style="margin-top:8px;font-family:var(--sans);font-size:12px;color:#8a6d1a;"></div>
     <div id="orcErro" style="display:none;margin-top:18px;padding:10px 14px;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:12px;"></div>
     <div class="form-hint" style="margin-top:18px;">Na próxima tela você confere o orçamento impresso. Só depois ele é enviado ao paciente.</div>
     <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;justify-content:flex-end;">
@@ -19382,7 +19484,7 @@ function orcAvulsoAbrirForm() {
   orcRenderPartes();
 }
 
-// Um valor só por procedimento, digitado à mão (vale para qualquer forma de pagamento)
+// Um valor só por procedimento: vem da lista e pode ser trocado à mão
 function orcAvulsoRenderItens() {
   const f = window._orcForm;
   const COLS = 'display:grid;grid-template-columns:20px 22px 1fr 130px;gap:8px;align-items:center;';
@@ -19390,8 +19492,9 @@ function orcAvulsoRenderItens() {
       <input type="checkbox" id="orcInc_${i}" ${it.incluir ? 'checked' : ''} onchange="orcLerItens();orcRenderItens();" title="Incluir no orçamento" style="width:16px;height:16px;accent-color:var(--champagne);">
       <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${it.incluir ? f.itens.slice(0, i + 1).filter(x => x.incluir).length + '.' : ''}</div>
       <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(PROC_TIPOS[it.tipo] || it.tipo)}
-        <div style="font-size:12px;color:var(--text-dim);">${escapeHtml(orcRegiaoItem(it))}</div></div>
-      <input class="form-input campo-reais" id="orcAvulsoValor_${i}" value="${it.precos.pix ? orcValorInput(it.precos.pix) : ''}" inputmode="decimal" placeholder="0,00" aria-label="Valor" oninput="orcLerItens();orcRecalcularPartes()" style="padding:9px;text-align:right;">
+        <div style="font-size:12px;color:var(--text-dim);">${escapeHtml(orcRegiaoItem(it))}</div>
+        <div id="orcAvulsoDica_${i}" style="font-size:11px;color:var(--text-dim);"></div></div>
+      <input class="form-input campo-reais" id="orcAvulsoValor_${i}" value="${it.precos.pix ? orcValorInput(it.precos.pix) : ''}" inputmode="decimal" placeholder="0,00" aria-label="Valor" oninput="orcAvulsoDigitado(${i})" style="padding:9px;text-align:right;">
     </div>`).join('') + `<div id="orcTotaisFaixa" style="${COLS}padding:10px 0 0;border-top:1px solid var(--border);font-family:var(--sans);font-size:12px;"></div>`;
   orcRecalcularPartes();
 }
@@ -19653,12 +19756,12 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
     <td>${e(orcRegiaoItem(i))}</td><td>${e(i.marca || '—')}</td>
     ${fx.map(k => `<td class="r">${orcFmtBRL(i.precos?.[k])}</td>`).join('')}</tr>`).join('');
   const partes = d.pagamentoFechado ? (d.pagamento?.partes || []) : [];
-  // Avulso à vista mostra só o total; com parcelas mostra entrada e restante, sem dizer que já foi pago
+  // Avulso à vista mostra só o total; parcelado mostra só entrada e parcelas, sem o total (regra do doutor) e sem dizer que já foi pago
   const soTotal = modo === 'avulso' && partes.length === 1 && !(partes[0].parcelas > 1);
   const pagto = soTotal ? `<h2>Valor</h2><p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>`
     : partes.length ? `<h2>Forma de pagamento escolhida</h2>
     ${partes.map((pt, i) => `<p class="opcao">${rotuloParte(i, partes.length)}${textoPartePagamento(pt, false, modo === 'avulso')}</p>`).join('')}
-    <p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>` : '';
+    ${modo === 'avulso' && partes.some(pt => pt.forma === 'boleto' || pt.parcelas > 1) ? '' : `<p class="total-final">Valor total: <b>${orcFmtBRL(d.valorTotal)}</b></p>`}` : '';
   const validade = new Date((dataISO || orcHojeISO()) + 'T12:00:00');
   validade.setDate(validade.getDate() + 7);
   const validadeTxt = `<p style="margin-top:26px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${orcDataBR(validade.toISOString().slice(0, 10))}).</p>${modo === 'avulso' ? '<p style="font-size:12px;">Este é um orçamento prévio e pode sofrer alterações após a avaliação presencial.</p>' : ''}`;
@@ -20013,7 +20116,7 @@ function textoPartePagamento(pt, extenso, semData = false) {
   if (pt.forma === 'debito') return `Cartão de débito: ${v}${pagoEm}.`;
   if (pt.forma === 'credito') {
     const n = pt.parcelas || 1;
-    return `Cartão de crédito: ${v}, em <b>${n} (${numeroExtenso(n)}) parcela${n === 1 ? '' : 's'}</b>${n > 1 ? ` de <b>${orcFmtBRL(pt.valor / n)}</b>` : ''}.`;
+    return `Cartão de crédito: ${semData && n > 1 ? '' : v + ', em '}<b>${n} (${numeroExtenso(n)}) parcela${n === 1 ? '' : 's'}</b>${n > 1 ? ` de <b>${orcFmtBRL(pt.valor / n)}</b>` : ''}.`;
   }
   if (pt.forma === 'boleto') {
     const n = pt.qtd || 0;
@@ -20022,7 +20125,7 @@ function textoPartePagamento(pt, extenso, semData = false) {
     const parcelas = quebra
       ? `<b>${n} (${numeroExtenso(n)})</b> boletos mensais, sendo ${n - 1} (${numeroExtenso(n - 1)}) de <b>${orcFmtBRL(vp)}${ext(vp)}</b> e o último de <b>${orcFmtBRL(vu)}${ext(vu)}</b>`
       : `<b>${n} (${numeroExtenso(n)})</b> boleto${n === 1 ? '' : 's'} mens${n === 1 ? 'al' : 'ais'} de <b>${orcFmtBRL(vp)}${ext(vp)}</b>`;
-    return `Boleto: ${v}, em ${parcelas}, com o primeiro vencimento em <b>${orcDataBR(pt.primeiroVencimento)}</b>.`;
+    return `Boleto: ${semData ? '' : v + ', em '}${parcelas}, com o primeiro vencimento em <b>${orcDataBR(pt.primeiroVencimento)}</b>.`;
   }
   return '';
 }
