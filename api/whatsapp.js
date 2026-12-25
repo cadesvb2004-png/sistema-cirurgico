@@ -279,6 +279,7 @@ function autoCfg(cfg) {
   const salvos = cfg?.auto?.passos || [], antiga = salvos.length > AUTO_PADRAO.passos.length;
   a.passos = AUTO_PADRAO.passos.map(p => { const s = salvos.find(x => x.id === p.id); return s ? { ...s, ...(antiga ? { min: p.min, titulo: p.titulo } : {}) } : p; });
   if (a.passos[0]) a.passos[0] = { ...a.passos[0], min: AUTO_PADRAO.passos[0].min }; // a primeira resposta sai na hora, mesmo com um tempo antigo salvo na Régua
+  a.passos = a.passos.map(p => p.id === 'a1' && p.min === 60 ? { ...p, min: AUTO_PADRAO.passos.find(x => x.id === 'a1').min } : p); // era 1 hora até 25/12/2026: agora até 5 minutos depois da pergunta
   a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min?.length === AUTO_PADRAO.sumiu.min.length ? cfg.auto.sumiu.min : AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
