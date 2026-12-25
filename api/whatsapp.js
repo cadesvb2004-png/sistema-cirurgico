@@ -753,7 +753,7 @@ function marcarRetorno(l, dia) {
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
-const querMotivo = (conv, l, msg, cfg) => (['n|semint', 'n|encerraratend', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b|\bencerrar (o )?atendimento\b/i.test(msg.texto))
+const querMotivo = (conv, l, msg, cfg) => msg?.botao !== 'n|fimja' && (['n|semint', 'n|encerraratend', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b|\bencerrar (o )?atendimento\b/i.test(msg.texto))
   && iaLigada(cfg) && !conv.noite?.motivo && !noiteAssumida(conv) && noiteAtende(conv, { ...l, etapa: l.etapa === 'perdido' ? 'conversa' : l.etapa })
   && (conv.noite?.vistos || []).some(x => x === 'pfsimulacao' || !/^(pf|inicio|audio|naoentendi)/.test(x));
 // O motivo que ele escreveu vale mais que o "Não tem interesse" do botão
@@ -1193,6 +1193,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     noite = id;
     if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
     else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
+      delete p.foto;
       if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
       noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
     } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Vou enviar' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];

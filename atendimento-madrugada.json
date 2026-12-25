@@ -117,6 +117,26 @@
       "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "pffimexame",
+      "titulo": "Fim da simulação: já tem o exame (botões Vou enviar, Tirar dúvidas e Encerrar atendimento)",
+      "texto": "Me manda uma foto do seu exame por aqui? O doutor analisa e confirma o seu orçamento"
+    },
+    {
+      "id": "pffimsemexame",
+      "titulo": "Fim da simulação: não tem o exame (botões Pode enviar, Tirar dúvidas e Encerrar atendimento)",
+      "texto": "O próximo passo é o raio-X panorâmico, com 30% de desconto na clínica Fenelon\n\nPosso te enviar o pedido por aqui?"
+    },
+    {
+      "id": "pffimrecebido",
+      "titulo": "Fim da simulação: já mandou o exame (botões Tirar dúvidas e Encerrar atendimento)",
+      "texto": "Já recebi o seu exame. O doutor analisa e confirma o seu orçamento por aqui\n\nFicou alguma dúvida?"
+    },
+    {
+      "id": "pffimagendar",
+      "titulo": "Fim da simulação: não disse se tem exame (botões Quero agendar, Tirar dúvidas e Encerrar atendimento)",
+      "texto": "Quer agendar uma avaliação (gratuita) com o doutor?"
+    },
+    {
       "id": "totalprotocolo",
       "titulo": "Protocolo (arcada toda): preço no Pix",
       "assuntos": [
