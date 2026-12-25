@@ -4,6 +4,7 @@
   "ini": 0,
   "fim": 6,
   "botoes": {
+    "completo": "Implante completo", "soprotese": "Só a prótese",
     "falaratendente": "Falar com atendente",
     "valor": "Valor",
     "total": "Implante completo",
@@ -998,6 +999,12 @@
       "rotulos": { "duvida": "Tirar outra dúvida", "fimja": "Encerrar" },
       "opcoes": ["duvida", "orcamento", "fimja"],
       "texto": "Infelizmente, nossa única especialidade é implantes dentários. Não atendemos outros tipos de tratamento"
+    },
+    {
+      "id": "qualprotese",
+      "titulo": "Perguntou da prótese e não deu para saber se é o implante completo ou só a prótese",
+      "opcoes": ["completo", "soprotese"],
+      "texto": "Não entendi bem a sua dúvida\n\nVocê precisa fazer o implante completo, com o pino e a prótese, ou já tem os pinos (os implantes) e precisa só da prótese?"
     },
     {
       "id": "sotratamento",
