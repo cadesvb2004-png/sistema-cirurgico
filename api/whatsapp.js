@@ -805,7 +805,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
   }
-  const n = noiteCfg(cfg), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
+  const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
@@ -990,7 +990,7 @@ async function panLinha(row, st, cfg, a, agora) {
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado ? { ligado: c.noite.ligado } : {}) } : {};
 async function boasVindas(st, conv, cfg, passo) {
-  const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
+  const n = noiteCfg(cfg, conv), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
   const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, [...noiteAnuncioProtocolo(conv), ...noiteEscreveuAntes(conv)]) : {};
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
@@ -1262,7 +1262,7 @@ async function receber(value) {
   const contatos = value.contacts || [];
   const avisos = [];
   const cfg = await lerCfg().catch(() => null);
-  const f = filtroCfg(cfg), aCfg = autoCfg(cfg), nCfg = noiteCfg(cfg);
+  const f = filtroCfg(cfg), aCfg = autoCfg(cfg);
   let leads = null, autoNovo = false, autoEspera = 0;
   const iaTarefas = [];
   for (const m of value.messages || []) {
@@ -1279,6 +1279,7 @@ async function receber(value) {
     const conversaram = Math.max(0, ...conv.msgs.filter(x => x.de === 'paciente' || !x.auto && x.status !== 'failed').map(x => x.em || 0));
     const cit = m.type === 'reaction' ? null : citacao(conv, m.context?.id); // paciente respondeu a uma mensagem específica
     conv.msgs.push({ id: m.id, de: 'paciente', em: quando, tipo: m.type, ...r, ...(cit ? { resp: cit } : {}), ...(m.referral ? { anuncio: { titulo: m.referral.headline || '', id: m.referral.source_id || '', url: m.referral.source_url || '' } } : {}) });
+    const nCfg = noiteCfg(cfg, conv);
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = quando; conv.ultimaRecebidaEm = quando;
     conv.naoLidas = (conv.naoLidas || 0) + 1;
