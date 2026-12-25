@@ -1185,6 +1185,23 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-robo.on i { background:#0b8f45; }
 .mkt-wa-robo.on i::after { left:23px; }
 .mkt-wa-robo:disabled { opacity:.5; }
+/* Custos do protocolo (custos-protocolo.js) */
+.cp{font-family:var(--sans);color:var(--text);} .cp a{color:var(--champagne);cursor:pointer;text-decoration:underline;}
+.cp-txt{font-family:var(--sans);font-size:13px;line-height:1.6;color:var(--text-dim);}
+.cp-topo,.cp-rev{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;} .cp-topo{align-items:flex-start;flex-wrap:nowrap;} .cp-topo>div{min-width:0;}
+.cp-rev{border:1px solid var(--champagne);padding:14px 16px;font-size:13px;line-height:1.5;margin-top:14px;} .cp-rev>span{flex:1 1 260px;}
+.cp-sec{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.16em;color:var(--champagne);margin:26px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.cp-gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px;align-items:end;}
+.cp-campo{display:block;min-width:0;} .cp-campo span{display:block;font-size:11px;line-height:1.35;color:var(--text-dim);margin-bottom:5px;} .cp-campo input,.cp-campo select,.cp-campo textarea{width:100%;box-sizing:border-box;}
+.cp-gasto{display:grid;grid-template-columns:minmax(0,1fr) 110px 160px 120px;gap:12px;align-items:end;padding:10px 0;border-bottom:1px solid var(--border);} .cp-gasto>b{text-align:right;font-size:14px;padding-bottom:11px;} .cp-dois{grid-column:span 2;}
+.cp-rot{font-size:14px;line-height:1.4;padding-bottom:9px;} .cp-rot small{display:block;font-size:12px;color:var(--text-dim);}
+.cp-resumo{display:flex;flex-wrap:wrap;gap:10px 40px;border:1px solid var(--champagne);padding:16px;margin-top:22px;} .cp-resumo small,.cp-num small,.cp-media small{display:block;font-size:11px;font-weight:400;color:var(--text-dim);} .cp-resumo b{font-size:20px;} .cp-resumo p{flex-basis:100%;margin:0;font-size:12px;line-height:1.5;color:var(--text-dim);}
+.cp-linha{display:grid;grid-template-columns:minmax(0,1fr) 130px 130px auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);} .cp-quem{cursor:pointer;min-width:0;font-size:14px;} .cp-quem small{display:block;font-size:12px;color:var(--text-dim);margin-top:3px;} .cp-num{font-size:14px;}
+.cp-bts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
+.cp-medias{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;} .cp-media{flex:1 1 240px;border:1px solid var(--border);padding:14px;font-size:13px;line-height:1.7;}
+#cpAviso{padding:0 24px;} #cpAviso>div{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--champagne);background:var(--bg-card);padding:12px 16px;margin-bottom:12px;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--text);} #cpAviso button{flex-shrink:0;}
+@media(max-width:700px){.cp-gasto{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) auto;} .cp-gasto .cp-rot{grid-column:1/-1;padding:0;} .cp-gasto>i{display:none;} .cp-gasto>i+.cp-campo{grid-column:1/3;} .cp-gasto>b{grid-column:3;min-width:88px;} .cp-linha{grid-template-columns:1fr 1fr;} .cp-quem,.cp-linha .cp-bts{grid-column:1/-1;} .cp-gr{grid-template-columns:repeat(2,minmax(0,1fr));} .cp-largo{grid-column:1/-1;}}
+
 /* Tarefa ditada (tarefa-ditada.js) */
 .tf-linha { display:flex; align-items:center; gap:8px; padding:8px 16px; background:#e7f3ff; border-bottom:1px solid #bcd7f0; color:#1a1a1a; font-size:13px; line-height:1.4; } .tf-linha.ver { background:#fff1d6; border-color:#e6c98a; }
 .tf-linha > div { flex:1; min-width:0; } .tf-linha b { display:block; } .tf-linha span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
@@ -2044,6 +2061,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
     <div style="padding:12px 24px 12px;font-family:var(--serif);font-size:24px;color:var(--text);">
       Olá, <span style="color:var(--champagne);" id="homeGreetingName">Dr. Cádes</span>. <span id="homeGreetingPeriod">Boa tarde!</span>
     </div>
+    <div id="cpAviso"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(max(220px,22%),1fr));gap:16px;padding:0 24px 24px;">
       <div onclick="abrirFluxo()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
@@ -2070,6 +2088,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 9.5h.01M18 15.5h.01"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Financeiro</div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Tudo que entrou por dia: Pix, cartão, boleto e dinheiro.</div>
+      </div>
+      <div onclick="cpAbrir()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Custos do protocolo</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">O que cada protocolo custou de verdade e quanto sobrou.</div>
       </div>
       <div onclick="abrirAlmoxarifado()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>
@@ -3953,6 +3976,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
     <h1 class="page-title">Estatística</h1>
     <p class="page-sub">Visão Cirúrgica Global</p>
     <div id="statsContent"></div>
+  </section>
+
+  <!-- CUSTOS DO PROTOCOLO (custos-protocolo.js) -->
+  <section class="view" id="view-custos">
+    <div id="cpContent" class="cp"></div>
   </section>
 
   <!-- FLUXO NA CLÍNICA -->
@@ -12535,12 +12563,14 @@ async function salvarExecucao(gerarRelatorio=false) {
 
   await DB.savePatient(p);
   toast('Cirurgia salva ✓');
+  const custosNovos = await cpCriarDaCirurgia(p, s); // protocolo: ficha de custos reais (custos-protocolo.js)
   if (gerarRelatorio) {
     const htmlRel = gerarHtmlRelatorioCirurgia(p,s);
     imprimirRelatorioCirurgia(p, htmlRel);
     await registrarDocPaciente(p, 'relatorio', { descricao: `Relatório Cirúrgico — ${formatDate(s.date)||''}`, html: htmlRel, surgeryId: s.id });
   }
   await openPatient(p.id);
+  cpOferecer(custosNovos);
 }
 
 // Código de verificação do registro da cirurgia: SHA-256 dos dados clínicos no momento em que foi salva.
@@ -13224,7 +13254,7 @@ function telaAtual() {
   if (lista && getComputedStyle(lista).display !== 'none') return { v: 'pacientes' };
   const v = document.querySelector('section.view.active')?.id;
   if (v === 'view-marketing') return { v: 'marketing', aba: mkt.aba, wa: mkt.aba === 'conversas' ? mktWa.aberta : null };
-  return { 'view-fluxo': { v: 'fluxo' }, 'view-almox': { v: 'almox' }, 'view-financeiro': { v: 'financeiro' } }[v] || null;
+  return { 'view-fluxo': { v: 'fluxo' }, 'view-almox': { v: 'almox' }, 'view-financeiro': { v: 'financeiro' }, 'view-custos': { v: 'custos', key: cp.aberto } }[v] || null;
 }
 window.addEventListener('pagehide', () => {
   if (!authCurrentUser) return;
@@ -13243,6 +13273,7 @@ async function telaRetomar(t) {
   else if (t.v === 'fluxo') await abrirFluxo();
   else if (t.v === 'almox') await abrirAlmoxarifado();
   else if (t.v === 'financeiro') await abrirFinanceiroGeral();
+  else if (t.v === 'custos') await cpAbrir(t.key);
   else if (t.v === 'marketing') { await abrirMarketing(t.aba); if (t.wa && mktAtivo() && mktWa.convs.some(c => c.wa === t.wa)) mktWaAbrir(t.wa); }
 }
 // Campos em que se digitou e que ainda estão na tela: atualizar perderia o texto, então pergunta antes
@@ -14910,6 +14941,7 @@ async function fluxoAoEntrar() {
   fluxoIniciarAtualizacao();
   renderFilaLateral();
   mktAoEntrar();
+  cpAoEntrar();
 }
 
 /* ---------- Aba Agendamentos do paciente ---------- */
@@ -19372,16 +19404,20 @@ async function orcAvulsoCarregarLista() {
 }
 function orcAvulsoBase(it) {
   const v = mktInfo()?.valores || {}, tabela = window._precos?.[it.tipo]?.pix || 0;
-  const um = it.tipo === 'implante_unitario' ? v.completo : it.tipo === 'protocolo_convencional' ? v.protocolo
+  const um = it.tipo === 'implante_unitario' ? v.completo : it.tipo === 'protocolo_convencional' ? (it.etapa ? v['protParte' + it.etapa] : v.protocolo)
     : it.tipo === 'enxerto_seio' ? odPrecos.seio?.pix || window.OrcConta?.PRECOS_PADRAO.seio.pix : 0;
   return orcR2((um || tabela) * (it.un || 1));
 }
+// No avulso, o protocolo pode ser o completo ou só uma das etapas
+const ORC_ETAPAS = { 1: '1ª etapa: cirurgia e prótese provisória', 2: '2ª etapa: prótese definitiva' };
+const orcNomeItem = it => (PROC_TIPOS[it.tipo] || it.tipo) + (it.etapa ? ' · ' + ORC_ETAPAS[it.etapa] : '');
+function orcAvulsoEtapa(i, e) { orcLerItens(); const it = window._orcForm.itens[i]; it.etapa = Number(e) || 0; it.base = orcAvulsoBase(it); it.manual = false; orcRecalcularPartes(); }
 const orcAvulsoAutos = f => f.itens.filter(it => it.incluir && it.base > 0 && !it.manual);
 // Conta do boleto dos itens da lista, com as mesmas regras do orçamento ditado
 function orcAvulsoBoleto(autos, entrada, qtd) {
   const TIPO = { implante_unitario: 'implante_completo', protocolo_convencional: 'protocolo', enxerto_seio: 'seio' };
   const itens = autos.map(it => TIPO[it.tipo] && (it.tipo !== 'protocolo_convencional' || mktInfo().valores.protocolo > 0)
-    ? { tipo: TIPO[it.tipo], qtd: it.un || 1 } : { tipo: 'outro', nome: PROC_TIPOS[it.tipo], qtd: 1, valor: it.base, valor_por: 'total' });
+    ? { tipo: it.etapa ? { 1: 'protocolo_cirurgia', 2: 'protocolo_definitiva' }[it.etapa] : TIPO[it.tipo], qtd: it.un || 1 } : { tipo: 'outro', nome: PROC_TIPOS[it.tipo], qtd: 1, valor: it.base, valor_por: 'total' });
   return OrcConta.calcular([{ titulo: '', itens, junta: [], formas: ['boleto'], cartao: [], boletos: qtd ? [qtd] : [], entrada: entrada || 0, total_pix: 0 }], odCtx())[0];
 }
 // Refaz o valor dos itens da lista para a forma de pagamento escolhida
@@ -19466,6 +19502,7 @@ async function orcAvulsoAbrirForm() {
   av.itens.forEach(it => digitados[chave(it)] = it);
   av.itens = procs.map(pr => {
     const it = { tipo: pr.tipo, dentes: pr.dentes || [], regiao: regiaoProcedimento(pr), marca: '', un: precoUnidades(pr) }, ja = digitados[chave(it)];
+    if (ja?.etapa) it.etapa = ja.etapa;
     return { ...it, base: orcAvulsoBase(it), manual: ja ? ja.manual ?? ja.precos.pix > 0 : false, precos: ja?.precos || { pix: 0, cartao: 0, boleto: 0 }, incluir: ja ? ja.incluir : true };
   });
   av.partes = av.partes || [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: orcHojeISO() }];
@@ -19509,6 +19546,7 @@ function orcAvulsoRenderItens() {
       <div style="font-family:var(--sans);font-size:12px;color:var(--text-dim);">${it.incluir ? f.itens.slice(0, i + 1).filter(x => x.incluir).length + '.' : ''}</div>
       <div style="font-family:var(--sans);font-size:13px;color:var(--text);">${escapeHtml(PROC_TIPOS[it.tipo] || it.tipo)}
         <div style="font-size:12px;color:var(--text-dim);">${escapeHtml(orcRegiaoItem(it))}</div>
+        ${it.tipo === 'protocolo_convencional' ? `<select class="form-select" aria-label="Etapa do protocolo" onchange="orcAvulsoEtapa(${i},this.value)" style="margin:6px 0;padding:8px;font-size:12px;width:100%;"><option value="">Completo</option>${Object.entries(ORC_ETAPAS).map(([k, r]) => `<option value="${k}" ${it.etapa == k ? 'selected' : ''}>${r}</option>`).join('')}</select>` : ''}
         <div id="orcAvulsoDica_${i}" style="font-size:11px;color:var(--text-dim);"></div></div>
       <input class="form-input campo-reais" id="orcAvulsoValor_${i}" value="${it.precos.pix ? orcValorInput(it.precos.pix) : ''}" inputmode="decimal" placeholder="0,00" aria-label="Valor" oninput="orcAvulsoDigitado(${i})" style="padding:9px;text-align:right;">
     </div>`).join('') + `<div id="orcTotaisFaixa" style="${COLS}padding:10px 0 0;border-top:1px solid var(--border);font-family:var(--sans);font-size:12px;"></div>`;
@@ -19768,7 +19806,7 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   const inc = (d.itens || []).filter(i => i.incluir);
   const fx = Object.keys(FAIXAS_PRECO);
   const tot = d.totaisFaixa || { pix: 0, cartao: 0, boleto: 0 };
-  const linhas = inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(PROC_TIPOS[i.tipo] || i.tipo)}</td>
+  const linhas = inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(orcNomeItem(i))}</td>
     <td>${e(orcRegiaoItem(i))}</td><td>${e(i.marca || '—')}</td>
     ${fx.map(k => `<td class="r">${orcFmtBRL(i.precos?.[k])}</td>`).join('')}</tr>`).join('');
   const partes = d.pagamentoFechado ? (d.pagamento?.partes || []) : [];
@@ -19785,7 +19823,7 @@ function gerarHtmlOrcamento(d, dataISO, modo = 'detalhado') {
   if (modo === 'avulso') {
     procsHtml = `<h2>Procedimentos</h2>
   <table><thead><tr><th class="c">Nº</th><th>Procedimento</th><th>Região</th></tr></thead>
-  <tbody>${inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(PROC_TIPOS[i.tipo] || i.tipo)}</td><td>${e(orcRegiaoItem(i))}</td></tr>`).join('')}</tbody></table>`;
+  <tbody>${inc.map((i, n) => `<tr><td class="c">${n + 1}</td><td>${e(orcNomeItem(i))}</td><td>${e(orcRegiaoItem(i))}</td></tr>`).join('')}</tbody></table>`;
   } else if (modo === 'total') {
     // Texto genérico de propósito: o orçamento não revela quantidade nem regiões
     const precosTxt = tot.cartao === tot.boleto
@@ -24709,5 +24747,6 @@ function mktAgendaMudou() {
 </script>
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>
+<script src="/custos-protocolo.js"></script>
 </body>
 </html>

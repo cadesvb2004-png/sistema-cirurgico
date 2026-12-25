@@ -1,6 +1,7 @@
 // Conta do orçamento ditado: Pix, cartão e boleto de cada opção. A mesma conta vale na tela (window.OrcConta) e nos testes (require).
 // Implantes seguem o quadro "Valores e informações" do Marketing, com as mesmas fórmulas do lib/madrugada.js.
 // O protocolo completo (com provisória ou carga imediata) também vem do quadro: Pix, entrada, número e valor dos boletos, por arcada.
+// As duas etapas do protocolo também: Pix, entrada e a parcela fechada de 6 ou de 12 boletos, por arcada.
 // Os demais procedimentos usam o preço ditado ou o guardado em config:orcamento.
 (function (raiz, fabrica) {
   if (typeof module === 'object' && module.exports) module.exports = fabrica();
@@ -14,8 +15,8 @@
     seio: { nome: 'Levantamento de seio', ia: 'levantamento de seio maxilar; qtd 1 por lado, 2 se for dos dois lados' },
     protocolo: { nome: 'Protocolo com provisória', arcada: true, ia: 'protocolo (arcada toda fixa) com prótese provisória por alguns meses e a definitiva depois; qtd é o número de arcadas' },
     protocolo_imediata: { nome: 'Protocolo com carga imediata', arcada: true, semBoleto: true, ia: 'protocolo com carga imediata: a prótese definitiva fica pronta em poucos dias; qtd é o número de arcadas' },
-    protocolo_cirurgia: { nome: 'Protocolo: cirurgia e provisória', ia: 'só a primeira parte do protocolo: cirurgia e prótese provisória, sem a definitiva; qtd é o número de arcadas' },
-    protocolo_definitiva: { nome: 'Protocolo: prótese definitiva', ia: 'só a segunda parte do protocolo: a prótese definitiva; qtd é o número de arcadas' },
+    protocolo_cirurgia: { nome: 'Protocolo, 1ª etapa', parte: 1, ia: 'só a primeira etapa (parte) do protocolo: cirurgia e prótese provisória, sem a definitiva; qtd é o número de arcadas' },
+    protocolo_definitiva: { nome: 'Protocolo, 2ª etapa', parte: 2, ia: 'só a segunda etapa (parte) do protocolo: a prótese definitiva; qtd é o número de arcadas' },
     outro: { nome: 'Outro procedimento', ia: 'qualquer outro procedimento (enxerto ósseo, extração sem implante, prótese removível...), com o nome em "nome"' }
   };
   // Preço que já vale sem ninguém guardar nada: o seio, dito pelo doutor em 24/12/2026
@@ -29,20 +30,21 @@
   const teto = x => Math.ceil(x - 1e-6);
   const cent = x => Math.round(x * 100) / 100;
 
-  // Texto do procedimento para o paciente. O doutor pode trocar na tela (item.texto)
+  // Texto do procedimento para o paciente. Regra do doutor (25/12/2026): o orçamento diz o que é e quanto custa, sem prazos nem
+  // a ordem do tratamento; isso é explicado só se o paciente perguntar. O doutor pode trocar na tela (item.texto)
   function textoItem(i) {
     if (i.texto) return i.texto;
-    const q = i.qtd, l = i.local ? ' ' + i.local : '', nos = q > 1 ? 'sobre os implantes, feitas' : 'sobre o implante, feita';
+    const q = i.qtd, l = i.local ? ' ' + i.local : '';
     switch (i.tipo) {
-      case 'implante_completo': return `${plural(q, 'implante', 'implantes')}${l}, com provisório e ${q > 1 ? 'coroas definitivas' : 'coroa definitiva'} ${nos} de 4 a 6 meses após a cirurgia`;
+      case 'implante_completo': return `${plural(q, 'implante', 'implantes')}${l}, com provisório e ${q > 1 ? 'coroas definitivas' : 'coroa definitiva'}`;
       case 'implante_provisorio': return `${plural(q, 'implante', 'implantes')}${l}, com provisório. Não inclui ${q > 1 ? 'as coroas definitivas' : 'a coroa definitiva'}`;
       case 'implante_cirurgia': return `Cirurgia de ${plural(q, 'implante', 'implantes')}${l}. Não inclui o provisório nem ${q > 1 ? 'as coroas definitivas' : 'a coroa definitiva'}`;
       case 'coroa_depois': return `${plural(q, 'coroa definitiva', 'coroas definitivas')} sobre implante${l}`;
       case 'seio': return `Levantamento de seio maxilar${l || (q > 1 ? ' dos dois lados' : '')}`;
-      case 'protocolo': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias, prótese provisória por 6 meses e prótese fixa definitiva de resina com barra metálica`;
-      case 'protocolo_imediata': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias e carga imediata: prótese fixa definitiva de resina com barra metálica, sem passar pela provisória`;
-      case 'protocolo_cirurgia': return `Cirurgia do protocolo, com 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, as extrações necessárias e prótese provisória. Não inclui a prótese definitiva`;
-      case 'protocolo_definitiva': return `Prótese fixa definitiva do protocolo${l}, de resina com barra metálica`;
+      case 'protocolo': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias e prótese fixa de resina com barra metálica`;
+      case 'protocolo_imediata': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com carga imediata, as extrações necessárias e prótese fixa de resina com barra metálica`;
+      case 'protocolo_cirurgia': return `Protocolo${l}, 1ª etapa: cirurgia com 4 implantes${q > 1 ? ' em cada arcada' : ''}, as extrações necessárias e prótese provisória`;
+      case 'protocolo_definitiva': return `Protocolo${l}, 2ª etapa: prótese fixa definitiva de resina com barra metálica`;
       default: { const n = i.nome || 'procedimento'; return `${q > 1 ? q + ' x ' : ''}${q > 1 ? n : n.charAt(0).toUpperCase() + n.slice(1)}${l}`; }
     }
   }
@@ -65,12 +67,16 @@
     const origem = [...op.junta.flatMap(n => (todas[n - 1]?.itens || []).map((item, k) => ({ item, de: n - 1, k }))), ...op.itens.map((item, k) => ({ item, de: todas.indexOf(op), k }))];
     const avisos = [], faltas = [], linhas = [], grupos = {}; // cada linha: { ent: entrada, resta: o que vai para os boletos, max }
     const doQuadro = t => t.arcada && v.protocolo > 0 && v.protEntrada > 0 && v.protBoletos > 0 && v.protParcela > 0;
+    const daParte = t => { // 1ª ou 2ª etapa do protocolo, por arcada
+      const n = t.parte, p = n && { pix: v['protParte' + n], ent: v[`protP${n}Entrada`], tabela: { 6: v[`protP${n}Em6`], 12: v[`protP${n}Em12`] } };
+      return p && p.pix > 0 && p.ent > 0 && p.tabela[6] > 0 && p.tabela[12] > 0 ? p : null;
+    };
     const itens = origem.map(({ item, de, k }) => {
-      const t = TIPOS[item.tipo], q = item.qtd, chave = chaveDe(item), guardado = precos[chave];
+      const t = TIPOS[item.tipo], q = item.qtd, chave = chaveDe(item), guardado = precos[chave], etapa = daParte(t);
       const base = { item, de, k, chave, texto: textoItem(item), tipo: t.nome };
       if (item.valor > 0) {
         const pix = cent(item.valor * (item.valor_por === 'cada' ? q : 1));
-        const ent = t.modo ? Math.min(pix, entradaImplantes(v, t.modo, q)) : doQuadro(t) ? Math.min(pix, v.protEntrada * q) : guardado?.entrada > 0 ? Math.min(pix, guardado.entrada * q) : pix <= PEQUENO ? pix : 0;
+        const ent = t.modo ? Math.min(pix, entradaImplantes(v, t.modo, q)) : doQuadro(t) ? Math.min(pix, v.protEntrada * q) : etapa ? Math.min(pix, etapa.ent * q) : guardado?.entrada > 0 ? Math.min(pix, guardado.entrada * q) : pix <= PEQUENO ? pix : 0;
         linhas.push({ ent, resta: pix - ent, max: doQuadro(t) ? v.protBoletos : v.boletosMax, prot: doQuadro(t), semEntrada: !ent });
         return { ...base, pix, fonte: 'ditado' };
       }
@@ -82,6 +88,11 @@
       if (doQuadro(t)) { // o que vai para os boletos é o que dá a parcela do quadro no número de boletos do quadro
         linhas.push({ prot: true, q, ent: v.protEntrada * q, resta: (v.protParcela - ctx.tarifa) * fator(j, v.protBoletos) * q, max: v.protBoletos });
         return { ...base, pix: v.protocolo * q, fonte: 'quadro' };
+      }
+      if (etapa) { // a parcela de 6 e a de 12 são fechadas; "de" guarda o financiado, para ajustar se a entrada mudar
+        const resta = (etapa.tabela[12] - ctx.tarifa) * fator(j, 12) * q;
+        linhas.push({ tabela: etapa.tabela, de: resta, q, ent: etapa.ent * q, resta, max: 12 });
+        return { ...base, pix: etapa.pix * q, fonte: 'quadro' };
       }
       if (guardado?.pix > 0) {
         const pix = guardado.pix * q, ent = guardado.entrada > 0 ? Math.min(pix, guardado.entrada * q) : pix <= PEQUENO * q ? pix : 0;
@@ -130,14 +141,17 @@
     const max = Math.max(...(outras.length ? outras : financiadas).map(l => l.max)), n0 = v.boletos;
     r.maxBoletos = max;
     const parcela = (l, k) => {
+      if (l.tabela?.[k]) return l.q * teto((l.tabela[k] - ctx.tarifa) * l.resta / l.de + ctx.tarifa);
       if (!l.quadro) return (l.q || 1) * teto(l.resta / (l.q || 1) / fator(j, k) + ctx.tarifa);
       const base = teto(l.resta / n0);
       return k <= n0 ? teto(l.resta / k) : teto((base - ctx.tarifa) * fator(j, n0) / fator(j, k) + ctx.tarifa);
     };
-    for (const k of op.boletos.length ? op.boletos : [max]) {
+    const etapas = financiadas.some(l => l.tabela);
+    for (const k of op.boletos.length ? op.boletos : financiadas.every(l => l.tabela) ? [6, 12] : [max]) {
       const p = financiadas.reduce((s, l) => s + parcela(l, k), 0);
       r.boletos.push({ k, parcela: p, total: cent(r.entrada + p * k) });
-      if (k > max) avisos.push(`${k} boletos passa do seu limite de ${max} para este tratamento.`);
+      if (etapas && k !== 6 && k !== 12) avisos.push(`Nas etapas do protocolo você só oferece 6 ou 12 boletos; em ${k} a parcela é calculada com os juros.`);
+      else if (k > max) avisos.push(`${k} boletos passa do seu limite de ${max} para este tratamento.`);
     }
     return r;
   }

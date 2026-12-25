@@ -100,7 +100,7 @@ function odHtmlOpcao(r, n) {
 const odHtmlSoma = (r, n) => r.itens.map((i, x) => i.de === n ? '' : `<div class="od-item"><span>${x + 1}.</span><div><div class="od-txt">${escapeHtml(i.texto)}</div></div><div class="od-valor"><b>${i.pix > 0 ? orcFmtBRL(i.pix) : 'sem preço'}</b></div><span></span></div>`).join('');
 function odHtmlFonte(r, n, i) {
   const falta = i.fonte === 'falta';
-  return `${falta ? (r.faltas.length ? '<b style="color:var(--danger);">Falta o preço</b>' : 'dentro do valor fechado') : OD_FONTE[i.fonte]}${i.fonte === 'ditado' && !OrcConta.TIPOS[i.item.tipo].modo && !OrcConta.TIPOS[i.item.tipo].arcada ? ` · <a href="#" onclick="odGuardarPreco(${n},${i.k});return false;">guardar para os próximos</a>` : ''}`;
+  return `${falta ? (r.faltas.length ? '<b style="color:var(--danger);">Falta o preço</b>' : 'dentro do valor fechado') : OD_FONTE[i.fonte]}${i.fonte === 'ditado' && !OrcConta.TIPOS[i.item.tipo].modo && !OrcConta.TIPOS[i.item.tipo].arcada && !OrcConta.TIPOS[i.item.tipo].parte ? ` · <a href="#" onclick="odGuardarPreco(${n},${i.k});return false;">guardar para os próximos</a>` : ''}`;
 }
 function odHtmlItem(r, n, i, x) {
   return `<div class="od-item"><span>${x + 1}.</span>
