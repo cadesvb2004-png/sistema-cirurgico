@@ -23,7 +23,7 @@ const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
-const { caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
+const { caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
@@ -820,13 +820,14 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
   }
-  const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), { pergunta, opcoes } = sumiuAnexo(conv, n, d.onde, d.ultima, dia);
+  const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
+  const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
-  const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
-  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que faltou para você decidir?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
+  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
@@ -836,6 +837,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const partes = textos.map(texto => ({ texto }));
   if (d.ultima && opcoes.lista) partes[partes.length - 1].texto += '\n\nSe não quiser continuar, é só me avisar aqui'; // na lista não cabe o botão "Não tenho interesse"
   if (titulos.length) partes.push({ interativo: { texto: partes.pop().texto, ...opcoes } });
+  if (porPartes) { d.onde.id = 'caropartes'; await atualizarConv(ck, c => { c.noite = { ...(c.noite || {}), caro: { ...(c.noite?.caro || {}), p: 'caropartes', partes: true } }; }); }
   let falha = '';
   // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"
   try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1) }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }

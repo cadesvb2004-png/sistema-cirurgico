@@ -341,18 +341,13 @@
     },
     {
       "id": "maisdeum",
-      "titulo": "Depois do preço de 1 implante no Pix: precisa de mais de um e não sabe quantos",
+      "titulo": "Depois do preço de 1 implante: precisa de mais de um e não sabe quantos",
       "texto": "Esse é o preço para fazer apenas um implante. Fazendo mais de um, às vezes dá para facilitar mais o pagamento ou dar algum desconto. Isso vai depender da avaliação do doutor"
     },
     {
-      "id": "maisdeumcartao",
-      "titulo": "O mesmo aviso, depois do preço de 1 implante no cartão",
-      "texto": "Esse também é o preço para fazer apenas um implante. Fazendo mais de um, às vezes dá para facilitar mais o pagamento ou dar algum desconto. Isso vai depender da avaliação do doutor"
-    },
-    {
       "id": "maisdeumdenovo",
-      "titulo": "Depois do boleto de 1 implante: precisa de mais de um e não sabe quantos",
-      "texto": "Esse valor é para fazer só um implante. Como você precisa de mais de um, não é só multiplicar: a partir do segundo, a entrada e o valor de cada implante ficam menores, e você pode dividir em mais vezes"
+      "titulo": "O mesmo aviso, quando pede outra forma de pagamento",
+      "texto": "Esse também é o preço para fazer apenas um implante. Fazendo mais de um, às vezes dá para facilitar mais o pagamento ou dar algum desconto. Isso vai depender da avaliação do doutor"
     },
     {
       "id": "total",
@@ -825,8 +820,28 @@
       "texto": "Qual forma ficaria melhor para você?"
     },
     {
+      "id": "carovalores",
+      "titulo": "Orçamento caro: já tem outro orçamento, pergunta os valores",
+      "texto": "Entendi! Resume para a gente como ficou esse orçamento?\n\nQual foi o valor total, quanto ficou a entrada e quanto ficaram as parcelas?"
+    },
+    {
+      "id": "carovaloresdenovo",
+      "titulo": "Orçamento caro: não disse os valores do outro orçamento",
+      "texto": "Pode ser aproximado. Quanto ficou no total, a entrada e as parcelas?"
+    },
+    {
+      "id": "carotemfoto",
+      "titulo": "Orçamento caro: disse os valores, pergunta se tem foto ou arquivo",
+      "texto": "Obrigado! Você tem uma foto ou o arquivo desse orçamento para passar para a gente?"
+    },
+    {
+      "id": "carosemfoto",
+      "titulo": "Orçamento caro: disse os valores e não tem foto (seu celular avisa)",
+      "texto": "Sem problema! Vou passar esses valores para o doutor analisar e entro em contato com você novamente assim que possível"
+    },
+    {
       "id": "carofoto",
-      "titulo": "Orçamento caro: já tem outro orçamento",
+      "titulo": "Orçamento caro: tem a foto ou o arquivo do outro orçamento",
       "texto": "Ótimo! Pode me mandar uma foto ou o arquivo desse orçamento por aqui?"
     },
     {
