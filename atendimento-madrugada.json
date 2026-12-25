@@ -32,7 +32,10 @@
     "qualclinica": "Consultório",
     "sopesquisa": "Só pesquisando",
     "semint": "Não tenho interesse",
-    "fimja": "Encerrar",
+    "fimja": "Encerrar atendimento",
+    "pgpix": "À vista no Pix",
+    "pgcartao": "Cartão em 12x",
+    "pgboleto": "Boleto",
     "encerraratend": "Encerrar atendimento"
   },
   "mensagens": [
@@ -124,37 +127,74 @@
     {
       "id": "pfsimulacao1",
       "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
-      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacaoprotocolo",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
-      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
-      "id": "pffimexame",
-      "titulo": "Fim da simulação: já tem o exame (botões Vou enviar, Tirar dúvidas e Encerrar atendimento)",
-      "texto": "Me manda uma foto do seu exame por aqui? O doutor analisa e confirma o seu orçamento"
-    },
-    {
-      "id": "pffimsemexame",
-      "titulo": "Fim da simulação: não tem o exame (botões Pode enviar, Tirar dúvidas e Encerrar atendimento)",
-      "texto": "O próximo passo é o raio-X panorâmico, com 30% de desconto na clínica Fenelon\n\nPosso te enviar o pedido por aqui?"
+      "id": "pfforma",
+      "titulo": "Fim da simulação: qual forma de pagamento (botões À vista no Pix, Cartão em 12x e Boleto; no protocolo, À vista no Pix, Boleto e Encerrar atendimento)",
+      "texto": "Qual forma de pagamento fica melhor para você?"
     },
     {
       "id": "pffimrecebido",
-      "titulo": "Fim da simulação: já mandou o exame (botões Tirar dúvidas e Encerrar atendimento)",
-      "texto": "Já recebi o seu exame. O doutor analisa e confirma o seu orçamento por aqui\n\nFicou alguma dúvida?"
+      "titulo": "Fim da simulação: já mandou o exame (antes da pergunta da forma de pagamento)",
+      "texto": "Já recebi o seu exame. O doutor analisa e confirma o seu orçamento por aqui"
     },
     {
-      "id": "pffimagendar",
-      "titulo": "Fim da simulação: não disse se tem exame (botões Quero agendar, Tirar dúvidas e Encerrar atendimento)",
-      "texto": "Quer agendar uma avaliação (gratuita) com o doutor?"
+      "id": "pgpix",
+      "titulo": "Forma de pagamento: escolheu à vista no Pix",
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Ótimo! O Pix é a opção com o menor valor\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+    },
+    {
+      "id": "pgcartao",
+      "titulo": "Forma de pagamento: escolheu o cartão",
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Ótimo! Dá para fazer no cartão, sim\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+    },
+    {
+      "id": "pgboleto",
+      "titulo": "Forma de pagamento: escolheu o boleto (pergunta da restrição)",
+      "opcoes": ["comrestricao", "semrestricao"],
+      "texto": "Certo! Para o boleto, preciso só confirmar uma coisa\n\nVocê tem alguma restrição no seu nome?"
+    },
+    {
+      "id": "pgboletook",
+      "titulo": "Boleto depois do orçamento: não tem restrição",
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Ótimo! Então dá para fazer no boleto\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+    },
+    {
+      "id": "pgavalista",
+      "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Ótimo! Então dá para fazer no nome do avalista\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+    },
+    {
+      "id": "pgposso",
+      "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Ótimo! Então dá para fazer\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+    },
+    {
+      "id": "semavalistaprotocolo",
+      "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix (10 minutos sem responder: vai para Perdido)",
+      "opcoes": ["possopagar", "encerrar"],
+      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê consegue efetuar o pagamento no Pix?"
+    },
+    {
+      "id": "pfjafoto",
+      "titulo": "Quero agendar: já mandou o exame",
+      "texto": "Ótimo! O seu exame já está com a gente\n\nO doutor analisa e em breve falamos com você por aqui para marcar o dia"
     },
     {
       "id": "totalprotocolo",

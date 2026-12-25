@@ -22069,7 +22069,9 @@ const MKT_TEMP = {
 // Respostas das perguntas iniciais do atendimento automático (l.perfil, gravadas pelo lib/perfil.js)
 const MKT_PERFIL = {
   implante: { um: 'Um implante', alguns: 'Mais de um implante', mais: 'Mais de um implante', boca: 'Implante na boca toda', sodente: 'Já tem implante, quer só o dente', outro: 'Já tem implante, quer outro', ja: 'Já tem implante' },
-  exame: { pan: 'Tem raio-X', tomo: 'Tem tomografia', sem: 'Não tem exame' }
+  exame: { pan: 'Tem raio-X', tomo: 'Tem tomografia', sem: 'Não tem exame' },
+  pagamento: { pix: 'À vista no Pix', cartao: 'Cartão', boleto: 'Boleto' },
+  nome: { limpo: 'Sem restrição', restricao: 'Com restrição', avalista: 'Com restrição, tem avalista', semavalista: 'Com restrição, sem avalista' }
 };
 const MKT_FILTRO_ROTULO = { entrada_cartao: 'Dá a entrada', entrada_boleto: 'Dá a entrada', restricao: 'Restrição no nome', avalista: 'Avalista' };
 const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
@@ -22626,7 +22628,7 @@ function mktAbrirLead(id) {
     </div>
     <button onclick="mktCadastrarPaciente('${l.id}')" style="${PF_BTN_PRI}width:100%;min-height:46px;margin-top:12px;" title="Abre o cadastro de pacientes já preenchido com estes dados">Cadastrar paciente</button>`}
     <div class="mkt-perfil">
-      ${[['implante', 'Precisa de'], ['exame', 'Exame']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
+      ${[['implante', 'Precisa de'], ['exame', 'Exame'], ['pagamento', 'Forma de pagamento'], ['nome', 'Nome para o boleto']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
@@ -22680,7 +22682,7 @@ async function mktGravarFicha(l) {
   if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
   if (document.getElementById('mktLdCpf')) { l.cpf = v('mktLdCpf'); l.sexo = v('mktLdSexo'); }
   const pf = { ...(l.perfil || {}) };
-  for (const k of ['implante', 'exame', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
+  for (const k of ['implante', 'exame', 'pagamento', 'nome', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
   if (Object.keys(pf).length) l.perfil = pf;
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
   return true;

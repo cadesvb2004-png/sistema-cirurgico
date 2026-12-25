@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, cumprimentou } = require('../lib/perfil.js');
+const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
@@ -1145,6 +1145,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
+  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (r?.desfecho || noMotivo) {
@@ -1471,6 +1472,9 @@ async function receber(value) {
       if (!pedeMotivo) noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMsg);
       const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
+      const pagou = perfilPagamento(noiteId), linhaPag = pagou && perfilNaFicha(l, pagou);
+      if (linhaPag && !toque) hist(l, linhaPag);
+      if (['pgpix', 'pgposso'].includes(noiteId) && !madrugada) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
