@@ -2,8 +2,6 @@
 // ele confere e corrige e, só depois do "Está certo", sai o PDF com Pix, cartão e boleto, que pode ir direto para a conversa.
 // Cada orçamento fica em orcditado:<id> (tabela images), ligado ao lead (leadId) ou ao paciente (pid). Preços guardados: config:orcamento.
 const OD_API = '/api/orcamento', OD_PRECOS_KEY = 'config:orcamento', OD_PRE = 'orcditado:';
-// Conta feita com o doutor em 24/12/2026, que ele ainda não confirmou: só aparece como sugestão no campo vazio
-const OD_SUGESTAO = { protocolo: { pix: 9540, entrada: 2200 }, protocolo_imediata: { pix: 8000 } };
 let od = null; // orçamento aberto: { id, leadId, pid, fone, nome, texto, opcoes, duvida, usd, ... }
 let odPrecos = {}, odVoz = null;
 
@@ -101,8 +99,8 @@ function odHtmlOpcao(r, n) {
 // Procedimentos que vêm dos orçamentos somados: só leitura
 const odHtmlSoma = (r, n) => r.itens.map((i, x) => i.de === n ? '' : `<div class="od-item"><span>${x + 1}.</span><div><div class="od-txt">${escapeHtml(i.texto)}</div></div><div class="od-valor"><b>${i.pix > 0 ? orcFmtBRL(i.pix) : 'sem preço'}</b></div><span></span></div>`).join('');
 function odHtmlFonte(r, n, i) {
-  const falta = i.fonte === 'falta', sug = falta && OD_SUGESTAO[i.chave];
-  return `${falta ? (r.faltas.length ? '<b style="color:var(--danger);">Falta o preço</b>' : 'dentro do valor fechado') : OD_FONTE[i.fonte]}${sug ? ` · última conta: ${OrcConta.brl(sug.pix)} por arcada, sem a sua confirmação <a href="#" onclick="odSugestao('${i.chave}');return false;">usar e guardar</a>` : ''}${i.fonte === 'ditado' && !OrcConta.TIPOS[i.item.tipo].modo ? ` · <a href="#" onclick="odGuardarPreco(${n},${i.k});return false;">guardar para os próximos</a>` : ''}`;
+  const falta = i.fonte === 'falta';
+  return `${falta ? (r.faltas.length ? '<b style="color:var(--danger);">Falta o preço</b>' : 'dentro do valor fechado') : OD_FONTE[i.fonte]}${i.fonte === 'ditado' && !OrcConta.TIPOS[i.item.tipo].modo && !OrcConta.TIPOS[i.item.tipo].arcada ? ` · <a href="#" onclick="odGuardarPreco(${n},${i.k});return false;">guardar para os próximos</a>` : ''}`;
 }
 function odHtmlItem(r, n, i, x) {
   return `<div class="od-item"><span>${x + 1}.</span>
@@ -178,7 +176,6 @@ function odCampo(n, campo, v) {
     : [...new Set((v.match(/\d+/g) || []).map(Number).filter(x => x >= 1 && x <= max))].sort((a, b) => a - b).slice(0, 6);
   odRecalcular();
 }
-const odSugestao = chave => odGravarPreco(chave, { nome: OrcConta.TIPOS[chave].nome, ...OD_SUGESTAO[chave] });
 async function odGravarPreco(chave, preco, antes) {
   try {
     const p = odLinha(await DB.getXray(OD_PRECOS_KEY)) || {};
