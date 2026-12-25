@@ -48,6 +48,7 @@
       1080
     ],
     "local": [4, 1080],
+    "precisa": [4, 1080],
     "preco": [4, 1080],
     "encerrar": [60, 1080],
     "maximoPorDia": 2,
