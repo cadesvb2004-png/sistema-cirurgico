@@ -341,13 +341,13 @@
     },
     {
       "id": "maisdeum",
-      "titulo": "Depois do preço de 1 implante: precisa de mais de um e não sabe quantos",
-      "texto": "Como você ainda não sabe quantos implantes precisa, não precisa multiplicar esse valor pela quantidade. Esse é o preço para fazer só um. Quando é mais de um, o valor de cada implante pode ficar mais baixo"
+      "titulo": "Depois do preço de 1 implante no Pix: precisa de mais de um e não sabe quantos",
+      "texto": "Esse é o preço para fazer só um. Fazendo mais de um, dá para facilitar no boleto: a entrada de cada implante a mais fica menor, e você pode dividir em mais vezes"
     },
     {
       "id": "maisdeumdenovo",
-      "titulo": "O mesmo aviso, quando pede outra forma de pagamento",
-      "texto": "Lembrando que esse valor também é para fazer só um implante. Como você precisa de mais de um, o valor de cada implante pode ficar mais baixo, então não é só multiplicar"
+      "titulo": "Depois do boleto de 1 implante: precisa de mais de um e não sabe quantos",
+      "texto": "Esse valor é para fazer só um implante. Como você precisa de mais de um, não é só multiplicar: a partir do segundo, a entrada e o valor de cada implante ficam menores, e você pode dividir em mais vezes"
     },
     {
       "id": "total",
