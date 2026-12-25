@@ -224,6 +224,22 @@
         "local"
       ],
       "texto": "No boleto, você já começa com uma prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
+    },    {
+      "id": "prazoimediata",
+      "titulo": "Protocolo no Pix ou no cartão: perguntou quando fica pronto ou da carga imediata (só quando pergunta)",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "Na carga imediata, tudo fica pronto em 3 a 4 dias\nPara a carga imediata, o pagamento deve ser feito no Pix ou no cartão de crédito\n\nQuer saber mais alguma coisa?"
+    },    {
+      "id": "prazoprotese",
+      "titulo": "Protocolo: perguntou quando fica pronto e ainda não disse a forma de pagamento (só quando pergunta)",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "Na carga imediata, tudo fica pronto em 3 a 4 dias\nPara a carga imediata, o pagamento deve ser feito no Pix ou no cartão de crédito\n\nNo boleto, você já começa com uma prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "jurosboletoprotocolo",
