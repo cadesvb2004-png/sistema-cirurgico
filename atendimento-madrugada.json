@@ -603,8 +603,10 @@
     },
     {
       "id": "socoroa",
+      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "opcoes": ["duvida", "fimja"],
       "titulo": "Quer só a coroa ou só o provisório",
-      "texto": "Não fazemos apenas a coroa nem apenas o provisório\n\nNesse caso você precisa procurar um especialista em prótese, que é o profissional que faz isso\n\nInfelizmente não podemos te ajudar nisso"
+      "texto": "Não fazemos apenas a coroa nem apenas o provisório\n\nNesse caso você precisa procurar um especialista em prótese, que é o profissional que faz isso\n\nInfelizmente não podemos te ajudar nisso\n\nPosso te ajudar em algo mais?"
     },
     {
       "id": "pagamento",
