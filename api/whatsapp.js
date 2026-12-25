@@ -24,6 +24,7 @@ const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
+const { perguntouIdentidade } = require('../lib/identidade.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
@@ -556,6 +557,10 @@ async function varrerSilencio(a, agora) {
     body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(rows[0].created_at) + 1) }) });
   if (!reservou || !reservou.length) return;
   for (const x of await lerPrefixo('lead:')) {
+    if (x.avisarManha && horaBrasilia(agora) >= 6) { // perguntou o nome ou o CRO de madrugada
+      const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.avisarManha;
+      if (av) { delete l.avisarManha; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
+    }
     if (x.contraproposta?.avisar && horaBrasilia(agora) >= 6) { // pediu de madrugada: o celular toca de manhã
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.contraproposta?.avisar;
       if (av) { delete l.contraproposta.avisar; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
@@ -1151,6 +1156,17 @@ async function depoisOuAgora(tarefa) {
 // Atendimento automático com IA (lib/ia.js). Espera um pouco, porque o lead costuma escrever em várias mensagens: só a última
 // responde, já lendo todas. Se uma pessoa da clínica escrever nesse meio-tempo, não manda nada.
 const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
+// Perguntou o nome ou o CRO do dentista (lib/identidade.js): nada é respondido, o automático desliga nesta conversa e o celular da clínica avisa.
+// De madrugada o aviso fica para as 6h, como os outros (l.avisarManha)
+const PERGUNTOU = o => `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
+function identidadeNoLead(l, conv, o, dito) {
+  hist(l, `Perguntou o ${o || 'nome ou CRO'} do dentista: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
+  if (!l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
+  const g = 'wa-' + digitos(conv.wa), av = { titulo: '🪪 ' + (l.nome || conv.nome || conv.fone), texto: PERGUNTOU(o), wa: conv.wa, tag: g + '-identidade', grupo: g };
+  if (horaBrasilia(Date.now()) < 6) { l.avisarManha = av; return null; }
+  return av;
+}
+const semLembretes = async wa => { for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message)); };
 async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const valeAinda = conv => conv && !noiteAssumida(conv) && conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.id === msgId;
   await espera(IA_ESPERA);
@@ -1162,6 +1178,18 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (doAnuncio) { r = { id: 'anuncio', partes: noiteMensagem(n, 'anuncio', conv.noite?.vistos || [], dia) }; if (doAnuncio === 'reclama') r.partes = [{ texto: 'Desculpe a confusão, vou explicar melhor' }, ...r.partes]; }
   else if (!noMotivo && noiteFalaDemais(conv)) { const id = noiteFalaDemais(conv); r = { id, partes: noiteMensagem(n, id, [], dia) }; }
   else try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
+  if (r?.identidade) {
+    let vale = false;
+    await atualizarConv(ck, c => { vale = valeAinda(c); if (!vale) return false; const { ligado, ...noite } = c.noite || {}; c.noite = { ...noite, manual: Date.now() }; });
+    const l = vale && await ler(`lead:${leadId}`);
+    if (!l) return;
+    await semLembretes(digitos(conv.wa));
+    const av = identidadeNoLead(l, conv, '', conv.msgs.find(x => x.id === msgId)?.texto);
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+    await avisarTelas([digitos(conv.wa)]);
+    if (av) await avisarAparelhos(av).catch(e => console.error('push', e.message));
+    return;
+  }
   if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
   if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
     conv = await atualizarConv(ck, c => { if (!valeAinda(c)) return false; c.noite = { ...(c.noite || {}), nada: msgId }; });
@@ -1421,6 +1449,15 @@ async function receber(value) {
         hist(l, 'Atendimento automático começou de novo, como contato novo');
         if (l.etapa === 'manual') setEtapa(l, 'conversa', 'Etapa: Em conversa');
       }
+    }
+    const identidade = m.type === 'text' ? perguntouIdentidade(r.texto) : '';
+    if (identidade) {
+      const { ligado, ...noite } = conv.noite || {};
+      conv.noite = { vistos: [], ...noite, em: noite.em || quando, manual: quando };
+      delete conv.filtro; leadNovo = false; pedeMotivo = false; voltou = false; filtroManda = false;
+      const av = identidadeNoLead(l, conv, identidade, r.texto);
+      if (av) Object.assign(aviso, av, { mudo: false }); else aviso.mudo = true;
+      await semLembretes(digitos(wa));
     }
     if (leadNovo) {
       // De madrugada: com a.noturno a primeira resposta sai às 6h; sem ele, a linha começa no passo 1 e espera a clínica escrever
@@ -1821,7 +1858,7 @@ async function conversaAutomatico(wa, ligar) {
       perfilFechar(c.noite.perfil);
     }
   });
-  if (!ligar) for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message));
+  if (!ligar) await semLembretes(wa);
   if (l) {
     hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa');
     // A etapa acompanha o botão (Dr. Cádes, 25/12/2026). "Em negociação" e as seguintes ficam onde estão
