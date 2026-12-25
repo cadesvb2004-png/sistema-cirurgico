@@ -1193,7 +1193,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     noite = id;
     if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
     else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
-      if (foto.perguntou && p.q === 'pfnasc') { delete p.exame; p.q = 'pfexame'; }
+      if (foto.perguntou && ['pfnasc', 'pfcidade'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
       noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
     } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Vou enviar' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
   });

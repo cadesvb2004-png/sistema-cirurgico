@@ -72,18 +72,8 @@
       "texto": "Você já tem algum exame para nos enviar? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
     },
     {
-      "id": "pfnasc",
-      "titulo": "Pergunta 3: data de nascimento",
-      "texto": "Qual é a sua data de nascimento? Escreva com dia, mês e ano"
-    },
-    {
-      "id": "pfnascdenovo",
-      "titulo": "Pergunta 3: a data veio incompleta",
-      "texto": "Preciso da data completa, com dia, mês e ano. Por exemplo: 25/08/1970"
-    },
-    {
       "id": "pfcidade",
-      "titulo": "Pergunta 4: onde mora",
+      "titulo": "Pergunta 3: onde mora",
       "texto": "Em qual cidade ou bairro você mora? Por exemplo: Taguatinga, Planaltina, Asa Norte"
     },
     {
