@@ -342,7 +342,12 @@
     {
       "id": "maisdeum",
       "titulo": "Depois do preço de 1 implante no Pix: precisa de mais de um e não sabe quantos",
-      "texto": "Esse é o preço para fazer só um. Fazendo mais de um, dá para facilitar no boleto: a entrada de cada implante a mais fica menor, e você pode dividir em mais vezes"
+      "texto": "Esse é o preço para fazer apenas um implante. Fazendo mais de um, às vezes dá para facilitar mais o pagamento ou dar algum desconto. Isso vai depender da avaliação do doutor"
+    },
+    {
+      "id": "maisdeumcartao",
+      "titulo": "O mesmo aviso, depois do preço de 1 implante no cartão",
+      "texto": "Esse também é o preço para fazer apenas um implante. Fazendo mais de um, às vezes dá para facilitar mais o pagamento ou dar algum desconto. Isso vai depender da avaliação do doutor"
     },
     {
       "id": "maisdeumdenovo",
@@ -711,7 +716,7 @@
     },
     {
       "id": "fimja",
-      "titulo": "Tocou em \"Encerrar\" depois do preço: agradece (vai para Perdido, sem perguntar o motivo)",
+      "titulo": "Tocou em \"Encerrar\" pela segunda vez, ou sem ter recebido preço: agradece (vai para Perdido)",
       "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
     },
     {
@@ -728,6 +733,11 @@
       "id": "motivoagendar",
       "titulo": "Tocou em \"Encerrar atendimento\" na oferta do pedido da panorâmica: pergunta o motivo (ele escreve, a IA tenta contornar uma vez; 1 hora sem resposta = Perdido)",
       "texto": "Tudo bem, sem problemas!\n\nSó para eu entender, o que pesou mais na sua decisão de não agendar com a gente?"
+    },
+    {
+      "id": "caroencerrar",
+      "titulo": "Tocou em Encerrar depois de receber um preço: tenta descobrir o que não agradou antes de encerrar",
+      "texto": "Entendi{nome}! O preço não ficou bom para você?\n\nMe conta o que você achou. Se já tiver outro orçamento em mãos, o doutor pode avaliar e tentar uma contraproposta"
     },
     {
       "id": "caro",
