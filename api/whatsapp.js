@@ -491,6 +491,21 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: 'feito', em: agora, n }, agora);
       continue;
     }
+    if (p.condicao) { // disse a entrada e a parcela e parou na pergunta "quer que o doutor veja?", que não existe mais
+      let n = 0;
+      const nCaro = noiteCfg(await lerCfg());
+      for (const conv of await lerPrefixo('wa:conv:')) {
+        const c = conv.noite?.caro, x = c?.p === 'carofim' && !c.fim && !noiteAssumida(conv) && leads.find(i => i.id === conv.leadId), l = x && await ler(`lead:${x.id}`).catch(() => null);
+        if (!l || l.pid || l.optout || !['novo', 'sem_resposta', 'conversa', 'negociacao'].includes(l.etapa)) continue;
+        await atualizarConv(`wa:conv:${digitos(conv.wa)}`, y => { if (y.noite?.caro) y.noite.caro.fim = 'veja'; });
+        l.contraproposta = { texto: caroPedido(c), forma: !!c.forma, em: agora, ...(l.contraproposta || {}) };
+        setEtapa(l, 'proposta', 'Etapa: Proposta'); n++;
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+        await avisarAparelhos({ ...caroAviso(l, conv, c, nCaro), mudo: false }).catch(e => console.error('push', e.message));
+      }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
+      continue;
+    }
     if (p.levantar) { // só lê as conversas e guarda contagens
       const n = await lerPrefixo('wa:conv:').then(c => (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
