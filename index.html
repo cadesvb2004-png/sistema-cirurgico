@@ -13212,11 +13212,11 @@ function inicializarSistema() {
   sessaoRetomar();
 }
 
-// ── Atualizar a página sem pedir o login de novo ──
-// Fica só nesta aba (sessionStorage): vale ao atualizar e acaba ao fechar o navegador ou tocar em Sair.
-// Guarda quem entrou e em que tela estava, nunca a senha.
+// ── Entrar uma vez só em cada aparelho (pedido do usuário) ──
+// Quem entrou fica no aparelho (localStorage), mesmo fechando o navegador, até tocar em Sair. Nunca guarda a senha.
+// A tela em que estava fica só na aba (sessionStorage): vale ao atualizar a página.
 const SESSAO_KEY = 'sc_sessao', TELA_KEY = 'sc_tela';
-const sessaoLer = k => { try { return JSON.parse(sessionStorage.getItem(k)); } catch (_) { return null; } };
+const sessaoLer = (k, onde = sessionStorage) => { try { return JSON.parse(onde.getItem(k)); } catch (_) { return null; } };
 function telaAtual() {
   const ficha = document.getElementById('view-patient-ficha');
   if (ficha && getComputedStyle(ficha).display !== 'none') return { v: 'ficha', pid: state.fichaPacienteId, aba: state.fichaAba };
@@ -13231,7 +13231,7 @@ window.addEventListener('pagehide', () => {
   try { sessionStorage.setItem(TELA_KEY, JSON.stringify(telaAtual())); } catch (_) {}
 });
 function sessaoRetomar() {
-  const s = sessaoLer(SESSAO_KEY), user = s && AUTH_USERS.find(u => u.email === s.email);
+  const s = sessaoLer(SESSAO_KEY, localStorage) || sessaoLer(SESSAO_KEY), user = s && AUTH_USERS.find(u => u.email === s.email);
   if (!user) return;
   const tela = sessaoLer(TELA_KEY), aviso = sessionStorage.getItem('mkt_abrir_wa');
   entrarNoSistema(user);
@@ -13349,7 +13349,7 @@ function entrarNoSistema(user) {
   if (un) un.textContent = user.nome;
 
   authCurrentUser = user;
-  try { sessionStorage.setItem(SESSAO_KEY, JSON.stringify({ email: user.email })); } catch (_) {}
+  try { localStorage.setItem(SESSAO_KEY, JSON.stringify({ email: user.email })); } catch (_) {}
   document.body.classList.add('logado');
   const hu = document.getElementById('hdrUserName');
   if (hu) hu.textContent = user.nome;
@@ -13408,7 +13408,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#rail, #railZon
 
 function fazerLogout() {
   authCurrentUser = null;
-  sessionStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(TELA_KEY);
+  localStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(TELA_KEY);
   document.body.classList.remove('logado');
   railFechar(true);
   renderFilaLateral();
