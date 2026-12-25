@@ -25,6 +25,7 @@ const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReser
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroAchou, caroAbrir, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const { levantar } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
@@ -445,6 +446,11 @@ async function pontuaisRodar(agora) {
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
+    if (p.levantar) { // só lê as conversas e guarda contagens
+      const n = await lerPrefixo('wa:conv:').then(c => levantar(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
+      await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
       continue;
     }
     if (p.imagens) {
@@ -1902,7 +1908,7 @@ module.exports = async (req, res) => {
       const saida = {};
       for (const p of PONTUAIS) {
         const x = await ler('pontual:' + p.id), msg = x?.id && (await ler(x.ck))?.msgs?.find(y => y.id === x.id);
-        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
+        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n && !(p.levantar && Date.now() > p.ate) ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
       }
       return res.status(200).json(saida);
     }
