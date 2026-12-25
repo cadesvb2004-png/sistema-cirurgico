@@ -12,9 +12,9 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
-const { iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
+const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
@@ -809,7 +809,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
-  const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
+  const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
   const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta);
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'Quer continuar com o atendimento?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
@@ -991,7 +991,7 @@ async function panLinha(row, st, cfg, a, agora) {
 const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado ? { ligado: c.noite.ligado } : {}) } : {};
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
+  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, [...noiteAnuncioProtocolo(conv), ...noiteEscreveuAntes(conv)]) : {};
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
@@ -1907,12 +1907,13 @@ module.exports = async (req, res) => {
     }
     // Prova da IA com perguntas inventadas: uma vez por versão da IA, não por publicação (a linha gravada antes de rodar segura as repetições)
     if (req.method === 'GET' && q.iateste !== undefined) {
-      const cfg = (await lerCfg()) || {}, n = noiteCfg(cfg), ck = 'ia:teste:v:' + iaProvaVersao(n);
+      const cfg = (await lerCfg()) || {}, n = noiteCfg(cfg), soProtocolo = q.iateste === 'protocolo', ck = (soProtocolo ? 'ia:teste:prot:' : 'ia:teste:v:') + iaProvaVersao(n);
       if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
       const feito = await ler(ck);
       if (feito) return res.status(200).json(feito);
       try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
       catch { return res.status(200).json({ ok: false, rodando: true }); }
+      if (soProtocolo) { const saida = { ok: true, em: Date.now(), casos: await iaProvarProtocolo(n) }; await gravar(ck, saida); return res.status(200).json(saida); }
       await iaAquecer(n);
       const [retomadas, casos, conversa, conversa2, conversa3] = await Promise.all([iaProvarRetomar(n), iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), retomadas, casos, conversa, conversa2, conversa3 };
       await gravar(ck, saida);

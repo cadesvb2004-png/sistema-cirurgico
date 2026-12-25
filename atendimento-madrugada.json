@@ -122,6 +122,68 @@
       "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "pfsimulacaoprotocolo",
+      "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
+      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}. Para o boleto, o nome precisa estar sem restrição, ou ter um avalista\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "totalprotocolo",
+      "titulo": "Protocolo (arcada toda): preço no Pix",
+      "assuntos": [
+        "boleto",
+        "como",
+        "local"
+      ],
+      "texto": "Para fazer o protocolo, que são os dentes fixos de uma arcada inteira, fica {total} à vista no Pix\n\nEsse valor é por arcada (a de cima ou a de baixo)\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "boletoprotocolo",
+      "titulo": "Protocolo: simulação no boleto",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No boleto, o protocolo fica com entrada de {entrada} + {boletos}, por arcada\n\nNesse valor já estão a cirurgia, a prótese provisória e a prótese fixa definitiva\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "jurosboletoprotocolo",
+      "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo no boleto",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No boleto tem um acréscimo: o protocolo fica no valor total de {totalboleto}, por arcada\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "semavalistaprotocolo",
+      "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix",
+      "opcoes": [
+        "possopagar",
+        "encerrar"
+      ],
+      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê pode efetuar o pagamento no Pix?"
+    },
+    {
+      "id": "comoprotocolo",
+      "titulo": "Protocolo: como funciona",
+      "opcoes": [
+        "comecar",
+        "local",
+        "semint"
+      ],
+      "texto": "Aqui o processo é bem ágil, porque valorizamos o seu tempo\n\n1. O primeiro passo é solicitarmos um exame de imagem (panorâmica)\n\n2. O doutor analisa o exame e te passamos o orçamento por aqui mesmo, pelo WhatsApp\n\n3. Se você quiser seguir, agendamos uma avaliação (gratuita), e o doutor te explica a cirurgia e as próximas etapas\n\nVamos dar início?"
+    },
+    {
+      "id": "pagamentoprotocolo",
+      "titulo": "Protocolo: formas de pagamento",
+      "assuntos": [
+        "boleto",
+        "local",
+        "como"
+      ],
+      "texto": "O protocolo você pode pagar à vista no Pix ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. O nome não pode ter restrição, mas se tiver um avalista, pode fazer no nome dele\n\nSe preferir no cartão, me avise por aqui que eu confirmo com o doutor\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "pffimboca",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda",
       "texto": "Obrigado! Já anotei os seus dados\n\nPara a boca toda, é o doutor que prepara a simulação. Eu te envio por aqui\n\nEnquanto isso, posso te adiantar alguma destas informações?"
