@@ -122,10 +122,13 @@ function origemDoLead(cfg, msg, texto) {
 }
 
 function hist(l, txt) { (l.hist = l.hist || []).push({ em: new Date().toISOString(), txt }); }
+function marcarNegociacao(l) { l.etapasMais = [...new Set([...(l.etapasMais || []), 'negociacao'])]; }
 function setEtapa(l, etapa, txt) {
   if (l.etapa === etapa) return;
+  const negocia = etapa === 'pan_solicitada' && (l.etapa === 'negociacao' || l.orcEnviadoEm && !['novo', 'sem_resposta', 'fora_perfil', 'perdido'].includes(l.etapa));
   l.etapa = etapa; l.etapaEm = Date.now();
   if (l.etapasMais) l.etapasMais = ['novo', 'fechou', 'perdido'].includes(etapa) ? [] : l.etapasMais.filter(x => x !== etapa); // as outras etapas marcadas na tela (mktSetEtapa)
+  if (negocia) marcarNegociacao(l); // pediu a PAN e já tinha orçamento: continua também em negociação (Dr. Cádes, 25/12/2026)
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
   if (['conversa', 'manual'].includes(etapa) && !l.marcos.respondeu) l.marcos.respondeu = new Date().toISOString();
@@ -465,6 +468,20 @@ async function pontuaisRodar(agora) {
         if (!l || l.pid || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'qualificado'].includes(l.etapa)) continue;
         l.orcEnviadoEm = em;
         if (l.etapa !== 'contatar') { setEtapa(l, 'negociacao', 'Já tinha recebido orçamento: etapa Em negociação'); n++; }
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
+      continue;
+    }
+    if (p.negociaPan) { // quem está em PAN solicitada e já recebeu orçamento da clínica aparece também em "Em negociação"
+      let n = 0;
+      for (const conv of await lerPrefixo('wa:conv:')) {
+        const x = leads.find(i => i.etapa === 'pan_solicitada' && (i.id === conv.leadId || digitos(i.wa) === digitos(conv.wa)));
+        const em = x && (x.orcEnviadoEm || (conv.msgs || []).filter(y => y.de === 'clinica' && !y.auto && y.status !== 'failed' && ehOrcamento({ texto: y.texto, nome: y.nomeArq || y.midia?.nome })).pop()?.em);
+        const l = em && await ler(`lead:${x.id}`).catch(() => null);
+        if (!l || l.etapa !== 'pan_solicitada' || (l.etapasMais || []).includes('negociacao')) continue;
+        l.orcEnviadoEm = em; marcarNegociacao(l);
+        hist(l, 'Já tinha recebido orçamento: também em Em negociação'); n++;
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
       }
       await gravar(K, { st: 'feito', em: agora, n }, agora);

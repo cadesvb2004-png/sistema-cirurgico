@@ -22389,8 +22389,10 @@ function mktSetEtapas(l, ids) {
 // Muda a etapa e registra os marcos usados no relatório
 function mktSetEtapa(l, etapa, txt, quando) {
   if (l.etapa === etapa) return false;
+  const negocia = etapa === 'pan_solicitada' && (l.etapa === 'negociacao' || l.orcEnviadoEm && !['novo', 'sem_resposta', 'fora_perfil', 'perdido'].includes(l.etapa));
   l.etapa = etapa; l.etapaEm = quando || Date.now();
   if (l.etapasMais) l.etapasMais = ['novo', 'fechou', 'perdido'].includes(etapa) ? [] : l.etapasMais.filter(x => x !== etapa);
+  if (negocia) l.etapasMais = [...new Set([...(l.etapasMais || []), 'negociacao'])]; // pediu a PAN e já tinha orçamento: continua também em negociação (Dr. Cádes, 25/12/2026)
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
   const m = l.marcos, t = new Date(l.etapaEm).toISOString();
@@ -23459,7 +23461,7 @@ async function mktWaEnviar({ para, texto, template, audio, documento, leadId, no
   return j;
 }
 // Mandou um orçamento (PDF, texto do ditado ou valor escrito à mão): o lead vai sozinho para "Em negociação" (Dr. Cádes, 25/12/2026).
-// Quem já está no pedido da panorâmica, agendado ou mais adiante fica onde está
+// Quem já está no pedido da panorâmica fica nas duas etapas; agendado ou mais adiante fica onde está
 async function mktOrcEnviado({ leadId, para, texto, nome }) {
   try {
     if (!window.OrcConta) await carregarScript('/orcamento-conta.js');
@@ -23468,6 +23470,7 @@ async function mktOrcEnviado({ leadId, para, texto, nome }) {
     if (!l) return;
     l.orcEnviadoEm = Date.now();
     if (['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'contatar', 'proposta', 'fora_perfil', 'perdido'].includes(l.etapa)) mktSetEtapa(l, 'negociacao', 'Orçamento enviado: etapa Em negociação');
+    else if (l.etapa === 'pan_solicitada' && !(l.etapasMais || []).includes('negociacao')) { l.etapasMais = [...(l.etapasMais || []), 'negociacao']; mktHist(l, 'Orçamento enviado: também em Em negociação'); }
     await MktDB.salvar(l);
   } catch (e) { console.error('etapa Em negociação:', e); }
 }
