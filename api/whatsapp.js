@@ -827,7 +827,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
   const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
-  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e, se for necessário, o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
@@ -1144,7 +1144,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
-    if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
+    if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; delete c.recebiEm; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
@@ -1183,6 +1183,8 @@ async function verImagem(midia) {
   const r = await fetch(info.url, { headers: { Authorization: `Bearer ${WA_TOKEN}` } });
   return r.ok ? iaImagem(Buffer.from(await r.arrayBuffer()).toString('base64'), midia.mime) : null;
 }
+// Mandou várias fotos ou arquivos seguidos, e cada um chega numa chamada separada da Meta: só o primeiro recebe "Recebi!" (Dr. Cádes, 25/12/2026)
+const jaRecebi = c => { if (c.recebiEm && Date.now() - c.recebiEm < 30 * 60000) return true; c.recebiEm = Date.now(); return false; };
 async function fotoConferir(ck, leadId, foto, n, dia) {
   await espera(4000); // costuma mandar várias fotos seguidas
   let tipo = 'duvida';
@@ -1197,7 +1199,10 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     if (noiteAssumida(c)) return;
     const outras = c.msgs.filter(x => x !== msg && x.de === 'paciente' && x.midia && !x.naoExame && Math.abs(x.em - msg.em) < 120000 && (x.exame || x.em > msg.em)); // a foto certa veio junto, ou chegou outra depois
     if (!recusa) {
-      if (!foto.pan && (foto.partes || !c.msgs.some(x => x.de === 'clinica' && x.noite === 'arquivo' && x.em > msg.em - 120000) && (c.noite?.fotos || 0) > 0)) { partes = foto.partes || noiteMensagem(n, 'arquivo', [], dia); noite = foto.noite || 'arquivo'; }
+      if (!foto.pan && (foto.partes || !c.msgs.some(x => x.de === 'clinica' && x.noite === 'arquivo' && x.em > msg.em - 120000) && (c.noite?.fotos || 0) > 0)) {
+        if (jaRecebi(c)) { calado = true; return; }
+        partes = foto.partes || noiteMensagem(n, 'arquivo', [], dia); noite = foto.noite || 'arquivo';
+      }
       return;
     }
     if (outras.length) { calado = true; return; }
@@ -1541,7 +1546,9 @@ async function receber(value) {
         try { if (pan.duvida) await panLerComIA(ck, l.id, nCfg, aviso); else { await esperarVez(ck); await panResponder(conv, l, pan, nCfg); } }
         catch (e) { console.error('pan', e.message); await naoSaiu(aviso.texto + '. A resposta automática não saiu.'); }
       }
-      if (noiteMsg) {
+      let repetido = false;
+      if (noiteMsg && noiteId === 'arquivo') await atualizarConv(ck, c => { repetido = jaRecebi(c); });
+      if (noiteMsg && !repetido) {
         try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
         catch (e) { console.error('madrugada', e.message); await naoSaiu('A resposta automática não saiu. Responda pelo sistema.'); }
       }

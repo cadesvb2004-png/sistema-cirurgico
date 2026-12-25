@@ -5,9 +5,9 @@
   "fim": 6,
   "botoes": {
     "valor": "Valor",
-    "total": "Saber valor total",
+    "total": "Implante completo",
     "parcelar": "Valor parcelado",
-    "parcelado": "Sim, no cartão",
+    "parcelado": "Cartão",
     "semcartao": "Não tenho cartão",
     "comrestricao": "Sim, tenho restrição",
     "semrestricao": "Não tenho restrição",
@@ -128,12 +128,12 @@
     {
       "id": "pfsimulacao1",
       "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
-      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacaoprotocolo",
@@ -209,6 +209,7 @@
     },
     {
       "id": "boletoprotocolo",
+      "rotulos": { "fimja": "Encerrar" },
       "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Protocolo: simulação no boleto",
       "assuntos": [
@@ -272,6 +273,7 @@
     },
     {
       "id": "jurosboletoprotocolo",
+      "rotulos": { "fimja": "Encerrar" },
       "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
@@ -318,7 +320,7 @@
     },
     {
       "id": "valor",
-      "titulo": "Valor",
+      "titulo": "Valor: explica os R$ 700 do anúncio (botão Implante completo)",
       "opcoes": [
         "total"
       ],
@@ -327,7 +329,7 @@
         "como",
         "local"
       ],
-      "texto": "O valor de {implante} referente ao anúncio é apenas o implante (pino de titânio) já com a cirurgia\n\nNesse valor não estão inclusos o provisório nem a coroa definitiva"
+      "texto": "O valor de {implante} referente ao anúncio é apenas o procedimento da cirurgia do implante, por dente, sem a coroa e sem o provisório\n\nDeseja saber o orçamento completo, com o implante todo pronto?"
     },
     {
       "id": "anuncio",
@@ -337,7 +339,7 @@
         "como",
         "local"
       ],
-      "texto": "O valor de {implante} do anúncio é só da cirurgia do implante, sem o provisório e sem a coroa\n\nO valor de {total} no Pix já é o implante completo de 1 dente, com a coroa e o provisório\n\nQuer saber mais alguma coisa?"
+      "texto": "O valor de {implante} do anúncio é só da cirurgia do implante, sem o provisório e sem a coroa\n\nO valor de {total} no Pix já é o implante completo de 1 dente, com a coroa e, se for necessário, o provisório\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "maisdeum",
@@ -351,32 +353,35 @@
     },
     {
       "id": "total",
-      "titulo": "Pergunta o preço completo: 1 implante",
+      "botoesFixos": ["parcelar", "fimja"],
+      "titulo": "Implante completo: 1 implante, só o Pix",
       "assuntos": [
         "parcelar",
         "como",
         "local"
       ],
-      "texto": "Para fazer o implante completo de 1 dente, já com a coroa e o provisório, fica {total} à vista no Pix\n\nQuer saber mais alguma coisa?"
+      "texto": "O implante completo de 1 dente fica {total} à vista no Pix\n\nEsse valor é referente à cirurgia de implante, que é a instalação do pino de titânio, ao provisório, se for necessário, e à coroa de porcelana\n\nQuer saber o valor parcelado?"
     },
     {
       "id": "totalvarios",
-      "titulo": "Pergunta o preço completo: vários implantes",
+      "botoesFixos": ["parcelar", "fimja"],
+      "titulo": "Implante completo: vários implantes, só o Pix",
       "assuntos": [
         "parcelar",
         "como",
         "local"
       ],
-      "texto": "Para fazer {quantos} implantes completos, já com a coroa e o provisório, fica {total} à vista no Pix\n\nQuer saber mais alguma coisa?"
+      "texto": "Os {quantos} implantes completos ficam {total} à vista no Pix\n\nEsse valor é referente à cirurgia de implante, que é a instalação do pino de titânio, ao provisório, se for necessário, e à coroa de porcelana\n\nQuer saber o valor parcelado?"
     },
     {
       "id": "parcelar",
-      "titulo": "Pergunta como fica parcelado",
+      "rotulos": { "boleto": "Boleto" },
+      "titulo": "Valor parcelado: pergunta se é no cartão ou no boleto",
       "opcoes": [
         "parcelado",
-        "semcartao"
+        "boleto"
       ],
-      "texto": "Você deseja parcelar no cartão de crédito?"
+      "texto": "Você prefere parcelar no cartão ou no boleto?"
     },
     {
       "id": "parcelado",
@@ -459,6 +464,7 @@
     },
     {
       "id": "boleto",
+      "rotulos": { "fimja": "Encerrar" },
       "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Simulação no boleto: 1 implante",
       "assuntos": [
@@ -493,6 +499,7 @@
     },
     {
       "id": "jurosboleto",
+      "rotulos": { "fimja": "Encerrar" },
       "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
