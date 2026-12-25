@@ -138,7 +138,7 @@
     {
       "id": "pfsimulacaoprotocolo",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
-      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}. Começa com a prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfforma",
@@ -214,7 +214,7 @@
         "como",
         "local"
       ],
-      "texto": "No boleto, o protocolo fica com entrada de {entrada} + {boletos}, por arcada\n\nNesse valor já estão a cirurgia, a prótese provisória e a prótese fixa definitiva\n\nQuer saber mais alguma coisa?"
+      "texto": "No boleto, o protocolo fica com entrada de {entrada} + {boletos}, por arcada\n\nNesse valor já estão a cirurgia e as duas próteses. Começa com a prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "jurosboletoprotocolo",
