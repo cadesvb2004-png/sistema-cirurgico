@@ -1180,6 +1180,12 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-vazia { padding:30px 20px; text-align:center; color:var(--wa-sec); font-size:14px; line-height:1.5; }
 .mkt-wa-chat { display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--wa-fundo); }
 .mkt-wa-cab { display:flex; align-items:center; gap:13px; padding:10px 16px; height:60px; background:var(--wa-cab); border-left:1px solid var(--wa-borda); flex:0 0 auto; }
+.mkt-wa-etapa { flex:0 0 auto; position:relative; display:flex; align-items:center; gap:5px; max-width:190px; height:30px; padding:0 10px; border-radius:15px; color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+.mkt-wa-etapa b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mkt-wa-etapa svg { flex:0 0 auto; }
+.mkt-wa-etapa select { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; font-size:16px; color:#111b21; }
+.mkt-wa-etapa:focus-within { outline:2px solid var(--wa-txt); outline-offset:2px; }
+.mkt-wa-etapa.ocupado { opacity:.5; pointer-events:none; }
 .mkt-wa-robo { flex:0 0 auto; display:flex; padding:8px 4px; border:0; background:none; cursor:pointer; }
 .mkt-wa-robo i { width:44px; height:24px; border-radius:12px; background:#c5221f; position:relative; transition:background .15s; }
 .mkt-wa-robo i::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:left .15s; }
@@ -1319,6 +1325,7 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
   .mkt-wa.com-chat .mkt-wa-lista { display:none; }
   .mkt-wa-voltar { display:flex; margin-left:-8px; }
   .mkt-wa-cab { height:auto; padding:calc(6px + env(safe-area-inset-top)) 10px 6px; border-left:0; gap:3px; }
+  .mkt-wa-etapa { width:30px; padding:0; justify-content:center; } .mkt-wa-etapa b, .mkt-wa-etapa .seta { display:none; }
   .mkt-wa-cab .mkt-wa-icbtn { padding:8px 5px; } .mkt-wa-cab-txt { margin-left:5px; }
   .mkt-wa-cab-nome { font-size:14px; line-height:17px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .mkt-wa-msgs { padding:12px 4% 8px; }
@@ -22659,7 +22666,7 @@ async function mktConfirmarPerda(id) {
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('mktPerda')?.remove();
   document.getElementById('mktLead')?.remove();
-  mktRender();
+  if (mkt.aba === 'conversas' && document.getElementById('mktWaMsgs')) mktWaEtapaMostrar(); else mktRender();
 }
 
 /* ---------- + Lead ---------- */
@@ -24085,7 +24092,11 @@ async function mktPanDispensar(id) {
 // Os leads foram lidos de novo: atualiza a faixa, o nome no topo e a ficha aberta (sem mexer no que está sendo digitado)
 function mktWaFaixaAtualizar() {
   const c = mktWa.convs.find(x => x.wa === mktWa.aberta), l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-  const el = document.getElementById('mktWaPan');
+  const el = document.getElementById('mktWaPan'), et = document.getElementById('mktWaTopoEtapa');
+  if (et && l && !et.contains(document.activeElement) && !et.querySelector('.ocupado') && et.querySelector('select')?.value !== mktEtapa(l.etapa).id) {
+    et.innerHTML = mktWaEtapaHtml(l);
+    document.querySelector('.mkt-wa-cab-sub').textContent = mktWaSub(c, l);
+  }
   if (el && l) {
     const h = mktWaHtmlPanPronta(l);
     if (el._h !== h) { el.innerHTML = h; el._h = h; }
@@ -24132,11 +24143,12 @@ function mktHtmlWaChat(c) {
       ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}${m.botoes ? `<span class="mkt-wa-botoes">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${m.auto ? 'automática · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
     return h;
   }).join('');
-  const sub = [c.fone || c.wa, l ? mktEtapa(l.etapa).nome : '', c.nome && l?.nome !== c.nome ? 'perfil: ' + c.nome : ''].filter(Boolean).join(' · ');
+  const sub = mktWaSub(c, l);
   return `<div class="mkt-wa-cab">
       <button class="mkt-wa-icbtn mkt-wa-voltar" onclick="mktWaFechar()" title="Voltar">${MKT_WA_IC.voltar}</button>
       ${mktWaAvatarConv(c, l, true)}
       <div class="mkt-wa-cab-txt"><div class="mkt-wa-cab-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</div><div class="mkt-wa-cab-sub">${escapeHtml(sub)}</div></div>
+      <span id="mktWaTopoEtapa">${mktWaEtapaHtml(l)}</span>
       <span id="mktWaRobo">${mktWaRoboHtml(c, l)}</span>
       <button class="mkt-wa-icbtn" onclick="tfAbrir('${c.wa}')" title="Gravar tarefa" aria-label="Gravar tarefa">${TF_IC}</button>
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
@@ -24157,6 +24169,40 @@ function mktHtmlWaChat(c) {
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
 }
+const mktWaSub = (c, l) => [c.fone || c.wa, l ? mktEtapa(l.etapa).nome : '', c.nome && l?.nome !== c.nome ? 'perfil: ' + c.nome : ''].filter(Boolean).join(' · ');
+// ---------- Etapa do funil, trocada na própria conversa ----------
+function mktWaEtapaHtml(l) {
+  if (!l) return '';
+  const e = mktEtapa(l.etapa), lista = MKT_ETAPAS.some(x => x.id === e.id) ? MKT_ETAPAS : [e, ...MKT_ETAPAS];
+  return `<label class="mkt-wa-etapa" style="background:${mktTemp(l).cor}" title="Mudar a etapa do funil"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M3 4h18l-7 8.5V20l-4-2v-5.5z"/></svg><b>${escapeHtml(e.nome)}</b><svg class="seta" viewBox="0 0 24 24" width="14" height="14"><path fill="currentColor" d="M7 10l5 5 5-5z"/></svg>
+    <select aria-label="Mudar a etapa do funil" onchange="mktWaEtapaTrocar(this,'${l.id}')">${lista.map(x => `<option value="${x.id}"${x.id === e.id ? ' selected' : ''}>${escapeHtml(x.nome)}</option>`).join('')}</select></label>`;
+}
+async function mktWaEtapaTrocar(sel, id) {
+  const etapa = sel.value, wa = mktWa.aberta, caixa = sel.parentElement;
+  sel.value = mktEtapa(mkt.leads.find(x => x.id === id)?.etapa).id; sel.blur(); // só mostra a nova depois de gravada
+  caixa.classList.add('ocupado');
+  try {
+    // O sistema também grava neste lead (mensagens que chegam): parte sempre do que está no banco
+    const d = (await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + id)}&limit=1`))?.[0]?.data, l = typeof d === 'string' ? JSON.parse(d) : d;
+    if (!l) throw new Error('lead não encontrado');
+    const i = mkt.leads.findIndex(x => x.id === id);
+    if (i >= 0) mkt.leads[i] = l; else mkt.leads.push(l);
+    if (etapa === 'perdido' && l.etapa !== 'perdido') mktPerder(id); // pergunta o motivo antes
+    else if (l.etapa !== etapa) {
+      const nova = { ...l, marcos: { ...l.marcos }, hist: [...(l.hist || [])], motivoPerda: null };
+      mktSetEtapa(nova, etapa, `Movido para ${mktEtapa(etapa).nome}`);
+      await MktDB.salvar(nova);
+      toast(`Etapa: ${mktEtapa(etapa).nome}`);
+      // Conversa manual: quem responde é a clínica, então o automático desliga junto
+      const robo = etapa === 'manual' && mktWa.aberta === wa && document.querySelector('#mktWaRobo .mkt-wa-robo.on');
+      if (robo) await mktWaRoboTrocar(robo);
+    }
+  } catch (e) { toast('Não mudou a etapa: ' + e.message, 'danger'); }
+  caixa.classList.remove('ocupado');
+  mktWaEtapaMostrar();
+}
+// Atualiza o topo e a lista sem refazer a tela, para não perder o que estiver digitado
+function mktWaEtapaMostrar() { mktWaFaixaAtualizar(); mktWaRedesenharMsgs(); if (document.getElementById('mktWaItens')) mktWaListaAtualizar(); }
 // ---------- Automático ou manual, em cada conversa ----------
 // Verde: o automático responde as próximas mensagens. Vermelho: só a clínica. Mandar mensagem à mão desliga (a mesma regra de noiteAtende, em lib/madrugada.js)
 function mktWaRobo(c, l) {
