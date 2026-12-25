@@ -409,6 +409,26 @@ async function chamarDeNovo(b) {
   if ((await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('A Meta ainda não aprovou esta mensagem');
   return enviar({ para: conv.wa, leadId: conv.leadId, template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: `chamar|${m.id}` } });
 }
+// Liga o automático, como o botão da conversa, em todos os leads de uma etapa. Não manda nada: devolve só as contagens
+async function automaticoEtapa(etapa, leads) {
+  const convs = await lerPrefixo('wa:conv:'), geral = noiteCfg(await lerCfg()).agoraEm > 0;
+  const n = { total: 0, ligadas: 0, jaLigadas: 0, paciente: 0, pediuParaSair: 0, semConversa: 0, enviariaNaHora: 0, falhou: 0 };
+  const fila = leads.filter(l => l.etapa === etapa);
+  n.total = fila.length;
+  await Promise.all([0, 1, 2, 3, 4].map(async () => {
+    for (let l; (l = fila.shift());) {
+      const c = convs.find(x => x.leadId === l.id);
+      if (l.pid) n.paciente++;
+      else if (l.optout) n.pediuParaSair++;
+      else if (!c) n.semConversa++;
+      else if (!noiteAssumida(c) && (c.noite?.ligado || geral)) n.jaLigadas++;
+      // só desligada no botão, com o plano respondido e os dados completos: a releitura de hora em hora mandaria o pedido sem ele escrever
+      else if (c.noite?.plano && !l.pan?.enviadoEm && !noiteAssumida({ ...c, noite: { ...c.noite, manual: 0 } }) && noiteDados(c)?.nome) n.enviariaNaHora++;
+      else try { const r = await conversaAutomatico(digitos(c.wa), true); n[r.ok ? 'ligadas' : 'falhou']++; } catch (e) { n.falhou++; console.error('automático', e.message); }
+    }
+  }));
+  return n;
+}
 // Tarefas pontuais (lib/pontuais.js): reserva a linha antes de agir, então nunca roda duas vezes
 async function pontuaisRodar(agora) {
   const vale = PONTUAIS.filter(p => agora >= p.desde && agora < p.ate);
@@ -422,6 +442,11 @@ async function pontuaisRodar(agora) {
     try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
     catch { continue; } // outra chamada já pegou
     let st, id = '', ck = '';
+    if (p.automatico) {
+      const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
+      await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
     if (p.imagens) {
       const fotos = (await lerPrefixo('wa:conv:')).flatMap(c => (c.msgs || []).filter(x => x.de === 'paciente' && !x.apagada && IMAGENS.includes(x.midia?.mime) && agora - x.em < 6 * DIA)).sort((a, b) => b.em - a.em).slice(0, p.imagens);
       const vistas = await Promise.all(fotos.map(async x => ({ em: x.em, ...(await verImagem(x.midia).catch(e => ({ tipo: 'erro: ' + e.message.slice(0, 80) })) || { tipo: 'sem resposta' }) })));
@@ -754,6 +779,7 @@ async function sumiuVarrer(rows, a, agora) {
     if (!wa || !sumiuEtapa(x) || agora - (x.ultimaMsgEm || 0) > 3 * 3600000 || rows.some(r => r.key === key)) continue;
     const conv = await ler(`wa:conv:${wa}`);
     if (conv?.leadId !== x.id || !sumiuOnde(conv)) continue;
+    if (conv.noite?.ligado > Math.max(...conv.msgs.map(m => m.em || 0))) continue; // acabaram de ligar o automático: ele vale da próxima mensagem dele em diante
     const nova = { key, data: JSON.stringify({ sumiu: true, wa, leadId: x.id }), created_at: agora };
     const criou = await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify(nova) });
     if (criou?.length) novas.push(nova);
@@ -1875,7 +1901,7 @@ module.exports = async (req, res) => {
       const saida = {};
       for (const p of PONTUAIS) {
         const x = await ler('pontual:' + p.id), msg = x?.id && (await ler(x.ck))?.msgs?.find(y => y.id === x.id);
-        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(msg ? { entrega: msg.status } : {}) } : null;
+        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
       }
       return res.status(200).json(saida);
     }
