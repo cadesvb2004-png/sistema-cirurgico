@@ -47,6 +47,16 @@
       "texto": "Olá, tudo bem?\n\nA partir de agora, vou conduzir seu atendimento automático sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
     },
     {
+      "id": "pfinicio",
+      "titulo": "Primeira pergunta (botões: Orçamento e Local)",
+      "texto": "O que você deseja?"
+    },
+    {
+      "id": "pflocal",
+      "titulo": "Depois do endereço ou de outra dúvida (botões: Orçamento e Tirar dúvida)",
+      "texto": "Quer fazer um orçamento ou tirar alguma dúvida?"
+    },
+    {
       "id": "pfimplante",
       "titulo": "Pergunta 1: o que precisa (botões: um, mais de um, já tenho; na lista, também boca toda)",
       "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"
