@@ -1453,7 +1453,7 @@ async function receber(value) {
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
-      if (perfil?.grava.implante === 'um') delete conv.noite.q;
+      if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
       if (perfil?.partes) {

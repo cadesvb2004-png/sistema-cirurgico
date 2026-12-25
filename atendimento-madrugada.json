@@ -120,6 +120,11 @@
       "texto": "Entendi que você {entendido}\n\nAgora eu preciso que você aperte um dos botões abaixo"
     },
     {
+      "id": "pfconfirma",
+      "titulo": "Perguntas iniciais: deu duas respostas diferentes (tocou em duas opções, ou escreveu uma coisa e tocou em outra)",
+      "texto": "{nome}, não entendi bem o que você precisa\n\nVou mandar a pergunta de novo. Responda com atenção, por favor: é só tocar em um dos botões, sem escrever"
+    },
+    {
       "id": "pfdenovo",
       "titulo": "Perguntas iniciais: não deu para entender a resposta",
       "texto": "Só para eu anotar certinho"
