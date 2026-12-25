@@ -25,7 +25,7 @@ const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReser
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroAchou, caroAbrir, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
-const { levantar } = require('../lib/levantamento.js');
+const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
@@ -449,7 +449,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.levantar) { // só lê as conversas e guarda contagens
-      const n = await lerPrefixo('wa:conv:').then(c => levantar(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
+      const n = await lerPrefixo('wa:conv:').then(c => (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
       continue;
     }
@@ -1193,7 +1193,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     noite = id;
     if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
     else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
-      if (foto.perguntou && ['pfnasc', 'pfcidade'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
+      if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
       noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
     } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Vou enviar' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
   });

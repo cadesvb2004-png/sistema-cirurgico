@@ -72,9 +72,9 @@
       "texto": "Você já tem algum exame para nos enviar? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
     },
     {
-      "id": "pfcidade",
-      "titulo": "Pergunta 3: onde mora",
-      "texto": "Em qual cidade ou bairro você mora? Por exemplo: Taguatinga, Planaltina, Asa Norte"
+      "id": "pfsimular",
+      "titulo": "Perguntas iniciais: falta só ver a simulação (mandou a foto do exame ou perguntou outra coisa antes)",
+      "texto": "Já posso te passar a simulação do seu orçamento. Quer ver agora?"
     },
     {
       "id": "voltou",
