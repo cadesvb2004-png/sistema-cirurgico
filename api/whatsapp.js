@@ -1457,7 +1457,7 @@ async function receber(value) {
         const c = caro.estado, abriu = !!caro.partes.length && (escolha || menor ? true : ['caro', 'caropartes', 'caropartesnome'].includes(c.p) && !conv.noite?.caro);
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
-        if (abriu) hist(l, menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema pergunta o que não agradou e se tem outro orçamento' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        if (abriu) hist(l, menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema pergunta o que não agradou e se tem outro orçamento' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
         if (c.plano && c.plano !== jaVe?.plano) { hist(l, `Escolheu fazer a 1ª etapa ${c.plano}`); perfilNaFicha(l, perfilPagamento(caro.id) || {}); }
         if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartesnome', 'caropartes2'].includes(c.p)) hist(l, c.p !== 'caropartes2' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
@@ -1470,6 +1470,7 @@ async function receber(value) {
           if (madrugada) l.contraproposta.avisar = av; else Object.assign(aviso, av, { mudo: false });
         }
         if (caro.nomeSujo) perderNomeSujo(l, 'não quis fazer em duas etapas no Pix');
+        else if (caro.encerra && c.p === 'caroencerrar') aplicarDesfecho(l, { motivo: 'Não tem interesse', porque: 'recebeu o preço e preferiu encerrar, sem dizer o motivo' });
         else if (caro.encerra) aplicarDesfecho(l, { motivo: 'Preço', porque: c.forma ? 'a forma de pagamento não serviu e preferiu encerrar' : 'achou o orçamento caro e preferiu encerrar' });
       }
     }
