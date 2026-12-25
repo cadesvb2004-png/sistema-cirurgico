@@ -25,6 +25,7 @@ const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReser
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade } = require('../lib/identidade.js');
+const { semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
@@ -1528,7 +1529,10 @@ async function receber(value) {
     }
     // Achou caro, ou está respondendo às perguntas da contraproposta (lib/caro.js)
     let caro = null, perguntouExame = false;
-    if (!convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
+    // Já disse que tem restrição e que não tem cartão nem avalista: nada de outras perguntas, só a despedida
+    const acabou = !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && semSaidaAgora(conv, msgNova);
+    if (acabou) pedeMotivo = false;
+    if (!acabou && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
       const escolha = caroEscolha(conv, msgNova);
       const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : caroEntrada(conv, msgNova, nCfg);
       if (escolha && (jaVe?.p === escolha || escolha === 'caro' && ['caropartes', 'caropartesnome'].includes(jaVe?.p)) && !jaVe.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
@@ -1555,7 +1559,8 @@ async function receber(value) {
         else if (caro.encerra) aplicarDesfecho(l, { motivo: 'Preço', porque: c.forma ? 'a forma de pagamento não serviu e preferiu encerrar' : 'achou o orçamento caro e preferiu encerrar' });
       }
     }
-    if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+    if (acabou) { noiteId = 'encerrar'; voltou = false; }
+    else if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
@@ -1571,7 +1576,7 @@ async function receber(value) {
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
+    if (!acabou && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
@@ -1612,7 +1617,7 @@ async function receber(value) {
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
       if (fecho) { aplicarDesfecho(l, fecho); aviso.mudo = true; }
-      if (noiteId === 'encerrar') { perderNomeSujo(l, 'não pode pagar no Pix nem no cartão de terceiros'); aviso.mudo = true; }
+      if (noiteId === 'encerrar') { perderNomeSujo(l, acabou ? 'disse que tem restrição, não tem cartão e não tem avalista' : 'não pode pagar no Pix nem no cartão de terceiros'); aviso.mudo = true; }
       if (PLANO[noiteId]) {
         conv.noite.plano = PLANO[noiteId];
         const d = noiteDados(conv);

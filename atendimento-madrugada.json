@@ -222,9 +222,9 @@
     },
     {
       "id": "semavalistaprotocolo",
-      "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix (10 minutos sem responder: vai para Perdido)",
+      "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix ou no cartão de terceiros (10 minutos sem responder: vai para Perdido)",
       "opcoes": ["possopagar", "naoposso"],
-      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê consegue efetuar o pagamento no Pix?"
+      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê pode efetuar o pagamento no Pix ou no cartão de terceiros?"
     },
     {
       "id": "pfjafoto",
