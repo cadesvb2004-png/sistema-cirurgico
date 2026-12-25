@@ -168,7 +168,15 @@
     }
     return r;
   }
+  // A mensagem que a clínica mandou é um orçamento? PDF, texto do orçamento ditado ou escrito à mão: um valor com a forma de pagamento.
+  // Usada para levar o lead à etapa "Em negociação" (index.html e api/whatsapp.js)
+  function ehOrcamento({ texto, nome }) {
+    if (/^\W*or[cç]amento\b/i.test(nome || '') || /^\W*or[cç]amento\b[^?\n]*(\n|:)/i.test(texto || '')) return true;
+    const t = String(texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    return !/\b(panoramica|raio|exames?|tomografia|fenelon)\b/.test(t) && /r\$ ?\d|\b\d{1,3}(\.\d{3})*,\d{2}\b|\b\d{3,5}\b(?! ?(%|anos|metros|horas))/.test(t)
+      && /\b(pix|a vista|cartao|boletos?|entrada|parcel\w*|\d{1,2} ?(x|vezes))\b/.test(t);
+  }
   const calcular = (opcoes, ctx) => opcoes.map(o => calcularOpcao(o, opcoes, ctx));
   const brl = x => 'R$ ' + (Number.isInteger(x) ? String(x) : Number(x).toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return { TIPOS, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, textoItem, chaveDe, brl };
+  return { TIPOS, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, ehOrcamento, textoItem, chaveDe, brl };
 });
