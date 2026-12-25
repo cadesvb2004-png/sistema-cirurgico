@@ -125,6 +125,7 @@ function hist(l, txt) { (l.hist = l.hist || []).push({ em: new Date().toISOStrin
 function setEtapa(l, etapa, txt) {
   if (l.etapa === etapa) return;
   l.etapa = etapa; l.etapaEm = Date.now();
+  if (l.etapasMais) l.etapasMais = ['novo', 'fechou', 'perdido'].includes(etapa) ? [] : l.etapasMais.filter(x => x !== etapa); // as outras etapas marcadas na tela (mktSetEtapa)
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
   if (['conversa', 'manual'].includes(etapa) && !l.marcos.respondeu) l.marcos.respondeu = new Date().toISOString();
@@ -1918,6 +1919,7 @@ async function conversaAutomatico(wa, ligar) {
     hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa');
     // A etapa acompanha o botão (Dr. Cádes, 25/12/2026). "Em negociação" e as seguintes ficam onde estão
     if (!ligar && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
+    if (ligar && l.etapasMais) l.etapasMais = l.etapasMais.filter(x => x !== 'manual');
     if (ligar && l.etapa === 'manual') setEtapa(l, l.orcEnviadoEm ? 'negociacao' : 'conversa', `Etapa: ${l.orcEnviadoEm ? 'Em negociação' : 'Em conversa'}`);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
