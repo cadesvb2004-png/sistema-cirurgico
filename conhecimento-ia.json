@@ -30,6 +30,9 @@
     "protP1Entrada": 2200,
     "protP1Em6": 399,
     "protP1Em12": 299,
+    "protP2Entrada": 2200,
+    "protP2Em6": 699,
+    "protP2Em12": 499,
     "parcelaAnuncio": 160
   },
   "anunciosParcela": ["52507503787066"],

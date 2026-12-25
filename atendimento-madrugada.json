@@ -688,7 +688,7 @@
     },
     {
       "id": "caropartesboleto",
-      "titulo": "Protocolo em duas partes: perguntou do boleto (só a 1ª etapa, com duas opções)",
+      "titulo": "Protocolo em duas partes: perguntou da 1ª etapa no boleto (duas opções)",
       "texto": "Dá para fazer a 1ª etapa no boleto, sim. A entrada é de {p1entrada}, e o restante você escolhe:\n6 boletos de {p1em6}\n12 boletos de {p1em12}\n\nQual fica melhor para você?"
     },
     {
@@ -712,6 +712,11 @@
       "texto": "Hoje a 2ª etapa está em {parte2}. Como ela é contratada só quando você for fazer, vale o preço da época, que pode mudar\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
+      "id": "caropartesboleto2",
+      "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no boleto (duas opções, nunca o total)",
+      "texto": "Dá para fazer a 2ª etapa no boleto, sim. A entrada é de {p2entrada}, e o restante você escolhe:\n6 boletos de {p2em6}\n12 boletos de {p2em12}\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
       "id": "caropartescartao2",
       "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
       "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
@@ -720,6 +725,11 @@
       "id": "caropartestotalcartao",
       "titulo": "Protocolo em duas partes: perguntou o total ou os juros no cartão (só quando pergunta)",
       "texto": "No cartão tem um acréscimo: a {etapa} etapa em {pcartao} dá {ptotal} no total\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
+      "id": "caropartestotalboleto2",
+      "titulo": "Protocolo em duas partes: perguntou o total ou os juros da 2ª etapa no boleto (só quando pergunta)",
+      "texto": "No boleto tem um acréscimo: a 2ª etapa, já com a entrada, dá {p2total6} em 6 boletos ou {p2total12} em 12 boletos\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartestotalboleto",
