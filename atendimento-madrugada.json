@@ -692,14 +692,29 @@
       "texto": "Dá para fazer a 1ª etapa no boleto, sim. A entrada é de {p1entrada}, e o restante você escolhe:\n6 boletos de {p1em6}\n12 boletos de {p1em12}\n\nQual fica melhor para você?"
     },
     {
+      "id": "caropartesparcelado",
+      "titulo": "Protocolo em duas partes: tocou em Ver parcelado (1ª etapa no cartão e no boleto)",
+      "texto": "A 1ª etapa parcelada fica assim:\nNo cartão: {p1cartao}\nNo boleto: entrada de {p1entrada} + 6 boletos de {p1em6} ou 12 boletos de {p1em12}\n\nQual fica melhor para você?"
+    },
+    {
+      "id": "caropartescartao1",
+      "titulo": "Protocolo em duas partes: 1ª etapa no cartão (só a parcela)",
+      "texto": "A 1ª etapa, com os implantes e a prótese provisória, fica em {p1cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
+      "id": "caropartestotalparcelado",
+      "titulo": "Protocolo em duas partes: perguntou o total ou os juros da 1ª etapa parcelada (só quando pergunta)",
+      "texto": "Parcelado tem um acréscimo. A 1ª etapa dá {ptotal} no cartão em {pcartao}. No boleto, já com a entrada, dá {p1total6} em 6 boletos ou {p1total12} em 12 boletos\n\nQual fica melhor para você?"
+    },
+    {
       "id": "caropartescartao2",
       "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
       "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartestotalcartao",
-      "titulo": "Protocolo em duas partes: perguntou o total ou os juros da 2ª etapa no cartão (só quando pergunta)",
-      "texto": "No cartão tem um acréscimo: a 2ª etapa em {p2cartao} dá {p2total} no total\n\nQuer que eu veja um horário de avaliação para você?"
+      "titulo": "Protocolo em duas partes: perguntou o total ou os juros no cartão (só quando pergunta)",
+      "texto": "No cartão tem um acréscimo: a {etapa} etapa em {pcartao} dá {ptotal} no total\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartestotalboleto",

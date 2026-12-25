@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -515,7 +515,8 @@ async function conviteResponder(conv, l, x) {
 // Ouviu a oferta em duas etapas e quer agendar: a ficha mostra o que ele aceitou
 function marcarPartes(l, conv, n) {
   const c = conv.noite?.caro;
-  if (/^caropartes(2|boleto|cartao2|semboleto)$/.test(c?.p || '') && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${c.plano ? 'no boleto, com ' + c.plano : 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª a partir de 6 meses, ${c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
+  const primeira = c?.plano || (c?.p === 'caropartescartao1' ? 'no cartão, em ' + c.cartao1 : '');
+  if (nasPartes(conv) && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${primeira || 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª a partir de 6 meses, ${c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv))}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
@@ -1424,7 +1425,7 @@ async function receber(value) {
         aviso.mudo = true;
         if (abriu) hist(l, c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
-        if (c.plano && c.plano !== jaVe?.plano) { hist(l, `Escolheu a 1ª etapa no boleto: ${c.plano}`); perfilNaFicha(l, perfilPagamento(caro.id) || {}); }
+        if (c.plano && c.plano !== jaVe?.plano) { hist(l, `Escolheu fazer a 1ª etapa ${c.plano}`); perfilNaFicha(l, perfilPagamento(caro.id) || {}); }
         if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartesnome', 'caropartes2'].includes(c.p)) hist(l, c.p !== 'caropartes2' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
         if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
         if (c.p === 'carofim' && caro.id === 'carofim') hist(l, 'Condição que ficaria boa para ele: ' + caroPedido(c));
