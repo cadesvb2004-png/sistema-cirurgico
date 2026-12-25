@@ -275,7 +275,7 @@ function citacao(conv, id) {
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
   const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}), modelos: AUTO_PADRAO.modelos, retorno: AUTO_PADRAO.retorno }; // modelos da Meta não são editados na Régua: valem sempre os do arquivo
-  a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min || AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
+  a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min?.length === AUTO_PADRAO.sumiu.min.length ? cfg.auto.sumiu.min : AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
@@ -825,6 +825,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   conv = await ler(ck);
   if (!conv || conv.msgs[conv.msgs.length - 1].id !== era) return false;
   const partes = textos.map(texto => ({ texto }));
+  if (d.ultima && opcoes.lista) partes[partes.length - 1].texto += '\n\nSe não quiser continuar, é só me avisar aqui'; // na lista não cabe o botão "Não tenho interesse"
   if (titulos.length) partes.push({ interativo: { texto: partes.pop().texto, ...opcoes } });
   let falha = '';
   // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"

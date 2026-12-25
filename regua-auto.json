@@ -53,14 +53,16 @@
   "sumiu": {
     "ligado": true,
     "min": [
-      4,
-      60,
-      180
+      30,
+      1080
     ],
     "madrugada": 1,
     "manha": 8,
     "desistir": 7,
-    "maximoPorDia": 6,
+    "maximoPorDia": 2,
+    "carofoto": [
+      60
+    ],
     "perder": 10,
     "motivo": 60,
     "textos": {

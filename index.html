@@ -22154,7 +22154,7 @@ function mktNoiteCfg(c = {}) {
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
-  if (mkt.autoPadrao?.sumiu) { const e = c.auto?.sumiu || {}; auto.sumiu = { ligado: e.ligado ?? mkt.autoPadrao.sumiu.ligado, min: e.min || mkt.autoPadrao.sumiu.min }; }
+  if (mkt.autoPadrao?.sumiu) { const e = c.auto?.sumiu || {}; auto.sumiu = { ligado: e.ligado ?? mkt.autoPadrao.sumiu.ligado, min: e.min?.length === mkt.autoPadrao.sumiu.min.length ? e.min : mkt.autoPadrao.sumiu.min }; }
   auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
   // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual
   const daAuto = auto.ativo ? { novo: auto.passos.slice(0, 1).map(p => ({ ...p, apos: 0 })), sem_resposta: auto.passos.slice(1).map(p => ({ ...p, apos: 0 })) } : {};
@@ -23092,7 +23092,7 @@ function mktHtmlSumiu(a) {
       <button onclick="mktSumiuLigar(${!s.ligado})" style="${s.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${s.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">${s.min.map((m, i) => `<label class="mkt-horas">${i + 1}ª: ${i ? 'mais' : 'depois de'} <input class="form-input" type="number" min="1" step="1" value="${m}" onchange="mktSumiuMin(${i},this.value)"> min</label>`).join('')}</div>
-    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça. De madrugada só sai a 1ª; as outras esperam as 8h.</div>
+    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça, mas nunca passa de 2 mensagens em 24 horas. De madrugada só sai a 1ª; a outra espera as 8h.</div>
   </div>`;
 }
 const mktSumiuLigar = v => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, ligado: v }; });
