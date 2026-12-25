@@ -675,6 +675,21 @@
       "texto": "Compreendo{nome}!\n\nEsse orçamento talvez possa ter alguma alteração depois que o doutor analisar o seu caso\n\nVocê já tem algum outro orçamento em mãos, para fazer uma contraproposta?"
     },
     {
+      "id": "caropartes",
+      "titulo": "Protocolo caro: oferece fazer em duas partes (só na negociação, para quem achou caro, não tem cartão ou não tem entrada)",
+      "texto": "Entendo perfeitamente{nome}. Muita gente chega aqui na mesma situação e, mesmo assim, consegue fazer o tratamento\nO caminho que mais usam é fazer *por partes*. Posso te explicar como funciona?"
+    },
+    {
+      "id": "caropartes2",
+      "titulo": "Protocolo em duas partes: como funciona e os valores",
+      "texto": "Funciona assim:\n*1ª etapa:* instalamos os implantes e você já sai com uma prótese provisória, para não ficar sem dentes. Valor: {parte1} no Pix\n*2ª etapa:* uns 6 meses depois, com os implantes firmes no osso, você volta e coloca a prótese definitiva fixa. Valor: {parte2} no Pix\nAssim você não precisa juntar tudo agora: paga a primeira parte e tem 6 meses para se organizar para a segunda\n\nComeçar assim é muito melhor do que adiar. Cada mês sem dentes, o osso vai diminuindo, e quanto antes os implantes entram, melhor fica o resultado\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
+      "id": "caropartestotal",
+      "titulo": "Protocolo em duas partes: perguntou quanto ficam as duas juntas",
+      "texto": "As duas etapas juntas ficam em {somapartes} no Pix, por arcada, e cada uma é paga na sua vez\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
       "id": "caroforma",
       "titulo": "Lembrete depois do preço: tocou em Forma de pagamento (no boleto pergunta a entrada e a parcela; no cartão, só a parcela)",
       "texto": "Qual forma ficaria melhor para você?"

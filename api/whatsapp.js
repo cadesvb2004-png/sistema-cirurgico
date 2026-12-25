@@ -23,7 +23,7 @@ const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
-const { caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
+const { caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
@@ -492,7 +492,7 @@ async function pontuaisRodar(agora) {
             if (p.perfil) { l.perfil = { ...(l.perfil || {}), ...p.perfil }; await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
             await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: p.vez }, p.partes.map(x => x.botoes ? { interativo: x } : { texto: x.replace(', {nome}', nome ? ', ' + nome : '') }));
           } else if (p.caro) { // começa as perguntas da contraproposta (lib/caro.js)
-            const x = caroAbrir(noiteCfg(await lerCfg()), sumiuNome(l.dadosLidos?.nome || conv.nome), agora);
+            const nCaro = noiteCfg(await lerCfg()), x = caroAbrir(nCaro, sumiuNome(l.dadosLidos?.nome || conv.nome), agora, caroInicio(conv, nCaro));
             await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, caro: x.estado }; });
             hist(l, 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs);
             await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: x.id }, x.partes); // a resposta dela segue sozinha pelas próximas perguntas
@@ -511,6 +511,10 @@ async function conviteResponder(conv, l, x) {
   if (x.reserva) await panMarcar(conv.wa, l.id, { pan: 'limite', em: panQuandoLimite(x.reserva, Date.now()) });
   if (x.pergunta) partes.push(x.reserva ? { texto: x.pergunta } : { interativo: { texto: x.pergunta, botoes: conviteBotoes(x.d) } }); // o dia do exame ele responde com as próprias palavras
   await enviarPartes(base, partes);
+}
+// Ouviu a oferta em duas etapas e quer agendar: a ficha mostra o que ele aceitou
+function marcarPartes(l, conv, n) {
+  if (conv.noite?.caro?.p === 'caropartes2' && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas no Pix: ${n.valores.protPartes.parte1} agora e ${n.valores.protPartes.parte2} depois de 6 meses`, em: Date.now() };
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv))}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
@@ -1118,7 +1122,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (conv?.noite?.nada === msgId) await sumiuMarcar(conv, leadId).catch(e => console.error('sumiu', e.message));
     return;
   }
-  const caro = r?.caro ? caroAbrir(n, sumiuNome(conv.nome), Date.now()) : null;
+  const caro = r?.caro ? caroAbrir(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n)) : null;
   if (caro) r.partes = caro.partes;
   let id = r ? r.id : reserva.regra;
   const jaPediu = PLANO[id] && !!(await ler(`lead:${leadId}`))?.pan?.enviadoEm;
@@ -1409,13 +1413,16 @@ async function receber(value) {
     let caro = null, perguntouExame = false;
     if (!convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
       const escolha = caroEscolha(conv, msgNova);
-      if (escolha && conv.noite?.caro?.p === escolha && !conv.noite.caro.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
-      else caro = escolha ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando, escolha) : caroAchou(conv, msgNova) ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando) : caroSeguir(conv, msgNova, nCfg);
+      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro;
+      if (escolha && (jaVe?.p === escolha || escolha === 'caro' && jaVe?.p === 'caropartes') && !jaVe.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
+      else caro = escolha ? caroAbrir(nCfg, nomeDele, quando, escolha === 'caro' ? inicio : escolha) : caroAchou(conv, msgNova, nCfg) ? caroAbrir(nCfg, nomeDele, quando, inicio) : caroSeguir(conv, msgNova, nCfg);
+      if (caro && jaVe?.partes) caro.estado.partes = true; // a oferta em duas etapas sai uma vez só
       if (caro) {
-        const c = caro.estado, abriu = !!caro.partes.length && (escolha ? true : c.p === 'caro' && !conv.noite?.caro);
+        const c = caro.estado, abriu = !!caro.partes.length && (escolha ? true : ['caro', 'caropartes'].includes(c.p) && !conv.noite?.caro);
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
         if (abriu) hist(l, c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartes2'].includes(c.p)) hist(l, c.p === 'caropartes' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
         if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
         if (c.p === 'carofim' && caro.id === 'carofim') hist(l, 'Condição que ficaria boa para ele: ' + caroPedido(c));
         if (caro.veja) {
@@ -1477,6 +1484,7 @@ async function receber(value) {
       if (['pgpix', 'pgposso'].includes(noiteId) && !madrugada) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
+      if (noiteId === 'comecar' || (aj && aj.vistos.includes('comecar'))) marcarPartes(l, conv, nCfg);
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
       if (fecho) { aplicarDesfecho(l, fecho); aviso.mudo = true; }

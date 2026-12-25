@@ -25,6 +25,8 @@
     "protEntrada": 2500,
     "protBoletos": 18,
     "protParcela": 499,
+    "protParte1": 3760,
+    "protParte2": 5780,
     "parcelaAnuncio": 160
   },
   "anunciosParcela": ["52507503787066"],
