@@ -685,6 +685,11 @@
       "texto": "Funciona assim:\n*1ª etapa:* instalamos os implantes e você já sai com uma prótese provisória, para não ficar sem dentes. Valor: {parte1} no Pix\n*2ª etapa:* uns 6 meses depois, com os implantes firmes no osso, você volta e coloca a prótese definitiva fixa. Valor: {parte2} no Pix\nAssim você não precisa juntar tudo agora: paga a primeira parte e tem 6 meses para se organizar para a segunda\n\nComeçar assim é muito melhor do que adiar. Cada mês sem dentes, o osso vai diminuindo, e quanto antes os implantes entram, melhor fica o resultado\nQuer que eu veja um horário de avaliação para você?"
     },
     {
+      "id": "caropartesboleto",
+      "titulo": "Protocolo em duas partes: perguntou do boleto (só a 1ª etapa, com duas opções)",
+      "texto": "Dá para fazer a 1ª etapa no boleto, sim. A entrada é de {p1entrada}, e o restante você escolhe:\n6 boletos de {p1em6}\n12 boletos de {p1em12}\n\nQual fica melhor para você?"
+    },
+    {
       "id": "caropartestotal",
       "titulo": "Protocolo em duas partes: perguntou quanto ficam as duas juntas",
       "texto": "As duas etapas juntas ficam em {somapartes} no Pix, por arcada, e cada uma é paga na sua vez\n\nQuer que eu veja um horário de avaliação para você?"

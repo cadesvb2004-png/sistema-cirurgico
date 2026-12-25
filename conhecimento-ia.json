@@ -27,6 +27,9 @@
     "protParcela": 499,
     "protParte1": 3760,
     "protParte2": 5780,
+    "protP1Entrada": 2200,
+    "protP1Em6": 399,
+    "protP1Em12": 299,
     "parcelaAnuncio": 160
   },
   "anunciosParcela": ["52507503787066"],
