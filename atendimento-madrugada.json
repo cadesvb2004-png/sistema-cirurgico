@@ -14,6 +14,7 @@
     "avalista": "Tenho avalista",
     "semavalista": "Não tenho avalista",
     "possopagar": "Sim, posso",
+    "naoposso": "Não consigo",
     "encerrar": "Não, encerrar",
     "simulacao": "Quero a simulação",
     "boleto": "Valor no boleto",
@@ -188,7 +189,7 @@
     {
       "id": "semavalistaprotocolo",
       "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix (10 minutos sem responder: vai para Perdido)",
-      "opcoes": ["possopagar", "encerrar"],
+      "opcoes": ["possopagar", "naoposso"],
       "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê consegue efetuar o pagamento no Pix?"
     },
     {
@@ -223,15 +224,6 @@
         "local"
       ],
       "texto": "No boleto tem um acréscimo: o protocolo fica no valor total de {totalboleto}, por arcada\n\nQuer saber mais alguma coisa?"
-    },
-    {
-      "id": "semavalistaprotocolo",
-      "titulo": "Protocolo: não tem avalista, pergunta se paga no Pix",
-      "opcoes": [
-        "possopagar",
-        "encerrar"
-      ],
-      "texto": "Sem um avalista com o nome limpo, não conseguimos fazer no boleto\n\nVocê pode efetuar o pagamento no Pix?"
     },
     {
       "id": "comoprotocolo",
@@ -680,6 +672,16 @@
       "texto": "Entendo perfeitamente{nome}. Muita gente chega aqui na mesma situação e, mesmo assim, consegue fazer o tratamento\nO caminho que mais usam é fazer *por partes*. Posso te explicar como funciona?"
     },
     {
+      "id": "caropartesnome",
+      "titulo": "Protocolo: tem restrição, não tem avalista e não consegue pagar no Pix. Oferece fazer em duas partes",
+      "texto": "Sem problema{nome}. Muita gente quer fazer o tratamento, está com restrição no nome, não tem avalista e, mesmo assim, consegue\nO caminho é fazer *por etapas*, uma de cada vez. É muito melhor fazer assim do que deixar de fazer. Posso te explicar como funciona?"
+    },
+    {
+      "id": "caropartessemboleto",
+      "titulo": "Protocolo em duas partes: perguntou do boleto, mas não tem avalista",
+      "texto": "Para o boleto, precisamos de um avalista com o nome limpo. Sem ele, as etapas ficam no Pix: {parte1} na 1ª e, uns 6 meses depois, {parte2} na 2ª\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
       "id": "caropartes2",
       "titulo": "Protocolo em duas partes: como funciona e os valores",
       "texto": "Funciona assim:\n*1ª etapa:* instalamos os implantes e você já sai com uma prótese provisória, para não ficar sem dentes. Valor: {parte1} no Pix\n*2ª etapa:* uns 6 meses depois, com os implantes firmes no osso, você volta e coloca a prótese definitiva fixa. Valor: {parte2} no Pix\nAssim você não precisa juntar tudo agora: paga a primeira parte e tem 6 meses para se organizar para a segunda\n\nComeçar assim é muito melhor do que adiar. Cada mês sem dentes, o osso vai diminuindo, e quanto antes os implantes entram, melhor fica o resultado\nQuer que eu veja um horário de avaliação para você?"
@@ -693,6 +695,16 @@
       "id": "caropartescartao2",
       "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
       "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
+      "id": "caropartestotalcartao",
+      "titulo": "Protocolo em duas partes: perguntou o total ou os juros da 2ª etapa no cartão (só quando pergunta)",
+      "texto": "No cartão tem um acréscimo: a 2ª etapa em {p2cartao} dá {p2total} no total\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
+      "id": "caropartestotalboleto",
+      "titulo": "Protocolo em duas partes: perguntou o total ou os juros da 1ª etapa no boleto (só quando pergunta)",
+      "texto": "No boleto tem um acréscimo: a 1ª etapa, já com a entrada, dá {p1total6} em 6 boletos ou {p1total12} em 12 boletos\n\nQual fica melhor para você?"
     },
     {
       "id": "caropartestotal",
