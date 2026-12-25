@@ -30,20 +30,21 @@
   const teto = x => Math.ceil(x - 1e-6);
   const cent = x => Math.round(x * 100) / 100;
 
-  // Texto do procedimento para o paciente. O doutor pode trocar na tela (item.texto)
+  // Texto do procedimento para o paciente. Regra do doutor (25/12/2026): o orçamento diz o que é e quanto custa, sem prazos nem
+  // a ordem do tratamento; isso é explicado só se o paciente perguntar. O doutor pode trocar na tela (item.texto)
   function textoItem(i) {
     if (i.texto) return i.texto;
-    const q = i.qtd, l = i.local ? ' ' + i.local : '', nos = q > 1 ? 'sobre os implantes, feitas' : 'sobre o implante, feita';
+    const q = i.qtd, l = i.local ? ' ' + i.local : '';
     switch (i.tipo) {
-      case 'implante_completo': return `${plural(q, 'implante', 'implantes')}${l}, com provisório e ${q > 1 ? 'coroas definitivas' : 'coroa definitiva'} ${nos} de 4 a 6 meses após a cirurgia`;
+      case 'implante_completo': return `${plural(q, 'implante', 'implantes')}${l}, com provisório e ${q > 1 ? 'coroas definitivas' : 'coroa definitiva'}`;
       case 'implante_provisorio': return `${plural(q, 'implante', 'implantes')}${l}, com provisório. Não inclui ${q > 1 ? 'as coroas definitivas' : 'a coroa definitiva'}`;
       case 'implante_cirurgia': return `Cirurgia de ${plural(q, 'implante', 'implantes')}${l}. Não inclui o provisório nem ${q > 1 ? 'as coroas definitivas' : 'a coroa definitiva'}`;
       case 'coroa_depois': return `${plural(q, 'coroa definitiva', 'coroas definitivas')} sobre implante${l}`;
       case 'seio': return `Levantamento de seio maxilar${l || (q > 1 ? ' dos dois lados' : '')}`;
-      case 'protocolo': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias, prótese provisória por 6 meses e prótese fixa definitiva de resina com barra metálica`;
-      case 'protocolo_imediata': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias e carga imediata: prótese fixa definitiva de resina com barra metálica, sem passar pela provisória`;
-      case 'protocolo_cirurgia': return `Cirurgia do protocolo, com 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, as extrações necessárias e prótese provisória. Não inclui a prótese definitiva`;
-      case 'protocolo_definitiva': return `Prótese fixa definitiva do protocolo${l}, de resina com barra metálica`;
+      case 'protocolo': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com as extrações necessárias e prótese fixa de resina com barra metálica`;
+      case 'protocolo_imediata': return `Protocolo sobre 4 implantes${q > 1 ? ' em cada arcada' : ''}${l}, com carga imediata, as extrações necessárias e prótese fixa de resina com barra metálica`;
+      case 'protocolo_cirurgia': return `Protocolo${l}, 1ª etapa: cirurgia com 4 implantes${q > 1 ? ' em cada arcada' : ''}, as extrações necessárias e prótese provisória`;
+      case 'protocolo_definitiva': return `Protocolo${l}, 2ª etapa: prótese fixa definitiva de resina com barra metálica`;
       default: { const n = i.nome || 'procedimento'; return `${q > 1 ? q + ' x ' : ''}${q > 1 ? n : n.charAt(0).toUpperCase() + n.slice(1)}${l}`; }
     }
   }
