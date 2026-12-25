@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -1136,7 +1136,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
     if (caro) c.noite = { ...(c.noite || {}), caro: caro.estado };
-    if (!r?.pessoa && !caro) partes = noiteLembrarDados(n, c, id, partes);
+    if (!r?.pessoa && !caro) partes = noiteMaisDeUm(n, c, id, noiteLembrarDados(n, c, id, partes));
     const aj = !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
@@ -1481,7 +1481,7 @@ async function receber(value) {
     } else if (noiteId) {
       let vistos = conv.noite?.vistos || [];
       noiteMsg = noiteMensagem(nCfg, pedeMotivo && conv.noite.motivo.agendar ? 'motivoagendar' : noiteId, vistos, !naHora, noiteQuanto(conv));
-      if (!pedeMotivo) noiteMsg = noiteLembrarDados(nCfg, conv, noiteId, noiteMsg);
+      if (!pedeMotivo) noiteMsg = noiteMaisDeUm(nCfg, conv, noiteId, noiteLembrarDados(nCfg, conv, noiteId, noiteMsg));
       const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       const pagou = perfilPagamento(noiteId), linhaPag = pagou && perfilNaFicha(l, pagou);

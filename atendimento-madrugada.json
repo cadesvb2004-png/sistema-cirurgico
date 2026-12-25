@@ -209,6 +209,7 @@
     },
     {
       "id": "boletoprotocolo",
+      "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Protocolo: simulação no boleto",
       "assuntos": [
         "como",
@@ -271,6 +272,7 @@
     },
     {
       "id": "jurosboletoprotocolo",
+      "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
         "como",
@@ -336,6 +338,16 @@
         "local"
       ],
       "texto": "O valor de {implante} do anúncio é só da cirurgia do implante, sem o provisório e sem a coroa\n\nO valor de {total} no Pix já é o implante completo de 1 dente, com a coroa e o provisório\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "maisdeum",
+      "titulo": "Depois do preço de 1 implante: precisa de mais de um e não sabe quantos",
+      "texto": "Como você ainda não sabe quantos implantes precisa, não precisa multiplicar esse valor pela quantidade. Esse é o preço para fazer só um. Quando é mais de um, o valor de cada implante pode ficar mais baixo"
+    },
+    {
+      "id": "maisdeumdenovo",
+      "titulo": "O mesmo aviso, quando pede outra forma de pagamento",
+      "texto": "Lembrando que esse valor também é para fazer só um implante. Como você precisa de mais de um, o valor de cada implante pode ficar mais baixo, então não é só multiplicar"
     },
     {
       "id": "total",
@@ -447,6 +459,7 @@
     },
     {
       "id": "boleto",
+      "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Simulação no boleto: 1 implante",
       "assuntos": [
         "como",
@@ -480,6 +493,7 @@
     },
     {
       "id": "jurosboleto",
+      "botoesFixos": ["comecar", "local", "fimja"],
       "titulo": "Pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
         "como",
