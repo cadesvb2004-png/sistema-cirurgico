@@ -151,7 +151,7 @@ async function cpAbrir(key) {
   setView('custos');
   const el = document.getElementById('cpContent');
   el.innerHTML = '<div class="loading">Carregando os custos...</div>';
-  try { await cpFila; await cpCarregar(); await cpProcurarFaltando(); } catch (e) { el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
+  try { await cpGuardarJa(); await cpCarregar(); await cpProcurarFaltando(); } catch (e) { el.innerHTML = `<div class="fx-aviso">Erro ao carregar: ${escapeHtml(e.message)}</div>`; return; }
   cp.aberto = cp.casos.some(c => c.key === key && c.st !== 'excluido') ? key : null;
   fluxoGarantirCarregado().then(() => { if (cp.aberto && state.currentView === 'custos') cpPintarAgenda(); }).catch(() => {});
   cpPintar();
