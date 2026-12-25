@@ -23479,8 +23479,46 @@ function mktWaFotoLead(l) {
   }
   return mktWa.fotos[l.pid];
 }
+// Pedido do usuário (25/12/2026): a foto de cada contato é a imagem do anúncio em que ele clicou (o último, se clicou em mais de um).
+// Sem anúncio, ou com anúncio sem imagem guardada, fica a foto do cadastro ou o desenho padrão.
+const mktWaAdValido = a => /^\d{5,30}$/.test(a?.id || '');
+function mktWaAdDe(c, l) {
+  const m = (c?.msgs || []).findLast(x => mktWaAdValido(x.anuncio));
+  return m ? m.anuncio : mktWaAdValido(l?.anuncio) ? l.anuncio : null;
+}
+const mktWaAdImg = src => `<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover;">`;
+const mktWaAdUrl = id => `${MKT_WA_API}?anuncio=${id}&k=${encodeURIComponent(mktWaChave())}`;
+// Busca a imagem uma vez por aparelho e guarda só um quadradinho do alto da arte, onde ficam o título e a cor que diferenciam os anúncios
+function mktWaAdFoto(id) {
+  const g = mktWa.fotosAd = mktWa.fotosAd || {}, k = 'mkt_ad_foto:' + id;
+  if (id in g) return g[id];
+  g[id] = localStorage.getItem(k);
+  if (!g[id]) (async () => {
+    const r = await fetch(mktWaAdUrl(id));
+    if (!r.ok) { if (r.status !== 404) setTimeout(() => delete g[id], 60000); return; } // falha passageira: tenta de novo depois
+    const url = URL.createObjectURL(await r.blob());
+    try {
+      const im = new Image(); im.src = url; await im.decode();
+      const cv = document.createElement('canvas'), lado = Math.min(im.naturalWidth, im.naturalHeight), x = cv.getContext('2d');
+      cv.width = cv.height = 160; x.imageSmoothingQuality = 'high';
+      x.drawImage(im, (im.naturalWidth - lado) / 2, 0, lado, lado, 0, 0, 160, 160);
+      g[id] = cv.toDataURL('image/jpeg', 0.85);
+    } finally { URL.revokeObjectURL(url); }
+    try { localStorage.setItem(k, g[id]); } catch (_) {}
+    document.querySelectorAll(`[data-ad="${id}"]`).forEach(e => { e.innerHTML = mktWaAdImg(g[id]); });
+  })().catch(e => { console.error('foto do anúncio', e.message); setTimeout(() => delete g[id], 60000); });
+  return g[id];
+}
+// Toque na foto, no alto da conversa: abre a arte inteira
+function mktWaAdAbrir(id) {
+  if (docNoCelular()) docVerCarregar(docVerAbrir('Anúncio'), mktWaAdUrl(id)); else window.open(mktWaAdUrl(id), '_blank', 'noopener');
+}
 function mktWaAvatarConv(c, l, peq) {
-  const f = mktWaFotoLead(l || mkt.leads.find(x => x.id === c?.leadId || mktMesmoFone(x.fone, c?.wa)));
+  l = l || mkt.leads.find(x => x.id === c?.leadId || mktMesmoFone(x.fone, c?.wa));
+  const ad = mktWaAdDe(c, l), fa = ad && mktWaAdFoto(ad.id);
+  // data-ad: quando a imagem chega, mktWaAdFoto troca só este desenho, sem refazer a tela
+  if (ad) return `<div class="mkt-wa-av ${peq ? 'p' : ''}" data-ad="${ad.id}" title="Anúncio${ad.titulo ? ': ' + escapeHtml(ad.titulo) : ''}" ${peq ? `onclick="mktWaAdAbrir('${ad.id}')" style="cursor:pointer;"` : ''}>${fa ? mktWaAdImg(fa) : mktWaFotoLead(l) ? mktWaAdImg(mktWaFotoLead(l)) : MKT_WA_IC.av}</div>`;
+  const f = mktWaFotoLead(l);
   return f ? `<div class="mkt-wa-av ${peq ? 'p' : ''}"><img src="${f}" style="width:100%;height:100%;object-fit:cover;"></div>` : mktWaAvatar(peq);
 }
 // ---------- Áudio no estilo do WhatsApp: foto com microfone, play, ondinha e tempo ----------
@@ -23501,7 +23539,7 @@ function mktWaTempo(s) { s = Math.max(0, Math.round(s || 0)); return `${Math.flo
 function mktWaHtmlAudio(m, src, c, l) {
   const id = 'au' + String(m.id).replace(/[^a-zA-Z0-9]/g, '').slice(-24);
   const eu = m.de === 'clinica';
-  const foto = eu ? (mktWa.perfil?.profile_picture_url || '') : (mktWaFotoLead(l) || '');
+  const foto = eu ? (mktWa.perfil?.profile_picture_url || '') : ((mktWaAdDe(c, l) && mktWaAdFoto(mktWaAdDe(c, l).id)) || mktWaFotoLead(l) || '');
   // Como no WhatsApp: enquanto toca, a foto dá lugar ao botão de velocidade (1× / 1,5× / 2×)
   const av = `<div class="mkt-wa-au-av">${foto ? `<img src="${escapeHtml(foto)}">` : MKT_WA_IC.av}<span class="mkt-wa-au-mic">${MKT_WA_IC.mic}</span>
     <button class="mkt-wa-au-vel" onclick="mktWaAudioVel(event)" title="Velocidade">${mktWaVelTxt()}</button></div>`;
