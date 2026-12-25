@@ -125,7 +125,7 @@ function setEtapa(l, etapa, txt) {
   l.etapa = etapa; l.etapaEm = Date.now();
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
-  if (etapa === 'conversa' && !l.marcos.respondeu) l.marcos.respondeu = new Date().toISOString();
+  if (['conversa', 'manual'].includes(etapa) && !l.marcos.respondeu) l.marcos.respondeu = new Date().toISOString();
   hist(l, txt);
 }
 
@@ -180,7 +180,7 @@ async function filtroMandar(conv, f, leadId) {
 }
 // Mensagem do paciente com o filtro em curso: atualiza conversa, lead e aviso. Devolve true se há algo para mandar
 function filtroReceber(conv, l, msg, aviso, f) {
-  if (['qualificado', 'manual', 'erro'].includes(conv.filtro.st) || l.optout || !['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'fora_perfil'].includes(l.etapa)) return false;
+  if (['qualificado', 'manual', 'erro'].includes(conv.filtro.st) || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'fora_perfil'].includes(l.etapa)) return false;
   if (filtroAssumido(conv)) { conv.filtro.st = 'manual'; return false; }
   const perguntou = conv.msgs.some(m => m.de === 'clinica' && m.auto && m.botoes);
   if (!perguntou) { aviso.mudo = true; return false; } // escreveu de novo antes da primeira pergunta sair
@@ -328,7 +328,7 @@ function autoDecidir(st, conv, a, agora) {
 // aviso da própria Meta, nunca de conta nossa. Sem resposta em a.desistir dias, o lead vai para Perdido e é arquivado.
 const DIA = 24 * 3600000;
 function silencioDecidir(l, conv, a, agora) {
-  if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa)) return null;
+  if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa)) return null;
   const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
   if (l.retorno && !l.retorno.avisado) return null; // combinou um dia para falar
   if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
@@ -459,9 +459,20 @@ async function pontuaisRodar(agora) {
       for (const conv of await lerPrefixo('wa:conv:')) {
         const em = (conv.msgs || []).filter(y => y.de === 'clinica' && !y.auto && y.status !== 'failed' && ehOrcamento({ texto: y.texto, nome: y.nomeArq || y.midia?.nome })).pop()?.em;
         const x = em && leads.find(i => i.id === conv.leadId || digitos(i.wa) === digitos(conv.wa)), l = x && await ler(`lead:${x.id}`).catch(() => null);
-        if (!l || l.pid || l.optout || !['novo', 'sem_resposta', 'conversa', 'contatar', 'qualificado'].includes(l.etapa)) continue;
+        if (!l || l.pid || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'qualificado'].includes(l.etapa)) continue;
         l.orcEnviadoEm = em;
         if (l.etapa !== 'contatar') { setEtapa(l, 'negociacao', 'Já tinha recebido orçamento: etapa Em negociação'); n++; }
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
+      continue;
+    }
+    if (p.manual) { // quem uma pessoa já atendia antes de existir a etapa "Conversa manual"
+      let n = 0;
+      for (const conv of await lerPrefixo('wa:conv:')) {
+        const x = noiteAssumida(conv) && leads.find(i => i.id === conv.leadId), l = x && await ler(`lead:${x.id}`).catch(() => null);
+        if (!l || l.pid || l.optout || !['novo', 'conversa'].includes(l.etapa)) continue;
+        setEtapa(l, 'manual', 'Você já conversava com ele: etapa Conversa manual'); n++;
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
       }
       await gravar(K, { st: 'feito', em: agora, n }, agora);
@@ -551,7 +562,7 @@ async function varrerSilencio(a, agora) {
     }
     if (x.retorno && !x.retorno.avisado && !x.retorno.tarefa && x.retorno.em <= agora) await retornoChamar(x.id, a, agora).catch(e => console.error('retorno', x.id, e.message));
     // Combinou o dia antes de existir a etapa "Entrar em contato". Uma vez por combinado: quem for movido à mão depois fica onde está
-    else if (x.retorno && !x.retorno.avisado && !x.retorno.tarefa && !x.retorno.funil && !x.pid && ['novo', 'sem_resposta', 'conversa', 'negociacao'].includes(x.etapa)) {
+    else if (x.retorno && !x.retorno.avisado && !x.retorno.tarefa && !x.retorno.funil && !x.pid && ['novo', 'sem_resposta', 'conversa', 'manual', 'negociacao'].includes(x.etapa)) {
       const l = await ler(`lead:${x.id}`).catch(() => null);
       if (l?.retorno && !l.retorno.funil) { l.retorno.funil = true; paraContatar(l); await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(e => console.error('contatar', x.id, e.message)); }
     }
@@ -568,7 +579,7 @@ async function varrerSilencio(a, agora) {
         await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {});
       }
     }
-    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(x.etapa)) continue;
+    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa)) continue;
     try {
       const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
       const d = l && silencioDecidir(l, conv, a, agora);
@@ -757,7 +768,7 @@ async function voltaLinha(row, st, cfg, a, agora) {
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'DELETE', prefer: 'return=representation' });
   if (d.fim || !reservou || !reservou.length) return false;
   let l = await ler(`lead:${st.leadId}`);
-  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa)) return false;
+  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa)) return false;
   let falha = '';
   try { await enviarPartes({ para: st.wa, leadId: st.leadId, passo: 'volta', auto: true }, autoPartes(a.volta.texto.replace(/\{periodo\}/g, PERIODOS[st.volta].nome), conv.nome, cfg, a)); }
   catch (e) { falha = e.message; }
@@ -782,7 +793,7 @@ function marcarRetorno(l, dia) {
   paraContatar(l);
 }
 // Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026)
-function paraContatar(l) { if (['novo', 'sem_resposta', 'conversa', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
+function paraContatar(l) { if (['novo', 'sem_resposta', 'conversa', 'manual', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
@@ -1076,7 +1087,7 @@ async function autoLinha(row, cfg, a) {
   if (d.espera) { await autoNaoRespondeu(row, st, conv, agora); return false; }
   const l = await ler(`lead:${st.leadId}`);
   if (!l && novinha) return false;
-  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
+  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
   // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
     body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.pend ? 1 : d.passo + 1, pend: false, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
@@ -1192,7 +1203,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
-    if (l && r?.desfecho && !l.pid && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    if (l && r?.desfecho && !l.pid && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'pan_solicitada'].includes(l.etapa)) { aplicarDesfecho(l, r.desfecho); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
   }
   // Já recebeu o pedido da panorâmica: depois da dúvida, volta ao fechamento no lugar dos botões de quem ainda vai agendar
   if (partes?.length && !r?.pessoa && !r?.desfecho && !caro && !noMotivo) {
@@ -1375,7 +1386,7 @@ async function receber(value) {
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
       pedeMotivo = aCfg.ativo && !conv.filtro && querMotivo(conv, l, conv.msgs.find(x => x.id === m.id), cfg);
       if (pedeMotivo && caroAchou(conv, conv.msgs.find(x => x.id === m.id))) pedeMotivo = false; // já disse que é o preço
-      if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
+      if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
         recusou = r.botao === 'interesse|nao' && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
@@ -1386,7 +1397,7 @@ async function receber(value) {
       else if (l.etapa === 'perdido') {
         delete l.desfecho;
         const antiga = conv.msgs.some(x => x.de === 'clinica');
-        setEtapa(l, antiga ? 'conversa' : 'novo', 'Voltou a chamar no WhatsApp');
+        setEtapa(l, !antiga ? 'novo' : conv.noite?.manual ? 'manual' : 'conversa', 'Voltou a chamar no WhatsApp');
         // Perdido que volta não recebe as boas-vindas: o sistema continua a conversa, mesmo que antes uma pessoa atendesse
         if (antiga && !conv.filtro && !conv.noite?.manual && !l.pid && !l.optout && !pedeMotivo) {
           voltou = true;
@@ -1397,17 +1408,18 @@ async function receber(value) {
           aviso.titulo = '↩️ Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
         }
       }
-      else if (l.etapa === 'sem_resposta' || l.etapa === 'contatar' && !soCortesia(conv.msgs.find(x => x.id === m.id) || {}) || (!noFiltro && l.etapa === 'novo')) setEtapa(l, l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : 'conversa', 'Respondeu no WhatsApp'); // quem já tem orçamento volta para a negociação
+      else if (l.etapa === 'sem_resposta' || l.etapa === 'contatar' && !soCortesia(conv.msgs.find(x => x.id === m.id) || {}) || (!noFiltro && l.etapa === 'novo')) setEtapa(l, l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : noiteAssumida(conv) ? 'manual' : 'conversa', 'Respondeu no WhatsApp'); // quem já tem orçamento volta para a negociação
       if (l.retorno && !l.retorno.sempre && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
       const nunca = !conv.noite && !conv.msgs.some(x => x.de === 'clinica'), faz = quando - conversaram;
-      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !conv.noite?.manual && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
+      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !conv.noite?.manual && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
         leadNovo = true;
         if (!nunca) conv.recomeco = quando;
         aviso.titulo = '🆕 Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
         hist(l, 'Atendimento automático começou de novo, como contato novo');
+        if (l.etapa === 'manual') setEtapa(l, 'conversa', 'Etapa: Em conversa');
       }
     }
     if (leadNovo) {
@@ -1431,7 +1443,7 @@ async function receber(value) {
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const msgNova = conv.msgs.find(x => x.id === m.id), toque = /^[np]\|/.test(msgNova?.botao || '');
     const manual = !!conv.noite?.manual, peloBotao = botaoAuto || !!conv.noite?.ligado && aCfg.ativo; // quem uma pessoa já atende fica de fora em noiteAtende
-    const volta = !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
+    const volta = !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
     // Recebeu o pedido da panorâmica e respondeu que dia vai fazer, ou se já fez. O celular só toca quando já fez
     const noFim = panFechou(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()), tocouFim = ['pan|duvida', 'pan|tchau'].includes(msgNova.botao);
@@ -1552,7 +1564,7 @@ async function receber(value) {
       noiteMsg = null; aviso.mudo = true;
     }
     // Uma pessoa da clínica já está na conversa e ele disse o dia em que volta: só anota, sem responder
-    if (m.type === 'text' && !leadNovo && !iaReserva && !noiteMsg && noiteAssumida(conv) && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'pan_solicitada', 'qualificado'].includes(l.etapa)) {
+    if (m.type === 'text' && !leadNovo && !iaReserva && !noiteMsg && noiteAssumida(conv) && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'pan_solicitada', 'qualificado'].includes(l.etapa)) {
       const dia = retornoDito(msgNova.texto, quando);
       if (dia) marcarRetorno(l, dia);
     }
@@ -1810,9 +1822,15 @@ async function conversaAutomatico(wa, ligar) {
     }
   });
   if (!ligar) for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message));
-  if (l) { hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+  if (l) {
+    hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa');
+    // A etapa acompanha o botão (Dr. Cádes, 25/12/2026). "Em negociação" e as seguintes ficam onde estão
+    if (!ligar && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
+    if (ligar && l.etapa === 'manual') setEtapa(l, l.orcEnviadoEm ? 'negociacao' : 'conversa', `Etapa: ${l.orcEnviadoEm ? 'Em negociação' : 'Em conversa'}`);
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  }
   await avisarTelas([wa]);
-  return { ok: true, noite: conv.noite };
+  return { ok: true, noite: conv.noite, etapa: l?.etapa, etapaEm: l?.etapaEm };
 }
 
 // Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
