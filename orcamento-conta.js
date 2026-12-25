@@ -54,6 +54,13 @@
   };
   const entradaImplantes = (v, modo, q) => modo === 'd' ? v.entradacoroa * q : v.entrada + v.entradaMais * (q - 1);
 
+  // Protocolo completo no cartão, por arcada: 12x e 18x têm a parcela do quadro; nas outras vezes o doutor recebe o mesmo que nos 12x (ou nos 18x, acima de 12)
+  const temCartao = v => v.protCartao12 > 0 && v.protCartao18 > 0;
+  function parcelaProtocolo(v, taxas, n) {
+    const base = n > 12 ? 18 : 12, p = v['protCartao' + base];
+    return n === base ? p : teto(p * base * (1 - taxas[base] / 100) / (1 - taxas[n] / 100) / n);
+  }
+
   // ctx: { valores (quadro do Marketing), taxas: { 1: 0.58, ... }, tarifa, precos (config:orcamento) }
   function calcularOpcao(op, todas, ctx) {
     // A soma acompanha a entrada e o preço fechado que ele mudou nos orçamentos somados, se ela não tiver os seus
@@ -87,7 +94,7 @@
       }
       if (doQuadro(t)) { // o que vai para os boletos é o que dá a parcela do quadro no número de boletos do quadro
         linhas.push({ prot: true, q, ent: v.protEntrada * q, resta: (v.protParcela - ctx.tarifa) * fator(j, v.protBoletos) * q, max: v.protBoletos });
-        return { ...base, pix: v.protocolo * q, noCartao: v.protCartao > 0 ? v.protCartao * q : 0, fonte: 'quadro' };
+        return { ...base, pix: v.protocolo * q, noCartao: temCartao(v) ? q : 0, fonte: 'quadro' };
       }
       if (etapa) { // a parcela de 6 e a de 12 são fechadas; "de" guarda o financiado, para ajustar se a entrada mudar
         const resta = (etapa.tabela[12] - ctx.tarifa) * fator(j, 12) * q;
@@ -114,17 +121,17 @@
     const r = { titulo: op.titulo, observacao: op.observacao, itens, faltas, avisos, soma, pix, cartao: [], boletos: [], entrada: 0, formas: op.formas, semBoleto: '' };
     if (faltas.length || !(pix > 0)) return r;
 
-    // No cartão, o protocolo tem um valor próprio para o doutor receber (protCartao) e pode passar de 12 vezes. Preço fechado vale para tudo.
-    const receber = op.total_pix > 0 ? pix : cent(itens.reduce((s, i) => s + (i.noCartao || i.pix), 0));
-    const maxCartao = itens.every(i => i.noCartao) && v.protCartaoVezes > 0 ? v.protCartaoVezes : 12;
+    // No cartão, o protocolo completo tem parcela fechada em 12 e em 18 vezes. Preço à vista fechado pelo doutor vale para tudo.
+    const fechado = op.total_pix > 0, soProt = !fechado && itens.every(i => i.noCartao), outros = fechado ? pix : cent(itens.reduce((s, i) => s + (i.noCartao ? 0 : i.pix), 0));
+    const arcadas = fechado ? 0 : itens.reduce((s, i) => s + (i.noCartao || 0), 0), maxCartao = soProt ? 18 : 12;
     const semCartao = !(op.total_pix > 0) && itens.some(i => i.fonte === 'quadro' && TIPOS[i.item.tipo].arcada && !i.noCartao);
     if (semCartao && op.formas.includes('cartao')) avisos.push('O protocolo está sem preço no cartão até você definir o valor novo. Este orçamento sai sem o cartão.');
-    else if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : [maxCartao]) {
+    else if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : soProt ? [12, 18] : [12]) {
       const taxa = ctx.taxas[n];
       if (taxa == null) { avisos.push(`Não tenho a taxa do cartão em ${n} vezes.`); continue; }
-      const parcela = teto(receber / (1 - taxa / 100) / n);
+      const parcela = teto(outros / (1 - taxa / 100) / n) + arcadas * (arcadas ? parcelaProtocolo(v, ctx.taxas, n) : 0);
       r.cartao.push({ n, parcela, total: parcela * n });
-      if (n > Math.max(12, maxCartao)) avisos.push(`Cartão em ${n} vezes passa do seu limite de ${Math.max(12, maxCartao)}.`);
+      if (n > maxCartao) avisos.push(`Cartão em ${n} vezes passa do seu limite de ${maxCartao}.`);
     }
     if (!op.formas.includes('boleto')) return r;
     if (itens.some(i => TIPOS[i.item.tipo].semBoleto)) { r.semBoleto = 'Carga imediata é só no Pix ou no cartão, pela sua regra.'; return r; }
@@ -162,5 +169,5 @@
   }
   const calcular = (opcoes, ctx) => opcoes.map(o => calcularOpcao(o, opcoes, ctx));
   const brl = x => 'R$ ' + (Number.isInteger(x) ? String(x) : Number(x).toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return { TIPOS, PRECOS_PADRAO, calcular, textoItem, chaveDe, brl };
+  return { TIPOS, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, textoItem, chaveDe, brl };
 });

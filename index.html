@@ -19489,8 +19489,8 @@ function orcAvulsoBase(it) {
 const ORC_ETAPAS = { 1: '1ª etapa: cirurgia e prótese provisória', 2: '2ª etapa: prótese definitiva' };
 const orcNomeItem = it => (PROC_TIPOS[it.tipo] || it.tipo) + (it.etapa ? ' · ' + ORC_ETAPAS[it.etapa] : '');
 function orcAvulsoEtapa(i, e) { orcLerItens(); const it = window._orcForm.itens[i]; it.etapa = Number(e) || 0; it.base = orcAvulsoBase(it); it.manual = false; orcRecalcularPartes(); }
-// Quanto o doutor recebe à vista quando este item é pago no cartão: o protocolo completo tem valor próprio no quadro
-const orcAvulsoNoCartao = it => it.tipo === 'protocolo_convencional' && !it.etapa && mktInfo()?.valores.protCartao > 0 ? mktInfo().valores.protCartao * (it.un || 1) : it.base;
+// O protocolo completo tem parcela própria no cartão (12x e 18x), no quadro
+const orcAvulsoProtCartao = it => it.tipo === 'protocolo_convencional' && !it.etapa && OrcConta.temCartao(mktInfo().valores);
 const orcAvulsoAutos = f => f.itens.filter(it => it.incluir && it.base > 0 && !it.manual);
 // Conta do boleto dos itens da lista, com as mesmas regras do orçamento ditado
 function orcAvulsoBoleto(autos, entrada, qtd) {
@@ -19506,7 +19506,7 @@ function orcAvulsoPrecificar(f) {
   f.itens.filter(it => it.base > 0 && !it.manual).forEach(it => por(it, it.base));
   const cred = f.partes.filter(pt => pt.forma === 'credito'), bol = f.partes.filter(pt => pt.forma === 'boleto');
   let msg = '';
-  f.semCartao = cred.length > 0 && autos.some(it => it.tipo === 'protocolo_convencional' && !it.etapa && !(mktInfo()?.valores.protCartao > 0));
+  f.semCartao = cred.length > 0 && autos.some(it => it.tipo === 'protocolo_convencional' && !it.etapa && !orcAvulsoProtCartao(it));
   if (f.semCartao) msg = 'O protocolo está sem preço no cartão até você definir o valor novo. Digite o valor ou escolha outra forma.';
   else if (P > 0 && cred.length && bol.length) msg = 'Com cartão e boleto juntos eu não calculo o acréscimo: os valores da lista ficam no preço do Pix. Confira antes de enviar.';
   else if (P > 0 && (cred.length || bol.length)) {
@@ -19520,7 +19520,10 @@ function orcAvulsoPrecificar(f) {
       if (P - Ea > 0.004 && cred.length) {
         const n = Math.max(...cred.map(pt => pt.parcelas || 1)), taxa = window._taxas.credito[n];
         if (taxa == null) msg = `Não tenho a taxa do cartão em ${n} vezes.`;
-        else novo = Ea + n * Math.ceil((1 - Ea / P) * autos.reduce((s, it) => s + orcAvulsoNoCartao(it), 0) / (1 - taxa / 100) / n - 1e-6);
+        else {
+          const prot = autos.filter(orcAvulsoProtCartao), arc = prot.reduce((s, it) => s + (it.un || 1), 0), resto = P - prot.reduce((s, it) => s + it.base, 0), f1 = 1 - Ea / P;
+          novo = Ea + n * (Math.ceil(f1 * resto / (1 - taxa / 100) / n - 1e-6) + (arc ? Math.ceil(f1 * arc * OrcConta.parcelaProtocolo(mktInfo().valores, window._taxas.credito, n) - 1e-6) : 0));
+        }
       } else if (P - Ea > 0.004) {
         const r = orcAvulsoBoleto(autos, Ea || 0.01, Math.max(...bol.map(pt => pt.qtd || 0))), b = r.boletos[0];
         if (b) novo = Ea + b.parcela * b.k;
@@ -19555,7 +19558,7 @@ function orcAvulsoForma(forma) {
   orcLerItens(); orcLerPartes();
   const f = window._orcForm, hoje = orcHojeISO(), autos = orcAvulsoAutos(f);
   let partes = [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: hoje }];
-  if (forma === 'credito') partes = [{ forma, parcelas: autos.length && autos.every(it => orcAvulsoNoCartao(it) !== it.base) && mktInfo().valores.protCartaoVezes || 12, fracao: 1, valor: 0, modo: 'pct' }];
+  if (forma === 'credito') partes = [{ forma, parcelas: 12, fracao: 1, valor: 0, modo: 'pct' }];
   if (forma === 'boleto') {
     const M = f.itens.filter(it => it.incluir && !autos.includes(it)).reduce((s, it) => s + (it.precos.pix || 0), 0);
     let r = autos.length ? orcAvulsoBoleto(autos, 0, 0) : {};
