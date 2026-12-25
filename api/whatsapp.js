@@ -1001,7 +1001,8 @@ async function panLinha(row, st, cfg, a, agora) {
 const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado ? { ligado: c.noite.ligado } : {}) } : {};
 async function boasVindas(st, conv, cfg, passo) {
   const n = noiteCfg(cfg, conv), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, [...noiteAnuncioProtocolo(conv), ...noiteEscreveuAntes(conv)]) : {};
+  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
+  if (perfil && !perfil.implante && noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca'; // veio do anúncio do protocolo: a pergunta sai do mesmo jeito, mas o preço que ele pedir antes é o do protocolo
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });

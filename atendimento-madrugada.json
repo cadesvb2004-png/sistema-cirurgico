@@ -48,18 +48,28 @@
     },
     {
       "id": "pfinicio",
-      "titulo": "Primeira pergunta (botões: Orçamento e Local)",
+      "titulo": "Antiga primeira pergunta (só para quem parou nela em 25/12)",
       "texto": "O que você deseja?"
     },
     {
       "id": "pflocal",
-      "titulo": "Depois do endereço ou de outra dúvida (botões: Orçamento e Tirar dúvida)",
+      "titulo": "Pediu o local na primeira pergunta: vai depois do endereço (botões: Orçamento e Tirar dúvida)",
       "texto": "Quer fazer um orçamento ou tirar alguma dúvida?"
     },
     {
       "id": "pfimplante",
-      "titulo": "Pergunta 1: o que precisa (botões: um, mais de um, já tenho; na lista, também boca toda)",
+      "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho, Orçamento e Local)",
       "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"
+    },
+    {
+      "id": "pfoutras",
+      "titulo": "Pergunta 1: segunda mensagem, com os outros botões (Já tenho o implante, Orçamento e Local)",
+      "texto": "Ou escolha uma destas opções"
+    },
+    {
+      "id": "pforcamento",
+      "titulo": "Pergunta 1: tocou em Orçamento sem dizer o que precisa (repete a pergunta depois)",
+      "texto": "Para eu te passar o orçamento certo, preciso que você responda esta pergunta"
     },
     {
       "id": "pfmais",
