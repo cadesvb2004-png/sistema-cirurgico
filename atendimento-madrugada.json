@@ -138,7 +138,7 @@
     {
       "id": "pfsimulacaoprotocolo",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
-      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfforma",
@@ -201,7 +201,7 @@
       "id": "totalprotocolo",
       "titulo": "Protocolo (arcada toda): preço no Pix",
       "assuntos": [
-        "boleto",
+        "parcelar",
         "como",
         "local"
       ],
@@ -242,6 +242,34 @@
       "texto": "A carga imediata é quando todo o tratamento fica pronto em 3 a 4 dias, tanto a parte da cirurgia quanto a parte da prótese\n\nÉ um tratamento mais rápido e inovador, e você não precisa aguardar os 6 meses que normalmente são necessários\n\nPara a carga imediata, o pagamento deve ser feito no Pix ou no cartão de crédito\n\nNo boleto, você já começa com uma prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "parceladoprotocolo",
+      "titulo": "Protocolo: parcelado no cartão",
+      "assuntos": [
+        "boleto",
+        "como",
+        "local"
+      ],
+      "texto": "No cartão de crédito, o protocolo fica em {parcela}, por arcada\n\n{menosvezes}\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "juroscartaoprotocolo",
+      "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo no cartão",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No cartão tem um acréscimo: o protocolo fica no valor total de {totaiscartao}, por arcada\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "jurosambosprotocolo",
+      "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo, sem dizer se é no cartão ou no boleto",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No cartão e no boleto tem um acréscimo\n\nNo cartão fica no valor total de {totaiscartao}, por arcada\n\nNo boleto fica no valor total de {totalboleto}, por arcada\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "jurosboletoprotocolo",
       "titulo": "Protocolo: pergunta se tem juros ou quanto fica tudo no boleto",
       "assuntos": [
@@ -264,11 +292,12 @@
       "id": "pagamentoprotocolo",
       "titulo": "Protocolo: formas de pagamento",
       "assuntos": [
+        "parcelar",
         "boleto",
         "local",
         "como"
       ],
-      "texto": "O protocolo você pode pagar à vista no Pix ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. O nome não pode ter restrição, mas se tiver um avalista, pode fazer no nome dele\n\nSe preferir no cartão, me avise por aqui que eu confirmo com o doutor\n\nQuer saber mais alguma coisa?"
+      "texto": "O protocolo você pode pagar no Pix, no cartão de crédito parcelado ou no boleto\n\nNo boleto tem uma entrada, e o restante fica em parcelas mensais. O nome não pode ter restrição, mas se tiver um avalista, pode fazer no nome dele\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pffimboca",
