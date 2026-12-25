@@ -897,6 +897,11 @@
       "texto": "Ótimo! Pode me mandar uma foto ou o arquivo desse orçamento por aqui?"
     },
     {
+      "id": "caromais",
+      "titulo": "Orçamento caro, 2 implantes no boleto: oferece uma entrada um pouco maior, com parcela menor (só na negociação)",
+      "texto": "Aumentando um pouquinho a entrada, a parcela diminui:\nEntrada de {maior1}\nEntrada de {maior2}\n\nAlguma dessas fica boa para você?"
+    },
+    {
       "id": "caroentrada",
       "titulo": "Orçamento caro: pergunta a entrada",
       "texto": "Como ficaria bom para você esse orçamento?\n\nQual valor você poderia dar de entrada, em reais?"

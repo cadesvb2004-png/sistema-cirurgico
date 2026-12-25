@@ -1564,7 +1564,11 @@ async function receber(value) {
         aviso.mudo = true;
         if (abriu) hist(l, menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema pergunta o que não agradou e se tem outro orçamento' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
-        if (c.plano && c.plano !== jaVe?.plano) { hist(l, `Escolheu fazer a 1ª etapa ${c.plano}`); perfilNaFicha(l, perfilPagamento(caro.id) || {}); }
+        if (c.plano && c.plano !== jaVe?.plano) {
+          hist(l, c.fim === 'aceitou' ? `Aceitou no boleto: ${c.plano}` : `Escolheu fazer a 1ª etapa ${c.plano}`);
+          perfilNaFicha(l, perfilPagamento(c.fim === 'aceitou' ? 'pgboleto' : caro.id) || {});
+          if (c.fim === 'aceitou') l.contraproposta = { ...(l.contraproposta || {}), texto: c.plano + ' (aceitou)', forma: true, em: quando };
+        }
         if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartesnome', 'caropartes2'].includes(c.p)) hist(l, c.p !== 'caropartes2' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
         if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
         if (c.p === 'carofim' && caro.id === 'carofim') hist(l, 'Condição que ficaria boa para ele: ' + caroPedido(c));
