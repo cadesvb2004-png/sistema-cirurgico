@@ -23366,8 +23366,8 @@ async function mktSalvarGasto(inp) {
 
 /* ---------- Conversas: WhatsApp oficial (Cloud API) pela Vercel ---------- */
 // As conversas ficam em images key wa:conv:<numero> (gravadas pelo api/whatsapp.js).
-// Lidas ficam só neste aparelho (localStorage), para o sistema nunca regravar a conversa
-// e perder uma mensagem que acabou de chegar.
+// Até onde cada conversa foi lida fica numa linha própria, wa:lida:<numero>, para o sistema nunca regravar a conversa
+// e perder uma mensagem que acabou de chegar. O localStorage é só cópia: o Safari do iPhone às vezes apaga, e tudo voltava como não lido.
 const MKT_WA_API = '/api/whatsapp';
 const mktWa = { convs: [], aberta: null, status: null, _poll: null, _statusEm: 0, _ciclo: 0, busca: '', filtro: '', pendentes: [], resp: null };
 const mktWaChave = () => localStorage.getItem('mkt_wa_chave') || '';
@@ -23377,14 +23377,34 @@ async function mktWaChaveDoBanco() {
   try { const v = await DB.getXray(MKT_WA_CHAVE_KEY); if (v) { localStorage.setItem('mkt_wa_chave', String(v)); backupConexao(); } } catch (_) {}
 }
 const mktWaAtiva = () => !!mktWaChave() && !!mktWa.status?.ok;
-const mktWaLida = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
-const mktWaNaoLidas = c => (c.msgs || []).filter(m => m.de === 'paciente' && m.em > mktWaLida(c.wa)).length;
+const MKT_LIDAS_DESDE = Date.parse('2026-12-25T00:00:00-03:00'); // antes disso a leitura não ia para o banco: o Dr. Cádes já tinha lido tudo
+const mktLidas = {}; // o que está no banco
+const mktWaLidaAqui = wa => Number(localStorage.getItem('mkt_wa_lida:' + wa) || 0);
+const mktWaLida = wa => Math.max(mktLidas[wa] || 0, mktWaLidaAqui(wa), MKT_LIDAS_DESDE);
+// A clínica respondeu à mão: o que veio antes foi lido
+const mktWaNaoLidas = c => { const ate = (c.msgs || []).reduce((t, m) => m.de === 'clinica' && !m.auto && m.status !== 'failed' ? Math.max(t, m.em || 0) : t, mktWaLida(c.wa)); return (c.msgs || []).filter(m => m.de === 'paciente' && m.em > ate).length; };
+function mktWaMarcarLida(c) {
+  try { localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); } catch (_) {}
+  mktWaLidasGravar([c], Math.max(Date.now(), c.ultimaEm || 0));
+}
+// Grava só quando há mensagem do paciente que o banco ainda não sabe que foi lida. Se falhar, a próxima atualização tenta de novo
+function mktWaLidasGravar(convs, ate) {
+  const novas = convs.map(c => [c, ate || mktWaLidaAqui(c.wa)]).filter(([c, t]) => (c.msgs || []).some(m => m.de === 'paciente' && m.em > Math.max(mktLidas[c.wa] || 0, MKT_LIDAS_DESDE) && m.em <= t));
+  if (!novas.length) return;
+  const antes = novas.map(([c]) => [c.wa, mktLidas[c.wa]]);
+  for (const [c, t] of novas) mktLidas[c.wa] = t;
+  supaFetch('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify(novas.map(([c, t]) => ({ key: 'wa:lida:' + c.wa, data: String(t), created_at: Date.now() }))) })
+    .catch(e => { console.error('lidas:', e); for (const [wa, t] of antes) mktLidas[wa] = t; });
+}
 const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
 async function mktWaCarregar() {
   tfCarregar(); // tarefas ditadas (tarefa-ditada.js), sem segurar as conversas
-  const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:conv:')}%25&limit=5000`);
+  const [rows, lidas] = await Promise.all([supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:conv:')}%25&limit=5000`),
+    supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:lida:')}%25&limit=5000`).catch(() => [])]);
+  for (const x of lidas || []) { const wa = x.key.slice(8); mktLidas[wa] = Math.max(mktLidas[wa] || 0, Number(x.data) || 0); }
   mktWa.convs = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean)
     .sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
+  mktWaLidasGravar(mktWa.convs); // lidas só neste aparelho até agora
   mktSomSeChegou();
   return mktWa.convs;
 }
@@ -24611,7 +24631,7 @@ function mktWaAbrir(wa) {
   if (mktWa.resp && mktWa.resp.wa !== wa) mktWa.resp = null;
   mktWa.aberta = wa;
   const c = mktWa.convs.find(x => x.wa === wa);
-  if (c) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
+  if (c) mktWaMarcarLida(c);
   mktRender();
   const box = document.getElementById('mktWaMsgs'); if (box) box.scrollTop = box.scrollHeight;
   if (!matchMedia('(pointer:coarse)').matches) setTimeout(() => document.getElementById('mktWaTexto')?.focus(), 30);
@@ -24714,19 +24734,19 @@ async function mktWaAtualizarConversa() {
   if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
   if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
   mktSomSeChegou();
-  if (mktWa.aberta === wa) localStorage.setItem('mkt_wa_lida:' + wa, String(Math.max(Date.now(), c.ultimaEm || 0)));
+  if (mktWa.aberta === wa) mktWaMarcarLida(c);
   mktWaRedesenharMsgs();
   mktWaListaAtualizar();
 }
 // Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
 async function mktWaAtualizar(forcar) {
-  const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
+  const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, mktWaNaoLidas(c), (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
   mktWaAutoReler();
   try { await Promise.all([mktWaCarregar(), MktDB.carregar()]); } catch (_) { return; }
   mktWaFaixaAtualizar();
-  const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
+  const depois = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, mktWaNaoLidas(c), (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
   if (!forcar && antes === depois) return;
-  if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) localStorage.setItem('mkt_wa_lida:' + c.wa, String(Math.max(Date.now(), c.ultimaEm || 0))); }
+  if (mktWa.aberta) { const c = mktWa.convs.find(x => x.wa === mktWa.aberta); if (c) mktWaMarcarLida(c); }
   const txt = document.getElementById('mktWaTexto')?.value || '';
   mktRender();
   const t2 = document.getElementById('mktWaTexto'); if (t2 && txt) t2.value = txt;
