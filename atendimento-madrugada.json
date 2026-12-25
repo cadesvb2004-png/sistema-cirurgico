@@ -615,6 +615,11 @@
       "texto": "Compreendo{nome}!\n\nEsse orçamento talvez possa ter alguma alteração depois que o doutor analisar o seu caso\n\nVocê já tem algum outro orçamento em mãos, para fazer uma contraproposta?"
     },
     {
+      "id": "caroforma",
+      "titulo": "Lembrete depois do preço: tocou em Forma de pagamento (no boleto pergunta a entrada e a parcela; no cartão, só a parcela)",
+      "texto": "Qual forma ficaria melhor para você?"
+    },
+    {
       "id": "carofoto",
       "titulo": "Orçamento caro: já tem outro orçamento",
       "texto": "Ótimo! Pode me mandar uma foto ou o arquivo desse orçamento por aqui?"

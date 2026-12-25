@@ -23,7 +23,7 @@ const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
-const { caroAchou, caroAbrir, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
+const { caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes } = require('../lib/caro.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
@@ -816,10 +816,10 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
-  const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta);
-  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'Quer continuar com o atendimento?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
+  const paraQue = d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
+  let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que faltou para você decidir?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
-  textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
+  textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
   const era = conv.msgs[conv.msgs.length - 1].id;
   conv = await ler(ck);
@@ -1402,13 +1402,15 @@ async function receber(value) {
     // Achou caro, ou está respondendo às perguntas da contraproposta (lib/caro.js)
     let caro = null, perguntouExame = false;
     if (!convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
-      caro = caroAchou(conv, msgNova) ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando) : caroSeguir(conv, msgNova, nCfg);
+      const escolha = caroEscolha(conv, msgNova);
+      if (escolha && conv.noite?.caro?.p === escolha && !conv.noite.caro.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
+      else caro = escolha ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando, escolha) : caroAchou(conv, msgNova) ? caroAbrir(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando) : caroSeguir(conv, msgNova, nCfg);
       if (caro) {
-        const c = caro.estado, abriu = c.p === 'caro' && !conv.noite?.caro;
+        const c = caro.estado, abriu = !!caro.partes.length && (escolha ? true : c.p === 'caro' && !conv.noite?.caro);
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
-        if (abriu) hist(l, `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
-        if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), em: quando };
+        if (abriu) hist(l, c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
         if (c.p === 'carofim' && caro.id === 'carofim') hist(l, 'Condição que ficaria boa para ele: ' + caroPedido(c));
         if (caro.veja) {
           const av = caroAviso(l, conv, c, nCfg);
@@ -1416,7 +1418,7 @@ async function receber(value) {
           setEtapa(l, 'proposta', 'Etapa: Proposta'); // espera o doutor: fora da IA e dos lembretes
           if (madrugada) l.contraproposta.avisar = av; else Object.assign(aviso, av, { mudo: false });
         }
-        if (caro.encerra) aplicarDesfecho(l, { motivo: 'Preço', porque: 'achou o orçamento caro e preferiu encerrar' });
+        if (caro.encerra) aplicarDesfecho(l, { motivo: 'Preço', porque: c.forma ? 'a forma de pagamento não serviu e preferiu encerrar' : 'achou o orçamento caro e preferiu encerrar' });
       }
     }
     if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
