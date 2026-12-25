@@ -112,7 +112,7 @@
     // Implantes do mesmo tipo contam juntos: a entrada é uma só e o preço do boleto cai a partir do 2º
     for (const [modo, { q }] of Object.entries(grupos)) {
       const ent = entradaImplantes(v, modo, q);
-      if (modo === 'i') linhas.push({ quadro: true, ent, resta: v.boleto + v.boletoMais * (q - 1) - ent, max: Math.max(v.boletos, q >= 4 ? v.boletosMax4 : q === 2 ? v.boletosMax2 : q > 1 ? v.boletosMax : v.boletosMax1) });
+      if (modo === 'i') linhas.push({ quadro: true, ent, resta: v.boleto + v.boletoMais * (q - 1) - ent, max: Math.max(v.boletos, q >= 4 ? v.boletosMax4 : q === 3 ? v.boletosMax3 : q === 2 ? v.boletosMax2 : v.boletosMax1) });
       else if (PARTES[modo].noBoleto?.(v) > 0) linhas.push({ quadro: true, ent, resta: PARTES[modo].noBoleto(v) * q - ent, max: q > 1 ? v.boletosCir : PARTES[modo].max(v) }); // preço próprio no boleto
       else { const pix = PARTES[modo].preco(v) * q; linhas.push({ ent: Math.min(ent, pix), resta: Math.max(0, pix - ent), max: q > 1 ? v.boletosCir : PARTES[modo].max(v) }); }
     }

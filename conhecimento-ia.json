@@ -16,6 +16,7 @@
     "boletos": 6,
     "boletosMax1": 6,
     "boletosMax2": 6,
+    "boletosMax3": 10,
     "boletosMax": 12,
     "boletosMax4": 18,
     "boletoJuros": 3.5,
