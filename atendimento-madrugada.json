@@ -144,7 +144,7 @@
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacaoprotocolo",
