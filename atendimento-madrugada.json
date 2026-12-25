@@ -690,6 +690,11 @@
       "texto": "Dá para fazer a 1ª etapa no boleto, sim. A entrada é de {p1entrada}, e o restante você escolhe:\n6 boletos de {p1em6}\n12 boletos de {p1em12}\n\nQual fica melhor para você?"
     },
     {
+      "id": "caropartescartao2",
+      "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
+      "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
       "id": "caropartestotal",
       "titulo": "Protocolo em duas partes: perguntou quanto ficam as duas juntas",
       "texto": "As duas etapas juntas ficam em {somapartes} no Pix, por arcada, e cada uma é paga na sua vez\n\nQuer que eu veja um horário de avaliação para você?"

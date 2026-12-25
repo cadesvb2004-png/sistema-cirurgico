@@ -515,7 +515,7 @@ async function conviteResponder(conv, l, x) {
 // Ouviu a oferta em duas etapas e quer agendar: a ficha mostra o que ele aceitou
 function marcarPartes(l, conv, n) {
   const c = conv.noite?.caro;
-  if (['caropartes2', 'caropartesboleto'].includes(c?.p) && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${c.plano ? 'no boleto, com ' + c.plano : 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª depois de 6 meses, por ${n.valores.protPartes.parte2} no Pix`, em: Date.now() };
+  if (/^caropartes(2|boleto|cartao2)$/.test(c?.p || '') && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${c.plano ? 'no boleto, com ' + c.plano : 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª depois de 6 meses, ${c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv))}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
@@ -1423,6 +1423,7 @@ async function receber(value) {
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
         if (abriu) hist(l, c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
         if (c.plano && c.plano !== jaVe?.plano) { hist(l, `Escolheu a 1ª etapa no boleto: ${c.plano}`); perfilNaFicha(l, perfilPagamento(caro.id) || {}); }
         if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartes2'].includes(c.p)) hist(l, c.p === 'caropartes' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
         if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
