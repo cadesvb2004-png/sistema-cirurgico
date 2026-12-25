@@ -17,6 +17,7 @@
     "boletoJuros": 3.5,
     "boletosCir1": 2,
     "boletosCir": 6,
+    "cirboleto": 850,
     "cirprov": 900,
     "coroadepois": 1099,
     "entradacoroa": 500,
