@@ -829,7 +829,12 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   if (!st) return false;
   const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, ck = `wa:conv:${st.wa}`;
   let conv = await ler(ck);
-  const d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
+  let d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
+  // Antes de perder quem parou na negociação do protocolo, sai a oferta em duas etapas, no horário de envio
+  if (d.negocia && !d.cheio && caroUltimoCaso(conv, noiteCfg(cfg, conv), d.onde.id)) {
+    if (!autoNaJanela(a, agora) || horaBrasilia(agora) < (a.sumiu.manha || 0)) return false;
+    d = { vez: 1, onde: d.onde, ultima: true };
+  }
   if (d.espera) return false;
   if (!d.fim) await guardarDadosPaciente(ck, st.leadId, []).catch(() => {}); // corrige antes um nome lido errado
   let l = d.fim ? null : await ler(`lead:${st.leadId}`);
@@ -838,7 +843,8 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou?.length) return false;
   if (d.perder) {
-    if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
+    if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
+    else if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
     else aplicarDesfecho(l, comMotivo(conv, { motivo: 'Não tem interesse', porque: d.onde.id === 'motivo' ? `tocou em "${conv.noite?.motivo?.agendar ? 'Encerrar atendimento' : 'Não tenho interesse'}" e não disse o motivo` : 'não respondeu depois que tentamos contornar' }));
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
