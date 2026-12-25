@@ -117,7 +117,9 @@
     // No cartão, o protocolo tem um valor próprio para o doutor receber (protCartao) e pode passar de 12 vezes. Preço fechado vale para tudo.
     const receber = op.total_pix > 0 ? pix : cent(itens.reduce((s, i) => s + (i.noCartao || i.pix), 0));
     const maxCartao = itens.every(i => i.noCartao) && v.protCartaoVezes > 0 ? v.protCartaoVezes : 12;
-    if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : [maxCartao]) {
+    const semCartao = !(op.total_pix > 0) && itens.some(i => i.fonte === 'quadro' && TIPOS[i.item.tipo].arcada && !i.noCartao);
+    if (semCartao && op.formas.includes('cartao')) avisos.push('O protocolo está sem preço no cartão até você definir o valor novo. Este orçamento sai sem o cartão.');
+    else if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : [maxCartao]) {
       const taxa = ctx.taxas[n];
       if (taxa == null) { avisos.push(`Não tenho a taxa do cartão em ${n} vezes.`); continue; }
       const parcela = teto(receber / (1 - taxa / 100) / n);

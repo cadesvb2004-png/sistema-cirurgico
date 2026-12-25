@@ -19506,7 +19506,9 @@ function orcAvulsoPrecificar(f) {
   f.itens.filter(it => it.base > 0 && !it.manual).forEach(it => por(it, it.base));
   const cred = f.partes.filter(pt => pt.forma === 'credito'), bol = f.partes.filter(pt => pt.forma === 'boleto');
   let msg = '';
-  if (P > 0 && cred.length && bol.length) msg = 'Com cartão e boleto juntos eu não calculo o acréscimo: os valores da lista ficam no preço do Pix. Confira antes de enviar.';
+  f.semCartao = cred.length > 0 && autos.some(it => it.tipo === 'protocolo_convencional' && !it.etapa && !(mktInfo()?.valores.protCartao > 0));
+  if (f.semCartao) msg = 'O protocolo está sem preço no cartão até você definir o valor novo. Digite o valor ou escolha outra forma.';
+  else if (P > 0 && cred.length && bol.length) msg = 'Com cartão e boleto juntos eu não calculo o acréscimo: os valores da lista ficam no preço do Pix. Confira antes de enviar.';
   else if (P > 0 && (cred.length || bol.length)) {
     const M = f.itens.filter(it => it.incluir && !autos.includes(it)).reduce((s, it) => s + (it.precos.pix || 0), 0);
     let T = P;
@@ -19642,6 +19644,7 @@ async function orcAvulsoVer() {
   if (!d.paciente.nome) erros.push('Informe o nome no orçamento.');
   if (!inc.length) erros.push('Marque pelo menos um procedimento.');
   inc.filter(i => !(i.precos.pix > 0)).forEach(i => erros.push(`Informe o valor de: ${PROC_TIPOS[i.tipo] || i.tipo} (${orcRegiaoItem(i)}).`));
+  if (window._orcForm.semCartao) erros.push('O protocolo está sem preço no cartão. Digite o valor ou escolha outra forma de pagamento.');
   if (!erros.length) erros.push(...orcErrosPagamento(d));
   orcMostrarErros(erros);
   if (erros.length) return;
