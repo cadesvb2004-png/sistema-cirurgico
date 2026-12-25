@@ -679,12 +679,12 @@
     {
       "id": "caropartessemboleto",
       "titulo": "Protocolo em duas partes: perguntou do boleto, mas não tem avalista",
-      "texto": "Para o boleto, precisamos de um avalista com o nome limpo. Sem ele, as etapas ficam no Pix: {parte1} na 1ª e, uns 6 meses depois, {parte2} na 2ª\n\nQuer que eu veja um horário de avaliação para você?"
+      "texto": "Para o boleto, precisamos de um avalista com o nome limpo. Sem ele, as etapas ficam no Pix: {parte1} na 1ª e {parte2} na 2ª, que você faz a partir de 6 meses, quando puder\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartes2",
       "titulo": "Protocolo em duas partes: como funciona e os valores",
-      "texto": "Funciona assim:\n*1ª etapa:* instalamos os implantes e você já sai com uma prótese provisória, para não ficar sem dentes. Valor: {parte1} no Pix\n*2ª etapa:* uns 6 meses depois, com os implantes firmes no osso, você volta e coloca a prótese definitiva fixa. Valor: {parte2} no Pix\nAssim você não precisa juntar tudo agora: paga a primeira parte e tem 6 meses para se organizar para a segunda\n\nComeçar assim é muito melhor do que adiar. Cada mês sem dentes, o osso vai diminuindo, e quanto antes os implantes entram, melhor fica o resultado\nQuer que eu veja um horário de avaliação para você?"
+      "texto": "Funciona assim:\n*1ª etapa:* instalamos os implantes e você já sai com uma prótese provisória, para não ficar sem dentes. Valor: {parte1} no Pix\n*2ª etapa:* a partir de 6 meses, com os implantes firmes no osso, você já pode voltar e colocar a prótese definitiva fixa. Valor: {parte2} no Pix\nE não precisa ser exatamente em 6 meses. Se você precisar de 10 meses, 1 ano ou até 1 ano e meio para se organizar, sem problema: a gente espera o seu tempo. Você paga a 2ª etapa só quando for fazer\n\nComeçar assim é muito melhor do que adiar. Cada mês sem dentes, o osso vai diminuindo, e quanto antes os implantes entram, melhor fica o resultado\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartesboleto",

@@ -515,7 +515,7 @@ async function conviteResponder(conv, l, x) {
 // Ouviu a oferta em duas etapas e quer agendar: a ficha mostra o que ele aceitou
 function marcarPartes(l, conv, n) {
   const c = conv.noite?.caro;
-  if (/^caropartes(2|boleto|cartao2|semboleto)$/.test(c?.p || '') && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${c.plano ? 'no boleto, com ' + c.plano : 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª depois de 6 meses, ${c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
+  if (/^caropartes(2|boleto|cartao2|semboleto)$/.test(c?.p || '') && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${c.plano ? 'no boleto, com ' + c.plano : 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª a partir de 6 meses, ${c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv))}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
