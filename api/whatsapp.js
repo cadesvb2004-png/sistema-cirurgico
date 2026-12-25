@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -1111,7 +1111,7 @@ async function depoisOuAgora(tarefa) {
 
 // Atendimento automático com IA (lib/ia.js). Espera um pouco, porque o lead costuma escrever em várias mensagens: só a última
 // responde, já lendo todas. Se uma pessoa da clínica escrever nesse meio-tempo, não manda nada.
-const IA_ESPERA = 6000;
+const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
 async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const valeAinda = conv => conv && !noiteAssumida(conv) && conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.id === msgId;
   await espera(IA_ESPERA);
@@ -1121,6 +1121,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const noMotivo = conv.noite?.motivo && !conv.noite.motivo.m; // respondeu por que não tem interesse: tenta contornar uma vez
   const doAnuncio = noMotivo ? '' : noiteDoAnuncio(conv, conv.msgs.find(x => x.id === msgId)?.texto); // resposta certa, sem gastar IA
   if (doAnuncio) { r = { id: 'anuncio', partes: noiteMensagem(n, 'anuncio', conv.noite?.vistos || [], dia) }; if (doAnuncio === 'reclama') r.partes = [{ texto: 'Desculpe a confusão, vou explicar melhor' }, ...r.partes]; }
+  else if (!noMotivo && noiteFalaDemais(conv)) { const id = noiteFalaDemais(conv); r = { id, partes: noiteMensagem(n, id, [], dia) }; }
   else try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
   if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
   if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
@@ -1147,6 +1148,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; delete c.recebiEm; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
+    if (id === 'falaratendente') c.noite.manual = Date.now(); // daqui para a frente, só a clínica responde (o botão da conversa fica vermelho)
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
@@ -1158,6 +1160,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (mandar && id === 'falaratendente') { reserva.aviso.texto = QUER_ATENDENTE; const l = await ler(`lead:${leadId}`); if (l) { hist(l, QUER_ATENDENTE); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -1497,8 +1500,10 @@ async function receber(value) {
       if (linhaPag && !toque) hist(l, linhaPag);
       if (['pgpix', 'pgposso'].includes(noiteId) && !madrugada) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'outradata') { hist(l, `Quer outra data para a consulta: "${String(r.texto).slice(0, 200)}". Agendamento manual`); aviso.mudo = false; aviso.texto = 'Quer outra data para a consulta. Faça o agendamento manual.'; }
+      if (noiteId === 'falaratendente') { hist(l, QUER_ATENDENTE); aviso.mudo = naHora; aviso.texto = QUER_ATENDENTE; }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
+      if (noiteId === 'falaratendente') conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
       if (noiteId === 'comecar' || (aj && aj.vistos.includes('comecar'))) marcarPartes(l, conv, nCfg);
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);

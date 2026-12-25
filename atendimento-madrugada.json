@@ -4,6 +4,7 @@
   "ini": 0,
   "fim": 6,
   "botoes": {
+    "falaratendente": "Falar com atendente",
     "valor": "Valor",
     "total": "Implante completo",
     "parcelar": "Valor parcelado",
@@ -1011,6 +1012,18 @@
       "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
       "opcoes": ["duvida", "orcamento", "fimja"],
       "texto": "Precisa de mais alguma ajuda?"
+    },
+    {
+      "id": "atendente",
+      "titulo": "Escreveu muita coisa sem perguntar nada e a conversa ficou confusa: oferece uma pessoa ou encerrar",
+      "rotulos": { "fimja": "Encerrar" },
+      "opcoes": ["falaratendente", "fimja"],
+      "texto": "Precisa de mais alguma ajuda?"
+    },
+    {
+      "id": "falaratendente",
+      "titulo": "Quer falar com atendente: o celular da clínica avisa e o automático para nesta conversa",
+      "texto": "Certo! Vou passar para o atendente\n\nAssim que possível, ele continua a conversa com você por aqui"
     },
     {
       "id": "audio",
