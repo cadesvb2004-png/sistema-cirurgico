@@ -707,6 +707,11 @@
       "texto": "Parcelado tem um acréscimo. A 1ª etapa dá {ptotal} no cartão em {pcartao}. No boleto, já com a entrada, dá {p1total6} em 6 boletos ou {p1total12} em 12 boletos\n\nQual fica melhor para você?"
     },
     {
+      "id": "caropartesfuturo",
+      "titulo": "Protocolo em duas partes: perguntou se o preço da 2ª etapa vai ser o mesmo lá na frente (só quando pergunta)",
+      "texto": "Hoje a 2ª etapa está em {parte2}. Como ela é contratada só quando você for fazer, vale o preço da época, que pode mudar\n\nQuer que eu veja um horário de avaliação para você?"
+    },
+    {
       "id": "caropartescartao2",
       "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
       "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
