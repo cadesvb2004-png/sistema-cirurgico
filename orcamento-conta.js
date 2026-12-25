@@ -87,7 +87,7 @@
       }
       if (doQuadro(t)) { // o que vai para os boletos é o que dá a parcela do quadro no número de boletos do quadro
         linhas.push({ prot: true, q, ent: v.protEntrada * q, resta: (v.protParcela - ctx.tarifa) * fator(j, v.protBoletos) * q, max: v.protBoletos });
-        return { ...base, pix: v.protocolo * q, fonte: 'quadro' };
+        return { ...base, pix: v.protocolo * q, noCartao: v.protCartao > 0 ? v.protCartao * q : 0, fonte: 'quadro' };
       }
       if (etapa) { // a parcela de 6 e a de 12 são fechadas; "de" guarda o financiado, para ajustar se a entrada mudar
         const resta = (etapa.tabela[12] - ctx.tarifa) * fator(j, 12) * q;
@@ -114,12 +114,15 @@
     const r = { titulo: op.titulo, observacao: op.observacao, itens, faltas, avisos, soma, pix, cartao: [], boletos: [], entrada: 0, formas: op.formas, semBoleto: '' };
     if (faltas.length || !(pix > 0)) return r;
 
-    if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : [12]) {
+    // No cartão, o protocolo tem um valor próprio para o doutor receber (protCartao) e pode passar de 12 vezes. Preço fechado vale para tudo.
+    const receber = op.total_pix > 0 ? pix : cent(itens.reduce((s, i) => s + (i.noCartao || i.pix), 0));
+    const maxCartao = itens.every(i => i.noCartao) && v.protCartaoVezes > 0 ? v.protCartaoVezes : 12;
+    if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : [maxCartao]) {
       const taxa = ctx.taxas[n];
       if (taxa == null) { avisos.push(`Não tenho a taxa do cartão em ${n} vezes.`); continue; }
-      const parcela = teto(pix / (1 - taxa / 100) / n);
+      const parcela = teto(receber / (1 - taxa / 100) / n);
       r.cartao.push({ n, parcela, total: parcela * n });
-      if (n > 12) avisos.push(`Cartão em ${n} vezes passa do seu limite de 12.`);
+      if (n > Math.max(12, maxCartao)) avisos.push(`Cartão em ${n} vezes passa do seu limite de ${Math.max(12, maxCartao)}.`);
     }
     if (!op.formas.includes('boleto')) return r;
     if (itens.some(i => TIPOS[i.item.tipo].semBoleto)) { r.semBoleto = 'Carga imediata é só no Pix ou no cartão, pela sua regra.'; return r; }

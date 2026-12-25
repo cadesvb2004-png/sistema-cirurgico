@@ -19489,6 +19489,8 @@ function orcAvulsoBase(it) {
 const ORC_ETAPAS = { 1: '1ª etapa: cirurgia e prótese provisória', 2: '2ª etapa: prótese definitiva' };
 const orcNomeItem = it => (PROC_TIPOS[it.tipo] || it.tipo) + (it.etapa ? ' · ' + ORC_ETAPAS[it.etapa] : '');
 function orcAvulsoEtapa(i, e) { orcLerItens(); const it = window._orcForm.itens[i]; it.etapa = Number(e) || 0; it.base = orcAvulsoBase(it); it.manual = false; orcRecalcularPartes(); }
+// Quanto o doutor recebe à vista quando este item é pago no cartão: o protocolo completo tem valor próprio no quadro
+const orcAvulsoNoCartao = it => it.tipo === 'protocolo_convencional' && !it.etapa && mktInfo()?.valores.protCartao > 0 ? mktInfo().valores.protCartao * (it.un || 1) : it.base;
 const orcAvulsoAutos = f => f.itens.filter(it => it.incluir && it.base > 0 && !it.manual);
 // Conta do boleto dos itens da lista, com as mesmas regras do orçamento ditado
 function orcAvulsoBoleto(autos, entrada, qtd) {
@@ -19516,7 +19518,7 @@ function orcAvulsoPrecificar(f) {
       if (P - Ea > 0.004 && cred.length) {
         const n = Math.max(...cred.map(pt => pt.parcelas || 1)), taxa = window._taxas.credito[n];
         if (taxa == null) msg = `Não tenho a taxa do cartão em ${n} vezes.`;
-        else novo = Ea + n * Math.ceil((P - Ea) / (1 - taxa / 100) / n - 1e-6);
+        else novo = Ea + n * Math.ceil((1 - Ea / P) * autos.reduce((s, it) => s + orcAvulsoNoCartao(it), 0) / (1 - taxa / 100) / n - 1e-6);
       } else if (P - Ea > 0.004) {
         const r = orcAvulsoBoleto(autos, Ea || 0.01, Math.max(...bol.map(pt => pt.qtd || 0))), b = r.boletos[0];
         if (b) novo = Ea + b.parcela * b.k;
@@ -19551,7 +19553,7 @@ function orcAvulsoForma(forma) {
   orcLerItens(); orcLerPartes();
   const f = window._orcForm, hoje = orcHojeISO(), autos = orcAvulsoAutos(f);
   let partes = [{ forma: 'pix', fracao: 1, valor: 0, modo: 'pct', data: hoje }];
-  if (forma === 'credito') partes = [{ forma, parcelas: 12, fracao: 1, valor: 0, modo: 'pct' }];
+  if (forma === 'credito') partes = [{ forma, parcelas: autos.length && autos.every(it => orcAvulsoNoCartao(it) !== it.base) && mktInfo().valores.protCartaoVezes || 12, fracao: 1, valor: 0, modo: 'pct' }];
   if (forma === 'boleto') {
     const M = f.itens.filter(it => it.incluir && !autos.includes(it)).reduce((s, it) => s + (it.precos.pix || 0), 0);
     let r = autos.length ? orcAvulsoBoleto(autos, 0, 0) : {};
@@ -19599,7 +19601,7 @@ async function orcAvulsoAbrirForm() {
     <div style="${ORC_SEC}">Procedimentos</div>
     <div id="orcItens"></div>
     <div style="${ORC_SEC}">Montar o pagamento pela lista</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;">${[['pix', 'Pix'], ['credito', 'Cartão em 12x'], ['boleto', 'Entrada + boletos']].map(([k, n]) => `<button onclick="orcAvulsoForma('${k}')" style="${PF_BTN_SEC}">${n}</button>`).join('')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">${[['pix', 'Pix'], ['credito', 'Cartão parcelado'], ['boleto', 'Entrada + boletos']].map(([k, n]) => `<button onclick="orcAvulsoForma('${k}')" style="${PF_BTN_SEC}">${n}</button>`).join('')}</div>
     ${orcHtmlPagamento()}
     <div id="orcAvulsoAviso" style="margin-top:8px;font-family:var(--sans);font-size:12px;color:#8a6d1a;"></div>
     <div id="orcErro" style="display:none;margin-top:18px;padding:10px 14px;border:1px solid var(--danger);color:var(--danger);font-family:var(--sans);font-size:12px;"></div>
