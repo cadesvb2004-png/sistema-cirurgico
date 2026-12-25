@@ -212,7 +212,7 @@
       "id": "pgavalista",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
       "opcoes": ["proximos", "fimja"],
-      "texto": "Ótimo! Então dá para fazer no nome do avalista\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgposso",
@@ -473,7 +473,7 @@
         "simulacao",
         "comecar"
       ],
-      "texto": "Ótimo! Então dá para fazer no nome do avalista\n\nQuer uma simulação de como fica no boleto?"
+      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer uma simulação de como fica no boleto?"
     },
     {
       "id": "semavalista",

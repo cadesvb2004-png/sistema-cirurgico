@@ -29,7 +29,7 @@ const { semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
-const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
+const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -450,7 +450,7 @@ async function pontuaisRodar(agora) {
     const K = 'pontual:' + p.id;
     try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
     catch { continue; } // outra chamada já pegou
-    let st, id = '', ck = '';
+    let st, id = '', ck = '', n;
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
@@ -521,7 +521,7 @@ async function pontuaisRodar(agora) {
       const achados = [];
       for (const x of leads.filter(x => x.wa && p.lead(x))) {
         const conv = await ler(`wa:conv:${digitos(x.wa)}`), ult = (conv?.msgs || []).filter(y => y.de === 'paciente' && y.tipo !== 'reaction').pop();
-        if (ult && (!p.ultima || p.ultima(ult))) achados.push({ x, conv });
+        if (ult && (!p.ultima || p.ultima(ult)) && (!p.conversa || p.conversa(conv))) achados.push({ x, conv });
       }
       const { x, conv } = achados[0] || {}, l = x && await ler(`lead:${x.id}`);
       if (achados.length !== 1 || !l) st = `achou ${achados.length}`;
@@ -545,7 +545,7 @@ async function pontuaisRodar(agora) {
             const nome = sumiuNome(l.dadosLidos?.nome || conv.nome);
             await atualizarConv(ck, c => { c.noite = { ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, ...p.noite(c.noite || {}) }; });
             if (p.perfil) { l.perfil = { ...(l.perfil || {}), ...p.perfil }; await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
-            await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: p.vez }, p.partes.map(x => x.botoes ? { interativo: x } : { texto: x.replace(', {nome}', nome ? ', ' + nome : '') }));
+            await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: p.vez }, (typeof p.partes === 'function' ? p.partes(noiteCfg(await lerCfg(), conv)) : p.partes).map(x => x.botoes ? { interativo: x } : { texto: x.replace(', {nome}', nome ? ', ' + nome : '') }));
           } else if (p.caro) { // começa as perguntas da contraproposta (lib/caro.js)
             const nCaro = noiteCfg(await lerCfg()), x = caroAbrir(nCaro, sumiuNome(l.dadosLidos?.nome || conv.nome), agora, caroInicio(conv, nCaro));
             await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, caro: x.estado }; });
@@ -553,10 +553,15 @@ async function pontuaisRodar(agora) {
             await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: x.id }, x.partes); // a resposta dela segue sozinha pelas próximas perguntas
           } else ({ id } = await enviar({ para: conv.wa, leadId: l.id, auto: true, passo: p.convite ? 'convite' : 'pontual', ...(p.convite ? { interativo: { texto, botoes: conviteBotoes(p.convite.d) } } : { texto }) }));
           st = 'enviada';
+          if (p.tarefa) { // a mensagem de daqui a uns dias, igual à do botão "Gravar tarefa": paga só se o doutor liberar
+            const via = tarefaVia(await ler(ck), p.tarefa.em);
+            await tarefaPedido({ criar: { tipo: 'mensagem', wa: conv.wa, nome: sumiuNome(l.dadosLidos?.nome || conv.nome), em: p.tarefa.em, texto: p.tarefa.texto, pago: false } })
+              .then(() => { n = 'tarefa ' + via; }, e => { n = 'tarefa falhou: ' + e.message; });
+          }
         }
       }
     } catch (e) { st = 'falhou: ' + e.message; }
-    await gravar(K, { st, em: agora, id, ck }, agora);
+    await gravar(K, { st, em: agora, id, ck, ...(n ? { n } : {}) }, agora);
     if (!['enviada', 'perdido'].includes(st)) console.error('pontual', p.id, st);
   }
 }
