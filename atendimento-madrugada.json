@@ -782,7 +782,7 @@
     {
       "id": "caroencerrar",
       "titulo": "Tocou em Encerrar depois de receber um preço: tenta descobrir o que não agradou antes de encerrar",
-      "texto": "Entendi{nome}! O preço não ficou bom para você?\n\nMe conta o que você achou. Se já tiver outro orçamento em mãos, o doutor pode avaliar e tentar uma contraproposta"
+      "texto": "Entendi{nome}! O que você achou do preço e da forma de pagamento?\n\nSe já tiver outro orçamento em mãos, o doutor pode avaliar e tentar uma contraproposta"
     },
     {
       "id": "caro",
