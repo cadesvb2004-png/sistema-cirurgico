@@ -278,6 +278,7 @@ function autoCfg(cfg) {
   // Lembrete que saiu do padrão não volta por uma cópia antiga salva na Régua (o do período, id a2, saiu em 25/12/2026); os textos editados continuam
   const salvos = cfg?.auto?.passos || [], antiga = salvos.length > AUTO_PADRAO.passos.length;
   a.passos = AUTO_PADRAO.passos.map(p => { const s = salvos.find(x => x.id === p.id); return s ? { ...s, ...(antiga ? { min: p.min, titulo: p.titulo } : {}) } : p; });
+  if (a.passos[0]) a.passos[0] = { ...a.passos[0], min: AUTO_PADRAO.passos[0].min }; // a primeira resposta sai na hora, mesmo com um tempo antigo salvo na Régua
   a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min?.length === AUTO_PADRAO.sumiu.min.length ? cfg.auto.sumiu.min : AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
@@ -1023,12 +1024,12 @@ async function boasVindas(st, conv, cfg, passo) {
     let vistos = [];
     if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
     await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
-    await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
+    await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta], 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
   await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
-  await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta]);
+  await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta], 3);
   await anotarVagaNoLead(st.leadId, n, id);
 }
 // Recomeçou como lead novo depois de muito tempo: a régua do começo só olha o que veio desde então
@@ -1678,12 +1679,15 @@ async function digitando(para) {
   try { await graph(`/${WA_PHONE_ID}/messages`, { messaging_product: 'whatsapp', status: 'read', message_id: id, typing_indicator: { type: 'text' } }); }
   catch (e) { await atualizarConv(ck, c => { c.semDigitando = { em: Date.now(), erro: e.message.slice(0, 200) }; }); throw e; }
 }
-async function enviarPartes(base, partes) {
+// juntas: quantas das primeiras saem de uma vez, no começo da conversa (Dr. Cádes, 25/12/2026); a seguinte espera PAUSA_PERGUNTA
+const PAUSA_PERGUNTA = 4000;
+async function enviarPartes(base, partes, juntas = 0) {
   for (let i = 0; i < partes.length; i++) {
-    if (i) {
+    if (i && i < juntas) await espera(300); // só para a Meta entregar na ordem
+    else if (i) {
       await espera(700); // depois que a mensagem anterior chegou, senão ela apaga o aviso
       digitando(base.para).catch(e => console.error('digitando', e.message));
-      await espera(PAUSA_PARTES - 700);
+      await espera((i === juntas ? PAUSA_PERGUNTA : PAUSA_PARTES) - 700);
     }
     await enviar({ ...base, ...partes[i], ...(i < partes.length - 1 ? { segue: true } : {}) });
   }

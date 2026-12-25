@@ -23173,7 +23173,7 @@ function mktHtmlAuto(a, f) {
     <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h ${a.fim === 24 ? 'à meia-noite' : `às ${a.fim}h`}. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta ou entra no atendimento da madrugada, se ele estiver ligado; os lembretes seguem depois.'}${a.desistir ? ` Quem não responder nada em ${a.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''} Use <code>{nome}</code> onde quiser o nome. Uma linha em branco divide o texto em mais de uma mensagem.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
-        ${i === 0 ? '<span class="mkt-horas">cerca de 10 segundos depois que ele chama</span>'
+        ${i === 0 ? '<span class="mkt-horas">assim que ele chama</span>'
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea>
       ${p.botoes?.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${p.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b)}</span>`).join('')}</div>` : ''}

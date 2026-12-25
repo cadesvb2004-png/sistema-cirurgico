@@ -36,6 +36,7 @@
     "fimja": "Encerrar atendimento",
     "pgpix": "À vista no Pix",
     "proximos": "Sim",
+    "orcamento": "Orçamento",
     "diaok": "Próxima data",
     "outradata": "Ver nova data",
     "pgcartao": "Cartão em 12x",
@@ -65,12 +66,12 @@
     },
     {
       "id": "pfimplante",
-      "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho, Orçamento e Local)",
+      "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Tirar dúvida)",
       "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"
     },
     {
       "id": "pfoutras",
-      "titulo": "Pergunta 1: segunda mensagem, com os outros botões (Já tenho o implante, Orçamento e Local)",
+      "titulo": "Pergunta 1: segunda mensagem, com Já tenho o implante e Tirar dúvida (no WhatsApp cabem 3 botões por mensagem)",
       "texto": "Ou escolha uma destas opções"
     },
     {
@@ -986,13 +987,31 @@
       "texto": "Recebi, obrigado! De manhã te envio o pedido da panorâmica por aqui"
     },
     {
+      "id": "especialidade",
+      "titulo": "Pergunta se fazemos outros tratamentos ou todas as especialidades",
+      "rotulos": { "duvida": "Tirar outra dúvida", "fimja": "Encerrar" },
+      "opcoes": ["duvida", "orcamento", "fimja"],
+      "texto": "Infelizmente, nossa única especialidade é implantes dentários. Não atendemos outros tipos de tratamento"
+    },
+    {
+      "id": "sotratamento",
+      "titulo": "Pergunta 1: tocou em \"Já tenho o implante\"",
+      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "opcoes": ["orcamento", "duvida", "fimja"],
+      "texto": "Não fazemos somente a prótese nem a coroa. Fazemos apenas o tratamento completo, que é o implante mais a coroa ou a prótese"
+    },
+    {
+      "id": "maisajuda",
+      "titulo": "Concordou com a resposta (👍, ok, entendi): oferece mais ajuda, uma vez só",
+      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "opcoes": ["duvida", "orcamento", "fimja"],
+      "texto": "Precisa de mais alguma ajuda?"
+    },
+    {
       "id": "audio",
       "titulo": "Mandou áudio",
-      "opcoes": [
-        "valor",
-        "local",
-        "como"
-      ],
+      "rotulos": { "fimja": "Encerrar" },
+      "opcoes": ["orcamento", "local", "fimja"],
       "texto": "Agora não consigo ouvir áudio por aqui\n\nPode me escrever sua dúvida ou tocar em um dos botões?"
     },
     {
