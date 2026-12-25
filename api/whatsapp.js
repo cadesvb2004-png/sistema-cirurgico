@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -802,7 +802,7 @@ function paraContatar(l) { if (['novo', 'sem_resposta', 'conversa', 'manual', 'n
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
-const querMotivo = (conv, l, msg, cfg) => msg?.botao !== 'n|fimja' && (['n|semint', 'n|encerraratend', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b|\bencerrar (o )?atendimento\b/i.test(msg.texto))
+const querMotivo = (conv, l, msg, cfg) => msg?.botao !== 'n|fimja' && !encerraCoroa(conv, msg) && (['n|semint', 'n|encerraratend', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b|\bencerrar (o )?atendimento\b/i.test(msg.texto))
   && iaLigada(cfg) && !conv.noite?.motivo && !noiteAssumida(conv) && noiteAtende(conv, { ...l, etapa: l.etapa === 'perdido' ? 'conversa' : l.etapa })
   && (conv.noite?.vistos || []).some(x => x === 'pfsimulacao' || !/^(pf|inicio|audio|naoentendi)/.test(x));
 // O motivo que ele escreveu vale mais que o "Não tem interesse" do botão
