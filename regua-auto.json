@@ -18,26 +18,9 @@
       "texto": "Oi... alguém aí interessado em implantes?"
     },
     {
-      "id": "a2",
-      "titulo": "Sem resposta 2",
-      "min": 120,
-      "texto": "Imagino que você esteja ocupado(a) agora\nQual o melhor horário para a gente conversar: manhã, tarde ou noite?",
-      "botoes": [
-        "Manhã",
-        "Tarde",
-        "Noite"
-      ],
-      "depois": {
-        "texto": "Se não quiser continuar, é só me avisar aqui",
-        "botoes": [
-          "Não tenho interesse"
-        ]
-      }
-    },
-    {
       "id": "a3",
-      "titulo": "Sem resposta 3 (última)",
-      "min": 180,
+      "titulo": "Sem resposta 2 (última)",
+      "min": 300,
       "manha": 8,
       "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?",
       "botoes": [

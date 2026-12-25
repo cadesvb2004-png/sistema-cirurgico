@@ -22154,6 +22154,10 @@ function mktNoiteCfg(c = {}) {
 function mktCfg() {
   const c = mkt.cfg || {};
   const auto = { ligado: false, ini: 6, fim: 22, passos: [], ...(mkt.autoPadrao || {}), ...(c.auto || {}) };
+  if (mkt.autoPadrao?.passos) { // igual ao autoCfg do api/whatsapp.js: lembrete que saiu do padrão não volta por uma cópia antiga
+    const salvos = c.auto?.passos || [], antiga = salvos.length > mkt.autoPadrao.passos.length;
+    auto.passos = mkt.autoPadrao.passos.map(p => { const s = salvos.find(x => x.id === p.id); return s ? { ...s, ...(antiga ? { min: p.min, titulo: p.titulo } : {}) } : p; });
+  }
   if (mkt.autoPadrao?.sumiu) { const e = c.auto?.sumiu || {}; auto.sumiu = { ligado: e.ligado ?? mkt.autoPadrao.sumiu.ligado, min: e.min?.length === mkt.autoPadrao.sumiu.min.length ? e.min : mkt.autoPadrao.sumiu.min }; }
   auto.ativo = !!auto.ligado && !!String(auto.passos[0]?.texto || '').trim();
   // Com o automático ligado, "Novo contato" e "Não respondeu" usam os textos automáticos no lugar dos da régua manual

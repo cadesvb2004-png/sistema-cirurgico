@@ -275,6 +275,9 @@ function citacao(conv, id) {
 const JANELA_META = 24 * 3600000 - 5 * 60000; // depois de 24 h a Meta só aceita modelo aprovado
 function autoCfg(cfg) {
   const a = { ...AUTO_PADRAO, ...(cfg?.auto || {}), modelos: AUTO_PADRAO.modelos, retorno: AUTO_PADRAO.retorno }; // modelos da Meta não são editados na Régua: valem sempre os do arquivo
+  // Lembrete que saiu do padrão não volta por uma cópia antiga salva na Régua (o do período, id a2, saiu em 25/12/2026); os textos editados continuam
+  const salvos = cfg?.auto?.passos || [], antiga = salvos.length > AUTO_PADRAO.passos.length;
+  a.passos = AUTO_PADRAO.passos.map(p => { const s = salvos.find(x => x.id === p.id); return s ? { ...s, ...(antiga ? { min: p.min, titulo: p.titulo } : {}) } : p; });
   a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min?.length === AUTO_PADRAO.sumiu.min.length ? cfg.auto.sumiu.min : AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
