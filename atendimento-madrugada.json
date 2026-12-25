@@ -36,6 +36,8 @@
     "fimja": "Encerrar atendimento",
     "pgpix": "À vista no Pix",
     "proximos": "Sim",
+    "diaok": "Próxima data",
+    "outradata": "Ver nova data",
     "pgcartao": "Cartão em 12x",
     "pgboleto": "Boleto",
     "encerraratend": "Encerrar atendimento"
@@ -577,12 +579,19 @@
     },
     {
       "id": "agendaoutro",
-      "titulo": "Pergunta se tem à tarde, no sábado ou em outro dia",
-      "assuntos": [
-        "como",
-        "valor"
-      ],
-      "texto": "Infelizmente não. O próximo atendimento do doutor é {proximodia}\n\nNo momento, esse é o único dia disponível na agenda dele\n\nQuer saber mais alguma coisa?"
+      "titulo": "Quer outro dia, ou só pode em uma data mais para frente: oferece procurar uma nova data",
+      "opcoes": ["diaok", "outradata"],
+      "texto": "O próximo atendimento do doutor é {proximodia}\n\nSe essa data não servir, a gente pode procurar uma nova data. Gostaria de ver uma nova data?"
+    },
+    {
+      "id": "outradata",
+      "titulo": "Tocou em \"Ver nova data\": uma pessoa faz o agendamento (o celular da clínica avisa)",
+      "texto": "Certo! Vou passar a sua conversa para uma pessoa do nosso atendimento, que vai procurar uma nova data e fazer o seu agendamento por aqui"
+    },
+    {
+      "id": "pfjafotodia",
+      "titulo": "Escolheu o próximo dia de atendimento e já mandou o exame",
+      "texto": "Ótimo! Anotei a sua preferência pelo dia {dia}, e o seu exame já está com a gente\n\nO doutor analisa e em breve confirmamos tudo com você por aqui"
     },
     {
       "id": "socoroa",
