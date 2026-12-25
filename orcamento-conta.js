@@ -52,7 +52,7 @@
   const PARTES = {
     c: { preco: v => v.implante, noBoleto: v => v.cirboleto, max: v => v.boletosCir1 }, p: { preco: v => v.cirprov, max: v => v.boletosParc1 }, d: { preco: v => v.coroadepois, max: v => v.boletosParc1 }
   };
-  const entradaImplantes = (v, modo, q) => modo === 'd' ? v.entradacoroa * q : v.entrada + v.entradaMais * (q - 1);
+  const entradaImplantes = (v, modo, q) => modo === 'd' ? v.entradacoroa * q : modo === 'i' ? (q >= 4 ? v.entrada4 * q : q > 1 ? v.entrada2 * q : v.entrada) : v.entrada + v.entradaMais * (q - 1);
 
   // Protocolo completo no cartão, por arcada: 12x e 18x têm a parcela do quadro; nas outras vezes o doutor recebe o mesmo que nos 12x (ou nos 18x, acima de 12)
   const temCartao = v => v.protCartao12 > 0 && v.protCartao18 > 0;
@@ -112,7 +112,7 @@
     // Implantes do mesmo tipo contam juntos: a entrada é uma só e o preço do boleto cai a partir do 2º
     for (const [modo, { q }] of Object.entries(grupos)) {
       const ent = entradaImplantes(v, modo, q);
-      if (modo === 'i') linhas.push({ quadro: true, ent, resta: v.boleto + v.boletoMais * (q - 1) - ent, max: Math.max(v.boletos, q > 1 ? v.boletosMax : v.boletosMax1) });
+      if (modo === 'i') linhas.push({ quadro: true, ent, resta: v.boleto + v.boletoMais * (q - 1) - ent, max: Math.max(v.boletos, q >= 4 ? v.boletosMax4 : q > 1 ? v.boletosMax : v.boletosMax1) });
       else if (PARTES[modo].noBoleto?.(v) > 0) linhas.push({ quadro: true, ent, resta: PARTES[modo].noBoleto(v) * q - ent, max: q > 1 ? v.boletosCir : PARTES[modo].max(v) }); // preço próprio no boleto
       else { const pix = PARTES[modo].preco(v) * q; linhas.push({ ent: Math.min(ent, pix), resta: Math.max(0, pix - ent), max: q > 1 ? v.boletosCir : PARTES[modo].max(v) }); }
     }
