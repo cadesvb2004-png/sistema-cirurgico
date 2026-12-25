@@ -858,6 +858,11 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   // Reserva antes de escrever: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ ...st, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
   if (!reservou?.length) return false;
+  if (d.calar) { // já fez a última pergunta: nenhuma mensagem a mais, só muda a etapa
+    if (['novo', 'conversa'].includes(l.etapa)) { setEtapa(l, 'sem_resposta', 'Etapa: Não respondeu'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
+    return false;
+  }
   if (d.perder) {
     if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
     else if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
