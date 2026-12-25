@@ -479,6 +479,17 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: 'feito', em: agora, n }, agora);
       continue;
     }
+    if (p.fora) { // recebeu a despedida de quem tem restrição e não tem avalista, e ficou em outra etapa
+      let n = 0;
+      for (const conv of await lerPrefixo('wa:conv:')) {
+        const x = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.noite === 'encerrar' && leads.find(i => i.id === conv.leadId), l = x && await ler(`lead:${x.id}`).catch(() => null);
+        if (!l || l.pid || l.optout || !['novo', 'sem_resposta', 'conversa', 'negociacao'].includes(l.etapa)) continue;
+        perderNomeSujo(l, 'não pode pagar no Pix nem no cartão de terceiros'); n++;
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
+      continue;
+    }
     if (p.levantar) { // só lê as conversas e guarda contagens
       const n = await lerPrefixo('wa:conv:').then(c => (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
@@ -785,6 +796,10 @@ async function voltaLinha(row, st, cfg, a, agora) {
 // ---------- Estava interessado e parou de responder (lib/sumiu.js): cada resposta automática recomeça a linha auto:sumiu:<numero> ----------
 // Motivo escrito do jeito que o Dr. Cádes já anota
 const NOME_SUJO = 'Outro · NOME SUJO E NAO TEM AVALISTA';
+// Restrição, sem avalista e disse que não pode no Pix nem no cartão de terceiros: já recebeu a despedida e está fora do perfil. O que ele
+// escrever depois não é respondido e ele continua em Perdido, até a clínica escrever (Dr. Cádes, 25/12/2026). O celular só avisa se a condição dele mudou
+const semPerfil = (conv, l) => l.etapa === 'perdido' && l.motivoPerda === NOME_SUJO && conv.msgs.filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.noite === 'encerrar';
+const MUDOU_CONDICAO = /\b(avalista|fiador|pix|cart(ao|oes)|a vista|dinheiro|consegui|nome limpo|limpei|quitei|posso)\b/;
 function perderNomeSujo(l, porque) {
   l.motivoPerda = NOME_SUJO;
   setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
@@ -1393,7 +1408,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false, pedeMotivo = false, voltou = false;
+    let filtroManda = false, recusou = false, pedeMotivo = false, voltou = false, fora = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -1419,7 +1434,13 @@ async function receber(value) {
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
       pedeMotivo = aCfg.ativo && !conv.filtro && querMotivo(conv, l, conv.msgs.find(x => x.id === m.id), cfg);
       if (pedeMotivo && caroAchou(conv, conv.msgs.find(x => x.id === m.id))) pedeMotivo = false; // já disse que é o preço
-      if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
+      fora = semPerfil(conv, l);
+      if (fora) {
+        pedeMotivo = false;
+        const dito = semAcento(String(r.texto || '')).toLowerCase();
+        aviso.mudo = !MUDOU_CONDICAO.test(dito) || /\bnao\b/.test(dito);
+        if (!aviso.mudo) aviso.texto = `Tinha restrição e não tinha avalista. Agora escreveu: ${String(r.texto).slice(0, 200)}`;
+      } else if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
         recusou = r.botao === 'interesse|nao' && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
@@ -1455,7 +1476,7 @@ async function receber(value) {
         if (l.etapa === 'manual') setEtapa(l, 'conversa', 'Etapa: Em conversa');
       }
     }
-    const identidade = m.type === 'text' ? perguntouIdentidade(r.texto) : '';
+    const identidade = m.type === 'text' && !fora ? perguntouIdentidade(r.texto) : '';
     if (identidade) {
       const { ligado, ...noite } = conv.noite || {};
       conv.noite = { vistos: [], ...noite, em: noite.em || quando, manual: quando };
