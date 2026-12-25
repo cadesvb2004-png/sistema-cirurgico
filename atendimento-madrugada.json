@@ -35,6 +35,7 @@
     "semint": "Não tenho interesse",
     "fimja": "Encerrar atendimento",
     "pgpix": "À vista no Pix",
+    "proximos": "Sim",
     "pgcartao": "Cartão em 12x",
     "pgboleto": "Boleto",
     "encerraratend": "Encerrar atendimento"
@@ -153,14 +154,37 @@
     {
       "id": "pgpix",
       "titulo": "Forma de pagamento: escolheu à vista no Pix",
-      "opcoes": ["comecar", "duvida", "fimja"],
-      "texto": "Ótimo! O Pix é a opção com o menor valor\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+      "opcoes": ["proximos", "fimja"],
+      "texto": "Ótimo! O Pix é a opção com o menor valor\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+    },
+    {
+      "id": "proximos",
+      "titulo": "Próximos passos: ainda não tem o exame",
+      "opcoes": ["local", "comecar", "fimja"],
+      "texto": "Funciona assim:\n1. Primeiro, precisamos de uma panorâmica (raio-X da boca toda), enviada por aqui mesmo. Com ela, o doutor analisa com calma e conversa com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+    },
+    {
+      "id": "proximostem",
+      "titulo": "Próximos passos: disse que tem o exame, mas ainda não enviou",
+      "opcoes": ["local", "comecar", "fimja"],
+      "texto": "Funciona assim:\n1. Primeiro, você nos envia por aqui o exame que já tem. Com ele, o doutor analisa com calma e conversa com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+    },
+    {
+      "id": "proximosrecebido",
+      "titulo": "Próximos passos: já enviou o exame",
+      "opcoes": ["local", "comecar", "fimja"],
+      "texto": "Funciona assim:\n1. Como você já enviou o seu exame, o doutor já pode analisar com calma e conversar com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+    },
+    {
+      "id": "comecarcurto",
+      "titulo": "Quero agendar: já viu os próximos passos",
+      "texto": "Ótimo! Você já tem uma panorâmica para nos enviar por aqui?"
     },
     {
       "id": "pgcartao",
       "titulo": "Forma de pagamento: escolheu o cartão",
-      "opcoes": ["comecar", "duvida", "fimja"],
-      "texto": "Ótimo! Dá para fazer no cartão, sim\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+      "opcoes": ["proximos", "fimja"],
+      "texto": "Ótimo! Dá para fazer no cartão, sim\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgboleto",
@@ -171,20 +195,20 @@
     {
       "id": "pgboletook",
       "titulo": "Boleto depois do orçamento: não tem restrição",
-      "opcoes": ["comecar", "duvida", "fimja"],
-      "texto": "Ótimo! Então dá para fazer no boleto\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+      "opcoes": ["proximos", "fimja"],
+      "texto": "Ótimo! Então dá para fazer no boleto\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgavalista",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
-      "opcoes": ["comecar", "duvida", "fimja"],
-      "texto": "Ótimo! Então dá para fazer no nome do avalista\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+      "opcoes": ["proximos", "fimja"],
+      "texto": "Ótimo! Então dá para fazer no nome do avalista\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgposso",
       "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
-      "opcoes": ["comecar", "duvida", "fimja"],
-      "texto": "Ótimo! Então dá para fazer\n\nQuer agendar a sua avaliação (gratuita) com o doutor?"
+      "opcoes": ["proximos", "fimja"],
+      "texto": "Ótimo! Então dá para fazer\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "semavalistaprotocolo",
@@ -353,7 +377,8 @@
     },
     {
       "id": "total",
-      "botoesFixos": ["parcelar", "fimja"],
+      "botoesFixos": ["parcelar", "pgpix", "fimja"],
+      "rotulos": { "pgpix": "Prefiro no Pix" },
       "titulo": "Implante completo: 1 implante, só o Pix",
       "assuntos": [
         "parcelar",
@@ -364,7 +389,8 @@
     },
     {
       "id": "totalvarios",
-      "botoesFixos": ["parcelar", "fimja"],
+      "botoesFixos": ["parcelar", "pgpix", "fimja"],
+      "rotulos": { "pgpix": "Prefiro no Pix" },
       "titulo": "Implante completo: vários implantes, só o Pix",
       "assuntos": [
         "parcelar",

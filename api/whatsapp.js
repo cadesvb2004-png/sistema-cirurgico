@@ -1510,7 +1510,7 @@ async function receber(value) {
     }
     // Pedimos o exame e veio uma imagem: antes de responder "Recebi!", vê se parece raio-X ou tomografia (fotoConferir)
     if (!caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
-      && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
+      && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['proximos', 'comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
       foto = { id: m.id, midia: msgNova.midia, partes: noiteMsg, noite: noiteId, perguntou: perguntouExame, pan: l.etapa === 'pan_solicitada', madrugada, aviso: { ...aviso } };
       noiteMsg = null; aviso.mudo = true;
     }
