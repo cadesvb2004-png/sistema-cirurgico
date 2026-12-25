@@ -138,7 +138,7 @@
     {
       "id": "pfsimulacaoprotocolo",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
-      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}. Começa com a prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
+      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfforma",
@@ -214,7 +214,16 @@
         "como",
         "local"
       ],
-      "texto": "No boleto, o protocolo fica com entrada de {entrada} + {boletos}, por arcada\n\nNesse valor já estão a cirurgia e as duas próteses. Começa com a prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
+      "texto": "No boleto, o protocolo fica com entrada de {entrada} + {boletos}, por arcada\n\nQuer saber mais alguma coisa?"
+    },
+    {
+      "id": "prazoboleto",
+      "titulo": "Protocolo no boleto: perguntou quando recebe a prótese ou quando termina (só quando pergunta)",
+      "assuntos": [
+        "como",
+        "local"
+      ],
+      "texto": "No boleto, você já começa com uma prótese provisória, e a definitiva vem por volta do 6º mês\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "jurosboletoprotocolo",
@@ -679,7 +688,7 @@
     {
       "id": "caropartessemboleto",
       "titulo": "Protocolo em duas partes: perguntou do boleto, mas não tem avalista",
-      "texto": "Para o boleto, precisamos de um avalista com o nome limpo. Sem ele, as etapas ficam no Pix: {parte1} na 1ª e {parte2} na 2ª, que você faz a partir de 6 meses, quando puder\n\nQuer que eu veja um horário de avaliação para você?"
+      "texto": "Para o boleto, precisamos de um avalista com o nome limpo. Sem ele, as etapas ficam no Pix: {parte1} na 1ª e {parte2} na 2ª\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartes2",
@@ -699,7 +708,7 @@
     {
       "id": "caropartescartao1",
       "titulo": "Protocolo em duas partes: 1ª etapa no cartão (só a parcela)",
-      "texto": "A 1ª etapa, com os implantes e a prótese provisória, fica em {p1cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
+      "texto": "A 1ª etapa fica em {p1cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartestotalparcelado",
@@ -719,7 +728,7 @@
     {
       "id": "caropartescartao2",
       "titulo": "Protocolo em duas partes: perguntou da 2ª etapa no cartão (só a parcela, nunca o total)",
-      "texto": "A 2ª etapa, que é a prótese definitiva fixa, fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
+      "texto": "A 2ª etapa fica em {p2cartao} no cartão\n\nQuer que eu veja um horário de avaliação para você?"
     },
     {
       "id": "caropartestotalcartao",
