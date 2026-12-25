@@ -36,6 +36,8 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
+/* O Safari do iPhone aumenta sozinho a letra de texto largo: aqui o tamanho é sempre o do sistema */
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 html, body {
   background: var(--bg);
   color: var(--text);
@@ -313,7 +315,11 @@ body.logado .hdr-busca { display:block; }
 .docver-corpo iframe { display:block; width:100%; height:100%; border:0; background:#fff; }
 .docver-aviso { color:#eee; font-family:var(--sans); font-size:15px; line-height:1.6; text-align:center; padding:60px 24px; }
 .docver-aviso button { margin-top:18px; padding:12px 20px; border:0; border-radius:22px; background:#fff; color:#111; font:600 15px var(--sans); }
-@media (max-width: 600px) { .hdr-busca { margin:0 50px 0 8px; } .hdr-busca input { font-size:16px; } body.logado .brand-text { display:none; } }
+@media (max-width: 600px) { .hdr-busca { margin:0 50px 0 8px; } .hdr-busca input { font-size:16px; text-overflow:ellipsis; }
+  .pl-topo { flex-wrap:wrap; padding:14px !important; } .pl-topo > div { flex:1 1 100% !important; min-width:0; } .pl-topo input { min-width:0; } .pl-topo > .btn { flex:1 1 100%; }
+  .pf-topo { flex-wrap:wrap; padding:14px !important; gap:14px !important; } .pf-topo > .pf-topo-dados { flex:1 1 0 !important; min-width:0; overflow-wrap:anywhere; } .pf-topo > button { order:-1; flex:1 1 100%; } .pf-topo #pfNome { font-size:19px !important; line-height:1.3; } .pf-topo-dados > div { flex-wrap:wrap; row-gap:6px !important; }
+  .almox-scan { flex-wrap:wrap; } .almox-scan .form-input { flex:1 1 calc(100% - 40px); min-width:0; } .almox-scan .btn { flex:1 1 0; white-space:nowrap; }
+  body.logado .brand-text { display:none; } }
 .header-user { display:none; align-items:center; gap:12px; font-family:var(--sans); font-size:12px; color:#bdb6a8; }
 body.logado .header-user { display:flex; }
 .header-user button { font-family:var(--sans); font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#bdb6a8; background:transparent; border:1px solid #3a3a3a; padding:5px 12px; cursor:pointer; }
@@ -1092,7 +1098,15 @@ body:not(.logado) #rail { display:none; }
 .mkt-tab td small { color:var(--text-dim); margin-left:4px; }
 .mkt-tab tr.mkt-tot td { font-weight:700; }
 .mkt-gasto { width:120px; padding:6px 8px; }
-@media (max-width: 700px) { .mkt-link { grid-template-columns:1fr; } .mkt-motivos { grid-template-columns:1fr; } }
+@media (max-width: 700px) {
+  .mkt-link { grid-template-columns:minmax(0,1fr); } .mkt-motivos { grid-template-columns:1fr; }
+  .mkt-topo > div { width:100%; }
+  .mkt-abas { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); }
+  .mkt-aba { padding:12px 2px; letter-spacing:.04em; white-space:nowrap; }
+  .mkt-topo-acoes > button { flex:1 1 0; white-space:nowrap; padding-left:8px !important; padding-right:8px !important; }
+  .mkt-topo-acoes > input { flex:1 1 100%; }
+  .mkt-horas { white-space:normal; flex-wrap:wrap; }
+}
 /* Conversas com a cara do WhatsApp (cores, fontes, balões) */
 .mkt-wa { --wa-fundo:#efeae2; --wa-cab:#f0f2f5; --wa-borda:#d1d7db; --wa-linha:#e9edef; --wa-txt:#111b21; --wa-sec:#667781; --wa-icone:#54656f; --wa-verde:#00a884; --wa-verde2:#25d366; --wa-eu:#d9fdd3; --wa-azul:#53bdeb;
   display:grid; grid-template-columns:minmax(300px, 30%) 1fr; border:1px solid var(--wa-borda); background:#fff; height:calc(100vh - 170px); min-height:440px;
@@ -1278,8 +1292,10 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-inicio h3 { font-size:28px; font-weight:300; color:#41525d; margin:18px 0 10px; font-family:inherit; text-transform:none; letter-spacing:normal; }
 .mkt-wa-inicio p { font-size:14px; line-height:20px; max-width:460px; }
 @media (max-width: 800px) {
-  .mkt-wa { grid-template-columns:1fr; height:auto; min-height:0; border:0; }
-  .mkt-wa-lista { border-right:0; }
+  .mkt-wa { grid-template-columns:minmax(0,1fr); height:auto; min-height:0; border:0; }
+  .mkt-wa:not(.com-chat) { margin:0 -14px; }
+  .mkt-wa-lista { border-right:0; min-width:0; }
+  .mkt-wa-itens { padding-bottom:calc(70px + env(safe-area-inset-bottom)); }
   .mkt-wa:not(.com-chat) .mkt-wa-chat { display:none; }
   .mkt-wa.com-chat { position:fixed; inset:0; z-index:8500; height:100dvh; }
   .mkt-wa.com-chat .mkt-wa-lista { display:none; }
@@ -2107,7 +2123,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 
   <!-- ═══════════════ VIEW: LISTA DE PACIENTES (NOVA) ═══════════════ -->
   <div id="view-patient-list" style="display:none;background:var(--bg);min-height:100vh;">
-    <div style="background:var(--bg-card);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
+    <div class="pl-topo" style="background:var(--bg-card);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;">
       <div style="display:flex;align-items:center;gap:16px;flex:1;">
         <button onclick="showHome()" style="background:transparent;border:none;color:var(--text-dim);cursor:pointer;font-size:20px;padding:4px;">←</button>
         <div style="display:flex;flex:1;max-width:600px;position:relative;">
@@ -2132,14 +2148,14 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 
   <!-- ═══════════════ VIEW: FICHA DO PACIENTE (NOVA) ═══════════════ -->
   <div id="view-patient-ficha" style="display:none;background:var(--bg);min-height:100vh;">
-    <div style="background:var(--bg-card);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:flex-start;gap:20px;">
+    <div class="pf-topo" style="background:var(--bg-card);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:flex-start;gap:20px;">
       <div id="pfFoto" style="width:80px;height:106px;flex-shrink:0;background:var(--bg-input);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--text-faint);overflow:hidden;cursor:pointer;position:relative;"
         onclick="abrirUploadFotoPaciente()"
         title="Clique para alterar a foto">
         <div style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.5);color:#fff;font-family:var(--sans);font-size:8px;text-align:center;padding:3px;text-transform:uppercase;letter-spacing:0.06em;">Alterar</div>
       </div>
       <input type="file" id="inputFotoPaciente" accept="image/*" capture="user" style="display:none;" onchange="processarFotoPaciente(this)">
-      <div style="flex:1;">
+      <div class="pf-topo-dados" style="flex:1;">
         <div style="font-family:var(--serif);font-size:24px;color:var(--text);margin-bottom:4px;" id="pfNome">—</div>
         <button type="button" onclick="abrirConversaDoPaciente()" title="Abre a conversa deste paciente em Marketing, Conversas" style="display:inline-flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--champagne);color:var(--champagne);font-family:var(--sans);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;padding:9px 14px;margin:4px 0 10px;cursor:pointer;"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg>Abrir conversa</button>
         <div style="font-family:var(--sans);font-size:10px;text-transform:uppercase;letter-spacing:0.14em;color:var(--champagne);margin-bottom:12px;" id="pfProntuario">PRONTUÁRIO —</div>
@@ -22401,7 +22417,7 @@ function mktRender() {
   const rolagem = mktWaGuardarRolagem();
   el.innerHTML = `<div class="mkt-topo">
       <div class="mkt-abas">${abas.map(([id, t]) => `<button class="mkt-aba ${mkt.aba === id ? 'ativa' : ''}" onclick="mkt.aba='${id}';mktRender()">${t}</button>`).join('')}</div>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+      <div class="mkt-topo-acoes" style="display:flex;gap:8px;align-items:stretch;flex-wrap:wrap;">
         ${mkt.aba === 'funil' ? `<input class="form-input" id="mktBusca" placeholder="Buscar lead (nome ou telefone)" value="${escapeHtml(mkt.busca)}" oninput="mkt.busca=this.value;mktRenderBoard()" style="width:240px;padding:8px 10px;">` : ''}
         <button onclick="mktConectarCelular()" style="${PF_BTN_SEC}" title="Abrir o sistema no celular sem digitar as chaves">📱 Conectar celular</button>
         <button onclick="mktAbrirNovo()" style="${PF_BTN_PRI}">+ Lead</button>
