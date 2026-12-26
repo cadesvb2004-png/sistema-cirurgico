@@ -1679,7 +1679,7 @@ async function receber(value) {
       if (caro && jaVe?.partes) caro.estado.partes = true; // a oferta em duas etapas sai uma vez só
       if (caro) {
         const c = caro.estado, abriu = !!caro.partes.length && (escolha || menor ? true : ['caro', 'caropartes', 'caropartesnome'].includes(c.p) && !conv.noite?.caro);
-        conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
+        conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(caro.ec ? { ec: caro.ec, e: caro.ec.e, k: caro.ec.k, b: caro.ec.k } : {}), ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
         if (abriu) hist(l, msgNova.botao === 'n|contraprop' ? 'Quer fazer uma contraproposta: o sistema pergunta se tem outro orçamento e que condição ficaria boa' : menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema agradeceu e ofereceu a contraproposta' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
@@ -1690,6 +1690,7 @@ async function receber(value) {
         }
         if (caro.partes.length && c.p !== jaVe?.p && ['caropartes', 'caropartesnome', 'caropartes2'].includes(c.p)) hist(l, c.p !== 'caropartes2' ? 'Ofereceu fazer o protocolo em duas etapas' : `Quis saber das duas etapas: ${nCfg.valores.protPartes?.parte1} e ${nCfg.valores.protPartes?.parte2}, no Pix`);
         if (['carofim', 'caroveja'].includes(c.p) && !abriu) l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: !!c.forma, em: quando };
+        if (caro.ec) { l.contraproposta = { ...(l.contraproposta || {}), texto: caroPedido(c), forma: true, em: quando }; hist(l, `Recebeu o orçamento com a condição que pediu: ${caroPedido(c)}`); }
         if (c.p === 'carofim' && caro.id === 'carofim') hist(l, 'Condição que ficaria boa para ele: ' + caroPedido(c));
         if (caro.veja) {
           const av = caroAviso(l, conv, c, nCfg);
