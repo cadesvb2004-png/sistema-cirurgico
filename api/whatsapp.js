@@ -1291,8 +1291,11 @@ const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automátic
 // De madrugada o aviso fica para as 6h, como os outros (l.avisarManha)
 const PERGUNTOU = o => `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
 // Quer uma pessoa: o aviso do celular diz isso no título. De madrugada ele fica para as 6h
-function chamarAtendente(aviso, l, naHora) {
-  Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto: QUER_ATENDENTE, mudo: naHora });
+// 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
+const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
+const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : QUER_ATENDENTE;
+function chamarAtendente(aviso, l, naHora, texto = QUER_ATENDENTE) {
+  Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: naHora });
   if (naHora) l.avisarManha = { ...aviso, mudo: false };
 }
 function identidadeNoLead(l, conv, o, dito) {
@@ -1357,7 +1360,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; delete c.recebiEm; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
-    if (id === 'falaratendente') c.noite.manual = Date.now(); // daqui para a frente, só a clínica responde (o botão da conversa fica vermelho)
+    if (COM_ATENDENTE.includes(id)) c.noite.manual = Date.now(); // daqui para a frente, só a clínica responde (o botão da conversa fica vermelho)
     if (noMotivo && r?.motivo) c.noite.motivo = { ...c.noite.motivo, m: r.motivo };
     c.ia = { dia: hoje, n: (c.ia?.dia === hoje ? c.ia.n : 0) + 1 };
   });
@@ -1369,7 +1372,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
-  if (mandar && id === 'falaratendente') { reserva.aviso.texto = QUER_ATENDENTE; const l = await ler(`lead:${leadId}`); if (l) { hist(l, QUER_ATENDENTE); marcarAtendente(l); chamarAtendente(reserva.aviso, l, !dia); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, !dia, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -1762,10 +1765,10 @@ async function receber(value) {
       if (linhaPag && !toque) hist(l, linhaPag);
       if (['pgpix', 'pgposso'].includes(noiteId) && !madrugada) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'outradata') { hist(l, `Quer outra data para a consulta: "${String(r.texto).slice(0, 200)}". Agendamento manual`); aviso.mudo = false; aviso.texto = 'Quer outra data para a consulta. Faça o agendamento manual.'; }
-      if (noiteId === 'falaratendente') { hist(l, QUER_ATENDENTE); marcarAtendente(l); chamarAtendente(aviso, l, naHora); }
+      if (COM_ATENDENTE.includes(noiteId)) { const quer = querAtendente(noiteId, semCartao ? `R$ ${semCartao.e}${semCartao.k ? ` e o restante em ${semCartao.k} vezes` : ''}` : r.texto); hist(l, quer); marcarAtendente(l); chamarAtendente(aviso, l, naHora, quer); }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
-      if (noiteId === 'falaratendente') conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
+      if (COM_ATENDENTE.includes(noiteId)) conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
       if (noiteId === 'comecar' || (aj && aj.vistos.includes('comecar'))) marcarPartes(l, conv, nCfg);
       if (toque) hist(l, `Atendimento automático: tocou em "${r.texto}"`);
       anotarVaga(l, nCfg, noiteId);
