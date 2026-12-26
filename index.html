@@ -24582,12 +24582,13 @@ function mktWaMaisOpcoes(l, aberta) {
   const curto = t => { const x = String(t || '').replace(/\s+/g, ' ').trim(); return x.length > 60 ? x.slice(0, 58) + '…' : x; };
   const minhas = cfg.prontas.map(p => `<option value="pronta|${escapeHtml(p.id)}" ${des}>${escapeHtml(curto(p.texto))}</option>`).join('');
   const regua = l ? MKT_ETAPAS.flatMap(e => (cfg.regua[e.id] || []).map(p => `<option value="${e.id}|${p.id}" ${des}>${escapeHtml(e.nome + ' · ' + p.titulo)}</option>`)).join('') : '';
-  return `<option value="criar">＋ Criar nova mensagem</option>${minhas ? `<option value="editar">Editar ou apagar as minhas</option><optgroup label="Minhas mensagens">${minhas}</optgroup>` : ''}${regua ? `<optgroup label="Textos da régua">${regua}</optgroup>` : ''}`;
+  return `<option value="criar">＋ Criar nova mensagem</option>${minhas ? `<option value="editar">Editar ou apagar as minhas</option>` : ''}<option value="corretor">Palavras do corretor</option>${minhas ? `<optgroup label="Minhas mensagens">${minhas}</optgroup>` : ''}${regua ? `<optgroup label="Textos da régua">${regua}</optgroup>` : ''}`;
 }
 function mktWaMaisEscolher(leadId, v) {
   if (!v) return;
   if (v === 'criar') return mktWaProntaForm();
   if (v === 'editar') return mktWaProntasLista();
+  if (v === 'corretor') return Corretor.janela();
   if (!v.startsWith('pronta|')) return mktWaUsarPasso(leadId, v);
   const p = mktCfg().prontas.find(x => x.id === v.slice(7)), t = document.getElementById('mktWaTexto');
   const c = mktWa.convs.find(x => x.wa === mktWa.aberta);
