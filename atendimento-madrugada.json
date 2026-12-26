@@ -43,7 +43,9 @@
     "outradata": "Ver nova data",
     "pgcartao": "Cartão em 12x",
     "pgboleto": "Boleto",
-    "encerraratend": "Encerrar atendimento"
+    "encerraratend": "Encerrar atendimento",
+    "contraprop": "Fazer contraproposta",
+    "desistir": "Quero desistir"
   },
   "mensagens": [
     {
@@ -164,7 +166,8 @@
     {
       "id": "pgpix",
       "titulo": "Forma de pagamento: escolheu à vista no Pix",
-      "opcoes": ["proximos", "fimja"],
+      "opcoes": ["proximos", "duvida", "fimja"],
+      "rotulos": { "duvida": "Tirar dúvida" },
       "texto": "Ótimo! O Pix é a opção com o menor valor\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
@@ -193,7 +196,8 @@
     {
       "id": "pgcartao",
       "titulo": "Forma de pagamento: escolheu o cartão",
-      "opcoes": ["proximos", "fimja"],
+      "opcoes": ["proximos", "duvida", "fimja"],
+      "rotulos": { "duvida": "Tirar dúvida" },
       "texto": "Ótimo! Dá para fazer no cartão, sim\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
@@ -205,19 +209,22 @@
     {
       "id": "pgboletook",
       "titulo": "Boleto depois do orçamento: não tem restrição",
-      "opcoes": ["proximos", "fimja"],
+      "opcoes": ["proximos", "duvida", "fimja"],
+      "rotulos": { "duvida": "Tirar dúvida" },
       "texto": "Ótimo! Então dá para fazer no boleto\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgavalista",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
-      "opcoes": ["proximos", "fimja"],
+      "opcoes": ["proximos", "duvida", "fimja"],
+      "rotulos": { "duvida": "Tirar dúvida" },
       "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
       "id": "pgposso",
       "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
-      "opcoes": ["proximos", "fimja"],
+      "opcoes": ["proximos", "duvida", "fimja"],
+      "rotulos": { "duvida": "Tirar dúvida" },
       "texto": "Ótimo! Então dá para fazer\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
     },
     {
@@ -765,6 +772,22 @@
       "id": "fimja",
       "titulo": "Tocou em \"Encerrar\" pela segunda vez, ou sem ter recebido preço: agradece (vai para Perdido)",
       "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
+    },
+    {
+      "id": "despedida",
+      "titulo": "Já escolheu a forma de pagamento e tocou em \"Encerrar atendimento\": agradece e não manda mais nada até a mensagem de 24 horas",
+      "texto": "Entendi, {nome}! Foi um prazer te atender\n\nSe ficar alguma dúvida, pode mandar mensagem que eu volto aqui"
+    },
+    {
+      "id": "analisou",
+      "titulo": "24 horas depois da despedida (sai um pouco antes, por causa do limite do WhatsApp): pergunta se analisou o orçamento",
+      "opcoes": ["contraprop", "desistir", "falaratendente"],
+      "texto": "Olá, {nome}! Tudo bom?\n\nVocê teve tempo para analisar o nosso orçamento? Ficou alguma dúvida, ou podemos te ajudar em mais alguma coisa?"
+    },
+    {
+      "id": "desistir",
+      "titulo": "Tocou em \"Quero desistir\": pergunta o motivo (ele escreve, a IA tenta contornar uma vez; 1 hora sem resposta = Perdido)",
+      "texto": "Tudo bem, sem problemas!\n\nTeve algum motivo específico para você desistir do tratamento?"
     },
     {
       "id": "sopesquisa",

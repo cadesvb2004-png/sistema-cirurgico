@@ -22188,6 +22188,7 @@ const MKT_ETAPAS = [
   { id: 'qualificado', nome: 'Qualificado', temp: 'quente' }, // passou nas perguntas do filtro (api/whatsapp.js)
   { id: 'conversa', nome: 'Em conversa', temp: 'morno' },
   { id: 'manual', nome: 'Conversa manual', temp: 'manual' }, // a clínica assumiu a conversa: escreveu à mão ou desligou o automático; ligar de novo devolve para "Em conversa"
+  { id: 'atendente', nome: 'Aguardando atendimento', temp: 'atendente' }, // pediu para falar com atendente: o automático parou e espera a clínica escrever
   { id: 'contatar', nome: 'Entrar em contato', temp: 'retorno' }, // combinou um dia para falar (l.retorno): entra e sai sozinho (api/whatsapp.js)
   { id: 'negociacao', nome: 'Em negociação', temp: 'negociacao' }, // recebeu um orçamento da clínica: PDF, ditado ou escrito à mão (mktOrcEnviado)
   { id: 'proposta', nome: 'Proposta', temp: 'quente' }, // achou caro, disse a entrada e a parcela que cabem e espera o doutor (lib/caro.js); sem lembrete automático
@@ -22205,6 +22206,7 @@ const MKT_TEMP = {
   morno: { nome: 'Morno', cor: '#e37400' },
   quente: { nome: 'Quente', cor: '#d93025' },
   manual: { nome: 'Atendimento pessoal', cor: '#d6249f' },
+  atendente: { nome: 'Aguardando você', cor: '#283593' },
   retorno: { nome: 'Retorno', cor: '#8e24aa' },
   negociacao: { nome: 'Orçamento enviado', cor: '#00838f' },
   paciente: { nome: 'Paciente', cor: '#1e8e3e' },
@@ -22396,7 +22398,7 @@ function mktSetEtapa(l, etapa, txt, quando) {
   l.regua = { etapa, enviados: {} };
   l.marcos = l.marcos || {};
   const m = l.marcos, t = new Date(l.etapaEm).toISOString();
-  if (['qualificado', 'conversa', 'manual', 'contatar', 'negociacao', 'proposta', 'pan_solicitada', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa) && !m.respondeu) m.respondeu = t;
+  if (['qualificado', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'pan_solicitada', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa) && !m.respondeu) m.respondeu = t;
   if (['agendado', 'confirmado', 'pensando', 'fechou'].includes(etapa) && !m.agendou) m.agendou = t;
   if (['pensando', 'fechou'].includes(etapa) && !m.compareceu) m.compareceu = t;
   if (etapa === 'fechou' && !m.fechou) m.fechou = t;
@@ -22458,7 +22460,7 @@ async function mktSincronizar() {
 // e o que foi movido à mão depois do envio fica onde está
 function mktEtapaPan(l) {
   const em = l.pan?.enviadoEm ? new Date(l.pan.enviadoEm).getTime() : 0;
-  if (!em || em <= (l.etapaEm || 0) || !['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'contatar', 'negociacao', 'proposta', 'fora_perfil', 'perdido'].includes(l.etapa)) return false;
+  if (!em || em <= (l.etapaEm || 0) || !['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'fora_perfil', 'perdido'].includes(l.etapa)) return false;
   return mktSetEtapa(l, 'pan_solicitada', 'Pedido de PAN enviado: etapa PAN solicitada', em);
 }
 // Chamado por fluxoSalvarForm ao criar um agendamento a partir do lead
@@ -22481,7 +22483,13 @@ function mktPassos(l) {
 function mktJanelaAberta(d = new Date()) { const h = d.getHours(); return h >= MKT_HORA_INI && h < MKT_HORA_FIM; }
 // Passo para enviar agora (o mais recente que já venceu; os anteriores atrasados são pulados) e o próximo
 // A clínica escreveu: vai para "Conversa manual" (Dr. Cádes, 25/12/2026). De "Entrar em contato", só quando o dia combinado chegou
-const mktRespondido = l => ['novo', 'sem_resposta', 'conversa'].includes(l.etapa) || l.etapa === 'contatar' && !(l.retorno?.em > Date.now());
+const mktRespondido = l => ['novo', 'sem_resposta', 'conversa', 'atendente'].includes(l.etapa) || l.etapa === 'contatar' && !(l.retorno?.em > Date.now());
+function mktAoResponder(l, txt) {
+  const esperava = (l.etapasMais || []).includes('atendente'); // já foi atendido: sai de "Aguardando atendimento"
+  if (esperava) l.etapasMais = l.etapasMais.filter(x => x !== 'atendente');
+  if (mktRespondido(l)) mktSetEtapa(l, mktEtapaResposta(l), txt); else if (!esperava) return;
+  MktDB.salvar(l).catch(() => {});
+}
 const mktEtapaResposta = l => l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : 'manual'; // quem já tem orçamento volta para a negociação
 const mktRetornoDia = l => new Date(l.retorno.em).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' });
 function mktPassoAtual(l, agora = Date.now()) {
@@ -22807,7 +22815,7 @@ function mktAbrirLead(id) {
     <div style="margin-top:12px;" data-keep-case><label class="form-label" for="mktLdNotas">Anotações</label><textarea class="form-input" id="mktLdNotas" rows="3" placeholder="Quantos dentes, há quanto tempo perdeu, objeções, preferência de horário...">${escapeHtml(l.notas || '')}</textarea></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
       ${B('Abrir conversa', `mktAbrirConversa('${l.id}')`, false)}
-      ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'contatar', 'negociacao', 'proposta', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
+      ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
       ${B('🎤 Ditar orçamento', `odAbrirLead('${l.id}')`)}
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
@@ -23469,7 +23477,7 @@ async function mktOrcEnviado({ leadId, para, texto, nome }) {
     const l = mkt.leads.find(x => x.id === leadId) || mkt.leads.find(x => mktMesmoFone(x.fone, para));
     if (!l) return;
     l.orcEnviadoEm = Date.now();
-    if (['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'contatar', 'proposta', 'fora_perfil', 'perdido'].includes(l.etapa)) mktSetEtapa(l, 'negociacao', 'Orçamento enviado: etapa Em negociação');
+    if (['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'atendente', 'contatar', 'proposta', 'fora_perfil', 'perdido'].includes(l.etapa)) mktSetEtapa(l, 'negociacao', 'Orçamento enviado: etapa Em negociação');
     else if (l.etapa === 'pan_solicitada' && !(l.etapasMais || []).includes('negociacao')) { l.etapasMais = [...(l.etapasMais || []), 'negociacao']; mktHist(l, 'Orçamento enviado: também em Em negociação'); }
     await MktDB.salvar(l);
   } catch (e) { console.error('etapa Em negociação:', e); }
@@ -24249,7 +24257,7 @@ async function mktEtapasSalvar(btn, id) {
       await MktDB.salvar(nova);
       toast(`${ids.length > 1 ? 'Etapas' : 'Etapa'}: ${mktEtapasNomes(nova)}`);
       // Conversa manual: quem responde é a clínica, então o automático desliga junto
-      const robo = ids.includes('manual') && !antes.includes('manual') && mktWa.aberta === wa && document.querySelector('#mktWaRobo .mkt-wa-robo.on');
+      const robo = ['manual', 'atendente'].some(x => ids.includes(x) && !antes.includes(x)) && mktWa.aberta === wa && document.querySelector('#mktWaRobo .mkt-wa-robo.on');
       if (robo) await mktWaRoboTrocar(robo);
     }
     if (naFicha && document.getElementById('mktLead')) mktAbrirLead(id);
@@ -24265,7 +24273,7 @@ function mktWaRobo(c, l) {
   if (l.pid) return { nao: 'já é paciente cadastrado' };
   if (l.optout) return { nao: 'pediu para não receber mensagens' };
   const n = c.noite || {}, base = ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'perdido'];
-  const pode = [...base, 'manual', 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
+  const pode = [...base, 'manual', 'atendente', 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
   if (!pode.includes(l.etapa)) return { nao: 'na etapa ' + mktEtapa(l.etapa).nome + ' só você responde' };
   const humana = (c.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && !(m.em <= n.livre)) || mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro');
   const geral = Number(mkt.cfg?.madrugada?.agora?.em) > 0;
@@ -24289,7 +24297,7 @@ async function mktWaRoboTrocar(btn) {
     const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
     (mktWa.convs.find(x => x.wa === wa) || c).noite = j.noite;
     const l = mkt.leads.find(x => x.id === c.leadId);
-    if (l && ligar && l.etapasMais) l.etapasMais = l.etapasMais.filter(x => x !== 'manual');
+    if (l && ligar && l.etapasMais) l.etapasMais = l.etapasMais.filter(x => !['manual', 'atendente'].includes(x));
     if (l && j.etapa && l.etapa !== j.etapa) mktSetEtapa(l, j.etapa, '', j.etapaEm); // o servidor já gravou
     toast(ligar ? 'Automático ligado: o sistema responde a próxima mensagem dele' : 'Automático desligado: agora é você que responde');
   } catch (e) { toast('Não mudou: ' + e.message, 'danger'); }
@@ -24485,7 +24493,7 @@ async function mktWaGravParar(enviar) {
     const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     const j = await mktWaEnviar({ para: g.wa, audio: { b64, mime: blob.type, dur, onda }, leadId: l?.id, nome: c?.nome, responder: resp?.id });
     p.realId = j.id; p.status = 'sent';
-    if (l && mktRespondido(l)) { mktSetEtapa(l, mktEtapaResposta(l), 'Respondido pelas Conversas (áudio)'); MktDB.salvar(l).catch(() => {}); }
+    if (l) mktAoResponder(l, 'Respondido pelas Conversas (áudio)');
   } catch (e) { p.status = 'erro'; p.erro = e.message; if (!mktWa.pendentes.includes(p)) mktRender(); toast('Áudio não enviado: ' + e.message, 'danger'); }
   mktWaRedesenharMsgs();
   mktWaAtualizarConversa();
@@ -24798,7 +24806,7 @@ async function mktWaEnviarTexto() {
     mktWa._tempos = (mktWa._tempos || []).concat([{ total: Math.round(performance.now() - t0), meta: j.msMeta }]).slice(-20);
     console.log('[WhatsApp] envio: total', Math.round(performance.now() - t0), 'ms · Meta', j.msMeta, 'ms');
     // Paciente escreveu e a clínica respondeu: vai para "Conversa manual"
-    if (l && mktRespondido(l)) { mktSetEtapa(l, mktEtapaResposta(l), 'Respondido pelas Conversas'); MktDB.salvar(l).catch(() => {}); }
+    if (l) mktAoResponder(l, 'Respondido pelas Conversas');
   }
   catch (e) { p.status = 'erro'; p.erro = e.message; toast('Não enviou: ' + e.message, 'danger'); }
   mktWaRedesenharMsgs();
