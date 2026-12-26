@@ -477,7 +477,7 @@ async function pontuaisRodar(agora) {
         if (falas.some(y => /\d/.test(y.texto || '')) && [nome, x.nome, conv.nome].some(t => p.pedidoPan.nome.test(semAcento(t || '')))) achados.push({ x, conv, nome, nascimento, falas });
       }
       const a = achados[0], n = { achados: achados.length };
-      if (achados.length === 1) Object.assign(n, { nome: a.nome.split(' ').filter(Boolean).length, nascimento: !!a.nascimento, plano: a.conv.noite?.plano || '', etapa: a.x.etapa, jaEnviado: a.x.pan?.enviadoEm || '', falas: a.falas.slice(-6).map(y => `${y.tipo} ${String(y.texto || '').slice(0, 60).replace(/\p{L}/gu, 'a').replace(/\d/g, '9')}`) });
+      if (achados.length === 1) Object.assign(n, { nome: a.nome.split(' ').filter(Boolean).length, nascimento: !!a.nascimento, plano: a.conv.noite?.plano || '', etapa: a.x.etapa, jaEnviado: a.x.pan?.enviadoEm || '', data: a.falas.map(y => /(\d+)(\D+)(\d+)(\D+)(\d{3,4})/.exec(y.texto || '')).filter(Boolean).map(r => [r[2], r[4], +r[1] >= 1 && +r[1] <= 31, +r[3] >= 1 && +r[3] <= 12, r[5].slice(0, 2)]), falas: a.falas.slice(-6).map(y => `${y.tipo} ${String(y.texto || '').slice(0, 60).replace(/\p{L}/gu, 'a').replace(/\d/g, '9')}`) });
       let st = 'naoenviou';
       if (n.nome > 1 && p.pedidoPan.nome.test(semAcento(a.nome)) && n.nascimento && n.plano !== 'sim' && !n.jaEnviado) {
         try {
