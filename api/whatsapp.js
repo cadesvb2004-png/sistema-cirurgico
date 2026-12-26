@@ -471,13 +471,15 @@ async function pontuaisRodar(agora) {
       const achados = [];
       for (const x of leads.filter(x => x.wa && !x.pid && !x.optout && x.ultimaMsgEm >= p.pedidoPan.de)) {
         const conv = await ler(`wa:conv:${digitos(x.wa)}`), falas = (conv?.msgs || []).filter(y => y.de === 'paciente' && y.em >= p.pedidoPan.de && y.em < p.pedidoPan.ate);
-        const d = dadosDaConversa(conv?.msgs || []) || {}, nome = d.nome || x.dadosLidos?.nome || '', nascimento = d.nascimento || x.dadosLidos?.nascimento || x.nascimento || '';
-        if (falas.some(y => /\d/.test(y.texto || '')) && [nome, x.nome, conv.nome].some(t => p.pedidoPan.nome.test(semAcento(t || '')))) achados.push({ x, conv, nome, nascimento });
+        // A pergunta pode ter sido feita em áudio ou com outras palavras: lê as falas dele como resposta a "nome completo e data de nascimento"
+        const pergunta = { de: 'clinica', tipo: 'text', texto: 'Me manda seu nome completo e sua data de nascimento para a panorâmica', em: p.pedidoPan.de }, lido = dadosDaConversa(conv?.msgs || []) || {};
+        const d = lido.nome && lido.nascimento ? lido : dadosDaConversa([pergunta, ...falas]) || {}, nome = d.nome || x.dadosLidos?.nome || '', nascimento = d.nascimento || x.dadosLidos?.nascimento || x.nascimento || '';
+        if (falas.some(y => /\d/.test(y.texto || '')) && [nome, x.nome, conv.nome].some(t => p.pedidoPan.nome.test(semAcento(t || '')))) achados.push({ x, conv, nome, nascimento, falas });
       }
       const a = achados[0], n = { achados: achados.length };
-      if (achados.length === 1) Object.assign(n, { nome: a.nome.split(' ').filter(Boolean).length, nascimento: !!a.nascimento, plano: a.conv.noite?.plano || '', etapa: a.x.etapa, jaEnviado: a.x.pan?.enviadoEm || '' });
+      if (achados.length === 1) Object.assign(n, { nome: a.nome.split(' ').filter(Boolean).length, nascimento: !!a.nascimento, plano: a.conv.noite?.plano || '', etapa: a.x.etapa, jaEnviado: a.x.pan?.enviadoEm || '', falas: a.falas.slice(-6).map(y => `${y.tipo} ${String(y.texto || '').slice(0, 60).replace(/\p{L}/gu, 'a').replace(/\d/g, '9')}`) });
       let st = 'naoenviou';
-      if (n.nome > 1 && n.nascimento && n.plano !== 'sim' && !n.jaEnviado) {
+      if (n.nome > 1 && p.pedidoPan.nome.test(semAcento(a.nome)) && n.nascimento && n.plano !== 'sim' && !n.jaEnviado) {
         try {
           const l = await ler(`lead:${a.x.id}`), c = noiteCfg(await lerCfg(), a.conv), primeiro = a.nome.split(' ')[0];
           await enviar({ para: a.conv.wa, leadId: l.id, auto: true, noite: 'panpedido', texto: c.mensagens.find(y => y.id === 'panpedido').texto.replace(/\{nome\}/g, primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()),
