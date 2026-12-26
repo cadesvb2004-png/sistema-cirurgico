@@ -172,7 +172,7 @@
     },
     {
       "id": "proximos",
-      "titulo": "Próximos passos: ainda não tem o exame",
+      "titulo": "Como funciona / próximos passos: ainda não tem o exame",
       "opcoes": ["local", "comecar", "fimja"],
       "texto": "Funciona assim:\n1. Primeiro, precisamos de uma panorâmica (raio-X da boca toda), enviada por aqui mesmo. Com ela, o doutor analisa com calma e conversa com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
     },
@@ -322,16 +322,6 @@
         "local"
       ],
       "texto": "No boleto tem um acréscimo: o protocolo fica no valor total de {totalboleto}, por arcada\n\nQuer saber mais alguma coisa?"
-    },
-    {
-      "id": "comoprotocolo",
-      "titulo": "Protocolo: como funciona",
-      "opcoes": [
-        "comecar",
-        "local",
-        "semint"
-      ],
-      "texto": "Aqui o processo é bem ágil, porque valorizamos o seu tempo\n\n1. O primeiro passo é solicitarmos um exame de imagem (panorâmica)\n\n2. O doutor analisa o exame e te passamos o orçamento por aqui mesmo, pelo WhatsApp\n\n3. Se você quiser seguir, agendamos uma avaliação (gratuita), e o doutor te explica a cirurgia e as próximas etapas\n\nVamos dar início?"
     },
     {
       "id": "pagamentoprotocolo",
@@ -648,16 +638,6 @@
       "texto": "Infelizmente, no momento não estamos atendendo em outro endereço\n\nNosso atendimento é somente na Asa Norte, no Edifício Liberty Mall, na frente do HRAN\n\nQuer saber mais alguma coisa?"
     },
     {
-      "id": "como",
-      "titulo": "Como funciona",
-      "texto": "Aqui o processo é bem ágil, porque valorizamos o seu tempo\n\n1. O primeiro passo é solicitarmos um exame de imagem (panorâmica)\n\n2. Quando estiver com o exame em mãos vamos te passar um orçamento com valores totais e formas de pagamento, tudo por aqui pelo WhatsApp mesmo\n\n3. Caso tenha interesse em iniciar o tratamento vamos agendar uma avaliação (gratuita) com o doutor\n\n4. Geralmente a cirurgia já é feita nessa mesma consulta. Dura cerca de 1 hora e pede de 2 a 3 dias de repouso\n\nAntes da cirurgia, podemos pedir exame de sangue e te passar os remédios, para o tratamento ser mais seguro\n\nVamos dar início?",
-      "opcoes": [
-        "comecar",
-        "local",
-        "semint"
-      ]
-    },
-    {
       "id": "comecar",
       "titulo": "Quero agendar",
       "opcoes": [
@@ -733,6 +713,7 @@
       ],
       "texto": "Você está falando da clínica Fenelon, para fazer a panorâmica, ou do nosso consultório, para a consulta?"
     },
+    {"id": "precoestranho", "titulo": "Achou o preço estranho ou barato demais: pergunta a dúvida", "opcoes": ["total", "falaratendente"], "texto": "Compreendo{nome}! Qual é a sua dúvida em relação ao preço? O que você achou estranho?\n\nPode escrever aqui que eu te explico. Se preferir, também posso te passar para o atendente"},
     {"id": "valorde", "titulo": "Panorâmica: perguntou o valor e não dá para saber se é do raio-X ou do implante", "opcoes": ["raiovalor", "valorimplante"], "texto": "Você quer saber o valor do raio-X ou do implante?"},
     {"id": "raiovalor", "titulo": "Panorâmica: valor do raio-X", "texto": "O raio-X panorâmico custa R$ 85,00 nas clínicas Fenelon, já com os 30% de desconto"},
     {
