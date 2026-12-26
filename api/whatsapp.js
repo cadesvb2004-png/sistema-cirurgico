@@ -22,7 +22,7 @@ const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, p
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
-const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
+const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade } = require('../lib/identidade.js');
@@ -972,7 +972,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
-  const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
+  const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuPergunta(a, d.onde, d.vez, pergunta) || sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e, se for necessário, o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
@@ -980,13 +980,13 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const era = conv.msgs[conv.msgs.length - 1].id;
   conv = await ler(ck);
   if (!conv || conv.msgs[conv.msgs.length - 1].id !== era) return false;
-  const partes = textos.map(texto => ({ texto }));
+  const partes = [{ texto: textos.join('\n\n') }]; // o lembrete é sempre uma mensagem só (Dr. Cádes, 26/12/2026)
   if (d.ultima && opcoes.lista) partes[partes.length - 1].texto += '\n\nSe não quiser continuar, é só me avisar aqui'; // na lista não cabe o botão "Não tenho interesse"
   if (titulos.length) partes.push({ interativo: { texto: partes.pop().texto, ...opcoes } });
   if (porPartes) { d.onde.id = 'caropartes'; await atualizarConv(ck, c => { c.noite = { ...(c.noite || {}), caro: { ...(c.noite?.caro || {}), p: 'caropartes', partes: true } }; }); }
   let falha = '';
   // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"
-  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1) }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
+  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1), alvo: d.onde.id }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : {}) }, partes); }
   catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
   l = await ler(`lead:${st.leadId}`);
   if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : continuar ? 'Agradeceu e parou: perguntamos se quer continuar' : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -1900,14 +1900,27 @@ async function digitando(para) {
 }
 // juntas: quantas das primeiras saem de uma vez, no começo da conversa (Dr. Cádes, 25/12/2026); a seguinte espera PAUSA_PERGUNTA
 const PAUSA_PERGUNTA = 4000;
+// Ele falou depois da nossa última mensagem? Então ela vira a última desta vez, e a resposta dele não espera
+async function respondeuAgora(para) {
+  let sim = false;
+  await atualizarConv(`wa:conv:${digitos(para)}`, c => {
+    const msgs = (c.msgs || []).filter(m => m.tipo !== 'reaction' && m.status !== 'failed'), i = msgs.map(m => m.de).lastIndexOf('clinica');
+    sim = i >= 0 && i < msgs.length - 1;
+    if (!sim) return false;
+    delete msgs[i].segue;
+  });
+  return sim;
+}
 async function enviarPartes(base, partes, juntas = 0) {
   for (let i = 0; i < partes.length; i++) {
-    if (i && i < juntas) await espera(300); // só para a Meta entregar na ordem
+    const jaPerguntou = i && partes[i - 1].interativo; // continuação da mesma pergunta ("Ou escolha uma destas opções"): vai junto e, se ele já respondeu, não vai mais
+    if (jaPerguntou || i && i < juntas) await espera(300); // só para a Meta entregar na ordem
     else if (i) {
       await espera(700); // depois que a mensagem anterior chegou, senão ela apaga o aviso
       digitando(base.para).catch(e => console.error('digitando', e.message));
       await espera((i === juntas ? PAUSA_PERGUNTA : PAUSA_PARTES) - 700);
     }
+    if (jaPerguntou && await respondeuAgora(base.para)) return;
     await enviar({ ...base, ...partes[i], ...(i < partes.length - 1 ? { segue: true } : {}) });
   }
 }
@@ -1963,7 +1976,7 @@ async function enviar(b) {
   const conv = await mudarConv(ck, atual => {
     const conv = atual || { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: em, ...(b.semFunil ? { semFunil: true } : {}) };
     const cit = citacao(conv, citada);
-    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete } : {}) });
+    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete, ...(b.alvo ? { alvo: b.alvo } : {}) } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = em;
     if (b.auto !== true && conv.noite?.ligado) delete conv.noite.ligado; // a clínica escreveu: a conversa volta a ser dela
