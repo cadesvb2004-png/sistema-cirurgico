@@ -467,6 +467,34 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
       continue;
     }
+    if (p.pedidoPan) { // o doutor pediu para enviar o pedido da panorâmica a quem acabou de mandar os dados; só sai se for uma pessoa só
+      const achados = [];
+      for (const x of leads.filter(x => x.wa && !x.pid && !x.optout && x.ultimaMsgEm >= p.pedidoPan.de)) {
+        const conv = await ler(`wa:conv:${digitos(x.wa)}`), falas = (conv?.msgs || []).filter(y => y.de === 'paciente' && y.em >= p.pedidoPan.de && y.em < p.pedidoPan.ate);
+        const d = dadosDaConversa(conv?.msgs || []) || {}, nome = d.nome || x.dadosLidos?.nome || '', nascimento = d.nascimento || x.dadosLidos?.nascimento || x.nascimento || '';
+        if (falas.some(y => /\d/.test(y.texto || '')) && [nome, x.nome, conv.nome].some(t => p.pedidoPan.nome.test(semAcento(t || '')))) achados.push({ x, conv, nome, nascimento });
+      }
+      const a = achados[0], n = { achados: achados.length };
+      if (achados.length === 1) Object.assign(n, { nome: a.nome.split(' ').filter(Boolean).length, nascimento: !!a.nascimento, plano: a.conv.noite?.plano || '', etapa: a.x.etapa, jaEnviado: a.x.pan?.enviadoEm || '' });
+      let st = 'naoenviou';
+      if (n.nome > 1 && n.nascimento && n.plano !== 'sim' && !n.jaEnviado) {
+        try {
+          const l = await ler(`lead:${a.x.id}`), c = noiteCfg(await lerCfg(), a.conv), primeiro = a.nome.split(' ')[0];
+          await enviar({ para: a.conv.wa, leadId: l.id, auto: true, noite: 'panpedido', texto: c.mensagens.find(y => y.id === 'panpedido').texto.replace(/\{nome\}/g, primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()),
+            documento: { nome: pedidoPanNome(a.nome), b64: pedidoPan({ nome: a.nome, nascimento: a.nascimento, fone: l.fone }).toString('base64') } });
+          st = 'enviada';
+          await atualizarConv(`wa:conv:${digitos(a.conv.wa)}`, y => { y.noite = { ...(y.noite || {}), em: y.noite?.em || agora, vistos: [...new Set([...(y.noite?.vistos || []), 'dados'])] }; });
+          Object.assign(l, { nome: a.nome, nascimento: a.nascimento, pan: { enviadoEm: new Date().toISOString(), auto: true } });
+          delete l.panPronta;
+          hist(l, 'Pedido de PAN enviado a pedido do doutor');
+          setEtapa(l, 'pan_solicitada', 'Pedido de PAN enviado: etapa PAN solicitada');
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          await panMarcar(a.conv.wa, l.id, { pan: 'perguntar', em: Date.now() + 60000 });
+        } catch (e) { n.erro = e.message.slice(0, 80); console.error('pedido pan', e.message); }
+      }
+      await gravar(K, { st, em: agora, n }, agora);
+      continue;
+    }
     if (p.despedida) { // encerrou depois de escolher o pagamento, antes de existir a despedida: só agenda a mensagem de 24 horas
       let n = 0;
       for (const x of leads.filter(x => x.wa && x.ultimaMsgEm >= p.despedida)) {
