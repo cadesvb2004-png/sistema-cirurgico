@@ -774,8 +774,13 @@
       "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
     },
     {
+      "id": "atelogo",
+      "titulo": "Tocou em Encerrar de novo, depois da oferta da contraproposta: despedida curta",
+      "texto": "Ok, até logo! Estamos à disposição"
+    },
+    {
       "id": "despedida",
-      "titulo": "Já escolheu a forma de pagamento e tocou em \"Encerrar atendimento\": agradece e não manda mais nada até a mensagem de 24 horas",
+      "titulo": "Já escolheu a forma de pagamento, já negociou e tocou em \"Encerrar atendimento\": agradece e não manda mais nada até a mensagem de 24 horas",
       "texto": "Entendi, {nome}! Foi um prazer te atender\n\nSe ficar alguma dúvida, pode mandar mensagem que eu volto aqui"
     },
     {
@@ -806,8 +811,8 @@
     },
     {
       "id": "caroencerrar",
-      "titulo": "Tocou em Encerrar depois de receber um preço: tenta descobrir o que não agradou antes de encerrar",
-      "texto": "Entendi{nome}! O que você achou do preço e da forma de pagamento?\n\nSe já tiver outro orçamento em mãos, o doutor pode avaliar e tentar uma contraproposta"
+      "titulo": "Tocou em Encerrar depois de receber um preço: agradece e oferece a contraproposta, uma vez",
+      "texto": "Obrigado pelo seu interesse{nome}! Ficamos à disposição\n\nSe tiver outro orçamento em mãos e quiser fazer uma contraproposta, fique à vontade"
     },
     {
       "id": "caro",

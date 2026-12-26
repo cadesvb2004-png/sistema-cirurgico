@@ -21,7 +21,7 @@ const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir }
 const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
-const { despediu, agradeceu, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
+const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
@@ -836,6 +836,7 @@ async function voltaMarcar(wa, leadId, p, conv, cfg, a) {
   await enviarPartes({ para: conv.wa, leadId, auto: true, passo: 'volta0' }, autoPartes(a.volta.confirma.replace(/\{quando\}/g, v.quando), conv.nome, cfg, a));
 }
 // 24 horas depois da despedida (lib/despedida.js): uma mensagem só, perguntando se analisou o orçamento
+const despedidaMarcar = (conv, l, pedido) => gravar(`auto:desp:${digitos(conv.wa)}`, { desp: true, wa: digitos(conv.wa), leadId: l.id, pedido }).catch(e => console.error('despedida', e.message));
 async function despedidaLinha(row, st, cfg, agora) {
   const ck = `wa:conv:${st.wa}`, conv = await ler(ck);
   let l = await ler(`lead:${st.leadId}`);
@@ -1518,7 +1519,7 @@ async function receber(value) {
       if (conv.filtro && m.type !== 'reaction') filtroManda = filtroReceber(conv, l, conv.msgs[conv.msgs.length - 1], aviso, f);
       const noFiltro = conv.filtro && ['andamento', 'separado', 'qualificado'].includes(conv.filtro.st);
       pedeMotivo = aCfg.ativo && !conv.filtro && querMotivo(conv, l, conv.msgs.find(x => x.id === m.id), cfg);
-      if (pedeMotivo && caroAchou(conv, conv.msgs.find(x => x.id === m.id))) pedeMotivo = false; // já disse que é o preço
+      if (pedeMotivo && (caroAchou(conv, conv.msgs.find(x => x.id === m.id)) || caroEscolha(conv, conv.msgs.find(x => x.id === m.id)) === 'caroencerrar')) pedeMotivo = false; // já disse que é o preço, ou encerrou depois do orçamento
       fora = semPerfil(conv, l);
       if (fora) {
         pedeMotivo = false;
@@ -1616,7 +1617,7 @@ async function receber(value) {
     // Já disse que tem restrição e que não tem cartão nem avalista: nada de outras perguntas, só a despedida
     const acabou = !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && semSaidaAgora(conv, msgNova);
     // Já escolheu como pagar e tocou em Encerrar: só a despedida, e daqui a 24 horas a pergunta (lib/despedida.js)
-    const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova);
+    const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
     const quieto = agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
     if (!acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
@@ -1630,7 +1631,7 @@ async function receber(value) {
         const c = caro.estado, abriu = !!caro.partes.length && (escolha || menor ? true : ['caro', 'caropartes', 'caropartesnome'].includes(c.p) && !conv.noite?.caro);
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
-        if (abriu) hist(l, msgNova.botao === 'n|contraprop' ? 'Quer fazer uma contraproposta: o sistema pergunta se tem outro orçamento e que condição ficaria boa' : menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema pergunta o que não agradou e se tem outro orçamento' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        if (abriu) hist(l, msgNova.botao === 'n|contraprop' ? 'Quer fazer uma contraproposta: o sistema pergunta se tem outro orçamento e que condição ficaria boa' : menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema agradeceu e ofereceu a contraproposta' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
         if (c.plano && c.plano !== jaVe?.plano) {
           hist(l, c.fim === 'aceitou' ? `Aceitou no boleto: ${c.plano}` : `Escolheu fazer a 1ª etapa ${c.plano}`);
@@ -1646,7 +1647,11 @@ async function receber(value) {
           setEtapa(l, 'proposta', 'Etapa: Proposta'); // espera o doutor: fora da IA e dos lembretes
           if (madrugada) l.contraproposta.avisar = av; else Object.assign(aviso, av, { mudo: false });
         }
+        // Já tinha escolhido como pagar: não vai para Perdido, espera a mensagem de 24 horas
+        const espera24 = escolheuPagar(conv) && c.p === 'caroencerrar' && (escolha || caro.encerra);
+        if (espera24 && !conv.noite.vistos.includes('analisou')) await despedidaMarcar(conv, l, quando);
         if (caro.nomeSujo) perderNomeSujo(l, 'não quis fazer em duas etapas no Pix');
+        else if (caro.encerra && espera24) hist(l, 'Encerrou o atendimento: o sistema se despediu');
         else if (caro.encerra && c.p === 'caroencerrar') aplicarDesfecho(l, { motivo: 'Não tem interesse', porque: 'recebeu o preço e preferiu encerrar, sem dizer o motivo' });
         else if (caro.encerra) aplicarDesfecho(l, { motivo: 'Preço', porque: c.forma ? 'a forma de pagamento não serviu e preferiu encerrar' : 'achou o orçamento caro e preferiu encerrar' });
       }
@@ -1691,7 +1696,7 @@ async function receber(value) {
     if (despede) {
       noiteMsg = conv.noite.desp && quando - conv.noite.desp.em < 15000 ? null : despedidaPartes(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome)); // tocou duas vezes
       hist(l, 'Já tinha escolhido a forma de pagamento e encerrou o atendimento: o sistema se despediu');
-      if (!conv.noite.vistos.includes('analisou')) await gravar(`auto:desp:${digitos(wa)}`, { desp: true, wa: digitos(wa), leadId: l.id, pedido: quando }).catch(e => console.error('despedida', e.message)); // a mensagem de 24 horas sai uma vez só
+      if (!conv.noite.vistos.includes('analisou')) await despedidaMarcar(conv, l, quando); // a mensagem de 24 horas sai uma vez só
       conv.noite = { ...conv.noite, desp: { em: quando }, vistos: [...new Set([...conv.noite.vistos, 'despedida'])] };
     } else if (caro) { noiteMsg = caro.partes.length ? caro.partes : null; noiteId = caro.id; }
     else if (saudacao) { noiteMsg = saudacao; noiteId = 'voltou'; }
