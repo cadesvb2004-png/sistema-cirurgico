@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -1273,6 +1273,9 @@ function identidadeNoLead(l, conv, o, dito) {
   return av;
 }
 const semLembretes = async wa => { for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`, `auto:desp:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message)); };
+// 'valorde' e 'valor' (os R$ 700 do anúncio) terminam com botões próprios, que levam à resposta: ficam como estão
+const panFechar = (l, partes, id) => !['valorde', 'valor'].includes(id) && l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm && partes?.length
+  ? [...(partes.some(p => p.texto) ? partes.filter(p => p.texto) : partes.map(p => ({ texto: p.interativo?.texto })).filter(p => p.texto)), { interativo: { texto: 'Posso ajudar com mais alguma dúvida?', botoes: PAN_FIM } }] : partes;
 async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const valeAinda = conv => conv && !noiteAssumida(conv) && conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.id === msgId;
   await espera(IA_ESPERA);
@@ -1342,7 +1345,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   // Já recebeu o pedido da panorâmica: depois da dúvida, volta ao fechamento no lugar dos botões de quem ainda vai agendar
   if (partes?.length && !r?.pessoa && !r?.desfecho && !caro && !noMotivo) {
     const l = await ler(`lead:${leadId}`);
-    if (l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm) partes = [...(partes.some(p => p.texto) ? partes.filter(p => p.texto) : partes.map(p => ({ texto: p.interativo?.texto })).filter(p => p.texto)), { interativo: { texto: 'Posso ajudar com mais alguma dúvida?', botoes: PAN_FIM } }];
+    partes = panFechar(l, partes, id);
   }
   if (partes) {
     try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite: id }, partes); await anotarVagaNoLead(leadId, n, id); }
@@ -1601,7 +1604,7 @@ async function receber(value) {
     if (pan?.duvida) aviso.mudo = true; // a IA lê depois de gravar (panLerComIA)
     else if (pan) { aviso.texto = panAnotar(l, pan); aviso.mudo = !pan.feito && !(pan.pergunta && manual); }
     // Perguntamos se ainda tem dúvida: a que ele escrever é o automático que responde, mesmo se o pedido saiu pela mão da clínica
-    if (!manual && !l.pid && !l.optout && l.etapa === 'pan_solicitada' && (pan?.pergunta || !pan && noFim && msgNova.tipo === 'text' && !soCortesia(msgNova))) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 };
+    if (!manual && !l.pid && !l.optout && l.etapa === 'pan_solicitada' && (pan?.pergunta || !pan && msgNova.tipo === 'text' && (noFim && !soCortesia(msgNova) || recebeuPedido(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()) && noiteValorExame(conv, msgNova.texto)))) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 };
     // Respondeu ao convite para um dia certo (lib/convite.js)
     const disse = aCfg.ativo && !leadNovo && !pan && !pedeMotivo && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
     const convite = disse ? conviteSeguir(conv.noite.convite, disse, l.nome || conv.nome) : null;
@@ -1707,6 +1710,7 @@ async function receber(value) {
       let vistos = conv.noite?.vistos || [];
       noiteMsg = noiteMensagem(nCfg, pedeMotivo && conv.noite.motivo.agendar ? 'motivoagendar' : pedeMotivo && conv.noite.motivo.desistir ? 'desistir' : noiteId, vistos, !naHora, noiteQuanto(conv));
       if (!pedeMotivo) noiteMsg = noiteMaisDeUm(nCfg, conv, noiteId, noiteLembrarDados(nCfg, conv, noiteId, noiteMsg));
+      if (noiteId === 'raiovalor' || msgNova.botao === 'n|valorimplante' || msgNova.tipo === 'text' && !msgNova.botao && noiteValorExame(conv, msgNova.texto) === 'valor') noiteMsg = panFechar(l, noiteMsg, noiteId);
       const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       const pagou = perfilPagamento(noiteId), linhaPag = pagou && perfilNaFicha(l, pagou);

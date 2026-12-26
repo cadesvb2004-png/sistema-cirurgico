@@ -3,7 +3,7 @@
   "perfil": true,
   "ini": 0,
   "fim": 6,
-  "botoes": {
+  "botoes": { "raiovalor": "Raio-X", "valorimplante": "Implante",
     "completo": "Implante completo", "soprotese": "Só a prótese",
     "falaratendente": "Falar com atendente",
     "valor": "Valor",
@@ -733,6 +733,8 @@
       ],
       "texto": "Você está falando da clínica Fenelon, para fazer a panorâmica, ou do nosso consultório, para a consulta?"
     },
+    {"id": "valorde", "titulo": "Panorâmica: perguntou o valor e não dá para saber se é do raio-X ou do implante", "opcoes": ["raiovalor", "valorimplante"], "texto": "Você quer saber o valor do raio-X ou do implante?"},
+    {"id": "raiovalor", "titulo": "Panorâmica: valor do raio-X", "texto": "O raio-X panorâmico custa R$ 85,00 nas clínicas Fenelon, já com os 30% de desconto"},
     {
       "id": "fenelonhora",
       "titulo": "Panorâmica: dia ou horário da Fenelon",
