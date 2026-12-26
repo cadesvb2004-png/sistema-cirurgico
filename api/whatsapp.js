@@ -24,7 +24,7 @@ const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha
 const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
-const { caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
+const { entradaCartao, caroEntrada, caroAbrirEntrada, minimaDe, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade } = require('../lib/identidade.js');
 const { semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
@@ -1656,9 +1656,20 @@ async function receber(value) {
     const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
     const quieto = agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
-    if (!acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l)) {
+    // Entrada no Pix e o restante no cartão: a conta é do sistema, sem a IA
+    const podeCaro = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
+    const ent = podeCaro ? entradaCartao(conv, msgNova, nCfg) : null;
+    if (ent) {
+      conv.noite = { ...conv.noite, ec: ent.ec };
+      if (conv.noite.motivo && !conv.noite.motivo.m) conv.noite.motivo = { ...conv.noite.motivo, m: 'Preço' };
+      if (conv.noite.caro && ent.id === 'entcartao') conv.noite.caro = { ...conv.noite.caro, fim: 'cartao' }; // as perguntas da negociação não continuam
+      hist(l, `Quer dar entrada: "${String(r.texto).slice(0, 200)}"`);
+    }
+    const semCartao = msgNova.botao === 'n|entboleto' && conv.noite?.ec; // o restante é no boleto: vale a entrada que ele já disse
+    if (semCartao) conv.noite = { ...conv.noite, e: semCartao.e || 0, k: semCartao.k || 0 };
+    if (podeCaro && !ent) {
       const escolha = caroEscolha(conv, msgNova);
-      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : caroEntrada(conv, msgNova, nCfg);
+      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : semCartao?.e && semCartao.e < minimaDe(conv, nCfg) ? { entrada: semCartao.e } : caroEntrada(conv, msgNova, nCfg);
       if (escolha && !(msgNova.botao === 'n|contraprop' && quando - jaVe?.em > 60000) && (jaVe?.p === escolha || escolha === 'caro' && ['caropartes', 'caropartesnome'].includes(jaVe?.p)) && !jaVe.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
       else caro = escolha ? caroAbrir(nCfg, nomeDele, quando, escolha === 'caro' ? inicio : escolha) : menor ? caroAbrirEntrada(nCfg, nomeDele, quando, inicio, menor) : caroAchou(conv, msgNova, nCfg) ? caroAbrir(nCfg, nomeDele, quando, inicio) : caroSeguir(conv, msgNova, nCfg);
       if (caro && jaVe?.mais) caro.estado.mais = true; // as entradas maiores também
@@ -1698,7 +1709,7 @@ async function receber(value) {
     else if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
-      perfil = perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
+      perfil = ent ? null : perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
       const linha = perfil && perfilNaFicha(l, perfil.grava);
@@ -1706,12 +1717,12 @@ async function receber(value) {
       if (perfil?.partes) {
         aviso.mudo = true;
         if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
-      } else noiteId = msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
+      } else noiteId = ent ? ent.id : msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
       if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && iaAtende(conv, msgNova)) {
+    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && iaAtende(conv, msgNova)) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
       noiteId = null; aviso.mudo = true;
     }
