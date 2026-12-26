@@ -24199,8 +24199,8 @@ function mktHtmlWaChat(c) {
       ${aberta ? '' : mktChamarHtml(c, l)}
       <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select id="mktWaMaisSel" onpointerdown="this.selectedIndex=-1" onfocus="this.selectedIndex=-1" aria-label="Mensagens prontas" onchange="const v=this.value;this.selectedIndex=-1;mktWaMaisEscolher('${l ? l.id : ''}',v)">${mktWaMaisOpcoes(l, aberta)}</select></div>
-      <div class="mkt-wa-caixa"><textarea id="mktWaTexto" data-frase autocapitalize="sentences" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
-        onfocus="mktWaAquecer()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}else if(event.key==='Escape'&&mktWa.resp)mktWaResponder(null)"></textarea></div>
+      <div class="mkt-wa-caixa"><textarea id="mktWaTexto" data-frase data-corrige lang="pt-BR" spellcheck="true" autocorrect="on" autocapitalize="sentences" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
+        onfocus="mktWaAquecer();mktWaCorretorNomes()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}else if(event.key==='Escape'&&mktWa.resp)mktWaResponder(null)"></textarea></div>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnEnv" style="display:none" onclick="mktWaEnviarTexto()" title="Enviar" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.enviar}</button>
     </div>`;
@@ -24599,7 +24599,7 @@ function mktWaProntaForm(id) {
   document.getElementById('mktWaProntasOv')?.remove();
   finOverlay('mktWaProntaOv', p ? 'Editar mensagem' : 'Criar nova mensagem', `<div data-keep-case>
     <label class="form-label" for="mktWaProntaTexto">Texto da mensagem</label>
-    <textarea class="form-input" id="mktWaProntaTexto" data-frase autocapitalize="sentences" rows="7" style="font-size:16px;" placeholder="Digite aqui a mensagem">${escapeHtml(p?.texto || '')}</textarea>
+    <textarea class="form-input" id="mktWaProntaTexto" data-frase data-corrige autocapitalize="sentences" rows="7" style="font-size:16px;" placeholder="Digite aqui a mensagem">${escapeHtml(p?.texto || '')}</textarea>
     <div class="form-hint" style="margin-top:8px;">Se quiser, escreva {nome} no lugar do nome: o sistema troca pelo primeiro nome da pessoa.</div>
   </div>`, `<button id="mktWaProntaSalvar" onclick="mktWaProntaSalvar('${p ? p.id : ''}')" style="${PF_BTN_PRI}">Salvar</button>`);
   setTimeout(() => document.getElementById('mktWaProntaTexto')?.focus(), 50);
@@ -24652,7 +24652,7 @@ function mktWaNovaConversa() {
     <label class="form-label">Nome (opcional)</label>
     <input class="form-input" id="mktWaNovaNome" style="margin-bottom:10px;">
     <label class="form-label">Mensagem</label>
-    <textarea class="form-input" id="mktWaNovaTexto" data-frase autocapitalize="sentences" rows="4" placeholder="Olá! Aqui é do consultório do Dr. Cádes Viana..."></textarea>
+    <textarea class="form-input" id="mktWaNovaTexto" data-frase data-corrige autocapitalize="sentences" rows="4" placeholder="Olá! Aqui é do consultório do Dr. Cádes Viana..."></textarea>
     <div class="form-hint" style="margin-top:8px;">Não entra no funil. Regra do WhatsApp: mensagem livre só chega se a pessoa escreveu para o consultório nas últimas 24 horas. Para quem nunca escreveu, a Meta só entrega modelos aprovados.</div>
   </div>`, `<button onclick="mktWaNovaEnviar()" style="${PF_BTN_PRI}">Enviar</button>`);
   setTimeout(() => document.getElementById('mktWaNovaFone')?.focus(), 50);
@@ -24786,12 +24786,19 @@ function mktWaAbrir(wa) {
 }
 // Celular: volta da conversa para a lista
 function mktWaFechar() { mktWa.aberta = null; mktRender(); }
+// Nome de quem está na conversa: o corretor não mexe nele
+function mktWaCorretorNomes() {
+  const c = mktWa.convs.find(x => x.wa === mktWa.aberta), l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  window.Corretor?.conhecer([c?.nome, l?.nome]);
+}
 async function mktWaEnviarTexto() {
   const c = mktWa.convs.find(x => x.wa === mktWa.aberta);
   const t = document.getElementById('mktWaTexto');
+  // corretor.js: a última palavra, que ainda não teve espaço depois. O nome da pessoa nunca é "corrigido"
+  const l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  window.Corretor?.terminar(t);
   const texto = t?.value.trim();
   if (!c || !texto) return;
-  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
   // Como no app: a mensagem aparece na hora (com o reloginho) e vai sendo enviada por trás
   const p = { id: 'tmp_' + Date.now() + Math.random().toString(36).slice(2, 6), wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'text', texto, status: 'enviando' };
   const resp = mktWaTomarResp(c.wa); if (resp) p.resp = resp;
@@ -25025,6 +25032,7 @@ function mktAgendaMudou() {
 }
 
 </script>
+<script src="/corretor.js"></script>
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>
 <script src="/custos-protocolo.js"></script>
