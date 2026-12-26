@@ -24,7 +24,7 @@ const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha
 const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
-const { entradaCartao, caroEntrada, caroAbrirEntrada, minimaDe, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
+const { entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade } = require('../lib/identidade.js');
 const { semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
@@ -501,7 +501,7 @@ async function pontuaisRodar(agora) {
       let n = 0;
       for (const x of leads.filter(x => x.wa && x.ultimaMsgEm >= p.despedida)) {
         const wa = digitos(x.wa), conv = await ler(`wa:conv:${wa}`), toque = (conv?.msgs || []).filter(y => y.botao === 'n|fimja' && y.em >= p.despedida).pop();
-        if (!toque || conv.noite?.desp || !(conv.noite?.vistos || []).some(v => ['pgpix', 'pgcartao', 'pgboletook', 'pgavalista', 'pgposso'].includes(v)) || despedidaDecidir({ pedido: toque.em }, conv, x, agora).fim) continue;
+        if (!toque || conv.noite?.desp || !(conv.noite?.vistos || []).some(v => ['pgpix', 'pgcartao', 'entcartao', 'entboletook', 'pgboletook', 'pgavalista', 'pgposso'].includes(v)) || despedidaDecidir({ pedido: toque.em }, conv, x, agora).fim) continue;
         await gravar(`auto:desp:${wa}`, { desp: true, wa, leadId: x.id, pedido: toque.em });
         await atualizarConv(`wa:conv:${wa}`, c => { if (!c.noite) return false; c.noite.desp = { em: toque.em }; });
         n++;
@@ -1656,20 +1656,20 @@ async function receber(value) {
     const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
     const quieto = agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
-    // Entrada no Pix e o restante no cartão: a conta é do sistema, sem a IA
+    // Entrada no Pix e o restante no cartão ou no boleto: a conta é do sistema, sem a IA
     const podeCaro = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
-    const ent = podeCaro ? entradaCartao(conv, msgNova, nCfg) : null;
+    const lida = podeCaro ? entradaParcelada(conv, msgNova, nCfg) : null, ent = lida?.id ? lida : null;
     if (ent) {
-      conv.noite = { ...conv.noite, ec: ent.ec };
+      conv.noite = { ...conv.noite, ec: ent.ec, ...(ent.ec.b ? { e: ent.ec.e, k: ent.ec.k, b: ent.ec.k } : {}) };
       if (conv.noite.motivo && !conv.noite.motivo.m) conv.noite.motivo = { ...conv.noite.motivo, m: 'Preço' };
-      if (conv.noite.caro && ent.id === 'entcartao') conv.noite.caro = { ...conv.noite.caro, fim: 'cartao' }; // as perguntas da negociação não continuam
+      if (conv.noite.caro && ['entcartao', 'entboletonome', 'entboletook'].includes(ent.id)) conv.noite.caro = { ...conv.noite.caro, fim: ent.ec.b ? 'boleto' : 'cartao' }; // as perguntas da negociação não continuam
       hist(l, `Quer dar entrada: "${String(r.texto).slice(0, 200)}"`);
     }
     const semCartao = msgNova.botao === 'n|entboleto' && conv.noite?.ec; // o restante é no boleto: vale a entrada que ele já disse
     if (semCartao) conv.noite = { ...conv.noite, e: semCartao.e || 0, k: semCartao.k || 0 };
     if (podeCaro && !ent) {
       const escolha = caroEscolha(conv, msgNova);
-      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : semCartao?.e && semCartao.e < minimaDe(conv, nCfg) ? { entrada: semCartao.e } : caroEntrada(conv, msgNova, nCfg);
+      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : lida?.menor || caroEntrada(conv, msgNova, nCfg);
       if (escolha && !(msgNova.botao === 'n|contraprop' && quando - jaVe?.em > 60000) && (jaVe?.p === escolha || escolha === 'caro' && ['caropartes', 'caropartesnome'].includes(jaVe?.p)) && !jaVe.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
       else caro = escolha ? caroAbrir(nCfg, nomeDele, quando, escolha === 'caro' ? inicio : escolha) : menor ? caroAbrirEntrada(nCfg, nomeDele, quando, inicio, menor) : caroAchou(conv, msgNova, nCfg) ? caroAbrir(nCfg, nomeDele, quando, inicio) : caroSeguir(conv, msgNova, nCfg);
       if (caro && jaVe?.mais) caro.estado.mais = true; // as entradas maiores também
