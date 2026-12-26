@@ -714,6 +714,7 @@
       "texto": "Você está falando da clínica Fenelon, para fazer a panorâmica, ou do nosso consultório, para a consulta?"
     },
     {"id": "precoestranho", "titulo": "Achou o preço estranho ou barato demais: pergunta a dúvida", "opcoes": ["total", "falaratendente"], "texto": "Compreendo{nome}! Qual é a sua dúvida em relação ao preço? O que você achou estranho?\n\nPode escrever aqui que eu te explico. Se preferir, também posso te passar para o atendente"},
+    {"id": "iavalor", "titulo": "Perguntou o valor junto com outra coisa, antes de dizer quantos implantes: convida para o orçamento", "texto": "Se você quiser saber o valor do implante, é só tocar em Orçamento"},
     {"id": "valorde", "titulo": "Panorâmica: perguntou o valor e não dá para saber se é do raio-X ou do implante", "opcoes": ["raiovalor", "valorimplante"], "texto": "Você quer saber o valor do raio-X ou do implante?"},
     {"id": "raiovalor", "titulo": "Panorâmica: valor do raio-X", "texto": "O raio-X panorâmico custa R$ 85,00 nas clínicas Fenelon, já com os 30% de desconto"},
     {
