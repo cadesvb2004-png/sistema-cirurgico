@@ -26,7 +26,7 @@ const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComN
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
-const { semSaidaAgora } = require('../lib/restricao.js');
+const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
@@ -468,6 +468,25 @@ async function pontuaisRodar(agora) {
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
+    if (p.nomeSujo) { // pente-fino: põe a etiqueta em quem já disse que tem o nome sujo e não tem avalista
+      const n = { conversas: 0, marcados: 0, etapas: {}, soNome: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      try {
+        for (const x of leads) {
+          const conv = convs.get(x.id);
+          if (conv) n.conversas++;
+          if (x.nomeSujo !== undefined || x.pid) continue;
+          if (nomeSujoDe(conv, x) !== true) { if (x.perfil?.nome === 'restricao') n.soNome++; continue; }
+          const l = await ler(`lead:${x.id}`);
+          if (!l || l.nomeSujo !== undefined) continue;
+          l.nomeSujo = true;
+          hist(l, 'Etiqueta: nome sujo, sem avalista');
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          n.marcados++; n.etapas[l.etapa] = (n.etapas[l.etapa] || 0) + 1;
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
       continue;
     }
     if (p.seguirTomo) { // recebeu o pedido de tomografia antes de as mensagens seguintes existirem
@@ -974,7 +993,7 @@ const NOME_SUJO = 'Outro · NOME SUJO E NAO TEM AVALISTA';
 const semPerfil = (conv, l) => l.etapa === 'perdido' && l.motivoPerda === NOME_SUJO && conv.msgs.filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.noite === 'encerrar';
 const MUDOU_CONDICAO = /\b(avalista|fiador|pix|cart(ao|oes)|a vista|dinheiro|consegui|nome limpo|limpei|quitei|posso)\b/;
 function perderNomeSujo(l, porque) {
-  l.motivoPerda = NOME_SUJO;
+  l.motivoPerda = NOME_SUJO; l.nomeSujo = true;
   setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
 }
 const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa);
@@ -1447,7 +1466,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
-  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) hist(l, sujo); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
@@ -1883,6 +1902,8 @@ async function receber(value) {
     }
     l.ultimaMsgEm = quando;
     conv.leadId = l.id;
+    const sujo = !l.pid && marcarNomeSujo(l, conv, conv.msgs.find(x => x.id === m.id));
+    if (sujo) hist(l, sujo);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
