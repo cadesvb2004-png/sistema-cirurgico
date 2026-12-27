@@ -90,8 +90,8 @@
     },
     {
       "id": "pfquantos",
-      "titulo": "Pergunta 1: quantos implantes (nos botões ele escreve o número; na lista, escolhe de 2 a 10)",
-      "texto": "Você sabe quantos implantes precisa? Se souber, me diga o número. Por exemplo: 4"
+      "titulo": "Pergunta 1: quantos implantes (lista: Não sei, ou de 2 a 10; se escrever o número, também vale)",
+      "texto": "Você sabe quantos implantes precisa? Toque em Escolher e marque a quantidade. Se não souber, marque Não sei"
     },
     {
       "id": "pfja",
@@ -361,6 +361,20 @@
         "local"
       ],
       "texto": "O valor de {implante} referente ao anúncio é apenas o procedimento da cirurgia do implante, por dente, sem a coroa e sem o provisório\n\nDeseja saber o orçamento completo, com o implante todo pronto?"
+    },
+    {
+      "id": "valorunitario",
+      "titulo": "Veio do anúncio do protocolo, não sabe quantos implantes precisa e pede o valor",
+      "opcoes": [
+        "total",
+        "duvida",
+        "falaratendente"
+      ],
+      "rotulos": {
+        "total": "Ver valor completo",
+        "duvida": "Tirar dúvida"
+      },
+      "texto": "Se o seu caso for de implante unitário, o implante custa {implante}, só a parte da cirurgia. Quer ver o valor completo, com o implante todo pronto?"
     },
     {
       "id": "anuncio",

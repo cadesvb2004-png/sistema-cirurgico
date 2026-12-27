@@ -1308,7 +1308,7 @@ function identidadeNoLead(l, conv, o, dito) {
 const soOEndereco = n => [{ texto: emPartes(n.mensagens.find(x => x.id === 'local').texto)[0] }];
 const semLembretes = async wa => { for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`, `auto:desp:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message)); };
 // 'valorde', 'precoestranho' e 'valor' (os R$ 700 do anúncio) terminam com botões próprios, que levam à resposta: ficam como estão
-const panFechar = (l, partes, id) => !['valorde', 'valor', 'precoestranho'].includes(id) && l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm && partes?.length
+const panFechar = (l, partes, id) => !['valorde', 'valor', 'valorunitario', 'precoestranho'].includes(id) && l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm && partes?.length
   ? [...(partes.some(p => p.texto) ? partes.filter(p => p.texto) : partes.map(p => ({ texto: p.interativo?.texto })).filter(p => p.texto)), { interativo: { texto: 'Posso ajudar com mais alguma dúvida?', botoes: PAN_FIM } }] : partes;
 // "Compreendo{nome}!" → "Compreendo, Maria!"
 const comNome = (partes, nome) => partes && partes.map(p => p.texto ? { ...p, texto: p.texto.replace(/\{nome\}/g, nome ? ', ' + nome : '') } : p);
