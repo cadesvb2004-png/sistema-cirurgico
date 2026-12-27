@@ -948,6 +948,16 @@
       "texto": "Posso ver essa possibilidade com o doutor, {nome}\n\nA entrada que sugerimos foi de {protentrada}, com {protboletos} boletos. Para conseguir fazer em {vezes} vezes, a entrada precisa ser maior\n\nQuanto você poderia dar de entrada, acima de {protentrada}, para eu passar para o doutor?"
     },
     {
+      "id": "caromaisvezesnao",
+      "titulo": "Protocolo em mais vezes: só pode dar até a entrada do quadro, a proposta não vai para o doutor",
+      "texto": "Infelizmente, para levar ao doutor uma proposta acima de {protboletos} vezes, a entrada precisa ser maior do que {protentrada}\n\nSem essa entrada, não consigo nem levar a proposta para ele. O que você prefere?"
+    },
+    {
+      "id": "caromaisvezesate",
+      "titulo": "Protocolo em mais vezes: ficou puxado, agradece e fica à disposição",
+      "texto": "Obrigado pelo seu contato, {nome}! Se você conseguir uma entrada maior do que {protentrada}, ou se ficar bom fazer em {protboletos} boletos com a entrada de {protentrada}, estamos à disposição para uma nova negociação"
+    },
+    {
       "id": "caromaisvezesdenovo",
       "titulo": "Protocolo em mais vezes: não disse um valor acima da entrada do quadro",
       "texto": "Para fazer em {vezes} vezes, a entrada precisa ser acima de {protentrada}\n\nQual valor você poderia dar de entrada? Pode escrever só o número"
