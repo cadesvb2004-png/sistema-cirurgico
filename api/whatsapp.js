@@ -1552,6 +1552,7 @@ async function receber(value) {
         etapa: null, etapaEm: agora, criadoEm: new Date(agora).toISOString(), criadoEmMs: agora, notas: '', hist: [], marcos: {} };
       if (m.referral) l.anuncio = { titulo: m.referral.headline || '', id: m.referral.source_id || '', tipo: m.referral.source_type || '', url: m.referral.source_url || '', ctwaClid: m.referral.ctwa_clid || '' };
       aviso.titulo = '🆕 Novo lead: ' + (nomePerfil || foneBonito(wa));
+      aviso.som = 'caixa'; // caixa registradora só na primeira mensagem do lead (Dr. Cádes, 27/12/2026)
       hist(l, `Lead criado pelo WhatsApp${m.referral ? ' · anúncio' + (m.referral.headline ? ': ' + m.referral.headline : '') : ''}`);
       setEtapa(l, 'novo', 'Etapa: Novo contato');
       leads.push(l);
@@ -2358,7 +2359,7 @@ module.exports = async (req, res) => {
           return res.status(200).json({ ok: true });
         }
         if (p.remover) { await supa(`/images?key=eq.${encodeURIComponent(pushChave(p.remover))}`, { method: 'DELETE' }); return res.status(200).json({ ok: true }); }
-        if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste' })) });
+        if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste', som: 'caixa' })) });
         return res.status(400).json({ erro: 'Pedido inválido' });
       }
       if (b.chamar) return res.status(200).json({ ok: true, ...(await chamarDeNovo(b)) });

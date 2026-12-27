@@ -24712,7 +24712,8 @@ async function mktWaAvisos() {
   } else if (!mktPushOk()) {
     corpo = '<p>Este navegador não aceita notificações. Use o Chrome, o Edge, ou no iPhone o ícone na Tela de Início (iOS 16.4 ou mais novo).</p>';
   } else {
-    corpo = `<p style="margin:0 0 10px;">Avisa quando chegar <b>lead novo</b> ou <b>mensagem nova</b>, mesmo com o sistema fechado. O som e a vibração são os do próprio aparelho: no iPhone, em Ajustes › Notificações › Dr. Cádes.</p>
+    corpo = `<p style="margin:0 0 10px;">Avisa quando chegar <b>lead novo</b> ou <b>mensagem nova</b>, mesmo com o sistema fechado. Na <b>primeira mensagem de um lead novo</b>, com o sistema aberto, toca uma <b>caixa registradora</b>. Nos outros avisos, ou com ele fechado, o som é o do próprio aparelho: no iPhone, em Ajustes › Notificações › Dr. Cádes.</p>
+      <p style="margin:0 0 10px;"><button onclick="mktSomCaixaOuvir()" style="${PF_BTN_SEC}">🔔 Ouvir o som</button></p>
       <div style="padding:10px 12px;background:#f0f2f5;margin-bottom:10px;">Neste aparelho: <b>${sub && perm === 'granted' ? '✓ avisos ligados' : perm === 'denied' ? 'bloqueado' : 'desligado'}</b></div>
       ${perm === 'denied' ? '<p class="form-hint">As notificações deste site foram bloqueadas. Libere nos ajustes do navegador (no iPhone: Ajustes › Notificações › Dr. Cádes) e tente de novo.</p>' : ''}
       ${erro ? `<p style="color:#ea0038;">Não consegui falar com o servidor: ${escapeHtml(erro)}</p>` : ''}`;
@@ -24767,7 +24768,10 @@ async function mktAbrirConversaDoAviso(wa) {
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-  navigator.serviceWorker.addEventListener('message', ev => { if (ev.data && 'abrirWa' in ev.data) mktAbrirConversaDoAviso(ev.data.abrirWa); });
+  navigator.serviceWorker.addEventListener('message', ev => {
+    if (ev.data && 'abrirWa' in ev.data) mktAbrirConversaDoAviso(ev.data.abrirWa);
+    if (ev.data?.tocarAviso) ev.ports[0]?.postMessage(mktSomCaixa());
+  });
 }
 (() => { const wa = new URLSearchParams(location.search).get('wa'); if (wa) { sessionStorage.setItem('mkt_abrir_wa', wa); history.replaceState(null, '', location.pathname + location.hash); } })();
 function mktWaFecharAvisos(wa) {
@@ -24850,7 +24854,42 @@ function mktSomNota(de, ate, quando, dur, vol) {
 // Toque curto: modo ambiente só enquanto toca, para não atrapalhar o microfone do ditado
 function mktSomCurto() { mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 700); }
 function mktSomEnviado() { try { mktSomCurto(); mktSomNota(880, 1320, 0, 0.13, 0.18); } catch (_) {} }
-function mktSomRecebido() { try { mktSomCurto(); mktSomNota(1046, 1046, 0, 0.16, 0.3); mktSomNota(1568, 1568, 0.13, 0.28, 0.3); } catch (_) {} }
+// Primeira mensagem de um lead novo: caixa registradora, "tchá-tchim" (gaveta, sino e moedas), gerada no navegador, sem arquivo de som (Dr. Cádes, 27/12/2026)
+function mktSomCaixaEm(ctx) {
+  const t0 = ctx.currentTime + 0.03, saida = ctx.createGain(), lim = ctx.createDynamicsCompressor();
+  saida.gain.value = 0.9; lim.threshold.value = -6; lim.ratio.value = 12; saida.connect(lim); lim.connect(ctx.destination);
+  const nota = (f, quando, dur, vol, tipo = 'sine') => {
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + quando;
+    o.type = tipo; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(saida); o.start(t); o.stop(t + dur + 0.02);
+  };
+  const chiado = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate), d = chiado.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const batida = (f, quando, dur, vol) => {
+    const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), t = t0 + quando;
+    s.buffer = chiado; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 0.9;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(b); b.connect(g); g.connect(saida); s.start(t); s.stop(t + dur);
+  };
+  batida(2600, 0, 0.05, 0.7); nota(170, 0, 0.07, 0.4, 'triangle'); batida(3800, 0.08, 0.09, 0.6); // a gaveta abre
+  const sino = (f, quando, vol) => [[1, 1.1, 1], [1.5, 0.8, 0.5], [2.01, 0.6, 0.45], [2.76, 0.4, 0.3], [4.1, 0.22, 0.15]].forEach(([r, dur, v]) => nota(f * r, quando, dur, vol * v));
+  sino(2093, 0.17, 0.3); sino(2637, 0.27, 0.34);
+  [[5200, 0.4], [6100, 0.46], [4700, 0.53], [5700, 0.61], [6600, 0.7]].forEach(([f, q]) => nota(f, q, 0.12, 0.09)); // as moedas
+}
+// true quando tocou; false deixa o som com o próprio aparelho (nenhum toque na página ainda, gravando ou ouvindo um áudio)
+function mktSomCaixa() {
+  try {
+    if (mktWa.grav || mktWa.tocando || mktWa._somCtx?.state !== 'running') return false;
+    if (Date.now() - (mktWa._caixaEm || 0) < 1500) return true; // vários avisos juntos: toca uma vez
+    mktWa._caixaEm = Date.now();
+    mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 1600);
+    mktSomCaixaEm(mktWa._somCtx);
+    return true;
+  } catch (_) { return false; }
+}
+async function mktSomCaixaOuvir() { try { mktSomCtx(); await mktWa._somCtx.resume(); mktWa._caixaEm = 0; } catch (_) {} if (!mktSomCaixa()) mktWaAvisosMsg('Não consegui tocar agora. Veja se há um áudio tocando ou sendo gravado.', true); }
+function mktSomRecebido() { if (Date.now() - (mktWa._caixaEm || 0) < 5000) return; try { mktSomCurto(); mktSomNota(1046, 1046, 0, 0.16, 0.3); mktSomNota(1568, 1568, 0.13, 0.28, 0.3); } catch (_) {} }
 // iPhone com o sistema aberto na tela: toca quando chega mensagem de paciente (com ele fechado, quem toca é o aviso do sino)
 function mktSomSeChegou() {
   let ate = 0;
@@ -24860,7 +24899,8 @@ function mktSomSeChegou() {
   if (antes === undefined || ate <= antes || !mktEhIOS() || document.visibilityState !== 'visible' || mktWa.grav || mktWa.tocando) return;
   if (Date.now() - ate < 60000) mktSomRecebido(); // mensagem antiga, que chegou com o app fechado, não toca ao abrir
 }
-if (mktEhIOS()) ['touchend', 'click'].forEach(ev => document.addEventListener(ev, () => {
+// O navegador só deixa a página tocar som depois de um toque nela
+['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => {
   if (!authCurrentUser || mktWa.grav || mktWa.tocando || mktWa._somCtx?.state === 'running') return;
   try { mktSomCtx(); } catch (_) {}
 }, { capture: true, passive: true }));
