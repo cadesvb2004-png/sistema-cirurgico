@@ -44,6 +44,7 @@
     "pgcartao": "Cartão em 12x",
     "pgboleto": "Boleto",
     "encerraratend": "Encerrar atendimento",
+    "fimpan": "Encerrar atendimento",
     "contraprop": "Fazer contraproposta",
     "desistir": "Quero desistir"
   },
@@ -687,11 +688,18 @@
     {
       "id": "depois",
       "titulo": "Panorâmica: tocou em Agora não",
+      "rotulos": { "duvida": "Tirar dúvida" },
       "opcoes": [
-        "pedir",
-        "duvida"
+        "fimpan",
+        "duvida",
+        "pedir"
       ],
       "texto": "Sem problema! Quando quiser o pedido da panorâmica, é só tocar no botão ou me chamar por aqui"
+    },
+    {
+      "id": "fimpan",
+      "titulo": "Panorâmica: não quis agora e encerrou (a mensagem de alguns dias depois já fica agendada)",
+      "texto": "Obrigado pelo seu contato{nome}! Vou aguardar você solicitar o pedido da panorâmica. É só me chamar por aqui"
     },
     {
       "id": "semplano",
