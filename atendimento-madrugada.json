@@ -827,8 +827,8 @@
     },
     {
       "id": "caroencerrar",
-      "titulo": "Tocou em Encerrar depois de receber um preço: agradece e oferece a contraproposta, uma vez",
-      "texto": "Obrigado pelo seu interesse{nome}! Ficamos à disposição\n\nSe tiver outro orçamento em mãos e quiser fazer uma contraproposta, fique à vontade"
+      "titulo": "Tocou em Encerrar depois de receber um preço: só agradece. No dia seguinte, sai a mensagem de 24 horas",
+      "texto": "Obrigado pelo seu interesse{nome}! Ficamos à disposição"
     },
     {
       "id": "carocompara",

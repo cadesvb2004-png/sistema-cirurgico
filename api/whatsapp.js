@@ -21,7 +21,7 @@ const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir }
 const { continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
-const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
+const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
@@ -504,6 +504,24 @@ async function pontuaisRodar(agora) {
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
+    if (p.encerrou) { // confere se a mensagem de 24 horas de quem encerrou está agendada; se não estiver, agenda
+      const n = { achou: 0, agendada: 0, criada: 0 };
+      try {
+        for (const conv of await lerPrefixo('wa:conv:')) {
+          const x = conv.msgs?.find(m => m.noite === 'atelogo' && m.em >= p.encerrou[0] && m.em < p.encerrou[1]), l = x && await ler(`lead:${conv.leadId}`);
+          if (!l || conv.msgs[conv.msgs.length - 1] !== x) continue;
+          n.achou++; n.etapa = l.etapa; n.pagou = escolheuPagar(conv);
+          if (await ler(`auto:desp:${digitos(conv.wa)}`)) n.agendada++;
+          else if (!l.pid && !l.optout && !conv.noite?.vistos?.includes('analisou')) {
+            if (l.etapa === 'perdido') { delete l.desfecho; delete l.arquivadoEm; l.motivoPerda = null; setEtapa(l, 'conversa', 'Encerrou depois do orçamento: aguarda a mensagem de 24 horas'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+            await despedidaMarcar(conv, l, conv.ultimaRecebidaEm); n.criada++;
+          }
+          n.sai = new Date(despedidaEm(conv.ultimaRecebidaEm)).toISOString();
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
       continue;
     }
     if (p.nomeSujo) { // pente-fino: põe a etiqueta em quem já disse que tem o nome sujo e não tem avalista
@@ -1851,7 +1869,7 @@ async function receber(value) {
         conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || quando, vistos: [...new Set([...(conv.noite?.vistos || []), caro.id])], caro: c, ...(caro.ec ? { ec: caro.ec, e: caro.ec.e, k: caro.ec.k, b: caro.ec.k } : {}), ...(abriu && conv.noite?.motivo && !conv.noite.motivo.m ? { motivo: { ...conv.noite.motivo, m: 'Preço' } } : {}) };
         aviso.mudo = true;
         if (maisVezes && c.vezes) hist(l, `Protocolo em ${c.vezes} vezes: "${String(r.texto).slice(0, 200)}"`);
-        else if (abriu) hist(l, msgNova.botao === 'n|contraprop' ? 'Quer fazer uma contraproposta: o sistema pergunta se tem outro orçamento e que condição ficaria boa' : menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema agradeceu e ofereceu a contraproposta' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
+        else if (abriu) hist(l, msgNova.botao === 'n|contraprop' ? 'Quer fazer uma contraproposta: o sistema pergunta se tem outro orçamento e que condição ficaria boa' : menor && c.p !== 'caropartesnome' ? `Quer uma entrada menor: "${String(r.texto).slice(0, 200)}"` : c.p === 'caroencerrar' ? 'Tocou em Encerrar depois do preço: o sistema agradeceu e pergunta amanhã se analisou o orçamento' : c.p === 'caropartesnome' ? 'Tem restrição no nome, não tem avalista e não consegue pagar tudo no Pix' : c.p === 'carovalores' ? 'Já tem outro orçamento: o sistema pergunta os valores' : c.p === 'caroforma' ? 'Parou por causa da forma de pagamento: o sistema pergunta qual ficaria melhor' : `Achou o orçamento caro: "${String(r.texto).slice(0, 200)}"`);
         if (c.cartao2 && c.cartao2 !== jaVe?.cartao2) hist(l, `Perguntou da 2ª etapa no cartão: ${c.cartao2}`);
         if (c.plano && c.plano !== jaVe?.plano) {
           hist(l, c.fim === 'aceitou' ? `Aceitou no boleto: ${c.plano}` : `Escolheu fazer a 1ª etapa ${c.plano}`);
@@ -1868,8 +1886,8 @@ async function receber(value) {
           setEtapa(l, 'proposta', 'Etapa: Proposta'); // espera o doutor: fora da IA e dos lembretes
           Object.assign(aviso, av, { mudo: false });
         }
-        // Já tinha escolhido como pagar: não vai para Perdido, espera a mensagem de 24 horas
-        const espera24 = escolheuPagar(conv) && c.p === 'caroencerrar' && (escolha || caro.encerra);
+        // Encerrou depois do orçamento, sem reclamar do preço: não vai para Perdido, espera a mensagem de 24 horas (Dr. Cádes, 27/12/2026). Ela sai uma vez só
+        const espera24 = (escolheuPagar(conv) || !conv.noite.vistos.includes('analisou')) && c.p === 'caroencerrar' && (escolha || caro.encerra);
         if (espera24 && !conv.noite.vistos.includes('analisou')) await despedidaMarcar(conv, l, quando);
         if (caro.nomeSujo) perderNomeSujo(l, 'não quis fazer em duas etapas no Pix');
         else if (caro.encerra && espera24) hist(l, 'Encerrou o atendimento: o sistema se despediu');
