@@ -4425,6 +4425,44 @@ async function supaFetch(path, opts = {}) {
   return null;
 }
 
+// O Supabase cobra pelo que sai do banco. Estas listas são conferidas o tempo todo e quase nunca mudam: a primeira leitura traz tudo,
+// e as outras trazem só a versão de cada linha (xmin, que o Postgres troca a cada gravação) e baixam apenas as que mudaram.
+// A API entrega no máximo 1000 linhas por vez, por isso as páginas
+const _sinc = {};
+async function supaPaginas(caminho, id) {
+  const tudo = [];
+  for (let de = 0; ; de += 1000) {
+    const r = await supaFetch(`${caminho}&order=${id}&limit=1000&offset=${de}`) || [];
+    tudo.push(...r);
+    if (r.length < 1000) return tudo;
+  }
+}
+async function supaSincRodar(g, tabela, id, campos, filtro) {
+  const guardar = r => { const { xmin, ...linha } = r; g.linhas.set(r[id], { v: xmin, linha }); };
+  if (!g.linhas) {
+    const todas = await supaPaginas(`/${tabela}?select=${campos},xmin${filtro}`, id);
+    g.linhas = new Map(); todas.forEach(guardar);
+  } else {
+    const versoes = new Map((await supaPaginas(`/${tabela}?select=${id},xmin${filtro}`, id)).map(r => [r[id], r.xmin]));
+    for (const k of [...g.linhas.keys()]) if (!versoes.has(k)) g.linhas.delete(k); // apagada
+    const mudou = [...versoes].filter(([k, v]) => g.linhas.get(k)?.v !== v).map(([k]) => k);
+    for (let i = 0; i < mudou.length; i += 60)
+      (await supaFetch(`/${tabela}?select=${campos},xmin&${id}=in.(${mudou.slice(i, i + 60).map(k => encodeURIComponent('"' + k + '"')).join(',')})`) || []).forEach(guardar);
+  }
+  return [...g.linhas.values()].map(x => x.linha);
+}
+// Uma leitura por vez em cada lista. Quem pede com uma em andamento espera a próxima, para enxergar o que acabou de gravar
+function supaSincronizar(nome, tabela, id, campos, filtro = '') {
+  const g = _sinc[nome] = _sinc[nome] || { linhas: null, indo: null, fila: null };
+  const rodar = () => { g.fila = null; return g.indo = supaSincRodar(g, tabela, id, campos, filtro).finally(() => { g.indo = null; }); };
+  if (!g.indo) return rodar();
+  return g.fila = g.fila || g.indo.then(rodar, rodar);
+}
+const supaImagens = (nome, ...prefixos) => supaSincronizar(nome, 'images', 'key', 'key,data',
+  `&or=(${prefixos.map(p => `key.like.${encodeURIComponent(`"${p}%"`)}`).join(',')})`);
+const _arquivosLidos = new Map(); // blob:... nunca muda depois de gravado: baixa uma vez por sessão
+let _arquivosTam = 0;
+
 const DB = {
   // Converter registro do banco para objeto paciente
   _rowToPatient(row) {
@@ -4588,13 +4626,16 @@ const DB = {
   async _carregarArquivos(p) {
     const objs = this._coletarArquivos({ a: p.fotos, b: p.documentosCadastrais, c: p.orcamentos, d: p.conditions })
       .filter(o => o.ref && !this._ehDataUrl(o.data));
-    const keys = [...new Set(objs.map(o => o.ref))];
     const mapa = {};
+    const keys = [...new Set(objs.map(o => o.ref))].filter(k => !(_arquivosLidos.has(k) && (mapa[k] = _arquivosLidos.get(k))));
     for (let i = 0; i < keys.length; i += 15) {
       const lote = keys.slice(i, i + 15);
       try {
         const rows = await supaFetch(`/images?select=key,data&key=in.(${lote.map(k => '"' + encodeURIComponent(k) + '"').join(',')})`);
-        (rows || []).forEach(r => mapa[r.key] = r.data);
+        (rows || []).forEach(r => {
+          mapa[r.key] = r.data;
+          if (r.data && _arquivosTam + r.data.length < 40e6) { _arquivosLidos.set(r.key, r.data); _arquivosTam += r.data.length; }
+        });
       } catch (e) { console.error('carregar arquivos:', e); }
     }
     objs.forEach(o => { if (mapa[o.ref]) o.data = mapa[o.ref]; });
@@ -4641,8 +4682,8 @@ const DB = {
 
   async getAllPatients() {
     try {
-      const rows = await supaFetch('/patients?order=created_at.desc&limit=1000');
-      return (rows || []).map(r => this._rowToPatient(r));
+      const rows = structuredClone(await supaSincronizar('pacientes', 'patients', 'id', '*')); // cópia: as telas mexem nestes objetos
+      return rows.sort((a, b) => (b.created_at || 0) - (a.created_at || 0)).map(r => this._rowToPatient(r));
     } catch(e) { console.error('getAllPatients erro:', e); return []; }
   },
 
@@ -13965,7 +14006,7 @@ const fluxoFeriadoHtml = iso => fluxoFeriados(iso).map(f => `<div class="fx-feri
 
 const FluxoDB = {
   async carregar() {
-    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('agenda:')}%25&limit=10000`);
+    const rows = await supaImagens('agenda', 'agenda:');
     fluxo.itens = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean);
     fluxo.carregado = true;
     return fluxo.itens;
@@ -22341,7 +22382,7 @@ const mktOrigem = id => mktCfg().origens.find(o => o.id === id) || { id: id || '
 
 const MktDB = {
   async carregar() {
-    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('lead:')}%25&limit=10000`);
+    const rows = await supaImagens('leads', 'lead:');
     mkt.leads = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean);
     mkt.carregado = true;
     return mkt.leads;
@@ -23458,9 +23499,8 @@ function mktWaLidasGravar(convs, ate) {
 const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
 async function mktWaCarregar() {
   tfCarregar(); // tarefas ditadas (tarefa-ditada.js), sem segurar as conversas
-  const [rows, lidas] = await Promise.all([supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:conv:')}%25&limit=5000`),
-    supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('wa:lida:')}%25&limit=5000`).catch(() => [])]);
-  for (const x of lidas || []) { const wa = x.key.slice(8); mktLidas[wa] = Math.max(mktLidas[wa] || 0, Number(x.data) || 0); }
+  const tudo = await supaImagens('conversas', 'wa:conv:', 'wa:lida:'), rows = tudo.filter(r => r.key.startsWith('wa:conv:'));
+  for (const x of tudo.filter(r => r.key.startsWith('wa:lida:'))) { const wa = x.key.slice(8); mktLidas[wa] = Math.max(mktLidas[wa] || 0, Number(x.data) || 0); }
   mktWa.convs = (rows || []).map(r => { try { return typeof r.data === 'string' ? JSON.parse(r.data) : r.data; } catch (_) { return null; } }).filter(Boolean)
     .sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
   mktWaLidasGravar(mktWa.convs); // lidas só neste aparelho até agora
@@ -24998,22 +25038,45 @@ function mktWaRedesenharMsgs(rolar) {
   if (robo && robo2 && !robo.querySelector('.ocupado') && robo2.innerHTML !== robo.innerHTML) robo.innerHTML = robo2.innerHTML;
   if (noFim) box.scrollTop = box.scrollHeight;
 }
-// Busca só a conversa aberta (rápido) e redesenha se mudou
-async function mktWaAtualizarConversa() {
-  const wa = mktWa.aberta; if (!wa) return;
-  let rows; try { rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('wa:conv:' + wa)}&limit=1`); } catch (_) { return; }
+// Busca só uma conversa (a aberta, ou a que o servidor avisou que mudou) e redesenha. Se ela não mudou desde a última vez, o banco devolve vazio
+const mktWaVersao = {};
+async function mktWaAtualizarConversa(wa = mktWa.aberta) {
+  if (!wa) return;
+  const v = mktWa.convs.some(x => x.wa === wa) && mktWaVersao[wa];
+  let rows; try { rows = await supaFetch(`/images?select=data,xmin&key=eq.${encodeURIComponent('wa:conv:' + wa)}${v ? `&xmin=neq.${v}` : ''}&limit=1`); } catch (_) { return; }
   const d = rows?.[0]?.data; if (!d) return;
+  mktWaVersao[wa] = rows[0].xmin;
   let c; try { c = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
   const i = mktWa.convs.findIndex(x => x.wa === wa);
   const sig = x => x ? [x.noite?.manual, x.noite?.livre, x.noite?.ligado].join() + (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
   if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
   if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
+  mktWa.convs.sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
   mktSomSeChegou();
   if (mktWa.aberta === wa) mktWaMarcarLida(c);
+  if (!mktAtivo() || mkt.aba !== 'conversas') return;
   mktWaRedesenharMsgs();
   mktWaListaAtualizar();
 }
-// Atualiza a lista (e o funil, porque a Vercel cria/move leads) a cada 8 s com a aba Conversas aberta
+// O servidor avisou que esta conversa mudou: baixa só ela e, um pouco depois (o servidor grava a ficha por último), só o lead dela
+const mktWaEsperaLead = {};
+async function mktWaChegou(wa) {
+  await mktWaAtualizarConversa(wa);
+  clearTimeout(mktWaEsperaLead[wa]);
+  mktWaEsperaLead[wa] = setTimeout(async () => {
+    delete mktWaEsperaLead[wa];
+    const id = mktWa.convs.find(c => c.wa === wa)?.leadId; if (!id) return;
+    let l; try { const d = (await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + id)}&limit=1`))?.[0]?.data; l = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
+    if (!l) return;
+    const antes = mktAssinatura(), i = mkt.leads.findIndex(x => x.id === id);
+    if (i >= 0 && (mkt.leads[i].atualizadoEm || 0) > (l.atualizadoEm || 0)) return; // mexeram nele aqui agora mesmo
+    if (i >= 0) mkt.leads[i] = l; else mkt.leads.push(l);
+    if (!mktAtivo() || mktAssinatura() === antes) return;
+    if (mkt.aba !== 'conversas') { mktRenderLivre(); return; }
+    mktWaFaixaAtualizar(); if (document.getElementById('mktWaItens')) mktWaListaAtualizar();
+  }, 2500);
+}
+// Atualiza a lista (e o funil, porque a Vercel cria/move leads) na conferência periódica, com a aba Conversas aberta
 async function mktWaAtualizar(forcar) {
   const antes = JSON.stringify(mktWa.convs.map(c => [c.wa, c.ultimaEm, mktWaNaoLidas(c), (c.msgs || []).length, (c.msgs || []).map(m => m.status + (m.apagada ? 'x' : '')).join()]));
   mktWaAutoReler();
@@ -25046,9 +25109,9 @@ function mktWaTempoReal() {
     mktWa._wsUltimo = Date.now();
     mktLeadConferir();
     if (!mktWa._poll) return; // ainda não abriu o Marketing: só o som
-    if (!mktAtivo() || mkt.aba !== 'conversas') { mktAtualizarLeadsSilencioso(); return; }
-    if (wa && mktWa.aberta && (wa === mktWa.aberta || mktMesmoFone(wa, mktWa.aberta))) { if (!mktWa.grav && !mktWa.tocando) mktWaAtualizarConversa(); }
-    else mktWaCarregar().then(mktWaListaAtualizar).catch(() => {});
+    if (!mktAtivo() || document.visibilityState !== 'visible') { mktWa._atrasada = true; return; } // põe em dia quando a tela voltar
+    if (!wa || mktWa.grav || mktWa.tocando) { mktWa._atrasada = true; return; } // a próxima conferência cuida
+    mktWaChegou(mktWa.aberta && mktMesmoFone(wa, mktWa.aberta) ? mktWa.aberta : wa);
   };
   ws.onclose = () => { clearInterval(mktWa._wsBeat); mktWa._ws = null; setTimeout(() => { if (mktAtivo()) mktWaTempoReal(); }, 3000); };
   ws.onerror = () => { try { ws.close(); } catch (_) {} };
@@ -25059,7 +25122,7 @@ function mktWaAquecer() {
   mktWa._aquecidoEm = Date.now();
   fetch(`${MKT_WA_API}?ping=1`, { cache: 'no-store' }).catch(() => {});
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof mktAtivo === 'function' && mktAtivo() && mktWaAtiva()) { mktWaTempoReal(); mktWaAquecer(); if (mktWa.aberta) mktWaAtualizarConversa(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof mktAtivo === 'function' && mktAtivo() && mktWaAtiva()) { mktWaTempoReal(); mktWaAquecer(); if (mktWa.aberta) mktWaAtualizarConversa(); mktWa._ciclo = 0; mktWa._atrasada = true; } });
 function mktWaIniciarPoll() {
   mktWaTempoReal(); mktWaAquecer();
   if (mktWa._poll) return;
@@ -25072,19 +25135,28 @@ function mktWaIniciarPoll() {
   }, 2500);
   mktWa._poll = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva()) return;
-    if (mkt.aba !== 'conversas') { if (++mktWa._ciclo % 2 === 0) mktAtualizarLeadsSilencioso(); return; }
+    // Com o tempo real ligado, o que muda chega na hora: a conferência da lista inteira fica de reserva, a cada 40 s
+    const ligado = mktWa._ws?.readyState === 1;
+    mktWa._ciclo = (mktWa._ciclo || 0) + 1;
+    if (!mktWa._atrasada && mktWa._ciclo % (ligado ? 5 : mkt.aba !== 'conversas' ? 2 : 1)) return;
+    mktWa._atrasada = false;
+    if (mkt.aba !== 'conversas') { mktAtualizarLeadsSilencioso(); return; }
     if (mktWa.tocando) { mktWaCarregar().then(mktWaListaAtualizar).catch(() => {}); return; }
     if (mktWa.grav || (document.activeElement?.id === 'mktWaTexto' && document.activeElement.value) || ['mktWaBusca', 'mktWaEtapa'].includes(document.activeElement?.id)) { mktWaAtualizarSilencioso().then(mktWaListaAtualizar); return; }
     mktWaAtualizar();
   }, 8000);
 }
-// Outras abas: a cada 16 s busca leads e conversas; refaz a tela só se algo mudou e nada estiver aberto por cima
+// Outras abas: na conferência periódica busca leads e conversas; refaz a tela só se algo mudou e nada estiver aberto por cima
+const mktAssinatura = () => JSON.stringify(mkt.leads.map(l => [l.id, mktEtapasDe(l).join(), l.atualizadoEm || 0, l.ultimaMsgEm || 0])) + mktWa.convs.map(c => c.ultimaEm).join();
 async function mktAtualizarLeadsSilencioso() {
-  const sig = () => JSON.stringify(mkt.leads.map(l => [l.id, mktEtapasDe(l).join(), l.atualizadoEm || 0, l.ultimaMsgEm || 0])) + mktWa.convs.map(c => c.ultimaEm).join();
-  const antes = sig();
+  const antes = mktAssinatura();
   try { await Promise.all([MktDB.carregar(), mktWaCarregar()]); } catch (_) { return; }
   mktWaFaixaAtualizar();
-  if (sig() === antes) return;
+  if (mktAssinatura() === antes) return;
+  mktRenderLivre();
+}
+// Refaz a tela só se não atrapalhar quem está mexendo nela
+function mktRenderLivre() {
   if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
   mktRender();
 }

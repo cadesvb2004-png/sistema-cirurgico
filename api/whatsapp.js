@@ -47,6 +47,8 @@ const APP_ID = process.env.WHATSAPP_APP_ID || '1846199073187799'; // app "WPP" n
 const MAX_MSGS = 400; // mensagens guardadas por conversa
 
 async function supa(path, opts = {}) {
+  // Quem confere a gravação só olha quantas linhas voltaram: pede a chave, e não a conversa inteira de volta (o Supabase cobra pelo que sai)
+  if (/return=representation/.test(opts.prefer || '') && !path.includes('select=')) path += (path.includes('?') ? '&' : '?') + 'select=key';
   const r = await fetch(`${SUPA_URL}/rest/v1${path}`, {
     method: opts.method || 'GET',
     headers: { apikey: SUPA_KEY, Authorization: `Bearer ${SUPA_KEY}`, 'Content-Type': 'application/json', Prefer: opts.prefer || 'return=minimal' },
@@ -73,9 +75,40 @@ async function lerCfg() {
   }
   return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito, tarifaBoleto: taxasGuardadas.boleto };
 }
+// O Supabase cobra pelo que sai do banco. O que já foi lido fica na memória da função (que continua acordada, porque o agendador chama a cada minuto),
+// com a versão da linha: xmin, que o Postgres troca a cada gravação. Cada leitura pergunta as versões e baixa só o que mudou
+const vistas = new Map(); // chave -> { v, data }
+async function porVersao(versoes) {
+  const falta = versoes.filter(r => vistas.get(r.key)?.v !== r.xmin).map(r => r.key), veio = new Map();
+  for (let i = 0; i < falta.length; i += 60)
+    for (const r of await supa(`/images?select=key,data,xmin&key=in.(${falta.slice(i, i + 60).map(k => encodeURIComponent('"' + k + '"')).join(',')})`) || []) { const x = { v: r.xmin, data: r.data }; veio.set(r.key, x); vistas.set(r.key, x); }
+  const m = new Map();
+  for (const r of versoes) { const x = veio.get(r.key) || (falta.includes(r.key) ? null : vistas.get(r.key)); if (x) m.set(r.key, x.data); }
+  return m; // chave -> texto. Quem usa faz o parse, para ninguém mexer na cópia guardada
+}
+async function lerVarias(chaves) {
+  const versoes = [];
+  chaves = [...new Set(chaves)];
+  for (let i = 0; i < chaves.length; i += 60) versoes.push(...await supa(`/images?select=key,xmin&key=in.(${chaves.slice(i, i + 60).map(k => encodeURIComponent('"' + k + '"')).join(',')})`) || []);
+  return porVersao(versoes);
+}
 async function lerPrefixo(pre) {
-  const rows = await supa(`/images?select=key,data&key=like.${encodeURIComponent(pre)}%25&limit=10000`);
-  return (rows || []).map(r => parse(r.data)).filter(Boolean);
+  const versoes = [];
+  for (let de = 0; ; de += 1000) { // a API entrega no máximo 1000 linhas por vez
+    const r = await supa(`/images?select=key,xmin&key=like.${encodeURIComponent(pre)}%25&order=key&limit=1000&offset=${de}`) || [];
+    versoes.push(...r);
+    if (r.length < 1000) break;
+  }
+  const tem = new Set(versoes.map(r => r.key));
+  for (const k of vistas.keys()) if (k.startsWith(pre) && !tem.has(k)) vistas.delete(k); // apagada
+  return [...(await porVersao(versoes)).values()].map(parse).filter(Boolean);
+}
+// Só os leads com este telefone, escrito de qualquer jeito: "91684191", "9168-4191", "9168 4191"
+async function leadsDoFone(wa) {
+  const f = digitos(wa).slice(-8);
+  if (f.length < 8) return [];
+  const rows = await supa(`/images?select=data&key=like.${encodeURIComponent('lead:')}%25&data=match.${encodeURIComponent([...f].join('[^0-9"]*'))}&order=key&limit=1000`);
+  return (rows || []).map(r => parse(r.data)).filter(x => x && mesmoFone(x.fone, wa));
 }
 async function gravar(key, obj, criado) {
   await supa('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify({ key, data: JSON.stringify(obj), created_at: criado || Date.now() }) });
@@ -720,15 +753,19 @@ function marcarPartes(l, conv, n) {
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv), c)}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
+const horaFeita = {}; // varreduras de hora em hora: depois de feita, não pergunta ao banco a cada minuto
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
+  if (horaFeita[K] === hora) return;
   const rows = await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`);
   if (!rows || !rows.length) { await gravar(K, { hora: 0 }); return; }
-  if (parse(rows[0].data)?.hora === hora) return;
+  if (parse(rows[0].data)?.hora === hora) { horaFeita[K] = hora; return; }
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${rows[0].created_at}`, { method: 'PATCH', prefer: 'return=representation',
     body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(rows[0].created_at) + 1) }) });
   if (!reservou || !reservou.length) return;
-  for (const x of await lerPrefixo('lead:')) {
+  const todos = await lerPrefixo('lead:'), olhar = x => x.wa && agora - (x.criadoEmMs || agora) >= DIA && (naReguaPerdido(x) || ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa));
+  const vistasAgora = await lerVarias(todos.filter(olhar).map(x => `wa:conv:${digitos(x.wa)}`));
+  for (const x of todos) {
     if (x.avisarManha && horaBrasilia(agora) >= 6) { // perguntou o nome ou o CRO de madrugada
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.avisarManha;
       if (av) { delete l.avisarManha; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
@@ -756,8 +793,9 @@ async function varrerSilencio(a, agora) {
         await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {});
       }
     }
-    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !naReguaPerdido(x) && !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa)) continue;
+    if (!olhar(x)) continue;
     try {
+      if (!silencioDecidir(x, parse(vistasAgora.get(`wa:conv:${digitos(x.wa)}`) ?? null), a, agora)) continue; // nada a fazer: nem lê de novo
       const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
       const d = l && silencioDecidir(l, conv, a, agora);
       if (!d) continue;
@@ -781,13 +819,13 @@ async function varrerSilencio(a, agora) {
 async function resgatarNovos(cfg, a, rows, agora) {
   const n = noiteCfg(cfg), naHora = noiteNaHora(n, horaBrasilia(agora)), robo = (n.ligado && naHora) || n.agoraEm > 0, novas = [];
   if (!robo && !autoNaJanela(a, agora)) return novas;
-  const leads = (await supa(`/images?select=data&key=like.${encodeURIComponent('lead:')}%25&created_at=gte.${agora - JANELA_META}&created_at=lte.${agora - 3 * 60000}&limit=1000`) || []).map(r => parse(r.data));
-  for (const x of leads) {
-    if (!x?.wa || x.etapa !== 'novo' || x.optout || x.pid || x.resgate) continue;
+  const leads = (await supa(`/images?select=data&key=like.${encodeURIComponent('lead:')}%25&created_at=gte.${agora - JANELA_META}&created_at=lte.${agora - 3 * 60000}&data=like.${encodeURIComponent('*"etapa":"novo"*')}&limit=1000`) || []).map(r => parse(r.data));
+  const novos = leads.filter(x => x?.wa && x.etapa === 'novo' && !x.optout && !x.pid && !x.resgate && !rows.some(r => r.key === `auto:${digitos(x.wa)}`));
+  const vistasAgora = novos.length ? await lerVarias(novos.map(x => `wa:conv:${digitos(x.wa)}`)) : new Map();
+  for (const x of novos) {
     const wa = digitos(x.wa), key = `auto:${wa}`, ck = `wa:conv:${wa}`;
-    if (rows.some(r => r.key === key)) continue;
     const semResposta = c => c?.leadId === x.id && !c.filtro && !(c.msgs || []).some(m => m.de === 'clinica') && agora - (c.ultimaRecebidaEm || 0) < JANELA_META;
-    if (!semResposta(await ler(ck))) continue;
+    if (!semResposta(parse(vistasAgora.get(ck) ?? null)) || !semResposta(await ler(ck))) continue;
     const l = await ler(`lead:${x.id}`);
     if (!l || l.etapa !== 'novo' || l.resgate) continue;
     l.resgate = agora; // marca antes: se falhar, não insiste a cada minuto
@@ -917,6 +955,25 @@ async function tarefaCancelar(id) {
   }
   return true;
 }
+// Linhas do agendador que neste minuto só esperam a hora. Olha as conversas pela memória da função (lerVarias) e não faz nada além de olhar:
+// a linha que tem o que fazer segue o caminho de sempre, que lê tudo de novo do banco antes de mandar
+async function soEsperando(rows, a, agora) {
+  const sts = rows.map(r => ({ key: r.key, st: parse(r.data) })).filter(x => x.st?.wa), paradas = new Set();
+  const m = await lerVarias(sts.flatMap(({ st }) => [`wa:conv:${st.wa}`, ...(st.leadId ? [`lead:${st.leadId}`] : [])]));
+  for (const { key, st } of sts) try {
+    const conv = parse(m.get(`wa:conv:${st.wa}`) ?? null), l = parse(m.get(`lead:${st.leadId}`) ?? null);
+    if (!conv) continue;
+    let espera;
+    if (key.startsWith('auto:sumiu:')) espera = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia).espera;
+    else if (st.volta) espera = voltaDecidir(st, conv, agora).espera;
+    else if (st.pan === 'falta') espera = agora < st.em;
+    else if (st.pan) { const d = panDecidir(st, conv, l, agora, a); espera = d.espera || !d.fim && !autoNaJanela(a, agora); }
+    else if (st.desp) espera = despedidaDecidir(st, conv, l, agora).espera;
+    else espera = st.nr && autoDecidir(st, soRecomeco(conv), a, agora).espera; // sem o nr, ainda falta marcar "Não respondeu"
+    if (espera) paradas.add(key);
+  } catch (_) { /* na dúvida, segue o caminho de sempre */ }
+  return paradas;
+}
 async function tick() {
   await tarefasRodar(Date.now()).catch(e => console.error('tarefas', e.message)); // valem mesmo com as mensagens automáticas desligadas
   const cfg = await lerCfg();
@@ -926,12 +983,13 @@ async function tick() {
   await resgatarNovos(cfg, a, rows, Date.now()).then(x => rows.push(...x)).catch(e => console.error('resgate', e.message));
   let enviadas = 0;
   await sumiuVarrer(rows, a, Date.now()).then(x => rows.push(...x)).catch(e => console.error('sumiu', e.message));
+  const paradas = await soEsperando(rows, a, Date.now()).catch(e => { console.error('esperando', e.message); return new Set(); }), agir = rows.filter(r => !paradas.has(r.key));
   // A retomada chama a IA, que leva alguns segundos: corre ao lado das outras, 5 conversas por vez
-  const retomar = rows.filter(r => r.key.startsWith('auto:sumiu:'));
+  const retomar = agir.filter(r => r.key.startsWith('auto:sumiu:'));
   const lado = Promise.all([0, 1, 2, 3, 4].map(async () => { for (let r; (r = retomar.shift());) try { if (await sumiuLinha(r, parse(r.data), cfg, a, Date.now())) enviadas++; } catch (e) { console.error('sumiu', r.key, e.message); } }));
   // As outras também vão 5 números por vez, para um lead não esperar as mensagens do outro; as linhas do mesmo número seguem em ordem
   const porNumero = {};
-  for (const row of rows.filter(r => !r.key.startsWith('auto:sumiu:'))) (porNumero[row.key.split(':').pop()] ||= []).push(row);
+  for (const row of agir.filter(r => !r.key.startsWith('auto:sumiu:'))) (porNumero[row.key.split(':').pop()] ||= []).push(row);
   const numeros = Object.values(porNumero);
   await Promise.all([0, 1, 2, 3, 4].map(async () => {
     for (let linhas; (linhas = numeros.shift());) for (const row of linhas) try { if (await autoLinha(row, cfg, a)) enviadas++; } catch (e) { console.error('auto', row.key, e.message); }
@@ -1032,17 +1090,17 @@ async function sumiuMarcar(conv, leadId) {
 // Uma vez por hora: quem parou nas últimas 3 horas e ficou sem a linha (a gravação falhou, ou parou antes de isto existir)
 async function sumiuVarrer(rows, a, agora) {
   const K = 'config:varredura-sumiu', hora = Math.floor(agora / 3600000), novas = [];
-  if (!a.sumiu.ligado) return novas;
+  if (!a.sumiu.ligado || horaFeita[K] === hora) return novas;
   const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
   const v = 2; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
-  if (row && parse(row.data)?.hora === hora && parse(row.data).v === v) return novas;
+  if (row && parse(row.data)?.hora === hora && parse(row.data).v === v) { horaFeita[K] = hora; return novas; }
   const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora, v }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
     : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora, v }), created_at: agora }) });
   if (!reservou?.length) return novas;
-  for (const x of await lerPrefixo('lead:')) {
-    const wa = digitos(x.wa), key = `auto:sumiu:${wa}`;
-    if (!wa || !sumiuEtapa(x) || agora - (x.ultimaMsgEm || 0) > 3 * 3600000 || rows.some(r => r.key === key)) continue;
-    const conv = await ler(`wa:conv:${wa}`);
+  const olhar = (await lerPrefixo('lead:')).filter(x => digitos(x.wa) && sumiuEtapa(x) && agora - (x.ultimaMsgEm || 0) <= 3 * 3600000 && !rows.some(r => r.key === `auto:sumiu:${digitos(x.wa)}`));
+  const vistasAgora = await lerVarias(olhar.map(x => `wa:conv:${digitos(x.wa)}`));
+  for (const x of olhar) {
+    const wa = digitos(x.wa), key = `auto:sumiu:${wa}`, conv = parse(vistasAgora.get(`wa:conv:${wa}`) ?? null);
     if (conv?.leadId !== x.id || !sumiuOnde(conv)) continue;
     if (conv.noite?.ligado > Math.max(...conv.msgs.map(m => m.em || 0))) continue; // acabaram de ligar o automático: ele vale da próxima mensagem dele em diante
     const nova = { key, data: JSON.stringify({ sumiu: true, wa, leadId: x.id }), created_at: agora };
@@ -1586,18 +1644,20 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
 // Uma vez por hora: lead que tocou em "Não tenho" e mandou nome e nascimento, mas a ficha não foi preenchida na hora
 async function relerDados(agora) {
   const K = 'config:releitura', hora = Math.floor(agora / 3600000);
+  if (horaFeita[K] === hora) return;
   const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
   if (row) {
-    if (parse(row.data)?.hora === hora) return;
+    if (parse(row.data)?.hora === hora) { horaFeita[K] = hora; return; }
     const reservou = await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
       body: JSON.stringify({ data: JSON.stringify({ hora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
     if (!reservou || !reservou.length) return;
   } else await gravar(K, { hora });
   const avisos = [], nCfgAgora = noiteCfg(await lerCfg().catch(() => null));
-  for (const x of await lerPrefixo('lead:')) {
-    if (!x.wa || x.pid || x.dadosLidos?.nome && x.dadosLidos?.nascimento || agora - (x.ultimaMsgEm || 0) > 3 * DIA) continue;
+  const olhar = (await lerPrefixo('lead:')).filter(x => x.wa && !x.pid && !(x.dadosLidos?.nome && x.dadosLidos?.nascimento) && agora - (x.ultimaMsgEm || 0) <= 3 * DIA);
+  const vistasAgora = await lerVarias(olhar.map(x => `wa:conv:${digitos(x.wa)}`));
+  for (const x of olhar) {
     try {
-      const ck = `wa:conv:${digitos(x.wa)}`, conv = await ler(ck);
+      const ck = `wa:conv:${digitos(x.wa)}`, conv = parse(vistasAgora.get(ck) ?? null);
       if (conv?.noite?.vistos?.includes('naotenho')) { await guardarDadosPaciente(ck, x.id, avisos); await panAutomatico(ck, x.id, nCfgAgora, horaBrasilia(agora) >= 6); }
     } catch (e) { console.error('reler', x.id, e.message); }
   }
@@ -1644,7 +1704,8 @@ async function receber(value) {
     // Botão "Atendimento automático" ligado: vale a qualquer hora, para todos os que nenhuma pessoa da clínica atendeu
     const botaoAuto = nCfg.agoraEm > 0 && aCfg.ativo;
     let noiteId = null, perfil = null;
-    if (!leads) leads = await lerPrefixo('lead:');
+    if (!leads) leads = await leadsDoFone(wa); // as mensagens de uma chamada podem ser de números diferentes
+    else if (!leads.some(x => mesmoFone(x.fone, wa))) leads.push(...await leadsDoFone(wa));
     let l = leads.find(x => mesmoFone(x.fone, wa));
     let leadNovo = !l;
     if (!l) {
