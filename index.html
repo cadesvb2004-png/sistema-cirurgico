@@ -24854,41 +24854,23 @@ function mktSomNota(de, ate, quando, dur, vol) {
 // Toque curto: modo ambiente só enquanto toca, para não atrapalhar o microfone do ditado
 function mktSomCurto() { mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 700); }
 function mktSomEnviado() { try { mktSomCurto(); mktSomNota(880, 1320, 0, 0.13, 0.18); } catch (_) {} }
-// Primeira mensagem de um lead novo: caixa registradora, "tchá-tchim" (gaveta, sino e moedas), gerada no navegador, sem arquivo de som (Dr. Cádes, 27/12/2026)
-function mktSomCaixaEm(ctx) {
-  const t0 = ctx.currentTime + 0.03, saida = ctx.createGain(), lim = ctx.createDynamicsCompressor();
-  saida.gain.value = 0.9; lim.threshold.value = -6; lim.ratio.value = 12; saida.connect(lim); lim.connect(ctx.destination);
-  const nota = (f, quando, dur, vol, tipo = 'sine') => {
-    const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + quando;
-    o.type = tipo; o.frequency.value = f;
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(saida); o.start(t); o.stop(t + dur + 0.02);
-  };
-  const chiado = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.12), ctx.sampleRate), d = chiado.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const batida = (f, quando, dur, vol) => {
-    const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain(), t = t0 + quando;
-    s.buffer = chiado; b.type = 'bandpass'; b.frequency.value = f; b.Q.value = 0.9;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(b); b.connect(g); g.connect(saida); s.start(t); s.stop(t + dur);
-  };
-  batida(2600, 0, 0.05, 0.7); nota(170, 0, 0.07, 0.4, 'triangle'); batida(3800, 0.08, 0.09, 0.6); // a gaveta abre
-  const sino = (f, quando, vol) => [[1, 1.1, 1], [1.5, 0.8, 0.5], [2.01, 0.6, 0.45], [2.76, 0.4, 0.3], [4.1, 0.22, 0.15]].forEach(([r, dur, v]) => nota(f * r, quando, dur, vol * v));
-  sino(2093, 0.17, 0.3); sino(2637, 0.27, 0.34);
-  [[5200, 0.4], [6100, 0.46], [4700, 0.53], [5700, 0.61], [6600, 0.7]].forEach(([f, q]) => nota(f, q, 0.12, 0.09)); // as moedas
-}
+// Primeira mensagem de um lead novo: caixa registradora, som escolhido pelo Dr. Cádes (27/12/2026).
+// "Cash Register Purchase", de Zott820, licença CC0: https://freesound.org/people/Zott820/sounds/209578/
+let _caixaSom = null, _caixaPedido = null;
+const mktSomCaixaCarregar = () => _caixaPedido = _caixaPedido || fetch('/sons/caixa-registradora.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  .then(b => mktWa._somCtx.decodeAudioData(b)).then(b => { _caixaSom = b; }).catch(() => { _caixaPedido = null; }); // falhou: tenta de novo no próximo toque
 // true quando tocou; false deixa o som com o próprio aparelho (nenhum toque na página ainda, gravando ou ouvindo um áudio)
 function mktSomCaixa() {
   try {
-    if (mktWa.grav || mktWa.tocando || mktWa._somCtx?.state !== 'running') return false;
-    if (Date.now() - (mktWa._caixaEm || 0) < 1500) return true; // vários avisos juntos: toca uma vez
+    if (mktWa.grav || mktWa.tocando || !_caixaSom || mktWa._somCtx?.state !== 'running') return false;
+    if (Date.now() - (mktWa._caixaEm || 0) < 2500) return true; // vários avisos juntos: toca uma vez
     mktWa._caixaEm = Date.now();
-    mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 1600);
-    mktSomCaixaEm(mktWa._somCtx);
+    mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 2900);
+    const s = mktWa._somCtx.createBufferSource(); s.buffer = _caixaSom; s.connect(mktWa._somCtx.destination); s.start();
     return true;
   } catch (_) { return false; }
 }
-async function mktSomCaixaOuvir() { try { mktSomCtx(); await mktWa._somCtx.resume(); mktWa._caixaEm = 0; } catch (_) {} if (!mktSomCaixa()) mktWaAvisosMsg('Não consegui tocar agora. Veja se há um áudio tocando ou sendo gravado.', true); }
+async function mktSomCaixaOuvir() { try { mktSomCtx(); await Promise.all([mktWa._somCtx.resume(), mktSomCaixaCarregar()]); mktWa._caixaEm = 0; } catch (_) {} if (!mktSomCaixa()) mktWaAvisosMsg('Não consegui tocar agora. Veja se há um áudio tocando ou sendo gravado.', true); }
 function mktSomRecebido() { if (Date.now() - (mktWa._caixaEm || 0) < 5000) return; try { mktSomCurto(); mktSomNota(1046, 1046, 0, 0.16, 0.3); mktSomNota(1568, 1568, 0.13, 0.28, 0.3); } catch (_) {} }
 // iPhone com o sistema aberto na tela: toca quando chega mensagem de paciente (com ele fechado, quem toca é o aviso do sino)
 function mktSomSeChegou() {
@@ -24901,8 +24883,8 @@ function mktSomSeChegou() {
 }
 // O navegador só deixa a página tocar som depois de um toque nela
 ['touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => {
-  if (!authCurrentUser || mktWa.grav || mktWa.tocando || mktWa._somCtx?.state === 'running') return;
-  try { mktSomCtx(); } catch (_) {}
+  if (!authCurrentUser || mktWa.grav || mktWa.tocando || mktWa._somCtx?.state === 'running' && _caixaSom) return;
+  try { mktSomCtx(); mktSomCaixaCarregar(); } catch (_) {}
 }, { capture: true, passive: true }));
 // Refaz só a área das mensagens (não mexe no que está sendo digitado)
 function mktWaRedesenharMsgs(rolar) {
