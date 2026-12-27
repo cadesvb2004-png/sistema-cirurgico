@@ -943,6 +943,16 @@
       "texto": "Como ficaria bom para você esse orçamento?\n\nQual valor você poderia dar de entrada, em reais?"
     },
     {
+      "id": "caromaisvezes",
+      "titulo": "Protocolo em mais vezes do que o quadro (24 vezes): pergunta uma entrada maior",
+      "texto": "Posso ver essa possibilidade com o doutor, {nome}\n\nA entrada que sugerimos foi de {protentrada}, com {protboletos} boletos. Para conseguir fazer em {vezes} vezes, a entrada precisa ser maior\n\nQuanto você poderia dar de entrada, acima de {protentrada}, para eu passar para o doutor?"
+    },
+    {
+      "id": "caromaisvezesdenovo",
+      "titulo": "Protocolo em mais vezes: não disse um valor acima da entrada do quadro",
+      "texto": "Para fazer em {vezes} vezes, a entrada precisa ser acima de {protentrada}\n\nQual valor você poderia dar de entrada? Pode escrever só o número"
+    },
+    {
       "id": "caroentradaok",
       "titulo": "Orçamento caro: confirma a entrada",
       "texto": "A entrada boa ficaria {ventrada}?"
