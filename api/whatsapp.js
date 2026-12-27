@@ -470,6 +470,12 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
       continue;
     }
+    if (p.seguirTomo) { // recebeu o pedido de tomografia antes de as mensagens seguintes existirem
+      const x = await ler('pontual:' + p.seguirTomo), conv = x?.st === 'enviada' && await ler(x.ck), l = conv && await ler(`lead:${conv.leadId}`), ok = l && !l.pid && !l.optout && !l.pan?.enviadoEm;
+      if (ok) await tomoSeguir(conv.wa, l);
+      await gravar(K, { st: ok ? 'marcado' : 'naoenviou', em: agora, ck: x?.ck }, agora);
+      continue;
+    }
     if (p.pedidoTomo) { // o doutor pediu a tomografia da maxila total para quem está na conversa agora; só sai se for uma pessoa só, com nome e nascimento
       const n = {}, achados = [];
       let st = 'naoenviou';
@@ -489,7 +495,7 @@ async function pontuaisRodar(agora) {
             ({ id } = await enviar({ ...base, texto: p.pedidoTomo.texto.replace('{nome}', primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()), documento: { nome: pedidoTomoNome(nome), b64: pedidoTomo({ nome, nascimento, fone: l.fone }).toString('base64') } }));
             st = 'enviada';
             hist(l, 'Pedido de tomografia da maxila total enviado a pedido do doutor');
-            await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+            await tomoSeguir(conv.wa, l);
           }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); console.error('pedido tomo', e.message); }
@@ -1096,10 +1102,20 @@ async function anotarVagaNoLead(leadId, n, id) {
 const panVagaDe = (l, n) => !n.anotaNome ? null : panVagaVale(l.reserva) ? l.reserva : n.vaga;
 const panChave = wa => `auto:pan:${digitos(wa)}`;
 const panMarcar = (wa, leadId, x) => gravar(panChave(wa), { ...x, wa: digitos(wa), leadId, pedido: x.pedido || Date.now() });
-function panEnviar(wa, leadId, n, id, vaga, dia, botoes) {
-  const partes = emPartes(panTexto(n.mensagens.find(m => m.id === id).texto, vaga, dia)).map(texto => ({ texto }));
+// l.pan.tomo: o pedido foi de tomografia. Seguem as mesmas mensagens e lembretes, com o nome do exame certo (Dr. Cádes, 27/12/2026)
+const comExame = (l, texto) => l?.pan?.tomo ? texto.replace(/panorâmica/g, 'tomografia') : texto;
+async function panEnviar(wa, leadId, n, id, vaga, dia, botoes) {
+  const l = await ler(`lead:${leadId}`), partes = emPartes(comExame(l, panTexto(n.mensagens.find(m => m.id === id).texto, vaga, dia))).map(texto => ({ texto }));
   if (botoes && partes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });
   return enviarPartes({ para: wa, leadId, auto: true, passo: id }, partes);
+}
+// O pedido de tomografia saiu: mesma etapa e mesmas mensagens de depois do pedido da panorâmica
+async function tomoSeguir(wa, l) {
+  l.pan = { enviadoEm: new Date().toISOString(), auto: true, tomo: true };
+  delete l.panPronta;
+  setEtapa(l, 'pan_solicitada', 'Pedido de tomografia enviado: etapa PAN solicitada');
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+  await panMarcar(wa, l.id, { pan: 'perguntar', em: Date.now() + 60000 });
 }
 // Resposta dele a uma das perguntas: manda a mensagem e marca o próximo lembrete
 async function panResponder(conv, l, x, n) {
@@ -1216,8 +1232,11 @@ async function panLinha(row, st, cfg, a, agora) {
   if (d.manda || d.modelo) {
     try {
       const m = d.modelo && await modeloEmUso(CHAMAR.find(x => x.id === 'panoramica'));
-      if (m && (await modelosStatus())[m.nome]?.st !== 'APPROVED') throw new Error('a Meta ainda não aprovou o modelo');
-      if (m) await enviar({ para: st.wa, leadId: l.id, auto: true, passo: 'panlimite', template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: 'chamar|panoramica' } });
+      // Não há modelo da Meta para a tomografia: vai o de recado, com a mesma pergunta
+      const tomo = m && l.pan?.tomo ? comExame(l, 'Você conseguiu fazer a panorâmica?') : '', nome = sumiuNome(l.dadosLidos?.nome || conv.nome);
+      if (m && (await modelosStatus())[tomo ? RECADO.nome : m.nome]?.st !== 'APPROVED') throw new Error('a Meta ainda não aprovou o modelo');
+      if (tomo) await enviar({ para: st.wa, leadId: l.id, auto: true, passo: 'panlimite', template: { nome: RECADO.nome, texto: tarefaTexto(nome, tomo), params: tarefaPartes(nome, tomo) } });
+      else if (m) await enviar({ para: st.wa, leadId: l.id, auto: true, passo: 'panlimite', template: { nome: m.nome, texto: m.texto, botoes: m.botoes, toque: 'chamar|panoramica' } });
       else if (st.pan === 'perguntar') await panEnviar(st.wa, l.id, n, 'panquando', vaga, '', PAN_FIM);
       else if (st.pan === 'dia') await panEnviar(st.wa, l.id, n, 'panhoje', vaga);
       else await panEnviar(st.wa, l.id, n, st.pan === 'feito' ? 'panfeito' : 'panlimite', vaga, '', PAN_FEITO);
@@ -1234,7 +1253,7 @@ async function panLinha(row, st, cfg, a, agora) {
     const oque = st.pan === 'dia' ? 'Ficou de fazer a panorâmica hoje.' : st.pan === 'feito' ? 'Ficou de fazer a panorâmica hoje. Veja se deu certo.'
       : st.pan === 'assinar' ? 'O pedido da panorâmica ainda não foi enviado. Abra a conversa para assinar ou enviar.'
       : st.pan === 'limite' ? vaga ? `O prazo da panorâmica é ${panDia(vaga.prazo)} e o exame não chegou.` : 'Recebeu o pedido da panorâmica e o exame não chegou.' : 'As mensagens depois do pedido da panorâmica não saíram. Chame pelo sistema.';
-    await avisarAparelhos({ titulo: '🦷 ' + (l?.nome || conv.nome || conv.fone), texto: oque, wa: conv.wa, tag: `wa-${st.wa}-pan-${st.pan}`, grupo: 'wa-' + st.wa }).catch(() => {});
+    await avisarAparelhos({ titulo: '🦷 ' + (l?.nome || conv.nome || conv.fone), texto: comExame(l, oque), wa: conv.wa, tag: `wa-${st.wa}-pan-${st.pan}`, grupo: 'wa-' + st.wa }).catch(() => {});
   }
   return (d.manda || d.modelo) && !falha;
 }
@@ -2310,7 +2329,8 @@ module.exports = async (req, res) => {
       const saida = {};
       for (const p of PONTUAIS) {
         const x = await ler('pontual:' + p.id), msg = x?.id && (await ler(x.ck))?.msgs?.find(y => y.id === x.id);
-        saida[p.id] = x ? { st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n && !(p.levantar && Date.now() > p.ate) ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
+        const depois = p.seguirTomo && x?.ck ? ((await ler(x.ck))?.msgs || []).filter(y => y.passo === 'panquando').map(y => y.status) : null;
+        saida[p.id] = x ? { ...(depois ? { depois } : {}), st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n && !(p.levantar && Date.now() > p.ate) ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
       }
       return res.status(200).json(saida);
     }
