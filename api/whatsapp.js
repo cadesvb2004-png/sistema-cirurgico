@@ -1361,7 +1361,13 @@ async function panLinha(row, st, cfg, a, agora) {
 }
 // Boas-vindas com botões. Quem já chegou perguntando recebe a resposta no lugar da pergunta dos botões
 const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado ? { ligado: c.noite.ligado } : {}) } : {};
+// As boas-vindas saem uma vez só: saudou marca, na própria conversa, que elas já estão saindo (duas mensagens dele quase juntas pediam duas)
+const SAUDOU_MS = 120000;
 async function boasVindas(st, conv, cfg, passo) {
+  let vez = false;
+  const agora = Date.now();
+  await atualizarConv(`wa:conv:${st.wa}`, c => { vez = !(agora - (c.noite?.saudou || 0) < SAUDOU_MS); if (!vez) return false; c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, saudou: agora }; });
+  if (!vez) return;
   const n = noiteCfg(cfg, conv), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
   const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
   if (perfil && !perfil.implante && noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca'; // veio do anúncio do protocolo: a pergunta sai do mesmo jeito, mas o preço que ele pedir antes é o do protocolo
@@ -1376,12 +1382,12 @@ async function boasVindas(st, conv, cfg, passo) {
     const x = { ...conv, noite: { ...(conv.noite || {}), perfil } }, r = resposta ? perfilResposta(n, x, id, resposta, st.dia) : perfilAbrir(n, perfil);
     let vistos = [];
     if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
-    await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
+    await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
     await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta], 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
-  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
+  await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), id])] }, id, quanto); });
   await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta], 3);
   await anotarVagaNoLead(st.leadId, n, id);
 }
@@ -1532,6 +1538,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const vistos = [...(c.noite?.vistos || [])], hoje = new Date().toISOString().slice(0, 10);
     if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
+    if (id === 'inicio' && jaSaudamos(c)) { partes = null; id = null; } // as boas-vindas já saíram
     if (caro) c.noite = { ...(c.noite || {}), caro: caro.estado };
     if (!r?.pessoa && !caro) partes = noiteMaisDeUm(n, c, id, noiteLembrarDados(n, c, id, partes));
     const aj = !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
@@ -2015,6 +2022,11 @@ async function receber(value) {
       }
       let repetido = false;
       if (noiteMsg && noiteId === 'arquivo') await atualizarConv(ck, c => { repetido = jaRecebi(c); });
+      if (noiteMsg && noiteId === 'inicio') { // ainda sem as boas-vindas: saem as de sempre, uma vez só
+        repetido = true;
+        try { const c = await ler(ck); if (!jaSaudamos(c)) await boasVindas({ wa: digitos(conv.wa), leadId: l.id, dia: !naHora }, soRecomeco(c), cfg, aCfg.passos[0].id); }
+        catch (e) { console.error('boas-vindas', e.message); await naoSaiu('A resposta automática não saiu. Responda pelo sistema.'); }
+      }
       if (noiteMsg && !repetido) {
         try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: noiteId }, noiteMsg); }
         catch (e) { console.error('madrugada', e.message); await naoSaiu('A resposta automática não saiu. Responda pelo sistema.'); }
@@ -2301,6 +2313,7 @@ async function salvarPerfil(p) {
 }
 
 // Junta a mensagem recebida ao que está guardado agora (a conversa pode ter mudado desde a leitura)
+const jaSaudamos = c => (c?.msgs || []).some(m => m.de === 'clinica' && m.status !== 'failed') || Date.now() - (c?.noite?.saudou || 0) < SAUDOU_MS;
 async function gravarConvComMsg(ck, conv, msgId, quando) {
   const nova = conv.msgs.find(x => x.id === msgId);
   await mudarConv(ck, d => {
@@ -2310,7 +2323,10 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
     if (conv.filtro) d.filtro = conv.filtro;
     if (conv.recomeco) d.recomeco = conv.recomeco;
     if (conv.noite && [conv.recomeco, conv.noite.voltou?.em].includes(quando)) d.noite = conv.noite; // recomeçou agora: vale só o estado novo
-    else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
+    else if (conv.noite && d.noite?.saudou !== conv.noite.saudou && Date.now() - (d.noite?.saudou || 0) < SAUDOU_MS) { // as boas-vindas começaram depois da nossa leitura: não apaga a pergunta que elas deixaram em aberto
+      const { espera, ...lida } = conv.noite;
+      d.noite = { ...lida, ...d.noite, ...(lida.manual ? { manual: lida.manual } : {}), vistos: [...new Set([...(d.noite.vistos || []), ...(lida.vistos || [])])] };
+    } else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
     d.msgs = [...(d.msgs || []), nova].sort((a, b) => a.em - b.em).slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
     d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);
