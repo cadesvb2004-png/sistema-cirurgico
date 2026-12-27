@@ -24735,11 +24735,11 @@ async function mktTelegram(acao) {
   if (acao !== 'ver') mktWaAvisosMsg('');
   el.innerHTML = `<div style="padding:10px 12px;background:#f0f2f5;margin-bottom:10px;"><b>Caixa registradora com o celular bloqueado (Telegram)</b>` + (x.ligado
     ? `<p style="margin:6px 0 8px;">✓ ligado</p><button onclick="mktTelegram('desligar')" style="${PF_BTN_SEC}">Desligar no Telegram</button> <button onclick="mktWaAvisosTestar()" style="${PF_BTN_SEC}">Mandar teste</button>`
-    : x.robo ? `<ol style="margin:6px 0 10px 18px;padding:0;line-height:1.7;">
-        <li>No Telegram, abra a conversa com <a href="https://t.me/${escapeHtml(x.robo)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere;">@${escapeHtml(x.robo)}</a> e toque em <b>Iniciar</b>.</li>
-        <li>Mande este código para ele: <b style="font-size:18px;letter-spacing:2px;">${escapeHtml(x.codigo)}</b></li>
-        <li>Volte aqui e toque no botão abaixo.</li>
-      </ol><button onclick="mktTelegram('conferir')" style="${PF_BTN_PRI}">Já mandei o código</button>`
+    : x.robo ? `<p style="margin:6px 0 8px;">Faça pelo próprio celular:</p>
+      <p style="margin:0 0 10px;"><a href="https://t.me/${escapeHtml(x.robo)}?start=${escapeHtml(x.codigo)}" target="_blank" rel="noopener" style="${PF_BTN_PRI}display:inline-block;text-decoration:none;">1. Abrir o robô no Telegram</a></p>
+      <p style="margin:0 0 10px;">No Telegram, toque em <b>Iniciar</b>, embaixo na tela. Depois volte aqui.</p>
+      <p style="margin:0 0 10px;"><button onclick="mktTelegram('conferir')" style="${PF_BTN_PRI}">2. Já toquei em Iniciar</button></p>
+      <p class="form-hint" style="margin:0;overflow-wrap:anywhere;">Não abriu? Procure <b>@${escapeHtml(x.robo)}</b> na busca do Telegram, toque em Iniciar e mande o código <b>${escapeHtml(x.codigo)}</b>.</p>`
     : `<p style="margin:6px 0 8px;">Desligado</p><button onclick="mktTelegram('ver')" style="${PF_BTN_SEC}">Ligar no Telegram</button>`) + '</div>';
 }
 function mktWaAvisosMsg(t, erro) { const el = document.getElementById('mktWaAvisosMsg'); if (el) { el.textContent = t; el.style.color = erro ? '#ea0038' : ''; } }
