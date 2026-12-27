@@ -2211,6 +2211,7 @@ module.exports = async (req, res) => {
   // "Aquecer": o sistema chama isto ao abrir uma conversa, para a função já estar acordada na hora de enviar
   if (req.method === 'GET' && q.ping !== undefined) return res.status(200).json({ ok: true });
   try {
+    if (req.method === 'GET' && q.telegram !== undefined) return res.status(200).json(await telegram.conferir());
     // Verificação do webhook pela Meta
     if (req.method === 'GET' && q['hub.mode']) {
       if (q['hub.mode'] === 'subscribe' && VERIFY && iguais(q['hub.verify_token'] || '', VERIFY)) return res.status(200).send(String(q['hub.challenge'] || ''));
