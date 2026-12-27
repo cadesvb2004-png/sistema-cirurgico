@@ -25,7 +25,7 @@ const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } 
 const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
-const { perguntouIdentidade } = require('../lib/identidade.js');
+const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
 const { semSaidaAgora } = require('../lib/restricao.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
@@ -1289,7 +1289,8 @@ async function depoisOuAgora(tarefa) {
 const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
 // Perguntou o nome ou o CRO do dentista (lib/identidade.js): nada é respondido, o automático desliga nesta conversa e o celular da clínica avisa.
 // De madrugada o aviso fica para as 6h, como os outros (l.avisarManha)
-const PERGUNTOU = o => `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
+// 'sala': perguntou a sala, o andar ou o endereço completo, que ainda não estão nos textos (Dr. Cádes, 27/12/2026)
+const PERGUNTOU = o => o === 'sala' ? 'Perguntou a sala, o andar ou o endereço completo. O automático parou nesta conversa: responda você' : `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
 // Quer uma pessoa: o aviso do celular diz isso no título. De madrugada ele fica para as 6h
 // 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
 const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
@@ -1299,12 +1300,14 @@ function chamarAtendente(aviso, l, naHora, texto = QUER_ATENDENTE) {
   if (naHora) l.avisarManha = { ...aviso, mudo: false };
 }
 function identidadeNoLead(l, conv, o, dito) {
-  hist(l, `Perguntou o ${o || 'nome ou CRO'} do dentista: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
-  if (!l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
-  const g = 'wa-' + digitos(conv.wa), av = { titulo: '🪪 ' + (l.nome || conv.nome || conv.fone), texto: PERGUNTOU(o), wa: conv.wa, tag: g + '-identidade', grupo: g };
+  hist(l, `Perguntou ${o === 'sala' ? 'a sala, o andar ou o endereço completo' : `o ${o || 'nome ou CRO'} do dentista`}: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
+  if (o === 'sala') marcarAtendente(l); // fica em Aguardando atendimento até a clínica responder
+  else if (!l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
+  const g = 'wa-' + digitos(conv.wa), av = { titulo: (o === 'sala' ? '📍 ' : '🪪 ') + (l.nome || conv.nome || conv.fone), texto: PERGUNTOU(o), wa: conv.wa, tag: g + '-identidade', grupo: g };
   if (horaBrasilia(Date.now()) < 6) { l.avisarManha = av; return null; }
   return av;
 }
+const soOEndereco = n => [{ texto: emPartes(n.mensagens.find(x => x.id === 'local').texto)[0] }];
 const semLembretes = async wa => { for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`, `auto:desp:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message)); };
 // 'valorde', 'precoestranho' e 'valor' (os R$ 700 do anúncio) terminam com botões próprios, que levam à resposta: ficam como estão
 const panFechar = (l, partes, id) => !['valorde', 'valor', 'precoestranho'].includes(id) && l?.etapa === 'pan_solicitada' && l.pan?.enviadoEm && partes?.length
@@ -1328,10 +1331,11 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const l = vale && await ler(`lead:${leadId}`);
     if (!l) return;
     await semLembretes(digitos(conv.wa));
-    const av = identidadeNoLead(l, conv, '', conv.msgs.find(x => x.id === msgId)?.texto);
+    const av = identidadeNoLead(l, conv, r.identidade === 'sala' ? 'sala' : '', conv.msgs.find(x => x.id === msgId)?.texto);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await avisarTelas([digitos(conv.wa)]);
     if (av) await avisarAparelhos(av).catch(e => console.error('push', e.message));
+    if (r.identidade === 'sala' && !jaTemEndereco(conv)) await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: 'local' }, soOEndereco(n)).catch(e => console.error('ia', e.message));
     return;
   }
   if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
@@ -1601,7 +1605,9 @@ async function receber(value) {
         if (l.etapa === 'manual') setEtapa(l, 'conversa', 'Etapa: Em conversa');
       }
     }
-    const identidade = m.type === 'text' && !fora ? perguntouIdentidade(r.texto) : '';
+    const identidade = m.type === 'text' && !fora ? perguntouIdentidade(r.texto) || (perguntouSala(conv, r.texto) ? 'sala' : '') : '';
+    // Perguntou a sala sem ter recebido o endereço: o endereço sai, e depois o automático para
+    const soEndereco = identidade === 'sala' && !jaTemEndereco(conv) && aCfg.ativo && !noiteAssumida(conv) && !l.pid && !l.optout && (madrugada || botaoAuto || !!conv.noite?.ligado);
     if (identidade) {
       const { ligado, ...noite } = conv.noite || {};
       conv.noite = { vistos: [], ...noite, em: noite.em || quando, manual: quando };
@@ -1744,7 +1750,10 @@ async function receber(value) {
     }
     if (pedeMotivo) { perfil = null; iaReserva = null; noiteId = 'motivo'; conv.noite = { ...(conv.noite || {}), motivo: { em: quando, ...(msgNova.botao === 'n|encerraratend' || /encerrar/i.test(msgNova.texto || '') ? { agendar: true } : msgNova.botao === 'n|desistir' ? { desistir: true } : {}) } }; aviso.mudo = true; }
     if (iaReserva && conv.noite?.motivo && !conv.noite.motivo.m) iaReserva.regra = null;
-    if (despede) {
+    if (soEndereco) { // só o endereço, sem botões: daqui em diante quem responde é uma pessoa
+      noiteId = 'local'; noiteMsg = soOEndereco(nCfg);
+      conv.noite.vistos = [...new Set([...conv.noite.vistos, 'local'])];
+    } else if (despede) {
       noiteMsg = conv.noite.desp && quando - conv.noite.desp.em < 15000 ? null : despedidaPartes(nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome)); // tocou duas vezes
       hist(l, 'Já tinha escolhido a forma de pagamento e encerrou o atendimento: o sistema se despediu');
       if (!conv.noite.vistos.includes('analisou')) await despedidaMarcar(conv, l, quando); // a mensagem de 24 horas sai uma vez só
