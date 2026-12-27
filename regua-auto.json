@@ -51,7 +51,7 @@
     "madrugada": 1,
     "manha": 8,
     "desistir": 7,
-    "orcamento": [3, 7],
+    "orcamento": [3, 120],
     "local": [4, 1080],
     "precisa": [4, 1080],
     "preco": [4],
@@ -84,7 +84,7 @@
         "{nome}, pode escrever a sua dúvida, estou por aqui",
         "{nome}, ainda ficou com alguma dúvida sobre o implante?"
       ],
-      "depoispreco": ["{nome}, conseguiu ver o valor? O que você achou?", "{nome}, se alguma coisa não ficou boa para você, me conta aqui\n\nO que pesou mais?"],
+      "depoispreco": ["{nome}, conseguiu ver o valor? O que você achou do nosso orçamento?", "{nome}, se quiser conversar melhor sobre o seu orçamento, estou aqui à disposição"],
       "carofoto": ["Se for mais fácil, é só enviar a foto por aqui mesmo", "Oi, {nome}! Conseguiu encontrar o orçamento? Se preferir, pode deixar para me enviar outro dia, sem problema nenhum"],
       "completo": "{nome}, conseguiu ver a mensagem? Quer saber o valor do implante completo, já com a coroa?",
       "caropartes": "{nome}, se o valor pesou, tem um caminho que muita gente usa: fazer o protocolo *por partes*. Posso te explicar como funciona?",

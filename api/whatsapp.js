@@ -343,14 +343,17 @@ function autoDecidir(st, conv, a, agora) {
 // Uma vez por hora. Modelo aprovado (a.modelos) só sai com a janela grátis do anúncio aberta: conv.gratisAte vem do
 // aviso da própria Meta, nunca de conta nossa. Sem resposta em a.desistir dias, o lead vai para Perdido e é arquivado.
 const DIA = 24 * 3600000;
+// Perdido porque recebeu o orçamento e não respondeu: recebe os mesmos modelos, e continua em Perdido (Dr. Cádes, 27/12/2026)
+const naReguaPerdido = l => l.etapa === 'perdido' && !!l.reguaPerdido && l.reguaPerdido === l.etapaEm && !l.pid;
 function silencioDecidir(l, conv, a, agora) {
-  if (!conv || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa)) return null;
+  const perdido = naReguaPerdido(l);
+  if (!conv || l.optout || !perdido && !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa)) return null;
   const msgs = conv.msgs || [], clinica = msgs.filter(m => m.de === 'clinica' && m.status !== 'failed');
   if (l.retorno && !l.retorno.avisado) return null; // combinou um dia para falar
-  if (sumiuDesistiu(conv, a, agora)) return { perdido: true };
-  if (!clinica.length || msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
+  if (!perdido && sumiuDesistiu(conv, a, agora)) return { perdido: true };
+  if (!clinica.length || perdido && msgs[msgs.length - 1].de === 'paciente' || !perdido && msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0, ...clinica.filter(m => m.passo === 'tarefa').map(m => m.em)); // a tarefa do doutor recomeça a contagem
-  if (a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
+  if (!perdido && a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
   if (!autoNaJanela(a, agora) || !(conv.gratisAte > agora + 3600000)) return null;
   // Datas sem modelo (a.semModelo, ex.: Natal): sai no dia seguinte. E nunca antes de a.modeloDesde horas
   if ((a.semModelo || []).includes(diaBrasilia(agora)) || horaBrasilia(agora) < (a.modeloDesde || 0)) return null;
@@ -753,7 +756,7 @@ async function varrerSilencio(a, agora) {
         await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {});
       }
     }
-    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa)) continue;
+    if (!x.wa || agora - (x.criadoEmMs || agora) < DIA || !naReguaPerdido(x) && !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa)) continue;
     try {
       const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
       const d = l && silencioDecidir(l, conv, a, agora);
@@ -1071,7 +1074,11 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     return false;
   }
   if (d.perder) {
-    if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
+    if (d.orc && l.etapa !== 'negociacao') { // quem recebeu um orçamento feito pela clínica continua em negociação
+      aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'recebeu o orçamento e não respondeu' });
+      l.reguaPerdido = l.etapaEm; // recebe os modelos do 3º e do 6º dia (silencioDecidir)
+    } else if (d.orc) ;
+    else if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
     else if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
     else aplicarDesfecho(l, comMotivo(conv, { motivo: 'Não tem interesse', porque: d.onde.id === 'motivo' ? `tocou em "${conv.noite?.motivo?.agendar ? 'Encerrar atendimento' : conv.noite?.motivo?.desistir ? 'Quero desistir' : 'Não tenho interesse'}" e não disse o motivo` : 'não respondeu depois que tentamos contornar' }));
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
@@ -1079,11 +1086,11 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     return false;
   }
   const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
-  const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia);
+  const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia, d.vez);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
   const continuar = d.onde.id === 'continuar' && !d.vez;
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
-  const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
+  const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && !a.sumiu.orcamento && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
   const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuPergunta(a, d.onde, d.vez, pergunta) || sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e, se for necessário, o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
