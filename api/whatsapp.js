@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -1288,24 +1288,22 @@ async function depoisOuAgora(tarefa) {
 // responde, já lendo todas. Se uma pessoa da clínica escrever nesse meio-tempo, não manda nada.
 const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
 // Perguntou o nome ou o CRO do dentista (lib/identidade.js): nada é respondido, o automático desliga nesta conversa e o celular da clínica avisa.
-// De madrugada o aviso fica para as 6h, como os outros (l.avisarManha)
+// O aviso toca na hora, 24 horas por dia: só os lembretes ao lead não saem de madrugada (Dr. Cádes, 27/12/2026)
 // 'sala': perguntou a sala, o andar ou o endereço completo, que ainda não estão nos textos (Dr. Cádes, 27/12/2026)
 const PERGUNTOU = o => o === 'sala' ? 'Perguntou a sala, o andar ou o endereço completo. O automático parou nesta conversa: responda você' : `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
-// Quer uma pessoa: o aviso do celular diz isso no título. De madrugada ele fica para as 6h
+// Quer uma pessoa: o aviso do celular diz isso no título
 // 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
 const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
 const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : QUER_ATENDENTE;
-function chamarAtendente(aviso, l, naHora, texto = QUER_ATENDENTE) {
-  Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: naHora });
-  if (naHora) l.avisarManha = { ...aviso, mudo: false };
+function chamarAtendente(aviso, l, texto = QUER_ATENDENTE) {
+  Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
 }
 function identidadeNoLead(l, conv, o, dito) {
   hist(l, `Perguntou ${o === 'sala' ? 'a sala, o andar ou o endereço completo' : `o ${o || 'nome ou CRO'} do dentista`}: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
   if (o === 'sala') marcarAtendente(l); // fica em Aguardando atendimento até a clínica responder
   else if (!l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa'].includes(l.etapa)) setEtapa(l, 'manual', 'Etapa: Conversa manual');
-  const g = 'wa-' + digitos(conv.wa), av = { titulo: (o === 'sala' ? '📍 ' : '🪪 ') + (l.nome || conv.nome || conv.fone), texto: PERGUNTOU(o), wa: conv.wa, tag: g + '-identidade', grupo: g };
-  if (horaBrasilia(Date.now()) < 6) { l.avisarManha = av; return null; }
-  return av;
+  const g = 'wa-' + digitos(conv.wa);
+  return { titulo: (o === 'sala' ? '📍 ' : '🪪 ') + (l.nome || conv.nome || conv.fone), texto: PERGUNTOU(o), wa: conv.wa, tag: g + '-identidade', grupo: g };
 }
 const soOEndereco = n => [{ texto: emPartes(n.mensagens.find(x => x.id === 'local').texto)[0] }];
 const semLembretes = async wa => { for (const k of [`auto:${wa}`, `auto:sumiu:${wa}`, `auto:volta:${wa}`, `auto:desp:${wa}`]) await supa(`/images?key=eq.${encodeURIComponent(k)}`, { method: 'DELETE' }).catch(e => console.error('automático', e.message)); };
@@ -1334,7 +1332,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const av = identidadeNoLead(l, conv, r.identidade === 'sala' ? 'sala' : '', conv.msgs.find(x => x.id === msgId)?.texto);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await avisarTelas([digitos(conv.wa)]);
-    if (av) await avisarAparelhos(av).catch(e => console.error('push', e.message));
+    await avisarAparelhos(av).catch(e => console.error('push', e.message));
     if (r.identidade === 'sala' && !jaTemEndereco(conv)) await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: 'local' }, soOEndereco(n)).catch(e => console.error('ia', e.message));
     return;
   }
@@ -1376,7 +1374,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
-  if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, !dia, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -1392,7 +1390,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     catch (e) { console.error('ia envio', e.message); avisar = true; reserva.aviso.texto = 'A resposta automática não saiu. Responda pelo sistema.'; }
   }
   if (PLANO[id]) await panAutomatico(ck, leadId, n, dia).catch(e => console.error('pan', e.message));
-  if (avisar && dia) await avisarAparelhos(reserva.aviso).catch(e => console.error('push', e.message));
+  if (avisar) await avisarAparelhos(reserva.aviso).catch(e => console.error('push', e.message));
 }
 
 // Imagem que veio quando o assunto é o exame. Parece raio-X ou tomografia, ou ficou a dúvida: segue como antes e o celular da clínica avisa.
@@ -1447,7 +1445,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
   }
   let falhou = false;
   if (partes) try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId, auto: true, noite }, partes); } catch (e) { falhou = true; console.error('foto', e.message); }
-  if (calado || foto.madrugada && !falhou || recusa && partes && !falhou && tipo === 'outra') return;
+  if (calado || recusa && partes && !falhou && tipo === 'outra') return;
   await avisarAparelhos({ ...foto.aviso, mudo: false, texto: falhou ? 'Mandou uma imagem e a resposta automática não saiu.' : { exame: 'Mandou uma imagem que parece o raio-X ou a tomografia', boca: 'Mandou uma foto dos dentes. O sistema pediu o exame', outra: 'Mandou de novo uma imagem que não parece o exame. Responda pelo sistema', duvida: 'Mandou uma imagem. Confira se é o exame' }[tipo] }).catch(e => console.error('push', e.message));
 }
 
@@ -1613,7 +1611,7 @@ async function receber(value) {
       conv.noite = { vistos: [], ...noite, em: noite.em || quando, manual: quando };
       delete conv.filtro; leadNovo = false; pedeMotivo = false; voltou = false; filtroManda = false;
       const av = identidadeNoLead(l, conv, identidade, r.texto);
-      if (av) Object.assign(aviso, av, { mudo: false }); else aviso.mudo = true;
+      Object.assign(aviso, av, { mudo: false });
       await semLembretes(digitos(wa));
     }
     if (leadNovo) {
@@ -1702,7 +1700,7 @@ async function receber(value) {
           const av = caroAviso(l, conv, c, nCfg);
           hist(l, 'Quer que o doutor veja a condição. ' + caroOpcoes(nCfg, noiteQuanto(conv)));
           setEtapa(l, 'proposta', 'Etapa: Proposta'); // espera o doutor: fora da IA e dos lembretes
-          if (madrugada) l.contraproposta.avisar = av; else Object.assign(aviso, av, { mudo: false });
+          Object.assign(aviso, av, { mudo: false });
         }
         // Já tinha escolhido como pagar: não vai para Perdido, espera a mensagem de 24 horas
         const espera24 = escolheuPagar(conv) && c.p === 'caroencerrar' && (escolha || caro.encerra);
@@ -1719,16 +1717,17 @@ async function receber(value) {
     else if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
-      perfil = ent ? null : perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
+      const continua = !ent && msgNova.botao === 'n|orcamento' && /^continuar/i.test(msgNova.texto || '') ? continuarOrcamento(nCfg, conv) : null;
+      perfil = ent ? null : continua || perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
       if (perfil?.partes) {
         aviso.mudo = true;
-        if (perfil.boca && !madrugada) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
+        if (perfil.boca) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
       } else noiteId = ent ? ent.id : msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
-      if (madrugada || (peloBotao && noiteId && noiteInforma(noiteId))) aviso.mudo = true;
+      if ((madrugada || peloBotao) && noiteId && noiteInforma(noiteId)) aviso.mudo = true;
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
@@ -1745,8 +1744,8 @@ async function receber(value) {
         saudacao = emPartes(nCfg.mensagens.find(x => x.id === 'voltou').texto.replace('{cumprimento}', (oi ? oi.texto : 'Oi') + (nome ? ', ' + nome : '')).replace('Tudo bem?', oi?.perguntou ? 'Tudo bem sim, obrigado' : 'Tudo bem?')).map(texto => ({ texto }));
         iaReserva = null; noiteId = null; perfil = null;
       }
-      aviso.mudo = madrugada;
-      if (!madrugada) aviso.texto = `${aviso.texto || 'Mandou mensagem'} (estava em Perdido, o atendimento automático está respondendo)`;
+      aviso.mudo = false;
+      aviso.texto = `${aviso.texto || 'Mandou mensagem'} (estava em Perdido, o atendimento automático está respondendo)`;
     }
     if (pedeMotivo) { perfil = null; iaReserva = null; noiteId = 'motivo'; conv.noite = { ...(conv.noite || {}), motivo: { em: quando, ...(msgNova.botao === 'n|encerraratend' || /encerrar/i.test(msgNova.texto || '') ? { agendar: true } : msgNova.botao === 'n|desistir' ? { desistir: true } : {}) } }; aviso.mudo = true; }
     if (iaReserva && conv.noite?.motivo && !conv.noite.motivo.m) iaReserva.regra = null;
@@ -1770,12 +1769,12 @@ async function receber(value) {
       if (noiteId === 'precoestranho') noiteMsg = comNome(noiteMsg, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (noiteId === 'raiovalor' || msgNova.botao === 'n|valorimplante' || msgNova.tipo === 'text' && !msgNova.botao && noiteValorExame(conv, msgNova.texto) === 'valor') noiteMsg = panFechar(l, noiteMsg, noiteId);
       const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
-      if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca && !madrugada) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
+      if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       const pagou = perfilPagamento(noiteId), linhaPag = pagou && perfilNaFicha(l, pagou);
       if (linhaPag && !toque) hist(l, linhaPag);
-      if (['pgpix', 'pgposso'].includes(noiteId) && !madrugada) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
+      if (['pgpix', 'pgposso'].includes(noiteId)) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'outradata') { hist(l, `Quer outra data para a consulta: "${String(r.texto).slice(0, 200)}". Agendamento manual`); aviso.mudo = false; aviso.texto = 'Quer outra data para a consulta. Faça o agendamento manual.'; }
-      if (COM_ATENDENTE.includes(noiteId)) { const quer = querAtendente(noiteId, semCartao ? `R$ ${semCartao.e}${semCartao.k ? ` e o restante em ${semCartao.k} vezes` : ''}` : r.texto); hist(l, quer); marcarAtendente(l); chamarAtendente(aviso, l, naHora, quer); }
+      if (COM_ATENDENTE.includes(noiteId)) { const quer = querAtendente(noiteId, semCartao ? `R$ ${semCartao.e}${semCartao.k ? ` e o restante em ${semCartao.k} vezes` : ''}` : r.texto); hist(l, quer); marcarAtendente(l); chamarAtendente(aviso, l, quer); }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (COM_ATENDENTE.includes(noiteId)) conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
@@ -1794,7 +1793,7 @@ async function receber(value) {
     // Pedimos o exame e veio uma imagem: antes de responder "Recebi!", vê se parece raio-X ou tomografia (fotoConferir)
     if (!caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
       && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['proximos', 'comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
-      foto = { id: m.id, midia: msgNova.midia, partes: noiteMsg, noite: noiteId, perguntou: perguntouExame, pan: l.etapa === 'pan_solicitada', madrugada, aviso: { ...aviso } };
+      foto = { id: m.id, midia: msgNova.midia, partes: noiteMsg, noite: noiteId, perguntou: perguntouExame, pan: l.etapa === 'pan_solicitada', aviso: { ...aviso } };
       noiteMsg = null; aviso.mudo = true;
     }
     // Uma pessoa da clínica já está na conversa e ele disse o dia em que volta: só anota, sem responder
@@ -1806,9 +1805,7 @@ async function receber(value) {
     conv.leadId = l.id;
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
-    const antesDosDados = avisos.length;
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
-    if (aviso.mudo && madrugada) avisos.slice(antesDosDados).forEach(a => { a.mudo = true; });
     // As mensagens saem depois de responder à Meta: com a pausa entre elas, a Meta desistiria de esperar e mandaria tudo de novo
     const naoSaiu = texto => avisarAparelhos({ ...aviso, mudo: false, texto }).catch(e => console.error('push', e.message));
     const temPlano = conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type);
@@ -2008,12 +2005,12 @@ async function enviar(b) {
     const { botao, itens } = b.interativo.lista; // limites da Meta: 10 opções, 24 letras no título, 72 na explicação
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'list', body: { text: String(b.interativo.texto).slice(0, 1024) },
       action: { button: String(botao).slice(0, 20), sections: [{ rows: itens.slice(0, 10).map(x => ({ id: x.id, title: String(x.t).slice(0, 24), ...(x.d ? { description: String(x.d).slice(0, 72) } : {}) })) }] } } };
-    resumo = { texto: b.interativo.texto, botoes: itens.map(x => x.t), lista: true };
+    resumo = { texto: b.interativo.texto, botoes: itens.map(x => x.t), ids: itens.map(x => x.id), lista: true };
   } else if (b.interativo) {
     const botoes = b.interativo.botoes.slice(0, 3); // limites da Meta: 3 botões, 20 letras cada
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'button', body: { text: String(b.interativo.texto).slice(0, 1024) },
       action: { buttons: botoes.map(x => ({ type: 'reply', reply: { id: x.id, title: String(x.t).slice(0, 20) } })) } } };
-    resumo = { texto: b.interativo.texto, botoes: botoes.map(x => x.t) };
+    resumo = { texto: b.interativo.texto, botoes: botoes.map(x => x.t), ids: botoes.map(x => x.id) };
   } else if (b.documento && b.documento.b64) {
     const m = await subirPdf(b.documento), legenda = String(b.texto || '').trim().slice(0, 1024);
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'document', document: { id: m.id, filename: m.nome, ...(legenda ? { caption: legenda } : {}) } };
