@@ -19,7 +19,7 @@ const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.j
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
-const { pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
+const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
@@ -468,6 +468,32 @@ async function pontuaisRodar(agora) {
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
+    if (p.pedidoTomo) { // o doutor pediu a tomografia da maxila total para quem está na conversa agora; só sai se for uma pessoa só, com nome e nascimento
+      const n = {}, achados = [];
+      let st = 'naoenviou';
+      try {
+        for (const x of leads.filter(x => x.wa && !x.optout && x.ultimaMsgEm >= p.pedidoTomo.de)) {
+          const conv = await ler(`wa:conv:${digitos(x.wa)}`);
+          if (conv && [x.nome, x.dadosLidos?.nome, conv.nome].some(t => p.pedidoTomo.nome.test(semAcento(t || '')))) achados.push({ x, conv });
+        }
+        n.achados = achados.length;
+        if (achados.length === 1) {
+          const { x, conv } = achados[0], l = await ler(`lead:${x.id}`), lido = dadosDaConversa(conv.msgs || []) || {}, d = noiteDados(conv) || {};
+          const nome = lido.nome || d.nome || l.dadosLidos?.nome || '', nascimento = l.nascimento || lido.nascimento || d.nascimento || l.dadosLidos?.nascimento || '';
+          Object.assign(n, { nome: nome.split(' ').filter(Boolean).length, perfil: String(l.nome || '').split(' ').filter(Boolean).length, nascimento: !!nascimento, paciente: !!l.pid, etapa: l.etapa, plano: conv.noite?.plano || '', pan: !!l.pan?.enviadoEm, aberta: agora - (conv.ultimaRecebidaEm || 0) < DIA - 60000 });
+          if (n.nome > 1 && p.pedidoTomo.nome.test(semAcento(nome)) && nascimento && n.plano !== 'sim' && n.aberta) {
+            const primeiro = nome.split(' ')[0], base = { para: conv.wa, leadId: l.id, auto: true, noite: 'tomopedido' };
+            ck = `wa:conv:${digitos(conv.wa)}`;
+            ({ id } = await enviar({ ...base, texto: p.pedidoTomo.texto.replace('{nome}', primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()), documento: { nome: pedidoTomoNome(nome), b64: pedidoTomo({ nome, nascimento, fone: l.fone }).toString('base64') } }));
+            st = 'enviada';
+            hist(l, 'Pedido de tomografia da maxila total enviado a pedido do doutor');
+            await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          }
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); console.error('pedido tomo', e.message); }
+      await gravar(K, { st, em: agora, id, ck, n }, agora);
       continue;
     }
     if (p.pedidoPan) { // o doutor pediu para enviar o pedido da panorâmica a quem acabou de mandar os dados; só sai se for uma pessoa só
