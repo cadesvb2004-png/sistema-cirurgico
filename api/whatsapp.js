@@ -297,6 +297,9 @@ function autoCfg(cfg) {
   a.sumiu = { ...AUTO_PADRAO.sumiu, ligado: cfg?.auto?.sumiu?.ligado ?? AUTO_PADRAO.sumiu.ligado, min: cfg?.auto?.sumiu?.min?.length === AUTO_PADRAO.sumiu.min.length ? cfg.auto.sumiu.min : AUTO_PADRAO.sumiu.min }; // na Régua só mudam os tempos e o ligar/desligar
   return { ...a, ativo: !!a.ligado && !!String(a.passos?.[0]?.texto || '').trim() };
 }
+// Teste de texto num lembrete (27/12/2026 a 10/01/2027): metade dos leads recebe o texto novo. O grupo sai do penúltimo número do telefone,
+// porque o último já separa botões e lista nas perguntas iniciais. O id de cada texto fica na mensagem (passo), para contar as respostas depois
+const passoTeste = (p, wa) => { const t = AUTO_PADRAO.passos.find(x => x.id === p.id)?.teste; return t && Number(String(wa).slice(-2, -1)) % 2 === 0 ? { ...p, ...t } : p; };
 const horaBrasilia = t => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }).format(new Date(t)));
 const diaBrasilia = t => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(t)); // 2026-12-25
 const autoNaJanela = (a, t) => { const h = horaBrasilia(t); return h >= a.ini && h < a.fim; };
@@ -1230,7 +1233,7 @@ async function autoLinha(row, cfg, a) {
   if (!reservou || !reservou.length) return false;
   const f = filtroCfg(cfg), pergunta = st.filtro && (d.pend || d.passo === 0), noite = st.madrugada && d.passo === 0;
   if (d.pend) { await filtroMandar(conv, f, st.leadId); return true; }
-  const p = pergunta ? { ...a.passos[0], titulo: 'Primeira pergunta do filtro' } : noite ? { ...a.passos[0], titulo: 'Boas-vindas com botões' } : a.passos[d.passo];
+  const p = pergunta ? { ...a.passos[0], titulo: 'Primeira pergunta do filtro' } : noite ? { ...a.passos[0], titulo: 'Boas-vindas com botões' } : passoTeste(a.passos[d.passo], st.wa);
   let falha = '';
   try {
     if (pergunta) await filtroMandar(conv, f, st.leadId);

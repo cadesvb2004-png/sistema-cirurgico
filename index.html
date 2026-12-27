@@ -23229,6 +23229,7 @@ function mktHtmlAuto(a, f) {
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea>
       ${p.botoes?.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${p.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
+      ${(t => t ? `<div class="form-hint" style="margin:10px 0 4px;">Em teste até 10/01/2027: metade dos leads recebe este outro texto, com os botões <b>${escapeHtml(t.botoes.join(' e '))}</b>:</div><div style="overflow-wrap:anywhere;">${escapeHtml(t.texto)}</div>` : '')(mkt.autoPadrao?.passos?.find(x => x.id === p.id)?.teste)}
       ${p.depois ? `<div class="form-hint" style="margin:10px 0 4px;">Logo em seguida, com o botão <b>${escapeHtml(p.depois.botoes.join(', '))}</b>:</div>
       <textarea class="form-input" rows="2" onchange="mktAutoDepois(${i},this.value)">${escapeHtml(p.depois.texto)}</textarea>
       <div class="form-hint" style="margin:10px 0 4px;">Quando ele toca em "Não tenho interesse", vai para Perdido, a conversa é arquivada e ele recebe:</div>
