@@ -70,6 +70,26 @@
       "texto": "Quer fazer um orçamento ou tirar alguma dúvida?"
     },
     {
+      "id": "pfddd",
+      "titulo": "DDD diferente de 61 e 62: antes de tudo, pergunta se consegue fazer em Brasília (botões: Sim, em Brasília e Não consigo ir)",
+      "texto": "Vi que o seu DDD é de outra região. Nossa clínica fica em Brasília, na Asa Norte\n\nVocê consegue fazer o seu tratamento aqui em Brasília?"
+    },
+    {
+      "id": "pfdddsim",
+      "titulo": "DDD de fora: consegue fazer em Brasília (depois vem a pergunta 1)",
+      "texto": "Que bom! Então vamos continuar"
+    },
+    {
+      "id": "pfdddmora",
+      "titulo": "DDD de fora: disse que mora em outro lugar, sem dizer se consegue vir",
+      "texto": "Entendi! E você consegue vir a Brasília para fazer o tratamento?"
+    },
+    {
+      "id": "pfdddnao",
+      "titulo": "DDD de fora: não consegue vir (vai para Perdido, motivo Distância / localização)",
+      "texto": "Tudo bem, obrigado por avisar! Se um dia você puder vir a Brasília, é só me chamar por aqui"
+    },
+    {
       "id": "pfimplante",
       "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Tirar dúvida)",
       "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"

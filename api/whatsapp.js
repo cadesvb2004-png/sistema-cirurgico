@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { dddFora, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -1364,12 +1364,31 @@ const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado
 // As boas-vindas saem uma vez só: saudou marca, na própria conversa, que elas já estão saindo (duas mensagens dele quase juntas pediam duas)
 const SAUDOU_MS = 120000;
 async function boasVindas(st, conv, cfg, passo) {
-  let vez = false;
+  let vez = false, todas = null;
   const agora = Date.now();
-  await atualizarConv(`wa:conv:${st.wa}`, c => { vez = !(agora - (c.noite?.saudou || 0) < SAUDOU_MS); if (!vez) return false; c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, saudou: agora }; });
+  await atualizarConv(`wa:conv:${st.wa}`, c => { vez = st.depois ? !c.noite?.perfil?.dddOk : !(agora - (c.noite?.saudou || 0) < SAUDOU_MS); if (!vez) return false; c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, saudou: agora }; if (st.depois) c.noite.perfil = { ...(c.noite.perfil || perfilNovo(st.wa)), dddOk: true }; });
   if (!vez) return;
   const n = noiteCfg(cfg, conv), base = { para: st.wa, leadId: st.leadId, passo, auto: true }, inicio = noiteMensagem(n, 'inicio', [], st.dia);
-  const perfil = n.perfil ? perfilNovo(st.wa) : null, contou = perfil ? perfilAntes(perfil, noiteEscreveuAntes(conv)) : {};
+  const perfil = !n.perfil ? null : st.depois ? { ...perfilNovo(st.wa), ...(conv.noite?.perfil || {}), q: 'pfimplante', dddOk: true } : perfilNovo(st.wa);
+  // DDD de fora: antes de tudo, pergunta se consegue fazer em Brasília (Dr. Cádes, 27/12/2026). Quem responde que sim volta para cá (st.depois), sem a saudação
+  if (perfil && !st.depois && dddFora(st.wa)) {
+    const l = await ler(`lead:${st.leadId}`);
+    if (l?.perfil?.ddd !== 'dfsim') {
+      if (noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca';
+      perfil.q = 'pfddd';
+      if (l) { l.perfil = { v: perfil.v, em: perfil.em }; hist(l, 'DDD de fora de Brasília e Goiânia: perguntou se consegue fazer aqui'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+      const partes = perfilAbrir(n, perfil).partes;
+      if (!/^55/.test(st.wa) && partes[0].texto) partes[0].texto = partes[0].texto.replace('DDD', 'número');
+      await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = { ...livreDe(c), saudou: agora, em: c.noite?.em || agora, vistos: [...new Set([...(c.noite?.vistos || []), 'pfddd'])], perfil }; });
+      return enviarPartes({ ...base, noite: 'pfddd' }, [...inicio.slice(0, -1), ...partes], 3);
+    }
+  }
+  if (st.depois) { // o que ele perguntou antes da saudação ainda está sem resposta; o "sim" e o que já respondemos no meio não contam
+    const nossas = conv.msgs.filter(m => m.de === 'clinica' && m.status !== 'failed'), de = nossas[0]?.em || 0, ate = nossas[nossas.length - 1]?.em || 0;
+    todas = noiteEscreveuAntes(conv);
+    conv = { ...conv, msgs: conv.msgs.filter(m => m.de !== 'paciente' || m.em <= de || m.em > ate && /\?|\b(quanto|valor|pre[cç]o)\b/i.test(m.texto || '')) };
+  }
+  const contou = perfil ? perfilAntes(perfil, todas || noiteEscreveuAntes(conv)) : {};
   if (perfil && !perfil.implante && noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca'; // veio do anúncio do protocolo: a pergunta sai do mesmo jeito, mas o preço que ele pedir antes é o do protocolo
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
   if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
@@ -1378,12 +1397,12 @@ async function boasVindas(st, conv, cfg, passo) {
   }
   if (perfil) {
     const l = await ler(`lead:${st.leadId}`);
-    if (l) { l.perfil = { v: perfil.v, em: perfil.em }; const h = perfilNaFicha(l, contou); if (h) hist(l, h); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    if (l) { l.perfil = { v: perfil.v, em: perfil.em, ...(l.perfil?.ddd ? { ddd: l.perfil.ddd } : {}) }; const h = perfilNaFicha(l, contou); if (h) hist(l, h); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
     const x = { ...conv, noite: { ...(conv.noite || {}), perfil } }, r = resposta ? perfilResposta(n, x, id, resposta, st.dia) : perfilAbrir(n, perfil);
     let vistos = [];
     if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
     await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
-    await enviarPartes({ ...base, noite: id }, [...inicio.slice(0, -1), ...resposta], 3);
+    await enviarPartes({ ...base, noite: id }, [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
@@ -1914,6 +1933,7 @@ async function receber(value) {
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
+      if (perfil?.ddd === 'dfnao') aplicarDesfecho(l, { motivo: 'Distância / localização', porque: 'DDD de fora, não consegue fazer em Brasília' });
       if (perfil?.partes) {
         aviso.mudo = true;
         if (perfil.boca) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
@@ -2003,7 +2023,7 @@ async function receber(value) {
     // As mensagens saem depois de responder à Meta: com a pausa entre elas, a Meta desistiria de esperar e mandaria tudo de novo
     const naoSaiu = texto => avisarAparelhos({ ...aviso, mudo: false, texto }).catch(e => console.error('push', e.message));
     const temPlano = conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type);
-    if (recusou || volta || convite || pan || noiteMsg || temPlano) iaTarefas.push(async () => {
+    if (recusou || volta || convite || pan || noiteMsg || temPlano || perfil?.ddd) iaTarefas.push(async () => {
       if (recusou && !l.optout && aCfg.recusa) {
         try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(aCfg.recusa, conv.nome, cfg, aCfg)); }
         catch (e) { console.error('recusa', e.message); }
@@ -2019,6 +2039,10 @@ async function receber(value) {
       if (pan) {
         try { if (pan.duvida) await panLerComIA(ck, l.id, nCfg, aviso); else { await esperarVez(ck); await panResponder(conv, l, pan, nCfg); } }
         catch (e) { console.error('pan', e.message); await naoSaiu(aviso.texto + '. A resposta automática não saiu.'); }
+      }
+      if (perfil?.ddd === 'dfsim') {
+        try { await esperarVez(ck); await boasVindas({ wa: digitos(conv.wa), leadId: l.id, dia: !naHora, depois: true }, soRecomeco(await ler(ck)), cfg, aCfg.passos[0].id); }
+        catch (e) { console.error('ddd', e.message); await naoSaiu('Disse que consegue fazer em Brasília, mas a próxima pergunta não saiu. Responda pelo sistema.'); }
       }
       let repetido = false;
       if (noiteMsg && noiteId === 'arquivo') await atualizarConv(ck, c => { repetido = jaRecebi(c); });
