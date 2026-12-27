@@ -24720,10 +24720,27 @@ async function mktWaAvisos() {
       ${erro ? `<p style="color:#ea0038;">Não consegui falar com o servidor: ${escapeHtml(erro)}</p>` : ''}`;
   }
   const podeLigar = mktPushOk() && !(mktEhIOS() && !mktEhApp()) && chave;
-  finOverlay('mktWaAvisosOv', 'Avisos no celular', `<div data-keep-case>${corpo}<div id="mktWaAvisosMsg" class="form-hint" style="margin-top:8px;"></div></div>`,
+  finOverlay('mktWaAvisosOv', 'Avisos no celular', `<div data-keep-case>${corpo}<div id="mktTelegram"></div><div id="mktWaAvisosMsg" class="form-hint" style="margin-top:8px;"></div></div>`,
     podeLigar ? (sub && perm === 'granted'
       ? `<button onclick="mktWaAvisosDesligar()" style="${PF_BTN_SEC}">Desligar aqui</button><button onclick="mktWaAvisosTestar()" style="${PF_BTN_PRI}">Mandar teste</button>`
       : `<button onclick="mktWaAvisosLigar()" style="${PF_BTN_PRI}">Ligar avisos neste aparelho</button>`) : '');
+  mktTelegram('ver');
+}
+// Som de lead novo com o iPhone bloqueado: vai pelo Telegram, onde cada conversa pode ter um som próprio (lib/telegram.js)
+async function mktTelegram(acao) {
+  let x;
+  try { x = await mktWaPushPost({ telegram: acao }); } catch (e) { if (acao !== 'ver') mktWaAvisosMsg(e.message, true); return; }
+  const el = document.getElementById('mktTelegram');
+  if (!el || x.falta) return;
+  if (acao !== 'ver') mktWaAvisosMsg('');
+  el.innerHTML = `<div style="padding:10px 12px;background:#f0f2f5;margin-bottom:10px;"><b>Caixa registradora com o celular bloqueado (Telegram)</b>` + (x.ligado
+    ? `<p style="margin:6px 0 8px;">✓ ligado</p><button onclick="mktTelegram('desligar')" style="${PF_BTN_SEC}">Desligar no Telegram</button> <button onclick="mktWaAvisosTestar()" style="${PF_BTN_SEC}">Mandar teste</button>`
+    : x.robo ? `<ol style="margin:6px 0 10px 18px;padding:0;line-height:1.7;">
+        <li>No Telegram, abra a conversa com <a href="https://t.me/${escapeHtml(x.robo)}" target="_blank" rel="noopener" style="overflow-wrap:anywhere;">@${escapeHtml(x.robo)}</a> e toque em <b>Iniciar</b>.</li>
+        <li>Mande este código para ele: <b style="font-size:18px;letter-spacing:2px;">${escapeHtml(x.codigo)}</b></li>
+        <li>Volte aqui e toque no botão abaixo.</li>
+      </ol><button onclick="mktTelegram('conferir')" style="${PF_BTN_PRI}">Já mandei o código</button>`
+    : `<p style="margin:6px 0 8px;">Desligado</p><button onclick="mktTelegram('ver')" style="${PF_BTN_SEC}">Ligar no Telegram</button>`) + '</div>';
 }
 function mktWaAvisosMsg(t, erro) { const el = document.getElementById('mktWaAvisosMsg'); if (el) { el.textContent = t; el.style.color = erro ? '#ea0038' : ''; } }
 async function mktWaAvisosLigar() {

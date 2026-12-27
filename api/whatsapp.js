@@ -2181,7 +2181,9 @@ async function mandarPush(sub, dados) {
 }
 const pushChave = endpoint => 'push:sub:' + crypto.createHash('sha256').update(String(endpoint)).digest('hex').slice(0, 24);
 // Manda para todos os aparelhos cadastrados; aparelho que saiu (404/410) é apagado
+const telegram = require('../lib/telegram.js')({ ler, gravar });
 async function avisarAparelhos(dados) {
+  const noTelegram = dados.som === 'caixa' ? telegram.avisar(dados.tag === 'teste' ? '🔔 Teste de lead novo' : '🆕 Novo lead! Abra o sistema para ver a conversa') : null;
   const subs = await lerPrefixo('push:sub:').catch(() => []);
   const st = await Promise.all(subs.map(async s => {
     try {
@@ -2190,7 +2192,7 @@ async function avisarAparelhos(dados) {
       return code;
     } catch (e) { console.error('push', e.message); return 0; }
   }));
-  return { aparelhos: subs.length, resultados: st };
+  return { aparelhos: subs.length, resultados: st, ...(noTelegram ? { telegram: await noTelegram } : {}) };
 }
 
 function lerCorpo(req) {
@@ -2359,6 +2361,10 @@ module.exports = async (req, res) => {
           return res.status(200).json({ ok: true });
         }
         if (p.remover) { await supa(`/images?key=eq.${encodeURIComponent(pushChave(p.remover))}`, { method: 'DELETE' }); return res.status(200).json({ ok: true }); }
+        if (p.telegram) {
+          const x = await telegram.pedido(p.telegram, `https://${req.headers['x-forwarded-host'] || req.headers.host}/sons/caixa-registradora.mp3`);
+          return res.status(x.erro ? 400 : 200).json(x);
+        }
         if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste', som: 'caixa' })) });
         return res.status(400).json({ erro: 'Pedido inválido' });
       }
