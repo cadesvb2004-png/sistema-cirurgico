@@ -802,7 +802,10 @@
     {
       "id": "analisou",
       "titulo": "24 horas depois da despedida (sai um pouco antes, por causa do limite do WhatsApp): pergunta se analisou o orçamento",
-      "opcoes": ["contraprop", "desistir", "falaratendente"],
+      "opcoes": ["duvida", "desistir", "falaratendente"],
+      "rotulos": {
+        "duvida": "Tirar dúvida"
+      },
       "texto": "Olá, {nome}! Tudo bom?\n\nVocê teve tempo para analisar o nosso orçamento? Ficou alguma dúvida, ou podemos te ajudar em mais alguma coisa?"
     },
     {

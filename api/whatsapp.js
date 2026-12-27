@@ -1151,7 +1151,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   }
   if (d.perder) {
     if (d.orc && l.etapa !== 'negociacao') { // quem recebeu um orçamento feito pela clínica continua em negociação
-      aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'recebeu o orçamento e não respondeu' });
+      aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: d.onde.id === 'analisou' ? 'encerrou depois do orçamento e não respondeu à mensagem de 24 horas' : 'recebeu o orçamento e não respondeu' });
       l.reguaPerdido = l.etapaEm; // recebe os modelos do 3º e do 6º dia (silencioDecidir)
     } else if (d.orc) ;
     else if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
