@@ -24884,7 +24884,9 @@ function mktSomCaixa() {
     if (Date.now() - (mktWa._caixaEm || 0) < 2500) return true; // vários avisos juntos: toca uma vez
     mktWa._caixaEm = Date.now();
     mktSomModo('ambient'); setTimeout(() => { if (navigator.audioSession?.type === 'ambient') mktSomModo('auto'); }, 2900);
-    const s = mktWa._somCtx.createBufferSource(); s.buffer = _caixaSom; s.connect(mktWa._somCtx.destination); s.start();
+    const ctx = mktWa._somCtx, t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = _caixaSom; s.connect(ctx.destination); s.start();
+    // Depois de o computador dormir ou trocar de caixa de som, o áudio pode dizer que está ligado e ficar parado: aí toca pelo outro caminho e refaz
+    setTimeout(() => { if (ctx.currentTime > t) return; new Audio('/sons/caixa-registradora.mp3').play().catch(() => {}); ctx.close().catch(() => {}); if (mktWa._somCtx === ctx) mktWa._somCtx = null; mktSomCtx(); }, 600);
     return true;
   } catch (_) { return false; }
 }
@@ -24892,7 +24894,7 @@ async function mktSomCaixaOuvir() { try { mktSomCtx(); await Promise.all([mktWa.
 // Lead novo com o sistema aberto em qualquer tela: a própria página confere o lead mais recente e toca, com ou sem as notificações ligadas
 // neste aparelho (Dr. Cádes, 27/12/2026). O servidor avisa na hora (mktWaTempoReal) e, por garantia, confere a cada 20 s.
 // De madrugada (0h às 6h) não toca, como o aviso do celular
-const mktLead = { ate: null, wa: '', indo: false };
+const mktLead = { ate: null, wa: '', indo: 0 };
 // Uma vez por lead, mesmo com o aviso do celular ligado ou o sistema aberto em duas abas. true: já tocou
 function mktLeadTocar(wa) {
   if (!wa) return mktSomCaixa(); // aviso de teste
@@ -24915,22 +24917,26 @@ function mktLeadCartao(l) {
   setTimeout(() => d.remove(), 60000);
 }
 async function mktLeadConferir() {
-  if (!authCurrentUser || mktLead.indo || !getSupaConfig()?.url) return;
-  mktLead.indo = true;
+  if (!authCurrentUser || Date.now() - mktLead.indo < 15000 || !getSupaConfig()?.url) return; // a busca que ficou presa (rede caiu, computador dormiu) não trava as próximas
+  const vez = mktLead.indo = Date.now();
   try {
     const [r] = await supaFetch(`/images?select=data,created_at&key=like.${encodeURIComponent('lead:')}%25&order=created_at.desc&limit=1`) || [], em = Number(r?.created_at) || 0;
-    if (mktLead.ate === null) { mktLead.ate = em; return; } // os que já estavam aqui quando abriu
+    if (mktLead.indo !== vez) return;
+    // Os que já estavam aqui quando abriu não tocam, menos o que chegou nos últimos 5 minutos e ainda não tocou neste aparelho (o navegador tinha descansado a aba)
+    if (mktLead.ate === null) { let ja = ''; try { ja = localStorage.getItem('sc_caixa'); } catch (_) {} const wa = (typeof r?.data === 'string' ? JSON.parse(r.data) : r?.data)?.wa; mktLead.ate = Date.now() - em < 5 * 60000 && String(wa) !== ja ? em - 1 : em; }
     if (em <= mktLead.ate) return;
     const l = typeof r.data === 'string' ? JSON.parse(r.data) : r.data, hora = Number(new Date().toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }));
     if (l.primeiraMsg && mktLead.wa !== l.wa && Date.now() - em < 5 * 60000) { mktLead.wa = l.wa; mktLeadCartao(l); }
     if (!l.primeiraMsg || hora < 6 || Date.now() - em > 5 * 60000 || mktLeadTocar(l.wa)) mktLead.ate = em; // não conseguiu tocar: tenta de novo por 5 minutos
-  } catch (_) {} finally { mktLead.indo = false; }
+  } catch (_) {} finally { if (mktLead.indo === vez) mktLead.indo = 0; }
 }
 // O relógio fica num worker: numa aba em segundo plano o navegador atrasa os da página
 try {
   const relogio = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 20000)'], { type: 'text/javascript' })));
   relogio.onmessage = () => { if (!authCurrentUser) return; mktWaTempoReal(); mktWa._wsBater?.(); mktLeadConferir(); };
 } catch (_) { setInterval(mktLeadConferir, 20000); }
+// Uma página com uma trava aberta não é congelada pelo navegador para economizar bateria
+try { navigator.locks?.request('sc_som_lead', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {}); } catch (_) {}
 // Ao entrar: prepara o som. Se o navegador ainda não deixa tocar, mostra um aviso até o primeiro clique
 async function mktSomPreparar() {
   mktLeadConferir(); mktWaTempoReal();
