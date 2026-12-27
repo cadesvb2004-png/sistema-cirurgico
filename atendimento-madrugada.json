@@ -831,6 +831,21 @@
       "texto": "Obrigado pelo seu interesse{nome}! Ficamos à disposição\n\nSe tiver outro orçamento em mãos e quiser fazer uma contraproposta, fique à vontade"
     },
     {
+      "id": "carocompara",
+      "titulo": "Achou caro o implante completo: compara com o preço das outras clínicas",
+      "texto": "Compreendo{nome}! É um investimento importante, e é bom mesmo comparar com calma\n\nSó para você ter uma referência: {umimplante}, com coroa de porcelana e o provisório, costuma custar nas outras clínicas entre R$ 2.500 e R$ 3.000. Aqui ele está com esse valor promocional de {umcompleto}, somente à vista no Pix. Lembrando que tudo é feito com materiais de ponta, os mesmos utilizados em clínicas de alto padrão\n\nFique à vontade para pesquisar e fazer outros orçamentos. Só peço uma coisa: antes de fechar, traga a proposta para a gente ver se consegue uma condição melhor para você\n\nSe encontrar um valor menor, confira se o material é o mesmo e se já inclui a coroa de porcelana e o provisório"
+    },
+    {
+      "id": "carocomparaprot",
+      "titulo": "Achou caro o protocolo: compara com o preço das outras clínicas",
+      "texto": "Compreendo{nome}! É um investimento importante, e é bom mesmo comparar com calma\n\nSó para você ter uma referência: um protocolo completo, já com a prótese provisória e a prótese definitiva, costuma custar nas outras clínicas entre R$ 12.500 e R$ 18.000 por arcada. Aqui ele está com esse valor promocional de {umprotocolo}, somente à vista no Pix. Lembrando que tudo é realizado com materiais de ponta, os mesmos utilizados em clínicas de alto padrão\n\nFique à vontade para pesquisar e fazer outros orçamentos. Só peço uma coisa: antes de fechar, traga a proposta para a gente ver se consegue uma condição melhor para você\n\nSe encontrar um valor menor, confira se o material e a qualidade são os mesmos"
+    },
+    {
+      "id": "caropesquisar",
+      "titulo": "Achou caro e vai pesquisar outros orçamentos: deixa a porta aberta",
+      "texto": "Combinado{nome}! Quando tiver outro orçamento em mãos, é só me mandar por aqui. Fico à disposição"
+    },
+    {
       "id": "caro",
       "titulo": "Orçamento caro: ele disse que ficou caro ou que não tem condição",
       "texto": "Compreendo{nome}!\n\nEsse orçamento talvez possa ter alguma alteração depois que o doutor analisar o seu caso\n\nVocê já tem algum outro orçamento em mãos, para fazer uma contraproposta?"

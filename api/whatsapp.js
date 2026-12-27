@@ -1437,7 +1437,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (conv?.noite?.nada === msgId) await sumiuMarcar(conv, leadId).catch(e => console.error('sumiu', e.message));
     return;
   }
-  const caro = !r?.caro ? null : r.menor ? caroAbrirEntrada(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n), r.menor) : caroAbrir(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n));
+  const caro = !r?.caro ? null : r.menor ? caroAbrirEntrada(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n), r.menor) : caroAbrir(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n, conv.msgs.find(x => x.id === msgId)), { varios: (noiteQuanto(conv).q || 1) > 1 });
   if (caro) { r.partes = caro.partes; r.id = caro.id; }
   if (r?.id === 'precoestranho') r.partes = comNome(r.partes, sumiuNome(conv.nome));
   let id = r ? r.id : reserva.regra;
@@ -1773,9 +1773,9 @@ async function receber(value) {
     if (semCartao) conv.noite = { ...conv.noite, e: semCartao.e || 0, k: semCartao.k || 0 };
     if (podeCaro && !ent) {
       const escolha = caroEscolha(conv, msgNova);
-      const inicio = caroInicio(conv, nCfg), nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : lida?.menor || caroEntrada(conv, msgNova, nCfg);
+      const inicio = caroInicio(conv, nCfg, msgNova), varios = { varios: (noiteQuanto(conv).q || 1) > 1 }, nomeDele = sumiuNome(l.dadosLidos?.nome || conv.nome), jaVe = conv.noite?.caro, menor = escolha ? null : lida?.menor || caroEntrada(conv, msgNova, nCfg);
       if (escolha && !(msgNova.botao === 'n|contraprop' && quando - jaVe?.em > 60000) && (jaVe?.p === escolha || escolha === 'caro' && ['caropartes', 'caropartesnome'].includes(jaVe?.p)) && !jaVe.fim) caro = { estado: conv.noite.caro, id: escolha, partes: [] }; // tocou duas vezes
-      else caro = maisVezes || (escolha ? caroAbrir(nCfg, nomeDele, quando, escolha === 'caro' ? inicio : escolha) : menor ? caroAbrirEntrada(nCfg, nomeDele, quando, inicio, menor) : caroAchou(conv, msgNova, nCfg) ? caroAbrir(nCfg, nomeDele, quando, inicio) : caroSeguir(conv, msgNova, nCfg));
+      else caro = maisVezes || (escolha ? caroAbrir(nCfg, nomeDele, quando, escolha === 'caro' ? inicio : escolha, varios) : menor ? caroAbrirEntrada(nCfg, nomeDele, quando, inicio, menor) : caroAchou(conv, msgNova, nCfg) ? caroAbrir(nCfg, nomeDele, quando, inicio, varios) : caroSeguir(conv, msgNova, nCfg));
       if (caro && jaVe?.mais) caro.estado.mais = true; // as entradas maiores também
       if (caro && jaVe?.partes) caro.estado.partes = true; // a oferta em duas etapas sai uma vez só
       if (caro) {
