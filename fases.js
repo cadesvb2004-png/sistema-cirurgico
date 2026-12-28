@@ -1,0 +1,141 @@
+// Separação dos leads (Dr. Cádes, 28/12/2026): 9 etapas, a cor (quente, morno, frio) e a lista "Sua vez". Só lógica, sem rede.
+// A mesma regra vale na tela (window.Fases) e no servidor (require). Nada daqui é gravado: sai do lead e da conversa toda vez.
+// l.etapa continua por dentro, porque é ela que comanda o automático e os lembretes (api/whatsapp.js); aqui ela vira uma das 9 etapas que o doutor vê.
+// l.faseMao = { id, nat }: etapa escolhida à mão. Vale até a conversa andar sozinha para outra (nat = a que o sistema via quando ele escolheu).
+// l.vezEm: quando ele tocou em "Feito" na lista. Só volta para a lista se acontecer algo novo depois.
+(function (raiz, f) { const x = f(); if (typeof module === 'object' && module.exports) module.exports = x; else raiz.Fases = x; })(typeof self !== 'undefined' ? self : this, function () {
+  const H = 3600000, DIA = 24 * H;
+  const FASES = [
+    { id: 'novo', nome: 'Novo', quem: 'Só mandou a mensagem do anúncio' },
+    { id: 'conversando', nome: 'Conversando', quem: 'Respondeu, ainda não viu o valor' },
+    { id: 'valor', nome: 'Recebeu o valor', quem: 'Viu a simulação ou o orçamento' },
+    { id: 'raiox', nome: 'Fazendo o raio-X', quem: 'Recebeu o pedido do exame' },
+    { id: 'agendado', nome: 'Agendado', quem: 'Tem dia e hora' },
+    { id: 'compareceu', nome: 'Compareceu', quem: 'Veio e ainda não fechou' },
+    { id: 'faltou', nome: 'Faltou', quem: 'Não veio e ainda não remarcou' },
+    { id: 'fechou', nome: 'Fechou', quem: 'Aprovou o orçamento' },
+    { id: 'perdido', nome: 'Perdido', quem: 'Desistiu, ou não dá para atender' }
+  ];
+  const FIXAS = { perdido: 'perdido', fora_perfil: 'perdido', fechou: 'fechou', faltou: 'faltou', pensando: 'compareceu', agendado: 'agendado', confirmado: 'agendado', pan_solicitada: 'raiox' };
+  const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9?$]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const ms = x => typeof x === 'number' ? x : Date.parse(x || '') || 0;
+  const validas = conv => (conv?.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada);
+  const humana = m => m.de === 'clinica' && !m.auto;
+  // Valor do tratamento em alguma mensagem nossa. Fora: o raio-X (R$ 85)
+  const valores = t => [...String(t || '').matchAll(/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)/g)].map(x => Number(x[1].replace(/\./g, '')));
+  const viuValor = (l, conv) => !!(l.orcEnviadoEm || l.orcAvulso?.enviado || ['negociacao', 'proposta'].includes(l.etapa)) || validas(conv).some(m => m.de === 'clinica' && valores(m.texto).some(v => v > 120));
+  function falou(l, conv) {
+    const m = validas(conv), i = m.findIndex(x => x.de === 'clinica');
+    if (!m.length) return !['novo', 'sem_resposta'].includes(l.etapa);
+    return i < 0 ? m.length > 1 : m.slice(i).some(x => x.de === 'paciente');
+  }
+  // A etapa que sai da conversa, sem olhar o que foi escolhido à mão
+  const natural = (l, conv) => FIXAS[l.etapa] || (viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'conversando' : 'novo');
+  function faseDe(l, conv) { const n = natural(l, conv); return l.faseMao && l.faseMao.nat === n && FASES.some(f => f.id === l.faseMao.id) ? l.faseMao.id : n; }
+  const nomeFase = id => FASES.find(f => f.id === id)?.nome || id;
+
+  // O que ele disse de pagamento e do nome: vale a última vez. Pergunta ("aceita pix?") não conta
+  const PIX = /\b(pix|a vista|dinheiro)\b/, CARTAO = /\b(no|pelo|com o|tenho|em ate \w+ x no) cartao\b|^cartao\b/, NEGA = /\bnao\b|\bsem\b|\bnem\b/;
+  const FUTURO = /\b(limpar|limpando|quando|assim que|depois que|vai ficar|vou (ficar|estar|limpar|resolver))\b/;
+  const LIMPO = /\bnome( \w+)? limpo\b|\b(nao (tenho|ha|possuo|tem)|sem)( \w+){0,3} restric\w+|\bnao (estou|to|esta|ta)( \w+){0,2} (negativad|suj)/;
+  const RESTRITO = /\b(tenho|possuo|com)( \w+){0,2} restric\w+|\bnome( \w+){0,2} (sujo|negativado|restrito)\b|\bnegativad[oa]\b/;
+  const BOTAO = { 'n|pgpix': ['paga', 'pix'], 'n|pgcartao': ['paga', 'cartao'], 'n|parcelado': ['paga', 'cartao'], 'n|pgboleto': ['paga', ''], 'n|possopagar': ['paga', 'posso'], 'n|pgposso': ['paga', 'posso'], 'n|naoposso': ['paga', ''],
+    'n|semcartao': ['semcartao'], 'n|semrestricao': ['nome', 'limpo'], 'n|comrestricao': ['nome', 'restricao'], 'n|avalista': ['nome', 'avalista'], 'n|pgavalista': ['nome', 'avalista'], 'n|semavalista': ['nome', 'semavalista'] };
+  function disse(l, conv) {
+    let paga = null, nome = null;
+    for (const m of validas(conv)) {
+      if (m.de !== 'paciente') continue;
+      const b = BOTAO[m.botao];
+      if (b) { if (b[0] === 'paga') paga = b[1]; else if (b[0] === 'nome') nome = b[1]; else if (paga === 'cartao') paga = ''; continue; }
+      const t = m.botao ? '' : norm(m.texto);
+      if (!t || /\?/.test(t) || t.length > 220) continue;
+      if (PIX.test(t) && !NEGA.test(t)) paga = 'pix'; else if (CARTAO.test(t) && !NEGA.test(t)) paga = 'cartao';
+      if (LIMPO.test(t) && !FUTURO.test(t)) nome = 'limpo'; else if (RESTRITO.test(t) && nome !== 'avalista') nome = 'restricao';
+    }
+    // A ficha (o que a IA entendeu ou a clínica escolheu) completa o que os botões não disseram
+    const p = l.perfil || {};
+    if (paga === null && ['pix', 'cartao'].includes(p.pagamento)) paga = p.pagamento;
+    if (p.nome && (nome === null || nome === 'restricao')) nome = p.nome;
+    if (l.nomeSujo === true) nome = 'semavalista';
+    return { paga: paga || '', nome: nome || '' };
+  }
+  const pediuExame = l => l.pediuExame === true || !!l.pan?.enviadoEm || !!l.panPronta;
+  // Quente (Dr. Cádes, 28/12/2026, 16h31): pediu o raio-X, quer pagar no Pix ou no cartão, nome limpo, ou restrição com avalista.
+  // Sem avalista nunca é quente: morno se pode pagar no Pix ou no cartão de terceiros (16h36), frio enquanto não responde.
+  function calorDe(l, conv) {
+    const d = disse(l, conv), por = [];
+    if (d.nome === 'semavalista') {
+      const pode = l.podePagar ?? !!d.paga;
+      return pode ? { cor: 'morno', por: ['sem avalista, mas pode pagar no Pix ou no cartão'] } : { cor: 'frio', por: ['restrição e sem avalista'] };
+    }
+    if (pediuExame(l)) por.push('pediu o raio-X');
+    if (d.paga === 'pix') por.push('quer pagar no Pix');
+    if (d.paga === 'cartao') por.push('quer pagar no cartão');
+    if (d.nome === 'limpo') por.push('nome limpo');
+    if (d.nome === 'avalista') por.push('tem avalista');
+    if (por.length) return { cor: 'quente', por };
+    if (l.temExame) por.push('já tem exame');
+    if (l.agendou || l.sinais?.quis) por.push('tocou em Quero agendar');
+    if (l.perfil?.prazo === 'logo') por.push('quer fazer o quanto antes');
+    if (l.perfil?.prazo === 'ummes') por.push('quer fazer em até 1 mês');
+    if (l.retorno) por.push('disse que volta');
+    return por.length ? { cor: 'morno', por } : { cor: 'frio', por: [] };
+  }
+
+  // Sua vez: quem depende do doutor, na ordem em que ele deve atender. null: não depende dele agora. desde: quando começou a esperar
+  const CORTESIA = /^((ok|okay|ta|bom|certo|beleza|blz|muito|obrigad[oa]|obg|valeu|sim|amem|de nada|dia|boa|tarde|noite|igualmente|combinado|perfeito|otimo|voce|vc|tambem|tamben|tbm|pra|para|doutor|dr) ?)*$/;
+  const ENCERROU = ['n|fim', 'n|fimja', 'n|semint', 'n|encerraratend', 'n|desistir'];
+  const ATENDENTE = ['orcatendente', 'falaratendente'], DOUTOR = ['carofim', 'carosemfoto', 'carorecebi', 'caroveja']; // respostas em que o automático disse que a clínica continua
+  const EXAME = ['pfjafoto', 'pfjafotodia', 'arquivo', 'pffimrecebido'];
+  function vezDe(l, conv, agora = Date.now()) {
+    if (!l || l.optout) return null;
+    const fase = faseDe(l, conv), msgs = validas(conv).filter(m => !m.lembrete), ult = msgs[msgs.length - 1];
+    if (['perdido', 'fechou'].includes(fase)) return null;
+    const minha = msgs.filter(humana).pop()?.em || 0, dele = msgs.filter(m => m.de === 'paciente').pop()?.em || 0, visto = Math.max(l.vezEm || 0, minha);
+    const novo = t => t > visto, vez = (ordem, motivo, desde) => ({ ordem, motivo, desde });
+    const nossa = msgs.filter(m => m.de === 'clinica').pop(), mais = l.etapasMais || [];
+    // 1. Pediu atendente, ou escreveu e ninguém respondeu
+    const chamou = l.etapa === 'atendente' || mais.includes('atendente');
+    if ((chamou || ATENDENTE.includes(nossa?.noite)) && novo(dele)) return vez(1, 'Pediu para falar com você', dele);
+    if (ult?.de === 'paciente' && agora - ult.em > 5 * 60000 && novo(ult.em) && !(ult.tipo === 'text' && CORTESIA.test(norm(ult.texto))) && ult.tipo !== 'sticker' && (!conv?.noite?.nada || conv.noite.nada !== ult.id))
+      return vez(1, 'Escreveu e está sem resposta', ult.em);
+    // 2. Fez uma proposta de valor
+    const prop = ms(l.contraproposta?.em) || (l.etapa === 'proposta' ? l.etapaEm || dele : 0);
+    if (['valor', 'conversando'].includes(fase) && (l.etapa === 'proposta' || DOUTOR.includes(nossa?.noite)) && novo(prop || dele))
+      return vez(2, l.contraproposta?.texto ? 'Fez uma proposta: ' + l.contraproposta.texto : 'Espera a sua resposta sobre o valor', prop || dele);
+    // 3. Mandou o exame, ou é boca toda: espera o orçamento do doutor
+    const exame = Math.max(0, ...msgs.filter(m => m.de === 'paciente' && m.exame === 'exame').map(m => m.em));
+    const orc = Math.max(ms(l.orcEnviadoEm), ms(l.orcAvulso?.enviado && l.orcAvulso.em));
+    if (exame > orc && novo(exame)) return vez(3, 'Mandou o exame e espera o orçamento', exame);
+    if (EXAME.includes(nossa?.noite) && novo(dele)) return vez(3, 'Mandou um arquivo e espera você', dele);
+    if (['pfboca', 'pffimboca'].includes(nossa?.noite) && novo(dele)) return vez(3, 'Boca toda: espera a sua simulação', dele);
+    if (nossa?.noite === 'dadosplano' && !l.pan?.enviadoEm && novo(dele)) return vez(3, 'Espera o pedido do raio-X assinado', dele);
+    // 4. Quer agendar
+    const quis = Math.max(ms(l.sinais?.quis), ms(l.sinais?.agendou));
+    if (['conversando', 'valor', 'raiox'].includes(fase) && quis && novo(quis) && (l.temExame || l.agendou)) return vez(4, l.reserva?.d ? 'Escolheu a data ' + l.reserva.d.split('-').reverse().slice(0, 2).join('/') : l.temExame ? 'Quer agendar e já tem exame' : 'Quer agendar', quis);
+    // Depois da avaliação
+    if (fase === 'faltou' && agora - (l.etapaEm || agora) >= 2 * DIA && novo(l.etapaEm)) return vez(4, 'Faltou e não remarcou', l.etapaEm);
+    if (fase === 'compareceu' && agora - (l.etapaEm || agora) >= 7 * DIA && novo(l.etapaEm)) return vez(4, 'Compareceu e ainda não fechou', l.etapaEm);
+    if (['agendado', 'compareceu', 'faltou'].includes(fase)) return null;
+    // 5. Chegou o dia combinado e o automático não falou com ele
+    if (l.retorno?.em) {
+      if (l.retorno.em > agora) return null; // combinou um dia que ainda não chegou
+      if (novo(l.retorno.em) && !msgs.some(m => m.em > l.retorno.em)) return agora - l.retorno.em > 15 * 60000 ? vez(5, 'Chegou o dia que ele combinou', l.retorno.em) : null;
+    }
+    // 6. Está com o pedido do raio-X: espera o dia que ele disse, ou 5 dias
+    const semVoltar = ult?.de === 'clinica';
+    if (!semVoltar) return null;
+    if (fase === 'raiox') {
+      const dia = l.panDia ? Date.parse(l.panDia + 'T12:00:00-03:00') + DIA : (ms(l.pan?.enviadoEm) || l.etapaEm || agora) + 5 * DIA;
+      return dia <= agora && novo(dia) ? vez(6, 'Está com o pedido do raio-X e não disse se fez', dia) : null;
+    }
+    const c = calorDe(l, conv), falou = msgs.filter(m => m.de === 'paciente').pop();
+    // A última mensagem foi sua e ele não voltou: quem já tem orçamento ou exame, ou é quente
+    if (humana(ult)) return agora - ult.em >= DIA && ult.em > (l.vezEm || 0) && (l.orcEnviadoEm || l.temExame || c.cor === 'quente') ? vez(7, l.orcEnviadoEm ? 'Recebeu o seu orçamento e não respondeu' : 'Não respondeu a sua última mensagem', ult.em) : null;
+    if (c.cor !== 'quente' || !novo(dele) || ENCERROU.includes(falou?.botao) || /^encerrar\b/.test(norm(falou?.texto))) return null;
+    return agora - ult.em >= 2 * H ? vez(6, 'Quente e parou de responder', dele) : null;
+  }
+  // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
+  const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
+  return { FASES, FIXAS, natural, faseDe, nomeFase, disse, calorDe, vezDe, gratisAte };
+});
