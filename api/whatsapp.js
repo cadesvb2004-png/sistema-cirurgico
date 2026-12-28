@@ -686,6 +686,23 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: ok ? 'marcado' : 'naoenviou', em: agora, ck: x?.ck }, agora);
       continue;
     }
+    if (p.assinarTomo) { // o pedido precisa ir assinado: deixa o botão "Assinar e enviar" na conversa e o celular avisa. Não manda nada ao paciente
+      const n = {}, x = await ler('pontual:' + p.assinarTomo), conv = x?.st === 'enviada' && await ler(x.ck), l = conv && await ler(`lead:${conv.leadId}`);
+      try {
+        if (l && !l.pid) {
+          const d = dadosDaConversa(conv.msgs || []) || {};
+          l.nome = l.nome || d.nome || ''; l.nascimento = l.nascimento || d.nascimento || l.dadosLidos?.nascimento || '';
+          l.panPronta = { em: agora, plano: true, tomo: true };
+          hist(l, 'Tem plano: falta o doutor assinar o pedido de tomografia');
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          await atualizarConv(x.ck, c => { c.noite = { ...c.noite, plano: 'sim' }; });
+          Object.assign(n, { ok: true, nome: !!l.nome, nascimento: !!l.nascimento, etapa: l.etapa, depois: conv.msgs.filter(y => y.em > x.em).map(y => `${y.de[0]}${y.auto ? '*' : ''} ${y.tipo} ${y.noite || y.passo || ''} ${y.status || ''}`) });
+          await avisarAparelhos({ titulo: '✍ Assinar tomografia: ' + l.nome, wa: conv.wa, tag: `tomo-${l.id}`, texto: 'Vai fazer pelo plano. Toque para assinar no gov.br e enviar.' }).catch(e => console.error('push', e.message));
+        }
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: n.ok ? 'pronto' : 'falhou', em: agora, n }, agora);
+      continue;
+    }
     if (p.procurar) { // onde aparece um nome: só a etapa, a hora e o que já se sabe, sem dado de ninguém
       const n = { leads: leads.length, achados: [] };
       try {

@@ -14184,8 +14184,9 @@ async function fluxoPedidoPanHtml(a) {
       <div><span class="label">Nascimento:</span> ${formatDate(a.nascimento) || '—'}</div>
       <div><span class="label">Telefone:</span> ${escapeHtml(a.fone || '—')}</div>
     </div>`;
-  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [{ titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica }],
-    'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(false), dados || null);
+  // a.tomo: em vez da panorâmica, a tomografia das duas arcadas (l.panPronta.tomo, preparada pelo servidor)
+  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [a.tomo ? { titulo: 'Tomografia computadorizada de feixe cônico (TCFC) — Maxila e mandíbula total', detalhe: 'Região: maxila total e mandíbula total.', custo: FENELON.precos.arcadas } : { titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica }],
+    'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(!!a.tomo), dados || null);
 }
 // Conversa do paciente no WhatsApp do sistema (mesmo DDD e mesmos 8 números finais, com ou sem o 9)
 async function fluxoConversaDe(fone) {
@@ -14201,9 +14202,9 @@ async function fluxoPedidoPan(id, tela, direto) {
   if (!item && !tela) return;
   const a = { ...(item || {}), ...(tela || {}) };
   let blob;
-  try { blob = await SaveOverlay.durante('Gerando o pedido de PAN...', async () => gerarPdfDocA4(await fluxoPedidoPanHtml(a))); }
+  try { blob = await SaveOverlay.durante(a.tomo ? 'Gerando o pedido de tomografia...' : 'Gerando o pedido de PAN...', async () => gerarPdfDocA4(await fluxoPedidoPanHtml(a))); }
   catch (e) { toast('Erro ao gerar PDF: ' + (e.message || e), 'danger'); return; }
-  const nome = `Pedido de panoramica - ${a.nome || ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+  const nome = `Pedido de ${a.tomo ? 'tomografia superior e inferior' : 'panoramica'} - ${a.nome || ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
   const arquivo = new File([blob], nome, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const conv = await fluxoConversaDe(a.fone), naConversa = !!conv && mktWaJanelaAberta(conv);
@@ -14222,7 +14223,7 @@ function fluxoPanTela() {
   const envio = x.wa ? 'O PDF vai direto na conversa de WhatsApp deste paciente.'
     : podeCompartilhar ? 'Escolha o WhatsApp e a conversa do paciente. Se o WhatsApp não aparecer na lista, use <b>Baixar e abrir conversa</b> e arraste o PDF para a conversa.'
     : 'O PDF é baixado e a conversa do paciente abre. Arraste o PDF para a conversa.';
-  finOverlay('fluxoPanOverlay', 'Pedido de PAN', `
+  finOverlay('fluxoPanOverlay', a.tomo ? 'Pedido de tomografia' : 'Pedido de PAN', `
     <div style="font-size:14px;line-height:1.7;margin-bottom:12px;"><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
     ${docNoCelular() ? passo(1, ok || x.salvo, 'Salvar o PDF no celular', `${dica(GOV_SALVAR(x.original.nome))}
       <button onclick="fluxoPanSalvar()" style="${ok || x.salvo ? PF_BTN_SEC : PF_BTN_PRI}padding:8px 14px;margin-top:8px;">${x.salvo ? 'Salvar de novo' : 'Salvar PDF'}</button>`)
@@ -14272,7 +14273,7 @@ async function fluxoPanAssinado(file) {
 }
 function fluxoPanTexto(a) {
   const primeiro = (a.nome || '').split(/\s+/)[0] || '';
-  return `Olá${primeiro ? ', ' + primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : ''}! Segue o seu pedido de radiografia panorâmica.
+  return `Olá${primeiro ? ', ' + primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : ''}! ${a.tomo ? `Segue o seu pedido de tomografia das arcadas superior e inferior${a.refeito ? ', agora assinado pelo doutor. Use este no lugar do anterior' : ''}` : 'Segue o seu pedido de radiografia panorâmica'}.
 
 Temos convênio com a clínica Fenelon: nossos pacientes têm ${FENELON.desconto} de desconto, com unidades em todo o Distrito Federal.
 
@@ -14285,13 +14286,13 @@ async function fluxoPanNaConversa() {
   if (b) b.disabled = true;
   const l = mkt.leads.find(i => i.id === c.leadId || mktMesmoFone(i.fone, c.wa)), texto = fluxoPanTexto(x.a);
   try {
-    const j = await SaveOverlay.durante('Enviando o pedido de PAN...', async () => {
+    const j = await SaveOverlay.durante(x.a.tomo ? 'Enviando o pedido de tomografia...' : 'Enviando o pedido de PAN...', async () => {
       const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(x.arquivo); });
       return mktWaEnviar({ para: c.wa, documento: { b64, nome: x.nome }, texto, leadId: l?.id, nome: c.nome });
     });
     mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'document', texto, nomeArq: x.nome, localUrl: x.url, status: 'sent' });
-  } catch (e) { if (b) b.disabled = false; toast('Pedido de PAN não enviado: ' + e.message, 'danger'); return; }
-  toast('Pedido de PAN enviado na conversa');
+  } catch (e) { if (b) b.disabled = false; toast('Pedido não enviado: ' + e.message, 'danger'); return; }
+  toast('Pedido enviado na conversa');
   mktWaRedesenharMsgs(true); mktWaAtualizarConversa();
   await fluxoPanMarcar(x);
 }
@@ -14301,8 +14302,9 @@ async function fluxoPanMarcar(x) {
   if (!mkt.carregado) await MktDB.carregar().catch(() => {});
   const l = mkt.leads.find(i => x.leadId ? i.id === x.leadId : mktMesmoFone(i.fone, x.a.fone));
   if (l) {
-    l.pan = { enviadoEm: new Date().toISOString() };
-    mktHist(l, `Pedido de PAN${x.assinado ? ' assinado' : ''} enviado pelo WhatsApp`);
+    l.pan = { enviadoEm: new Date().toISOString(), ...(x.a.tomo ? { tomo: true } : {}) };
+    if (x.a.tomo) delete l.panPronta;
+    mktHist(l, `Pedido de ${x.a.tomo ? 'tomografia' : 'PAN'}${x.assinado ? ' assinado' : ''} enviado pelo WhatsApp`);
     mktEtapaPan(l);
     try { await MktDB.salvar(l); } catch (e) { toast('Enviado, mas não consegui anotar na ficha: ' + e.message, 'warning'); }
     if (document.getElementById('mktLead')) mktAbrirLead(l.id);
@@ -24330,8 +24332,9 @@ function mktWaHtmlArquivo(url, nome, mime) {
 }
 // Faixa "Panorâmica pronta": aparece quando o servidor leu nome e nascimento na conversa (l.panPronta)
 function mktWaHtmlPanPronta(l) {
-  if (!l?.panPronta || l.pan?.enviadoEm || l.pid) return '';
-  return `<div class="mkt-wa-pan"><div><b>${l.panPronta.plano ? 'Panorâmica pelo plano: assine no gov.br' : 'Panorâmica pronta para enviar'}</b><br>${escapeHtml(l.nome || '')} · ${l.nascimento ? formatDate(l.nascimento) : 'sem data de nascimento'}</div>
+  if (!l?.panPronta || l.pan?.enviadoEm && !l.panPronta.tomo || l.pid) return '';
+  const ex = l.panPronta.tomo ? 'Tomografia' : 'Panorâmica';
+  return `<div class="mkt-wa-pan"><div><b>${ex} ${l.panPronta.plano ? 'pelo plano: assine no gov.br' : 'pronta para enviar'}</b><br>${escapeHtml(l.nome || '')} · ${l.nascimento ? formatDate(l.nascimento) : 'sem data de nascimento'}</div>
     ${l.panPronta.plano ? `<button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_PRI}padding:9px 14px;">Assinar e enviar</button>` : `<button onclick="mktPanPronta('${l.id}',true)" style="${PF_BTN_PRI}padding:9px 14px;">Enviar pedido</button>
     <button onclick="mktPanPronta('${l.id}')" style="${PF_BTN_SEC}padding:9px 14px;">Assinar antes</button>`}
     <button onclick="mktPanDispensar('${l.id}')" title="Dispensar" aria-label="Dispensar" style="background:none;border:none;font-size:20px;line-height:1;color:var(--text-dim);cursor:pointer;padding:6px;">×</button></div>`;
@@ -24345,7 +24348,7 @@ async function mktPanPronta(id, direto) {
   _mktPanIndo = true;
   try {
     const item = l.agendaId && (fluxo.itens || []).find(x => x.id === l.agendaId);
-    await fluxoPedidoPan(item ? item.id : null, { pid: null, nome: l.nome, fone: l.fone, nascimento: l.nascimento, leadId: l.id }, direto);
+    await fluxoPedidoPan(item ? item.id : null, { pid: null, nome: l.nome, fone: l.fone, nascimento: l.nascimento, leadId: l.id, ...(l.panPronta?.tomo ? { tomo: true, refeito: !!l.pan?.enviadoEm } : {}) }, direto);
   } finally { _mktPanIndo = false; mktWaFaixaAtualizar(); }
 }
 async function mktPanDispensar(id) {
