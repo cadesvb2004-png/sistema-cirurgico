@@ -19,6 +19,8 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { titulo: 'Nova mensagem', texto: e.data ? e.data.text() : '' }; }
   e.waitUntil((async () => {
+    // Número de mensagens não lidas em cima do ícone do sistema
+    if (typeof d.naoLidas === 'number' && self.navigator.setAppBadge) await (d.naoLidas ? self.navigator.setAppBadge(d.naoLidas) : self.navigator.clearAppBadge()).catch(() => {});
     const tocou = d.som === 'caixa' && await paginaTocou(d.wa || '').catch(() => false); // só na primeira mensagem do lead
     // Uma notificação por mensagem (tag única por mensagem), como o WhatsApp
     await self.registration.showNotification(d.titulo || 'Nova mensagem no WhatsApp', {

@@ -571,6 +571,22 @@ async function pontuaisRodar(agora) {
       await avisarAparelhos({ titulo: (st === 'enviada' ? '✅ Proposta enviada: ' : '⚠ Proposta não enviada: ') + (l?.nome || 'tratamento programado'), texto: st === 'enviada' ? 'Quando ela responder, é com você: o automático está parado nesta conversa.' : porque, ...aberta, tag: 'proposta-' + p.id }).catch(e => console.error('push', e.message));
       continue;
     }
+    if (p.naoLidas) { // cria a linha das mensagens que já estavam sem ler, pela mesma conta da tela (mktWaNaoLidas)
+      const n = { conversas: 0, mensagens: 0 };
+      try {
+        const lidas = new Map((await supa(`/images?select=key,data&key=like.${encodeURIComponent('wa:lida:')}%25&limit=1000`) || []).map(r => [r.key.slice(8), Number(r.data) || 0])), linhas = [];
+        for (const c of await lerPrefixo('wa:conv:')) {
+          const ate = (c.msgs || []).reduce((t, x) => x.de === 'clinica' && !x.auto && x.status !== 'failed' ? Math.max(t, x.em || 0) : t, Math.max(lidas.get(c.wa) || 0, p.naoLidas));
+          const novas = (c.msgs || []).filter(x => x.de === 'paciente' && x.em > ate);
+          if (novas.length) n.conversas++;
+          linhas.push(...novas.map(x => ({ key: naoLidaChave(c.wa, x.em, x.id), data: '1', created_at: x.em })));
+        }
+        n.mensagens = linhas.length;
+        if (linhas.length) await supa('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify(linhas) });
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
+      continue;
+    }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
       const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, semPagar: 0, tirouPrimeiro: 0, tirouContatar: 0, contatar: 0, contatarMao: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
       try {
@@ -2442,6 +2458,7 @@ async function enviar(b) {
     return conv;
   });
   if (b.noite && !b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
+  if (b.auto !== true) await naoLidasApagar(conv.wa, em);
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
 }
@@ -2514,6 +2531,7 @@ async function salvarPerfil(p) {
 const jaSaudamos = c => (c?.msgs || []).some(m => m.de === 'clinica' && m.status !== 'failed') || Date.now() - (c?.noite?.saudou || 0) < SAUDOU_MS;
 async function gravarConvComMsg(ck, conv, msgId, quando) {
   const nova = conv.msgs.find(x => x.id === msgId);
+  await gravar(naoLidaChave(conv.wa || ck.slice(8), quando, msgId), 1, quando).catch(e => console.error('nao lida', e.message)); // antes da conversa: quem está com ela aberta já apaga a linha ao ler
   await mudarConv(ck, d => {
     if (!d) return conv;
     if (d.msgs?.some(x => x.id === msgId)) return false;
@@ -2531,6 +2549,12 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
   });
   await avisarTelas([digitos(conv.wa || ck.slice(8))]);
 }
+// Número no ícone do sistema (Dr. Cádes, 28/12/2026): cada mensagem ainda não lida tem uma linha vazia, wa:nl:<numero>:<hora>:<id>, para contar sem baixar as conversas.
+// A linha some quando a conversa é lida (mktWaLidasGravar, no index.html) ou respondida à mão. O número vai junto de cada aviso; não há aviso só para atualizá-lo
+const NAO_LIDA = 'wa:nl:';
+const naoLidaChave = (wa, em, id) => `${NAO_LIDA}${digitos(wa)}:${em}:${crypto.createHash('sha256').update(String(id)).digest('hex').slice(0, 8)}`;
+const naoLidasApagar = (wa, ate) => supa(`/images?key=like.${encodeURIComponent(`${NAO_LIDA}${digitos(wa)}:`)}%25&created_at=lte.${ate}`, { method: 'DELETE' }).catch(e => console.error('nao lidas', e.message));
+const naoLidasContar = async () => (await supa(`/images?select=key&key=like.${encodeURIComponent(NAO_LIDA)}%25&limit=1000`) || []).length;
 
 // ---------- Notificações no celular (Web Push, padrão aberto, sem custo) ----------
 // As chaves VAPID são criadas na primeira vez e ficam no Supabase (config:vapid), nunca no código.
@@ -2594,6 +2618,8 @@ async function guardarAviso({ titulo, texto, wa, tag }) {
 }
 async function avisarAparelhos({ naTela, ...dados }) {
   if (naTela) await guardarAviso(dados).catch(e => console.error('aviso', e.message));
+  const naoLidas = await naoLidasContar().catch(() => null);
+  if (naoLidas !== null) dados = { ...dados, naoLidas };
   const noTelegram = dados.som === 'caixa' ? telegram.avisar(dados.tag === 'teste' ? '🔔 Teste de lead novo' : '🆕 Novo lead! Abra o sistema para ver a conversa') : null;
   const subs = await lerPrefixo('push:sub:').catch(() => []);
   const st = await Promise.all(subs.map(async s => {
@@ -2735,6 +2761,7 @@ module.exports = async (req, res) => {
         const d = digitos(b.apagarConversa);
         if (d.length < 10) return res.status(400).json({ erro: 'Número inválido' });
         await supa(`/images?key=eq.${encodeURIComponent('wa:conv:' + d)}`, { method: 'DELETE' });
+        await naoLidasApagar(d, Date.now());
         return res.status(200).json({ ok: true });
       }
       // Apaga uma mensagem só do sistema (a API da Meta não apaga no celular do paciente). Fica a casca, sem o conteúdo: se

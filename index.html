@@ -22715,6 +22715,7 @@ function mktRender() {
   if (!el || !mktAtivo()) return;
   const n = mktPendentes().length;
   const nWa = mktWaAtiva() ? mktWa.convs.reduce((t, c) => t + (mktWaNaoLidas(c) ? 1 : 0), 0) : 0;
+  if (mktWaAtiva()) mktNumeroIcone();
   const abas = [['funil', 'Funil'], ['conversas', `Conversas${nWa ? ` <b class="mkt-badge">${nWa}</b>` : ''}`], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
   const corpo = { funil: mktHtmlFunil, conversas: mktHtmlConversas, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
   const scroll = el.querySelector('.mkt-board')?.scrollLeft || 0;
@@ -23565,7 +23566,23 @@ function mktWaLidasGravar(convs, ate) {
   const antes = novas.map(([c]) => [c.wa, mktLidas[c.wa]]);
   for (const [c, t] of novas) mktLidas[c.wa] = t;
   supaFetch('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify(novas.map(([c, t]) => ({ key: 'wa:lida:' + c.wa, data: String(t), created_at: Date.now() }))) })
+    .then(() => Promise.all(novas.map(([c, t]) => supaFetch(`/images?key=like.${encodeURIComponent(`wa:nl:${String(c.wa).replace(/\D/g, '')}:`)}%25&created_at=lte.${t}`, { method: 'DELETE', prefer: 'return=minimal' }))))
+    .then(() => mktNumeroIcone(0))
     .catch(e => { console.error('lidas:', e); for (const [wa, t] of antes) mktLidas[wa] = t; });
+}
+// Mensagens não lidas em cima do ícone do sistema salvo na Tela de Início (Dr. Cádes, 28/12/2026). Com o sistema fechado, quem atualiza é o aviso (sw.js).
+// Com as conversas na tela, a conta é a delas; em outra tela, conta as linhas wa:nl: (api/whatsapp.js)
+function mktNumeroIcone(espera = 1500) {
+  if (!navigator.setAppBadge || !(navigator.standalone || matchMedia('(display-mode: standalone)').matches)) return;
+  clearTimeout(mktWa._numeroT);
+  mktWa._numeroT = setTimeout(async () => {
+    if (!authCurrentUser || !getSupaConfig()?.url) return;
+    try {
+      const n = mktAtivo() && mktWaAtiva() && mktWa.convs.length ? mktWa.convs.reduce((t, c) => t + mktWaNaoLidas(c), 0)
+        : (await supaFetch(`/images?select=key&key=like.${encodeURIComponent('wa:nl:')}%25&limit=1000`) || []).length;
+      await (n ? navigator.setAppBadge(n) : navigator.clearAppBadge());
+    } catch (_) {}
+  }, espera);
 }
 const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
 async function mktWaCarregar() {
@@ -25107,7 +25124,7 @@ try {
 try { navigator.locks?.request('sc_som_lead', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {}); } catch (_) {}
 // Ao entrar: prepara o som. Se o navegador ainda não deixa tocar, mostra um aviso até o primeiro clique
 async function mktSomPreparar() {
-  mktLeadConferir(); mktAvisosConferir(); mktWaTempoReal();
+  mktLeadConferir(); mktAvisosConferir(); mktWaTempoReal(); mktNumeroIcone(0);
   try { mktSomCtx(); mktSomCaixaCarregar(); } catch (_) { return; }
   await new Promise(r => setTimeout(r, 1200));
   if (mktWa._somCtx.state === 'running' || mktEhIOS() || document.getElementById('mktSomAviso')) return;
@@ -25216,7 +25233,7 @@ function mktWaTempoReal() {
     if (m.event !== 'broadcast' || m.payload?.event !== 'mudou') return;
     const wa = String(m.payload.payload?.wa || '');
     mktWa._wsUltimo = Date.now();
-    mktLeadConferir(); mktAvisosConferir();
+    mktLeadConferir(); mktAvisosConferir(); mktNumeroIcone(3000);
     if (!mktWa._poll) return; // ainda não abriu o Marketing: só o som
     if (!mktAtivo() || document.visibilityState !== 'visible') { mktWa._atrasada = true; return; } // põe em dia quando a tela voltar
     if (!wa || mktWa.grav || mktWa.tocando) { mktWa._atrasada = true; return; } // a próxima conferência cuida
@@ -25231,6 +25248,7 @@ function mktWaAquecer() {
   mktWa._aquecidoEm = Date.now();
   fetch(`${MKT_WA_API}?ping=1`, { cache: 'no-store' }).catch(() => {});
 }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mktNumeroIcone(2500); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && typeof mktAtivo === 'function' && mktAtivo() && mktWaAtiva()) { mktWaTempoReal(); mktWaAquecer(); if (mktWa.aberta) mktWaAtualizarConversa(); mktWa._ciclo = 0; mktWa._atrasada = true; } });
 function mktWaIniciarPoll() {
   mktWaTempoReal(); mktWaAquecer();
