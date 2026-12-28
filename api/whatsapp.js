@@ -2221,7 +2221,7 @@ async function receber(value) {
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && iaAtende(conv, msgNova)) {
+    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
       noiteId = null; aviso.mudo = true;
     }
@@ -2465,6 +2465,11 @@ async function subirPdf(d) {
 
 // Tocou duas vezes no mesmo botão, trocou de botão logo em seguida ou continuou escrevendo: só a última resposta sai (Dr. Cádes, 28/12/2026).
 // Vale para botões e para as perguntas do orçamento (pf...), que voltam junto da resposta seguinte. Se a mais nova ficar sem resposta, esta sai
+// Fez uma pergunta enquanto as partes da nossa resposta ainda saíam: a IA responde quando elas terminarem. Antes ficava sem resposta (28/12/2026)
+const perguntaNoMeio = (conv, msg) => {
+  const ult = conv.msgs.filter(m => m.de === 'clinica' && m.status !== 'failed').pop();
+  return !!ult?.segue && Date.now() - ult.em < 15000 && msg.tipo === 'text' && !msg.botao && (/\?/.test(msg.texto) || !!noiteEntender(msg.texto));
+};
 const JUNTO_MS = 15000;
 async function cedeVez(ck, msg, id) {
   const botao = !!msg.botao;
