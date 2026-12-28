@@ -686,7 +686,7 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: ok ? 'marcado' : 'naoenviou', em: agora, ck: x?.ck }, agora);
       continue;
     }
-    if (p.pedidoTomo) { // o doutor pediu a tomografia da maxila total para quem está na conversa agora; só sai se for uma pessoa só, com nome e nascimento
+    if (p.pedidoTomo) { // o doutor pediu a tomografia (maxila total ou, com arcadas, maxila e mandíbula) para quem está na conversa agora; só sai se for uma pessoa só, com nome e nascimento
       const n = {}, achados = [];
       let st = 'naoenviou';
       try {
@@ -702,11 +702,12 @@ async function pontuaisRodar(agora) {
           if (n.nome > 1 && p.pedidoTomo.nome.test(semAcento(nome)) && nascimento && n.plano !== 'sim' && n.aberta) {
             const primeiro = nome.split(' ')[0], base = { para: conv.wa, leadId: l.id, auto: true, noite: 'tomopedido' };
             ck = `wa:conv:${digitos(conv.wa)}`;
-            ({ id } = await enviar({ ...base, texto: p.pedidoTomo.texto.replace('{nome}', primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()), documento: { nome: pedidoTomoNome(nome), b64: pedidoTomo({ nome, nascimento, fone: l.fone }).toString('base64') } }));
+            ({ id } = await enviar({ ...base, texto: p.pedidoTomo.texto.replace('{nome}', primeiro[0].toUpperCase() + primeiro.slice(1).toLowerCase()), documento: { nome: pedidoTomoNome(nome, p.pedidoTomo.arcadas), b64: pedidoTomo({ nome, nascimento, fone: l.fone, arcadas: p.pedidoTomo.arcadas }).toString('base64') } }));
             st = 'enviada';
-            hist(l, 'Pedido de tomografia da maxila total enviado a pedido do doutor');
-            await tomoSeguir(conv.wa, l);
-          }
+            hist(l, `Pedido de tomografia da maxila ${p.pedidoTomo.arcadas ? 'e mandíbula ' : ''}total enviado a pedido do doutor`);
+            if (['agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(l.etapa)) { l.pan = { enviadoEm: new Date().toISOString(), tomo: true }; await gravar(`lead:${l.id}`, l, l.criadoEmMs); } // já passou dessa etapa: não volta
+            else await tomoSeguir(conv.wa, l);
+          } else n.falas = (conv.msgs || []).slice(-14).map(y => `${y.de[0]}${y.auto ? '*' : ''} ${y.tipo} ${y.noite || y.passo || ''} ${y.de === 'paciente' ? String(y.texto || '').slice(0, 50).replace(/\p{L}/gu, 'a').replace(/\d/g, '9') : ''}`); // por que não saiu, sem o que foi escrito
         }
       } catch (e) { n.erro = e.message.slice(0, 80); console.error('pedido tomo', e.message); }
       await gravar(K, { st, em: agora, id, ck, n }, agora);
