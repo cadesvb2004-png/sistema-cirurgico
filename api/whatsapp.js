@@ -1005,7 +1005,7 @@ async function soEsperando(rows, a, agora) {
     if (key.startsWith('auto:sumiu:')) espera = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia).espera;
     else if (st.volta) espera = voltaDecidir(st, conv, agora).espera;
     else if (st.pan === 'falta') espera = agora < st.em;
-    else if (st.pan) { const d = panDecidir(st, conv, l, agora, a); espera = d.espera || !d.fim && !autoNaJanela(a, agora); }
+    else if (st.pan) { const d = panDecidir(st, conv, l, agora, a); espera = d.espera || !d.fim && !panNaJanela(st, a, agora); }
     else if (st.desp) espera = despedidaDecidir(st, conv, l, agora).espera;
     else espera = st.nr && autoDecidir(st, soRecomeco(conv), a, agora).espera; // sem o nr, ainda falta marcar "Não respondeu"
     if (espera) paradas.add(key);
@@ -1336,12 +1336,14 @@ async function panFalta(row, st, cfg, agora) {
   await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: id }, noiteMensagem(n, id, [], dia));
   return true;
 }
+// Os próximos passos, logo depois do pedido, saem a qualquer hora: ele acabou de falar conosco. Os lembretes esperam as 6h (Dr. Cádes, 28/12/2026)
+const panNaJanela = (st, a, agora) => st.pan === 'perguntar' || autoNaJanela(a, agora);
 async function panLinha(row, st, cfg, a, agora) {
   if (st.pan === 'falta') return panFalta(row, st, cfg, agora);
   const conv = await ler(`wa:conv:${st.wa}`);
   let l = await ler(`lead:${st.leadId}`);
   const d = panDecidir(st, conv, l, agora, a);
-  if (d.espera || !d.fim && !autoNaJanela(a, agora)) return false;
+  if (d.espera || !d.fim && !panNaJanela(st, a, agora)) return false;
   // Apaga antes de mandar, conferindo a versão: duas chamadas juntas não mandam duas vezes
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'DELETE', prefer: 'return=representation' });
   if (d.fim || !reservou || !reservou.length) return false;
