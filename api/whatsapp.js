@@ -686,6 +686,22 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: ok ? 'marcado' : 'naoenviou', em: agora, ck: x?.ck }, agora);
       continue;
     }
+    if (p.procurar) { // onde aparece um nome: só a etapa, a hora e o que já se sabe, sem dado de ninguém
+      const n = { leads: leads.length, achados: [] };
+      try {
+        const ve = t => p.procurar.test(semAcento(t || ''));
+        const porId = new Map(leads.map(x => [x.id, x]));
+        for (const conv of await lerPrefixo('wa:conv:')) {
+          const x = porId.get(conv.leadId) || {}, onde = [ve(x.nome) && 'lead', ve(x.dadosLidos?.nome) && 'lido', ve(conv.nome) && 'perfil', ...['clinica', 'paciente'].map(de => (conv.msgs || []).some(y => y.de === de && ve(y.texto)) && de)].filter(Boolean);
+          if (onde.length) n.achados.push({ onde, etapa: x.etapa || '', ultima: new Date(conv.ultimaRecebidaEm || 0).toISOString().slice(0, 16), paciente: !!x.pid, optout: !!x.optout, nascimento: !!(x.nascimento || x.dadosLidos?.nascimento || dadosDaConversa(conv.msgs || [])?.nascimento), palavras: String(x.nome || '').split(' ').filter(Boolean).length });
+        }
+        for (const x of leads) if (ve(x.nome) && !x.wa) n.achados.push({ onde: ['semconversa'], etapa: x.etapa });
+        n.achados = n.achados.slice(-20);
+        n.pacientes = (await supa('/patients?select=name') || []).filter(x => ve(x.name)).length;
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: 'conferida', em: agora, n }, agora);
+      continue;
+    }
     if (p.pedidoTomo) { // o doutor pediu a tomografia (maxila total ou, com arcadas, maxila e mandíbula) para quem está na conversa agora; só sai se for uma pessoa só, com nome e nascimento
       const n = {}, achados = [];
       let st = 'naoenviou';
