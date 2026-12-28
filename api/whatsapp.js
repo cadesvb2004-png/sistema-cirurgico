@@ -32,7 +32,7 @@ const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
-const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
+const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
@@ -812,7 +812,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.levantar) { // só lê as conversas e guarda contagens
-      const n = await lerPrefixo('wa:conv:').then(c => (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
+      const n = await lerPrefixo('wa:conv:').then(c => p.levantar === 'ritmo' ? ritmo(c, p.de) : (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
       continue;
     }
