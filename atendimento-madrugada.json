@@ -93,7 +93,7 @@
     {
       "id": "pfimplante",
       "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Tirar dúvida)",
-      "texto": "Para saber o valor do seu implante, toque em uma opção:"
+      "texto": "Para fazer uma simulação do seu orçamento, toque em uma opção:"
     },
     {
       "id": "pfoutras",
@@ -191,12 +191,12 @@
     {
       "id": "pfsimulacao1",
       "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
-      "texto": "Seu implante completo, já com a coroa:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Seu implante completo, já com a coroa de porcelana:\nPix: {total}\nCartão: Até {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Seus {quantos} implantes completos, já com a coroa:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Seus {quantos} implantes completos, já com a coroa de porcelana:\nPix: {total}\nCartão: Até {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacaoprotocolo",
@@ -241,7 +241,7 @@
     {
       "id": "comecarcurto",
       "titulo": "Quero agendar: já viu os próximos passos",
-      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Você já tem?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X panorâmico da boca toda. Você já tem?"
     },
     {
       "id": "pgcartao",
@@ -708,7 +708,7 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Você já tem?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X panorâmico da boca toda. Você já tem?"
     },
     {
       "id": "tenho",
@@ -829,7 +829,7 @@
         "falaratendente",
         "encerraratend"
       ],
-      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Na Fenelon, você tem 30% de desconto ou faz pelo plano de saúde. Posso enviar o pedido?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X panorâmico da boca toda. Na Fenelon, você tem 30% de desconto ou faz pelo plano de saúde. Posso enviar o pedido?"
     },
     {
       "id": "fenelonlocal",
