@@ -27,6 +27,7 @@
     "tenho": "Sim, já tenho",
     "naotenho": "Não tenho",
     "pedir": "Pode enviar",
+    "querpedido": "Quero o pedido",
     "depois": "Agora não",
     "complano": "Sim, pelo plano",
     "semplano": "Não, sem plano",
@@ -773,6 +774,24 @@
       "id": "fenelonhora",
       "titulo": "Panorâmica: dia ou horário da Fenelon",
       "texto": "Para confirmar o horário e se abre no sábado, é só chamar a Fenelon no telefone (61) 3030-5400 ou no WhatsApp (61) 99619-2026. Eles informam a unidade mais perto de você"
+    },
+    {
+      "id": "fenelonplano",
+      "titulo": "Panorâmica: quais planos a Fenelon aceita",
+      "texto": "Não temos a informação de todos os planos que a Fenelon aceita\n\nNo pedido da panorâmica tem o telefone e o WhatsApp deles. É só chamar que eles tiram essa dúvida para você"
+    },
+    {
+      "id": "agendarpedido",
+      "titulo": "Quero agendar: já viu Como funciona e não tem a panorâmica",
+      "rotulos": {
+        "encerraratend": "Encerrar"
+      },
+      "opcoes": [
+        "querpedido",
+        "falaratendente",
+        "encerraratend"
+      ],
+      "texto": "Como eu falei anteriormente, para fazer o agendamento, nós precisamos antes de um raio-X panorâmico\n\nEsse raio-X é feito nas clínicas Fenelon, que têm unidades em todo o Distrito Federal. Com o nosso pedido, os nossos pacientes têm 30% de desconto\n\nPosso encaminhar o pedido?"
     },
     {
       "id": "fenelonlocal",
