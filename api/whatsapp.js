@@ -345,6 +345,10 @@ function autoTexto(txt, nome, cfg) {
   return String(txt || '').replace(/(,?\s*)\{nome\}/g, (m, antes) => n ? antes + n : '').replace(/\{doutor\}/g, cfg?.doutor || 'Dr. Cádes Viana').replace(/\{preco\}/g, cfg?.preco || '').trim();
 }
 // Decide o que fazer com uma linha agora: { fim } acabou, { espera } ainda não, { passo } mandar este passo
+// A saudação espera o lead ficar CALMA_MS sem escrever e já sai lendo tudo o que ele mandou: muitos clicam no anúncio e perguntam outra coisa em seguida
+// (Dr. Cádes, 28/12/2026). Quem não para de escrever é saudado em CALMA_MAX
+const CALMA_MS = 15000, CALMA_MAX = 45000;
+const calmaAte = (conv, desde) => Math.min(Math.max(desde, conv?.ultimaRecebidaEm || 0) + CALMA_MS, desde + CALMA_MAX);
 function autoDecidir(st, conv, a, agora) {
   if (!conv) return { fim: 'conversa apagada' };
   const daClinica = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed');
@@ -369,7 +373,7 @@ function autoDecidir(st, conv, a, agora) {
   if (passo > 0 && !daClinica.length) return { espera: true }; // chamou de madrugada: espera a resposta manual
   if (st.noite && passo === 0) return autoNaJanela(a, agora) ? { passo } : { espera: true }; // chamou de madrugada: sai às 6h
   const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
-  if (agora < base + p.min * 60000) return { espera: true };
+  if (agora < base + p.min * 60000 || passo === 0 && st.madrugada && agora < calmaAte(conv, st.desde)) return { espera: true };
   // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
   if (passo > 0 && daMadrugada({ ultimaRecebidaEm: conv.ultimaRecebidaEm || st.desde }, agora, horaBrasilia)) return { passo }; // chegou e parou nesta madrugada: tempos normais (Dr. Cádes, 28/12/2026)
   if (passo > 0 && p.min > 30 && !autoNaJanela(a, agora)) return { espera: true };
@@ -812,7 +816,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.levantar) { // só lê as conversas e guarda contagens
-      const n = await lerPrefixo('wa:conv:').then(c => p.levantar === 'ritmo' ? ritmo(c, p.de) : (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora)).catch(e => ({ erro: e.message.slice(0, 80) }));
+      const n = await (p.levantar === 'textos' ? lerCfg().then(c => ({ mudados: Object.keys(c?.madrugada?.textos || {}) })) : lerPrefixo('wa:conv:').then(c => p.levantar === 'ritmo' ? ritmo(c, p.de) : (p.levantar === 'preco' ? depoisDoPreco : levantar)(c, leads, agora))).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'levantado', em: agora, n }, agora);
       continue;
     }
@@ -1509,6 +1513,18 @@ const livreDe = c => c.noite?.livre ? { livre: c.noite.livre, ...(c.noite.ligado
 // As boas-vindas saem uma vez só: saudou marca, na própria conversa, que elas já estão saindo (duas mensagens dele quase juntas pediam duas)
 const SAUDOU_MS = 120000;
 async function boasVindas(st, conv, cfg, passo) {
+  const lidas = new Set((conv.msgs || []).map(m => m.id));
+  await boasVindasMandar(st, conv, cfg, passo);
+  // Escreveu enquanto a saudação saía: ela não leu, e o webhook não respondeu porque a saudação já estava a caminho (noMeio)
+  if (iaLigada(cfg)) await depoisOuAgora(async () => {
+    await espera(3000); // o webhook dele pode ainda estar gravando
+    const ck = `wa:conv:${st.wa}`, c = await ler(ck), m = (c?.msgs || []).filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop(), l = m?.noMeio && !lidas.has(m.id) && await ler(`lead:${st.leadId}`);
+    if (!l || !noiteAtende(c, l) || c.msgs.some(x => x.de === 'clinica' && x.resp?.id === m.id)) return;
+    const grupo = 'wa-' + st.wa, aviso = { titulo: l.nome || c.nome || c.fone, texto: previaMsg(m), wa: c.wa, tag: grupo + '-meio', grupo };
+    await aResponder.run({ id: m.id }, () => iaAtender(ck, l.id, m.id, { regra: noiteDecidir(c, m), aviso, em: m.em }, noiteCfg(cfg, c), st.dia));
+  });
+}
+async function boasVindasMandar(st, conv, cfg, passo) {
   let vez = false, todas = null;
   const agora = Date.now();
   await atualizarConv(`wa:conv:${st.wa}`, c => { vez = st.depois ? !c.noite?.perfil?.dddOk : !(agora - (c.noite?.saudou || 0) < SAUDOU_MS); if (!vez) return false; c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, saudou: agora }; c.vez = agora; if (st.depois) c.noite.perfil = { ...(c.noite.perfil || perfilNovo(st.wa)), dddOk: true }; });
@@ -1533,6 +1549,9 @@ async function boasVindas(st, conv, cfg, passo) {
     todas = noiteEscreveuAntes(conv);
     conv = { ...conv, msgs: conv.msgs.filter(m => m.de !== 'paciente' || m.em <= de || m.em > ate && /\?|\b(quanto|valor|pre[cç]o)\b/i.test(m.texto || '')) };
   }
+  // Mandou áudio antes da saudação: pede para escrever junto com ela
+  const ouviu = !st.depois && conv.msgs.some(m => m.de === 'paciente' && m.tipo === 'audio') ? [{ texto: 'Olá! ' + emPartes(n.mensagens.find(m => m.id === 'audio').texto)[0] }] : null;
+  if (ouviu) await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite.vistos = [...new Set([...(c.noite.vistos || []), 'audio'])]; });
   const contou = perfil ? perfilAntes(perfil, todas || noiteEscreveuAntes(conv)) : {};
   if (perfil && !perfil.implante && noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca'; // veio do anúncio do protocolo: a pergunta sai do mesmo jeito, mas o preço que ele pedir antes é o do protocolo
   let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
@@ -1549,8 +1568,8 @@ async function boasVindas(st, conv, cfg, passo) {
     await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
     const q = perfil.q, vale = async () => (await ler(`wa:conv:${st.wa}`))?.noite?.perfil?.q === q; // já respondeu no meio: não pergunta de novo
     const abre = !st.depois && id === 'pfimplante' && resposta.length === 1 && resposta[0].interativo; // só a pergunta: vai junto com o cumprimento, em uma mensagem
-    if (abre) abre.texto = 'Olá! ' + abre.texto;
-    await enviarPartes({ ...base, noite: id, vale }, abre ? resposta : [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
+    if (abre && !ouviu) abre.texto = 'Olá! ' + abre.texto;
+    await enviarPartes({ ...base, noite: id, vale }, abre ? [...(ouviu || []), ...resposta] : [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : ouviu || inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
@@ -1636,8 +1655,8 @@ async function depoisOuAgora(tarefa) {
 }
 
 // Atendimento automático com IA (lib/ia.js). Espera um pouco, porque o lead costuma escrever em várias mensagens: só a última
-// responde, já lendo todas. Se uma pessoa da clínica escrever nesse meio-tempo, não manda nada.
-const IA_ESPERA = 6000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
+// responde, já lendo todas (12 segundos sem escrever, contados da mensagem dele). Se uma pessoa da clínica escrever nesse meio-tempo, não manda nada.
+const IA_ESPERA = 12000, QUER_ATENDENTE = 'Quer falar com atendente. O automático parou nesta conversa: responda pelo sistema.';
 // Perguntou o nome ou o CRO do dentista (lib/identidade.js): nada é respondido, o automático desliga nesta conversa e o celular da clínica avisa.
 // O aviso toca na hora, 24 horas por dia: só os lembretes ao lead não saem de madrugada (Dr. Cádes, 27/12/2026)
 // 'sala': perguntou a sala, o andar ou o endereço completo, que ainda não estão nos textos (Dr. Cádes, 27/12/2026)
@@ -1667,7 +1686,7 @@ const panFechar = (l, partes, id) => !['valorde', 'valor', 'valorunitario', 'pre
 const comNome = (partes, nome) => partes && partes.map(p => p.texto ? { ...p, texto: p.texto.replace(/\{nome\}/g, nome ? ', ' + nome : '') } : p);
 async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const valeAinda = conv => conv && !noiteAssumida(conv) && conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.id === msgId;
-  await espera(IA_ESPERA);
+  await espera(Math.max(3000, (reserva.em || Date.now()) + IA_ESPERA - Date.now()));
   let conv = await ler(ck);
   if (!valeAinda(conv)) return;
   let r = null;
@@ -1867,7 +1886,7 @@ async function receber(value) {
   const avisos = [];
   const cfg = await lerCfg().catch(() => null);
   const f = filtroCfg(cfg), aCfg = autoCfg(cfg);
-  let leads = null, autoNovo = false, autoEspera = 0;
+  let leads = null, autoNovo = false, autoEspera = 0, saudar = null;
   const iaTarefas = [];
   for (const m of value.messages || []) {
     const wa = m.from;
@@ -1987,6 +2006,7 @@ async function receber(value) {
         autoNovo = autoNovo || naJanela || robo;
         await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || robo || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !robo, ...(robo ? { madrugada: true, dia: !naHora } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
         if (naJanela || robo) autoEspera = Number(a.passos[0].min) * 60000;
+        if (robo) saudar = { ck, desde: agora };
       }
     }
     // "SAIR"/"PARAR" (política de privacidade): a régua para de mandar mensagens para este lead
@@ -2096,7 +2116,7 @@ async function receber(value) {
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
     if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && iaAtende(conv, msgNova)) {
-      iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false } };
+      iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
       noiteId = null; aviso.mudo = true;
     }
     // Perdido que voltou: só cumprimentou, ou escreveu algo que nem a IA nem as regras respondem
@@ -2156,6 +2176,7 @@ async function receber(value) {
         else if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
       }
     }
+    if (m.type === 'text' && !leadNovo && !noiteMsg && !iaReserva && conv.noite && !conv.msgs.some(x => x.de === 'clinica' && x.status !== 'failed')) recebida.noMeio = true; // ver boasVindas
     // Pedimos o exame e veio uma imagem: antes de responder "Recebi!", vê se parece raio-X ou tomografia (fotoConferir)
     if (!caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
       && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['proximos', 'comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
@@ -2177,6 +2198,7 @@ async function receber(value) {
     const primeiro = !!l.primeiro;
     for (const x of marcarSinais(l, conv)) hist(l, x);
     if (l.primeiro && !primeiro && !leadNovo) avisos.push({ naTela: true, titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
+    if (!noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano) recebida.muda = true; // ver cedeVez
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
@@ -2212,6 +2234,7 @@ async function receber(value) {
         try { const c = await ler(ck); if (!jaSaudamos(c)) await boasVindas({ wa: digitos(conv.wa), leadId: l.id, dia: !naHora }, soRecomeco(c), cfg, aCfg.passos[0].id); }
         catch (e) { console.error('boas-vindas', e.message); await naoSaiu('A resposta automática não saiu. Responda pelo sistema.'); }
       }
+      if (noiteMsg && !repetido && await cedeVez(ck, recebida, noiteId).catch(() => false)) repetido = true;
       if (noiteMsg && !repetido) {
         try {
           if (['pfdadosnome', 'pfdadosnasc', 'pfdadoserrada'].includes(noiteId)) { // o que falta costuma vir logo em seguida
@@ -2248,7 +2271,15 @@ async function receber(value) {
     }
   }
   for (const t of iaTarefas) await depoisOuAgora(() => t.de ? aResponder.run({ id: t.de }, t) : t());
-  if (autoNovo) depoisDeResponder(async () => { await espera(Math.min(autoEspera + 500, 50000)); await tick(); });
+  if (autoNovo) depoisDeResponder(async () => { await espera(Math.min(autoEspera + 500, 50000));
+    for (let vez = 0; vez < 4; vez++) { // escreveu bem na hora em que a saudação ia sair: espera de novo
+      let c = null;
+      for (let falta; saudar && (falta = calmaAte(c = await ler(saudar.ck), saudar.desde) - Date.now()) > 0;) await espera(falta + 100);
+      if (vez && (!c || jaSaudamos(c))) break;
+      await tick();
+      if (!saudar) break;
+    }
+  });
   await avisarTelas(avisos.map(a => a.wa));
   // Aviso no celular/computador (som e vibração do próprio aparelho)
   for (const a of avisos) if (!a.mudo) await avisarAparelhos(a).catch(e => console.error('push', e.message));
@@ -2323,6 +2354,24 @@ async function subirPdf(d) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.id) throw new Error(erroMeta(j, r.status));
   return { id: j.id, nome };
+}
+
+// Tocou duas vezes no mesmo botão, trocou de botão logo em seguida ou continuou escrevendo: só a última resposta sai (Dr. Cádes, 28/12/2026).
+// Vale para botões e para as perguntas do orçamento (pf...), que voltam junto da resposta seguinte. Se a mais nova ficar sem resposta, esta sai
+const JUNTO_MS = 15000;
+async function cedeVez(ck, msg, id) {
+  const botao = !!msg.botao;
+  if (!botao && !(msg.tipo === 'text' && /^pf/.test(id || ''))) return false;
+  await espera(Math.max(0, msg.em + (botao ? 5000 : 8000) - Date.now()));
+  for (const fim = Date.now() + 40000; Date.now() < fim; await espera(2000)) {
+    const msgs = (await ler(ck))?.msgs || [], i = msgs.findIndex(x => x.id === msg.id), dele = x => x.de === 'paciente' && x.tipo !== 'reaction', mesma = x => dele(x) && x.botao && x.resp?.id === msg.resp?.id;
+    if (i < 0) return false;
+    if (botao && msgs.slice(0, i).some(x => mesma(x) && x.botao === msg.botao && msg.em - x.em < 30000)) return true;
+    const novas = msgs.slice(i + 1).filter(x => x.em - msg.em <= JUNTO_MS && (botao ? mesma(x) && x.botao !== msg.botao : dele(x) && ['text', 'interactive'].includes(x.tipo)));
+    if (novas.every(x => x.muda)) return false; // nenhuma, ou nenhuma vai ter resposta
+    if (msgs.some(x => x.de === 'clinica' && x.status !== 'failed' && novas.some(y => y.id === x.resp?.id))) return true;
+  }
+  return false;
 }
 
 // Várias mensagens seguidas. A Meta não garante a ordem de envios colados, por isso a pausa entre elas

@@ -1208,7 +1208,7 @@
       "titulo": "Mandou áudio",
       "rotulos": { "fimja": "Encerrar" },
       "opcoes": ["orcamento", "local", "fimja"],
-      "texto": "Agora não consigo ouvir áudio por aqui\n\nPode me escrever sua dúvida ou tocar em um dos botões?"
+      "texto": "Infelizmente, não consigo ouvir áudio. Escreva, por favor"
     },
     {
       "id": "naoentendi",
