@@ -22491,6 +22491,7 @@ function mktMarcarEtiquetas(l, ids) {
     const sim = ids.includes(id);
     if (mktTemEtiqueta(l, id) === sim) continue;
     l[campo] = sim; mudou = true;
+    l.sinais = { ...(l.sinais || {}), mao: { ...(l.sinais?.mao || {}), [campo]: sim ? Date.now() : 0 } }; // marcada à mão, o sistema não tira
     if (!sim) l.sinais = { ...(l.sinais || {}), fora: { ...(l.sinais?.fora || {}), [campo]: Date.now() } };
     mktHist(l, `${sim ? 'Etiqueta:' : 'Tirou a etiqueta:'} ${txt}`);
   }

@@ -26,7 +26,7 @@ const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNo
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
-const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
+const { semComoPagar, nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
@@ -572,22 +572,26 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
-      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, semPagar: 0, tirouPrimeiro: 0, tirouContatar: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
       try {
         for (const x of leads) {
           const conv = convs.get(x.id);
           if (!conv) continue;
           n.conversas++;
           const prova = JSON.parse(JSON.stringify(x)), tem = l => l.temExame === undefined || l.temExame === false && !(l.hist || []).some(h => /^Tirou a etiqueta: já tem exame/.test(h.txt || ''));
-          const mudar = l => { const feito = marcarSinais(l, conv); if (tem(l) && !l.temExame && temExameDe(conv, l) === true) { l.temExame = true; feito.push('Etiqueta: já tem exame'); } return feito; };
+          // Foi o sistema que pôs em Entrar em contato, e não a clínica
+          const auto = l => l.etapa === 'contatar' && !!l.retorno && /^Etapa:/.test((l.hist || []).filter(h => /^(Etapas?:|Movido para) .*Entrar em contato/.test(h.txt || '')).pop()?.txt || '');
+          const mudar = l => { const feito = marcarSinais(l, conv); if (semComoPagar(l) && auto(l)) setEtapa(l, noiteAssumida(conv) ? 'manual' : 'conversa', 'Saiu de Entrar em contato: nome sujo, sem avalista e sem Pix ou cartão'); if (tem(l) && !l.temExame && temExameDe(conv, l) === true) { l.temExame = true; feito.push('Etiqueta: já tem exame'); } return feito; };
           let l = prova;
           mudar(prova);
           if (JSON.stringify(prova) !== JSON.stringify(x)) {
             l = await ler(`lead:${x.id}`);
             if (!l) continue;
-            const antes = !!l.temExame;
+            const antes = !!l.temExame, eraPrimeiro = !!l.primeiro, eraContatar = l.etapa === 'contatar';
             for (const t of mudar(l)) hist(l, t);
             if (l.temExame && !antes) n.novosExame++;
+            if (eraPrimeiro && !l.primeiro) n.tirouPrimeiro++;
+            if (eraContatar && l.etapa !== 'contatar') n.tirouContatar++;
             await gravar(`lead:${l.id}`, l, l.criadoEmMs);
           }
           if (l.temExame) n.exame++;
@@ -596,6 +600,7 @@ async function pontuaisRodar(agora) {
           if (l.sinais?.quis) n.quis++;
           if (l.agendou) n.agendou++;
           if (l.primeiro) n.primeiro++;
+          if (semComoPagar(l)) n.semPagar++;
           if (l.temExame || l.pediuExame || l.agendou) { n.algum++; if (l.anuncio?.id) n.doAnuncio++; if (l.anuncio?.ctwaClid) n.comClique++; }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
@@ -1180,8 +1185,8 @@ function marcarRetorno(l, dia) {
   hist(l, `Prefere deixar para depois: chamar de novo em ${x.split('-').reverse().join('/')}`);
   paraContatar(l);
 }
-// Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026)
-function paraContatar(l) { if (['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
+// Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026). Quem não tem como pagar só entra nela à mão (28/12/2026)
+function paraContatar(l) { if (!semComoPagar(l) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
@@ -1701,7 +1706,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
-  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) hist(l, sujo); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) { hist(l, sujo); for (const x of marcarSinais(l, conv)) hist(l, x); } await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
