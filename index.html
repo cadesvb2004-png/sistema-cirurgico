@@ -22283,7 +22283,6 @@ const MKT_ETAPAS = [
   { id: 'pediu_exame', nome: 'Solicitou exame', temp: 'pediu', semColuna: true }, // etiquetas de lead quente (lib/sinais.js): aparecem na conversa e no filtro, sem coluna no funil
   { id: 'quis_agendar', nome: 'Agendou', temp: 'agendou', semColuna: true },
   { id: 'chamar_primeiro', nome: 'Chamar primeiro', temp: 'primeiro', semColuna: true }, // já tem exame e quer fazer o quanto antes
-  { id: 'lead_quente', nome: 'Lead quente', temp: 'quente', semColuna: true }, // já tem exame e passou nome e nascimento
   { id: 'contatar', nome: 'Entrar em contato', temp: 'retorno' }, // combinou um dia para falar (l.retorno): entra e sai sozinho (api/whatsapp.js)
   { id: 'negociacao', nome: 'Em negociação', temp: 'negociacao' }, // recebeu um orçamento da clínica: PDF, ditado ou escrito à mão (mktOrcEnviado)
   { id: 'proposta', nome: 'Proposta', temp: 'quente' }, // achou caro, disse a entrada e a parcela que cabem e espera o doutor (lib/caro.js); sem lembrete automático
@@ -22483,7 +22482,6 @@ const MKT_ETIQUETAS = { nome_sujo: { campo: 'nomeSujo', txt: 'nome sujo, sem ava
   // Solicitou exame: aceitou ou recebeu o pedido. Agendou: escolheu a data, ou a clínica marcou. A data de cada sinal fica em l.sinais
   pediu_exame: { campo: 'pediuExame', txt: 'solicitou exame', tambem: l => !!(l.pan?.enviadoEm || l.panPronta), repete: ['pan_solicitada'] },
   quis_agendar: { campo: 'agendou', txt: 'agendou', tambem: l => !!l.marcos?.agendou, repete: ['agendado', 'confirmado'] },
-  lead_quente: { campo: 'quente', txt: 'lead quente' },
   chamar_primeiro: { campo: 'primeiro', txt: 'chamar primeiro' } };
 const mktTemEtiqueta = (l, id) => { const e = MKT_ETIQUETAS[id]; return !!l[e.campo] || l[e.campo] !== false && !!e.tambem?.(l); };
 const mktEhEtiqueta = id => id in MKT_ETIQUETAS;

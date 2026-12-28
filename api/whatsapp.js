@@ -572,7 +572,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
-      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, quente: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
       try {
         for (const x of leads) {
           const conv = convs.get(x.id);
@@ -595,7 +595,7 @@ async function pontuaisRodar(agora) {
           if (l.pediuExame) n.pediu++;
           if (l.sinais?.quis) n.quis++;
           if (l.agendou) n.agendou++;
-          if (l.quente) n.quente++;
+          if (l.primeiro) n.primeiro++;
           if (l.temExame || l.pediuExame || l.agendou) { n.algum++; if (l.anuncio?.id) n.doAnuncio++; if (l.anuncio?.ctwaClid) n.comClique++; }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
@@ -1258,14 +1258,14 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
   }
-  if (d.onde.id === 'pfprazo') { // não disse quando pretende fazer: segue para o orçamento, sem insistir (Dr. Cádes, 28/12/2026)
+  if (['pfprazo', 'pfdados'].includes(d.onde.id)) { // não disse quando pretende fazer: segue para o orçamento, sem insistir (Dr. Cádes, 28/12/2026)
     const era = conv.msgs[conv.msgs.length - 1].id;
     let r = null;
     await atualizarConv(ck, c => { r = c.msgs[c.msgs.length - 1].id === era ? perfilPularPrazo(noiteCfg(cfg, c), c) : null; if (!r) return false; c.noite.vistos = [...new Set([...(c.noite.vistos || []), r.id])]; });
     if (!r) return false;
     await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, noite: r.id }, r.partes);
     l = await ler(`lead:${st.leadId}`);
-    if (l) { hist(l, 'Não respondeu quando pretende fazer o tratamento: o sistema seguiu para o próximo passo'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    if (l) { hist(l, 'Não respondeu a última pergunta: o sistema seguiu para o próximo passo'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
     return true;
   }
   const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
@@ -1810,9 +1810,6 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
     const g = 'wa-' + digitos(conv.wa);
     avisos.push({ titulo: '🦷 Panorâmica pronta: ' + l.nome, texto: 'Nome e nascimento salvos. Toque para conferir e enviar o pedido.', wa: conv.wa, tag: g + '-pan', grupo: g });
   }
-  const quente = !!l.quente;
-  for (const x of marcarSinais(l, conv)) hist(l, x);
-  if (l.quente && !quente) avisos.push({ titulo: '🔥 Lead quente: ' + l.nome, texto: `Já tem exame${l.perfil?.prazo === 'logo' ? ', quer fazer o quanto antes' : ''} e passou nome e nascimento.`, wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-quente', grupo: 'wa-' + digitos(conv.wa) });
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
 }
 
@@ -2058,7 +2055,6 @@ async function receber(value) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       const continua = !ent && msgNova.botao === 'n|orcamento' && /^continuar/i.test(msgNova.texto || '') ? continuarOrcamento(nCfg, conv) : null;
-      if (conv.noite?.perfil && l.dadosLidos?.nome && l.dadosLidos?.nascimento) conv.noite.perfil.temDados = true; // já passou os dados antes: não pede de novo
       perfil = ent ? null : continua || perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
@@ -2152,7 +2148,9 @@ async function receber(value) {
     if (sujo) hist(l, sujo);
     const exame = marcarTemExame(l, conv, conv.msgs.find(x => x.id === m.id));
     if (exame) hist(l, exame);
+    const primeiro = !!l.primeiro;
     for (const x of marcarSinais(l, conv)) hist(l, x);
+    if (l.primeiro && !primeiro && !leadNovo) avisos.push({ titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
