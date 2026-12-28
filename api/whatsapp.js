@@ -31,6 +31,7 @@ const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const Confirmacao = require('../confirmacao.js');
+const { PASSOS: SEGUIR, seguirDecidir, seguirVia, seguirAviso } = require('../lib/seguir.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
@@ -428,7 +429,7 @@ const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026
 // ---------- "Chamar de novo" (chamar-de-novo.json): modelos enviados uma vez para a Meta aprovar; quem manda é a clínica, na conversa ----------
 const WABA_ID = process.env.WHATSAPP_WABA_ID || '989157504060698'; // conta do WhatsApp na Meta (não é segredo)
 // Todos os que precisam existir na Meta: os do botão, os do 3º e 6º dia e o do dia combinado (o mesmo nome aparece uma vez só)
-const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, RECADO, ...CHAMAR].filter(m => m.nome).map(m => [m.nome, m])).values()];
+const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, RECADO, ...CHAMAR, ...SEGUIR].filter(m => m.nome).map(m => [m.nome, m])).values()];
 let modelosVistos = null, modelosCriados = false;
 async function modelosStatus() {
   if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
@@ -513,6 +514,17 @@ async function pontuaisRodar(agora) {
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
+      continue;
+    }
+    if (p.seguirVer) { // só contagens: quem receberia o quê, sem mandar nada
+      const n = { leads: 0, agora: {}, aviso9: '', aviso17: '' };
+      try {
+        const a = autoCfg(await lerCfg()), lista = await seguirLista(); n.leads = lista.length;
+        for (const t of p.seguirVer) for (const { l, conv } of lista) { const d = seguirDecidir(l, conv, t, seguirEncerrar(a)), k = d && (d.perdido ? 'perdido' : `${d.passo.id} ${seguirVia(conv, t) || 'não grátis'}`); if (k) (n.agora[new Date(t).toISOString().slice(5, 13)] ||= {})[k] = (n.agora[new Date(t).toISOString().slice(5, 13)][k] || 0) + 1; }
+        n.aviso9 = seguirAviso(lista, 9, agora)?.texto || ''; n.aviso17 = seguirAviso(lista, 17, agora)?.titulo || '';
+        n.modelos = Object.fromEntries(Object.entries(await modelosStatus()).filter(([k]) => /^seguir_/.test(k)).map(([k, v]) => [k, v.st]));
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'conferida', em: agora, n }, agora);
       continue;
     }
     if (p.encerrou) { // confere se a mensagem de 24 horas de quem encerrou está agendada; se não estiver, agenda
@@ -969,6 +981,48 @@ async function varrerSilencio(a, agora) {
       }
     } catch (e) { console.error('silencio', x.id, e.message); }
   }
+  await seguirVarrer(a, agora).catch(e => console.error('seguir', e.message));
+}
+// ---------- Follow-up por etapa e os avisos das 9h e das 17h (lib/seguir.js) ----------
+const SEGUIR_DESDE = Date.parse('2026-12-29T08:00:00-03:00'); // as mensagens começam na manhã seguinte à publicação, com tempo para a Meta aprovar os textos
+async function seguirLista() {
+  const leads = (await lerPrefixo('lead:')).filter(l => digitos(l.wa) && !l.optout && !['perdido', 'fora_perfil', 'fechou'].includes(l.etapa));
+  const convs = await lerVarias(leads.map(l => `wa:conv:${digitos(l.wa)}`));
+  return leads.map(l => ({ l, conv: parse(convs.get(`wa:conv:${digitos(l.wa)}`) ?? null) })).filter(x => x.conv);
+}
+const seguirEncerrar = a => (a.modelos || []).find(m => m.id === 'm6');
+async function seguirVarrer(a, agora) {
+  const hora = horaBrasilia(agora);
+  if (agora < SEGUIR_DESDE || hora < 8 || hora >= 20) return;
+  const lista = await seguirLista(), envia = !(a.semModelo || []).includes(diaBrasilia(agora));
+  for (const x of lista) {
+    try {
+      const antes = seguirDecidir(x.l, x.conv, agora, seguirEncerrar(a));
+      if (!antes || antes.passo && !(envia && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
+      const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && seguirDecidir(l, conv, agora, seguirEncerrar(a)), via = d?.passo && seguirVia(conv, agora);
+      if (d?.perdido) {
+        l.motivoPerda = d.perdido;
+        setEtapa(l, 'perdido', `Perdido: ${d.perdido.replace(/^./, c => c.toLowerCase())}, 7 dias. Conversa arquivada`);
+        l.arquivadoEm = l.etapaEm; delete l.perde7;
+        await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+        continue;
+      }
+      if (!via) continue;
+      let m = d.passo;
+      if (via === 'modelo') {
+        m = await modeloEmUso(m);
+        if ((await modelosStatus())[m.nome]?.st !== 'APPROVED') continue; // ainda em análise: tenta na próxima hora, enquanto for o dia dela
+      }
+      l.modelos = { ...(l.modelos || {}), [d.passo.id]: new Date(agora).toISOString() }; // marca antes: se falhar, não insiste
+      hist(l, `Mensagem automática: "${m.texto.split('\n').pop()}"`);
+      await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      const ids = m.ids || m.botoes.map(t => /^nao\b/.test(norm(t)) ? 'modelo|nao' : 'modelo|sim');
+      await enviar({ para: conv.wa, leadId: l.id, auto: true, passo: d.passo.id, ...(via === 'livre' ? { interativo: { texto: m.texto, botoes: m.botoes.map((t, i) => ({ id: ids[i], t })) } } : { template: { nome: m.nome, texto: m.texto, botoes: m.botoes, ids } }) });
+    } catch (e) { console.error('seguir', x.l.id, e.message); }
+  }
+  if (hora !== 9 && hora !== 17) return;
+  const av = seguirAviso(await seguirLista(), hora, agora);
+  if (av) await avisarAparelhos({ ...av, wa: 'vez', tag: `vez-${diaBrasilia(agora)}-${hora}`, grupo: 'vez' }).catch(e => console.error('push', e.message));
 }
 // Rede de segurança: lead novo que ficou sem nenhuma mensagem nossa e sem linha no agendador (a linha se perdeu ao gravar).
 // Entre 3 minutos e 24 h depois do contato, recria a linha, uma vez só por lead (l.resgate)
@@ -1224,7 +1278,7 @@ function marcarRetorno(l, dia) {
 // Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026). Sem sinal de interesse, só entra nela à mão (lib/restricao.js, 28/12/2026)
 function paraContatar(l) { if (podeContatar(l) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
-const RETORNO_DIAS = 7; // quando ele não diz quando volta
+const RETORNO_DIAS = 5; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
 const querMotivo = (conv, l, msg, cfg) => msg?.botao !== 'n|fimja' && !encerraCoroa(conv, msg) && (['n|semint', 'n|encerraratend', 'n|desistir', 'interesse|nao'].includes(msg?.botao) || msg?.tipo === 'text' && msg.texto.length <= 60 && /\b(n[aã]o tenho|sem) (mais )?interesse\b|\bencerrar (o )?atendimento\b/i.test(msg.texto))
   && iaLigada(cfg) && !(conv.noite?.motivo && msg.botao !== 'n|desistir') && !noiteAssumida(conv) && noiteAtende(conv, { ...l, etapa: l.etapa === 'perdido' ? 'conversa' : l.etapa })
@@ -1288,10 +1342,12 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     return false;
   }
   if (d.perder) {
-    if (d.orc && l.etapa !== 'negociacao') { // quem recebeu um orçamento feito pela clínica continua em negociação
-      aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: d.onde.id === 'analisou' ? 'encerrou depois do orçamento e não respondeu à mensagem de 24 horas' : 'recebeu o orçamento e não respondeu' });
-      l.reguaPerdido = l.etapaEm; // recebe os modelos do 3º e do 6º dia (silencioDecidir)
-    } else if (d.orc) ;
+    if (d.orc && l.etapa !== 'negociacao') { // viu o valor e sumiu: Perdido só no 7º dia, com a pergunta do 3º e a do 6º antes (lib/seguir.js; Dr. Cádes, 28/12/2026)
+      const ja = l.perde7 > (conv.ultimaRecebidaEm || 0); // a linha pode ser recriada pela varredura: anota uma vez só
+      l.perde7 = agora;
+      if (['novo', 'conversa'].includes(l.etapa)) setEtapa(l, 'sem_resposta', 'Etapa: Não respondeu');
+      if (!ja) hist(l, 'Viu o valor e não respondeu aos lembretes. Sem resposta, vai para Perdido no 7º dia');
+    } else if (d.orc) ; // quem recebeu um orçamento feito pela clínica continua em negociação
     else if (d.negocia) aplicarDesfecho(l, { motivo: 'Não respondeu mais', porque: 'parou na negociação do preço' });
     else if (d.onde.id === 'semavalista') perderNomeSujo(l, 'não respondeu se pode pagar no Pix ou no cartão de terceiros');
     else aplicarDesfecho(l, comMotivo(conv, { motivo: 'Não tem interesse', porque: d.onde.id === 'motivo' ? `tocou em "${conv.noite?.motivo?.agendar ? 'Encerrar atendimento' : conv.noite?.motivo?.desistir ? 'Quero desistir' : 'Não tenho interesse'}" e não disse o motivo` : 'não respondeu depois que tentamos contornar' }));
@@ -2055,7 +2111,9 @@ async function receber(value) {
     const acabou = !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && semSaidaAgora(conv, msgNova);
     // Já escolheu como pagar e tocou em Encerrar: só a despedida, e daqui a 24 horas a pergunta (lib/despedida.js)
     const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
-    const quieto = agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
+    const naoAgora = msgNova.botao === 'seguir|nao' && aCfg.ativo; // "Agora não" numa mensagem de follow-up (lib/seguir.js): só agradece
+    if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
+    const quieto = naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
     // Entrada no Pix e o restante no cartão ou no boleto: a conta é do sistema, sem a IA
     const podeCaro = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
@@ -2201,6 +2259,7 @@ async function receber(value) {
       const dia = retornoDito(msgNova.texto, quando);
       if (dia) marcarRetorno(l, dia);
     }
+    if (msgNova.botao === 'seguir|sim') { hist(l, `Tocou em "${r.texto}"`); chamarAtendente(aviso, l, `Tocou em "${r.texto}"`); } // quer agendar, fechar, remarcar ou tirar dúvida: quem responde é a clínica
     l.ultimaMsgEm = quando;
     if (m.referral?.ctwa_clid) l.clique = { id: m.referral.source_id || '', ctwaClid: m.referral.ctwa_clid, em: quando }; // o clique mais novo num anúncio, também de quem volta a escrever; l.anuncio é sempre o primeiro
     conv.leadId = l.id;
@@ -2465,7 +2524,7 @@ async function enviar(b) {
     const botoes = Array.isArray(b.template.botoes) ? b.template.botoes : []; // os mesmos do modelo aprovado, na mesma ordem
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'template', template: { name: String(b.template.nome), language: { code: b.template.idioma || 'pt_BR' },
       ...(params.length || botoes.length ? { components: [...(params.length ? [{ type: 'body', parameters: params.map(t => ({ type: 'text', text: String(t) })) }] : []),
-        ...botoes.map((t, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: /^nao\b/.test(norm(t)) ? 'modelo|nao' : b.template.toque || 'modelo|sim' }] }))] } : {}) } };
+        ...botoes.map((t, i) => ({ type: 'button', sub_type: 'quick_reply', index: String(i), parameters: [{ type: 'payload', payload: b.template.ids?.[i] ? b.template.ids[i] : /^nao\b/.test(norm(t)) ? 'modelo|nao' : b.template.toque || 'modelo|sim' }] }))] } : {}) } };
     resumo = { texto: b.template.texto || `[modelo ${b.template.nome}]`, modelo: b.template.nome, ...(botoes.length ? { botoes } : {}) };
   } else if (b.audio && b.audio.b64) {
     const m = await subirAudio(b.audio);

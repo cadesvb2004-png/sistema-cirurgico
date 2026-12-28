@@ -14368,6 +14368,8 @@ async function fluxoSalvarComAviso(a) {
   try { await FluxoDB.salvar(a); }
   catch (e) { toast('Erro ao salvar na agenda: ' + e.message, 'danger'); await fluxoGarantirCarregado(true); }
   fluxoAtualizarTelas();
+  // Chegou, faltou ou desmarcou: a etapa do lead muda na hora, porque as mensagens dele contam a partir daí
+  if (['faltou', 'aguardando', 'atendido', 'desmarcou'].includes(a.status)) mktGarantirCarregado(true).then(mktSincronizar).catch(e => console.error('etapa do lead', e));
 }
 async function fluxoDesfazer(id) {
   const a = fluxo.itens.find(x => x.id === id);
@@ -25001,8 +25003,8 @@ function mktB64uParaBytes(s) { const b = atob(String(s).replace(/-/g, '+').repla
 async function mktAbrirConversaDoAviso(wa) {
   if (!authCurrentUser) { sessionStorage.setItem('mkt_abrir_wa', wa || '-'); return; }
   sessionStorage.removeItem('mkt_abrir_wa');
-  await abrirMarketing('conversas');
-  if (wa && wa !== '-') { const c = mktWa.convs.find(x => x.wa === wa || mktMesmoFone(x.wa, wa)); if (c) mktWaAbrir(c.wa); }
+  await abrirMarketing(wa === 'vez' ? 'vez' : 'conversas'); // 'vez': os avisos das 9h e das 17h
+  if (wa && !['-', 'vez'].includes(wa)) { const c = mktWa.convs.find(x => x.wa === wa || mktMesmoFone(x.wa, wa)); if (c) mktWaAbrir(c.wa); }
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});

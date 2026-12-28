@@ -84,7 +84,7 @@
 
   // Sua vez: quem depende do doutor, na ordem em que ele deve atender. null: não depende dele agora. desde: quando começou a esperar
   const CORTESIA = /^((ok|okay|ta|bom|certo|beleza|blz|muito|obrigad[oa]|obg|valeu|sim|amem|de nada|dia|boa|tarde|noite|igualmente|combinado|perfeito|otimo|voce|vc|tambem|tamben|tbm|pra|para|doutor|dr) ?)*$/;
-  const ENCERROU = ['n|fim', 'n|fimja', 'n|semint', 'n|encerraratend', 'n|desistir'];
+  const ENCERROU = ['n|fim', 'n|fimja', 'n|semint', 'n|encerraratend', 'n|desistir', 'seguir|nao'];
   const ATENDENTE = ['orcatendente', 'falaratendente'], DOUTOR = ['carofim', 'carosemfoto', 'carorecebi', 'caroveja']; // respostas em que o automático disse que a clínica continua
   const EXAME = ['pfjafoto', 'pfjafotodia', 'arquivo', 'pffimrecebido'];
   function vezDe(l, conv, agora = Date.now()) {
