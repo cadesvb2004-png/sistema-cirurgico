@@ -29,7 +29,7 @@ const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/id
 const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
-const { disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
+const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
@@ -541,6 +541,33 @@ async function pontuaisRodar(agora) {
         if (achados.length === 1) Object.assign(n, conferir(achados[0].conv, achados[0].x, p.propostaVer));
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: n.erro ? 'falhou' : 'conferido', em: agora, n }, agora);
+      continue;
+    }
+    if (p.proposta) { // manda a proposta aprovada para a única conversa que bate; na dúvida, não manda e avisa a clínica
+      const n = { achou: 0 };
+      let st = 'naoenviou', porque = '', l = null, conv = null, aberta = {};
+      try {
+        const convs = await lerPrefixo('wa:conv:'), achados = [];
+        for (const x of leads.filter(x => x.wa)) {
+          const c = convs.find(c => c.leadId === x.id || digitos(c.wa) === digitos(x.wa));
+          if (c && iniciais(x, c) && disseMil(c)) achados.push(x);
+        }
+        n.achou = achados.length;
+        if (achados.length === 1) { l = await ler(`lead:${achados[0].id}`); ck = `wa:conv:${digitos(l.wa)}`; conv = await ler(ck); aberta = { wa: conv.wa, grupo: 'wa-' + digitos(conv.wa) }; }
+        porque = !l ? 'Não achei uma conversa só' : impede(conv, l, p.proposta, agora, soCortesia);
+        if (!porque) {
+          st = 'enviando';
+          await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, manual: agora }; }); // a resposta dela é com o doutor
+          await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'proposta' }, PROPOSTA.map(texto => ({ texto })));
+          st = 'enviada';
+          l = await ler(`lead:${l.id}`);
+          hist(l, 'Proposta de tratamento programado enviada a pedido do doutor: R$ 1.000,00 + 21 boletos de R$ 499,00');
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); porque = 'O envio falhou no meio. Confira a conversa'; }
+      n.porque = porque;
+      await gravar(K, { st, em: agora, n }, agora);
+      await avisarAparelhos({ titulo: (st === 'enviada' ? '✅ Proposta enviada: ' : '⚠ Proposta não enviada: ') + (l?.nome || 'tratamento programado'), texto: st === 'enviada' ? 'Quando ela responder, é com você: o automático está parado nesta conversa.' : porque, ...aberta, tag: 'proposta-' + p.id }).catch(e => console.error('push', e.message));
       continue;
     }
     if (p.temExame) { // pente-fino: põe a etiqueta em quem já disse que tem a panorâmica ou a tomografia
