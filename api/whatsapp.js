@@ -416,7 +416,7 @@ async function retornoChamar(id, a, agora) {
   }
   const atual = await ler(`lead:${id}`);
   if (atual) { hist(atual, saiu ? 'Mensagem do dia combinado enviada pelo sistema' : 'A mensagem do dia combinado precisa ser enviada pela clínica'); await gravar(`lead:${id}`, atual, atual.criadoEmMs); }
-  if (!saiu) await avisarAparelhos({ titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para falar hoje. O sistema não conseguiu mandar sozinho: chame você.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
+  if (!saiu) await avisarAparelhos({ naTela: true, titulo: '📅 Chamar de novo: ' + (l.nome || l.fone), texto: 'Pediu para falar hoje. O sistema não conseguiu mandar sozinho: chame você.', wa: digitos(l.wa), tag: 'wa-' + digitos(l.wa) + '-retorno', grupo: 'wa-' + digitos(l.wa) }).catch(e => console.error('push', e.message));
 }
 // Datas que leads disseram antes de o sistema ler sozinho (conferidas nas conversas em 24/12/2026). Pode sair depois de 09/01/2027
 const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026-12-26', ld_mxz3wpb3howyo: '2026-12-28', ld_my04n65r6nmdn: '2026-12-26', ld_my02phbgag8d7: '2026-12-26', ld_mxzsmmz7knyxk: '2027-01-09', ld_my09nwq5rciil: '2026-12-30', ld_my1t4aan6ghkz: '2026-12-26' };
@@ -875,7 +875,7 @@ function marcarPartes(l, conv, n) {
   if (nasPartes(conv) && n.valores.protPartes) l.contraproposta = { ...(l.contraproposta || {}), texto: `protocolo em duas etapas: a 1ª ${primeira || 'no Pix, por ' + n.valores.protPartes.parte1}, e a 2ª a partir de 6 meses, ${c.boleto2 ? `no boleto, com entrada de ${n.valores.protPartes.p2entrada}` : c.cartao2 ? 'no cartão, em ' + c.cartao2 : `por ${n.valores.protPartes.parte2} no Pix`}`, em: Date.now() };
 }
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
-const caroAviso = (l, conv, c, n) => ({ titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv), c)}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
+const caroAviso = (l, conv, c, n) => ({ naTela: true, titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv), c)}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
 const horaFeita = {}; // varreduras de hora em hora: depois de feita, não pergunta ao banco a cada minuto
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
@@ -1007,7 +1007,7 @@ async function tarefaCumprir(t, versao, agora, forcar) {
   }
   if (!['enviada', 'cancelada'].includes(fim.st) && !forcar) {
     const nome = l?.nome || conv?.nome || foneBonito(t.wa);
-    await avisarAparelhos({ titulo: (fim.st === 'lembrada' ? '⏰ Lembrete: ' : '⚠️ Tarefa não enviada: ') + nome, texto: fim.st === 'lembrada' ? t.texto : fim.porque + ' Abra a conversa para decidir.', wa: t.wa, tag: `wa-${t.wa}-tarefa-${t.id}`, grupo: 'wa-' + t.wa }).catch(e => console.error('push', e.message));
+    await avisarAparelhos({ naTela: true, titulo: (fim.st === 'lembrada' ? '⏰ Lembrete: ' : '⚠️ Tarefa não enviada: ') + nome, texto: fim.st === 'lembrada' ? t.texto : fim.porque + ' Abra a conversa para decidir.', wa: t.wa, tag: `wa-${t.wa}-tarefa-${t.id}`, grupo: 'wa-' + t.wa }).catch(e => console.error('push', e.message));
   }
   await avisarTelas([t.wa]);
   return nova;
@@ -1633,7 +1633,7 @@ const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
 const JA_TEM = 'Já tem o exame e espera o contato da clínica';
 const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : QUER_ATENDENTE;
 function chamarAtendente(aviso, l, texto = QUER_ATENDENTE) {
-  Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
+  Object.assign(aviso, { naTela: true, titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
 }
 function identidadeNoLead(l, conv, o, dito) {
   hist(l, `Perguntou ${o === 'sala' ? 'a sala, o andar ou o endereço completo' : `o ${o || 'nome ou CRO'} do dentista`}: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
@@ -2160,7 +2160,7 @@ async function receber(value) {
     if (exame) hist(l, exame);
     const primeiro = !!l.primeiro;
     for (const x of marcarSinais(l, conv)) hist(l, x);
-    if (l.primeiro && !primeiro && !leadNovo) avisos.push({ titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
+    if (l.primeiro && !primeiro && !leadNovo) avisos.push({ naTela: true, titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
@@ -2583,7 +2583,17 @@ async function mandarPush(sub, dados) {
 const pushChave = endpoint => 'push:sub:' + crypto.createHash('sha256').update(String(endpoint)).digest('hex').slice(0, 24);
 // Manda para todos os aparelhos cadastrados; aparelho que saiu (404/410) é apagado
 const telegram = require('../lib/telegram.js')({ ler, gravar });
-async function avisarAparelhos(dados) {
+// naTela: é para a clínica chamar alguém. Além da notificação, fica um cartão na tela de quem está com o sistema aberto, em qualquer aparelho,
+// até alguém fechar ou abrir a conversa (Dr. Cádes, 28/12/2026). Linhas aviso:<tag>, lidas por mktAvisosConferir no index.html; valem 24 horas
+const AVISO_TELA = 'aviso:';
+async function guardarAviso({ titulo, texto, wa, tag }) {
+  const agora = Date.now(), chave = AVISO_TELA + (tag || agora);
+  await gravar(chave, { id: chave, titulo, texto, wa, em: agora }, agora);
+  await avisarTelas([wa]);
+  await supa(`/images?key=like.${encodeURIComponent(AVISO_TELA)}%25&created_at=lt.${agora - DIA}`, { method: 'DELETE' });
+}
+async function avisarAparelhos({ naTela, ...dados }) {
+  if (naTela) await guardarAviso(dados).catch(e => console.error('aviso', e.message));
   const noTelegram = dados.som === 'caixa' ? telegram.avisar(dados.tag === 'teste' ? '🔔 Teste de lead novo' : '🆕 Novo lead! Abra o sistema para ver a conversa') : null;
   const subs = await lerPrefixo('push:sub:').catch(() => []);
   const st = await Promise.all(subs.map(async s => {
