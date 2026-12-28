@@ -29,8 +29,8 @@
     "pedir": "Pode enviar",
     "querpedido": "Quero o pedido",
     "depois": "Agora não",
-    "complano": "Sim, pelo plano",
-    "semplano": "Não, sem plano",
+    "complano": "Tenho plano",
+    "semplano": "Particular",
     "duvida": "Tenho uma dúvida",
     "qualfenelon": "Clínica Fenelon",
     "qualclinica": "Consultório",
@@ -699,12 +699,17 @@
     },
     {
       "id": "pedir",
-      "titulo": "Panorâmica: aceitou receber o pedido (pergunta do plano)",
+      "titulo": "Panorâmica: mandou o nome e o nascimento (particular ou plano)",
       "opcoes": [
-        "complano",
-        "semplano"
+        "semplano",
+        "complano"
       ],
-      "texto": "Você quer fazer a panorâmica pelo plano de saúde?"
+      "texto": "Você vai fazer a sua panorâmica particular ou possui algum plano que cubra esse exame?"
+    },
+    {
+      "id": "pandados",
+      "titulo": "Panorâmica: aceitou receber o pedido (pede os dados)",
+      "texto": "Certo! Para gerar o seu pedido, me manda por favor seu nome completo e sua data de nascimento"
     },
     {
       "id": "depois",

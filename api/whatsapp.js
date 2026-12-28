@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
@@ -1275,24 +1275,27 @@ async function panLerComIA(ck, leadId, n, aviso) {
   await panResponder(conv, l, x, n);
   if (x.feito) await avisarAparelhos({ ...aviso, mudo: false, texto: txt }).catch(e => console.error('push', e.message));
 }
-// Nome e nascimento completos depois da pergunta do plano. Sem plano: gera o pedido e manda na hora. Pelo plano: avisa o doutor, que
+// Nome e nascimento completos: pergunta se é particular ou pelo plano, se ainda não sabemos. Particular: gera o pedido, manda na hora e conta os próximos passos. Pelo plano: avisa o doutor, que
 // assina no gov.br. Lê tudo de novo do banco e anota "dados" na conversa antes de mandar: duas mensagens juntas não mandam duas vezes
 async function panAutomatico(ck, leadId, n, dia) {
-  let l = await ler(`lead:${leadId}`), d = null, vez = false;
+  let l = await ler(`lead:${leadId}`), d = null, vez = false, passo = 'dados';
   const antes = await ler(ck);
   if (!antes?.noite?.plano || !l || l.pan?.enviadoEm || !noiteAtende(antes, l)) return;
   const conv = await atualizarConv(ck, c => {
     d = noiteDados(c);
-    vez = !!(d?.nome && d.nascimento) && !noiteAssumida(c) && !(c.noite?.vistos || []).includes('dados');
+    const v = c.noite?.vistos || []; // quem tocou em Quero o pedido antes de 28/12 não ouviu a pergunta do plano
+    passo = c.noite?.plano === '?' || c.noite?.plano === 'nao' && v.includes('agendarpedido') && !v.includes('pandados') && !v.includes('pedir') ? 'pedir' : 'dados';
+    vez = !!(d?.nome && d.nascimento) && !noiteAssumida(c) && !v.includes('dados') && !v.includes(passo);
     if (!vez) return false;
-    c.noite = { ...c.noite, vistos: [...(c.noite.vistos || []), 'dados'] };
+    c.noite = { ...c.noite, ...(passo === 'pedir' ? { plano: '?' } : {}), vistos: [...v, passo] };
   });
   if (!vez) { // só um dos dois: espera um pouco pelo outro e depois pede
-    if (d && !(conv.noite.vistos || []).some(x => ['dados', 'falta'].includes(x))) await panMarcar(conv.wa, leadId, { pan: 'falta', em: Date.now() + 60000 });
+    if (d && !(d.nome && d.nascimento) && !(conv.noite.vistos || []).some(x => ['dados', 'falta'].includes(x))) await panMarcar(conv.wa, leadId, { pan: 'falta', em: Date.now() + 60000 });
     return;
   }
   const plano = conv.noite.plano === 'sim', base = { para: conv.wa, leadId, auto: true }, grupo = 'wa-' + digitos(conv.wa);
   const falar = id => enviarPartes({ ...base, noite: id }, noiteMensagem(n, id, [], dia));
+  if (passo === 'pedir') { await esperarVez(ck); await falar('pedir'); return; }
   let falha = '';
   try {
     await esperarVez(ck);
@@ -1318,6 +1321,15 @@ async function panAutomatico(ck, leadId, n, dia) {
   await panMarcar(conv.wa, leadId, plano || falha ? { pan: 'assinar', em: Date.now() + 3600000 } : { pan: 'perguntar', em: Date.now() + 60000 });
   if (dia) await avisarAparelhos({ titulo: (plano ? '✍ Assinar panorâmica: ' : falha ? '🦷 Panorâmica pronta: ' : '🦷 Panorâmica pedida: ') + l.nome, wa: conv.wa, tag: grupo + '-pan', grupo,
     texto: plano ? 'Vai fazer pelo plano. Toque para assinar no gov.br e enviar.' : falha ? 'O pedido não saiu sozinho. Toque para enviar.' : 'O sistema já enviou o pedido na conversa.' }).catch(e => console.error('push', e.message));
+  if (!plano && !falha) await panProximos(conv.wa).catch(e => console.error('pan passos', e.message)); // se não der, o agendador manda no minuto seguinte
+}
+// Os próximos passos (o resultado chega para nós, o doutor analisa e entramos em contato) saem logo depois do pedido, pela mesma linha do agendador: só um dos dois manda
+async function panProximos(wa) {
+  await espera(3000);
+  const [row] = await supa(`/images?select=key,data,created_at&key=eq.${encodeURIComponent(panChave(wa))}&limit=1`) || [], st = parse(row?.data);
+  if (st?.pan !== 'perguntar') return;
+  const cfg = (await lerCfg()) || {};
+  await panLinha(row, { ...st, em: Date.now() - 1 }, cfg, autoCfg(cfg), Date.now());
 }
 // Mandou só o nome ou só o nascimento e parou: pede o que falta, uma vez. Vale também de madrugada
 async function panFalta(row, st, cfg, agora) {
@@ -1586,7 +1598,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const aj = !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
-    else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: PLANO[id] }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
+    else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: planoDepois(c.noite, id) }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
     if (['naotenho', 'pedir'].includes(id) && c.noite.perfil && c.noite.perfil.exame !== 'sem') { c.noite.perfil = { ...c.noite.perfil, exame: 'sem' }; delete c.recebiEm; c.noite.vistos = c.noite.vistos.filter(x => x !== 'arquivo'); semExame = true; } // disse que não tem: corrige o que tínhamos entendido
     if (COM_ATENDENTE.includes(id)) c.noite.manual = Date.now(); // daqui para a frente, só a clínica responde (o botão da conversa fica vermelho)
@@ -2021,7 +2033,7 @@ async function receber(value) {
       if (noiteId === 'fimpan') { hist(l, 'Não quis o pedido da panorâmica agora e encerrou'); noiteMsg = comNome(noiteMsg, sumiuNome(l.dadosLidos?.nome || conv.nome)); aviso.mudo = true; }
       if (noiteId === 'encerrar') { perderNomeSujo(l, acabou ? 'disse que tem restrição, não tem cartão e não tem avalista' : 'não pode pagar no Pix nem no cartão de terceiros'); aviso.mudo = true; }
       if (PLANO[noiteId]) {
-        conv.noite.plano = PLANO[noiteId];
+        conv.noite.plano = planoDepois(conv.noite, noiteId);
         const d = noiteDados(conv);
         if (l.pan?.enviadoEm) { noiteMsg = [{ texto: FALA_PESSOA }]; aviso.mudo = false; aviso.texto = 'Já tinha recebido o pedido da panorâmica e quer agendar de novo.'; }
         else if (d?.nome && d.nascimento) noiteMsg = null; // os dados já vieram: o pedido sai logo abaixo
