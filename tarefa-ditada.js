@@ -66,7 +66,7 @@ async function tfEnviarJa(btn) {
 /* ---------- Janela ---------- */
 function tfTela(corpo) {
   odVozParar();
-  document.getElementById('odOverlay')?.remove(); // os dois usam os mesmos ids do microfone
+  for (const id of ['odOverlay', 'rcOverlay']) document.getElementById(id)?.remove(); // todos usam os mesmos ids do microfone
   let ov = document.getElementById('tfOverlay');
   if (!ov) {
     ov = document.createElement('div');

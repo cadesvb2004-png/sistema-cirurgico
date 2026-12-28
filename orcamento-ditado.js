@@ -3,7 +3,7 @@
 // Cada orçamento fica em orcditado:<id> (tabela images), ligado ao lead (leadId) ou ao paciente (pid). Preços guardados: config:orcamento.
 const OD_API = '/api/orcamento', OD_PRECOS_KEY = 'config:orcamento', OD_PRE = 'orcditado:';
 let od = null; // orçamento aberto: { id, leadId, pid, fone, nome, texto, opcoes, duvida, usd, ... }
-let odPrecos = {}, odVoz = null;
+let odPrecos = {}, odVoz = null, odConversa = ''; // odConversa: aberto pelo botão da conversa, que também dita mensagem (recado-ditado.js)
 
 const odB = (txt, fn, pri, extra = '', id = '') => `<button ${id ? `id="${id}"` : ''} onclick="${fn}" style="${pri ? PF_BTN_PRI : PF_BTN_SEC}${extra}">${txt}</button>`;
 const odMic = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -11,16 +11,17 @@ const odLinha = x => { try { return typeof x === 'string' ? JSON.parse(x) : x; }
 
 /* ---------- Abrir ---------- */
 async function odAbrir(quem = {}) {
-  document.getElementById('mktLead')?.remove();
-  od = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), leadId: quem.leadId || '', pid: quem.pid || '', fone: quem.fone || '', nome: quem.nome || '', texto: '', opcoes: [], duvida: '', usd: 0 };
+  for (const id of ['mktLead', 'tfOverlay', 'rcOverlay']) document.getElementById(id)?.remove(); // tarefa e mensagem ditadas usam os mesmos ids do microfone
+  od = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), leadId: quem.leadId || '', pid: quem.pid || '', fone: quem.fone || '', nome: quem.nome || '', texto: quem.texto || '', opcoes: [], duvida: '', usd: 0 };
   odTela('<div class="loading">Abrindo...</div>');
+  odConversa = quem.conversa || '';
   if (await odPreparar()) odPintar();
 }
 function odAbrirLead(id) { const l = mkt.leads.find(x => x.id === id); if (l) odAbrir({ leadId: l.id, pid: l.pid, fone: l.fone, nome: toUpperNoAccent(document.getElementById('mktLdNome')?.value || l.nome || '').trim() }); }
 function odAbrirPaciente() { const p = state.currentPatient; if (p?.id) odAbrir({ pid: p.id, nome: p.name, fone: p.particular?.whatsapp || p.conditions?.whatsapp || '' }); }
-function odAbrirConversa(wa) {
+function odAbrirConversa(wa, texto = '') {
   const c = mktWa.convs.find(x => x.wa === wa), l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-  if (c) odAbrir({ leadId: l?.id, pid: l?.pid, fone: c.wa, nome: toUpperNoAccent(l?.nome || c.nome || '') });
+  if (c) odAbrir({ leadId: l?.id, pid: l?.pid, fone: c.wa, nome: toUpperNoAccent(l?.nome || c.nome || ''), conversa: wa, texto });
 }
 async function odReabrir(id) {
   document.getElementById('mktLead')?.remove();
@@ -28,7 +29,7 @@ async function odReabrir(id) {
   if (!await odPreparar()) return;
   const x = odLinha(await DB.getXray(OD_PRE + id));
   if (!x) { odFechar(true); return toast('Não encontrei este orçamento', 'danger'); }
-  od = x;
+  od = x; odConversa = '';
   odPintar();
 }
 // Quadro de valores, taxas, chave do sistema e preços guardados
@@ -62,7 +63,7 @@ const odCalcular = () => OrcConta.calcular(od.opcoes, odCtx());
 function odPintar() {
   odVozParar();
   const tem = od.opcoes.length > 0;
-  odTela(`${odHtmlQuem()}
+  odTela(`${!tem && odConversa ? rcAbas(odConversa, 'orc') : ''}${odHtmlQuem()}
     ${tem ? odHtmlConferir() : ''}
     ${tem ? `<div style="${ORC_SEC}">Corrigir</div>` : ''}
     ${odHtmlDitado(tem)}

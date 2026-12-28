@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -36,6 +36,7 @@ const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../l
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
+const { iaRecado, recadoSegue, recadoNome, recadoLimpo, recadoProvar, recadoVersao } = require('../lib/recado.js');
 const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -2648,6 +2649,59 @@ async function conversaAutomatico(wa, ligar) {
   return { ok: true, noite: conv.noite, etapa: l?.etapa, etapaEm: l?.etapaEm };
 }
 
+// Mensagem ditada pelo doutor na conversa (lib/recado.js): { interpretar } a IA escreve; { ver } mostra o que o automático manda em seguida, sem mudar nada;
+// { enviar } manda a mensagem e liga o automático, que segue como se o lead tivesse escolhido o tratamento que o doutor disse
+const RECADO_ETAPAS = ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'perdido', 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
+// Preços e perguntas da negociação do tratamento anterior: com outro tratamento, voltam a poder sair
+const DE_ANTES = /^(valor|valorunitario|anuncio|total|parcelar|parcelado|boleto|juros\w+|entrada\w+|proximos|simulacao|possopagar|pf\w+|pg\w+|ent\w+|caro\w*|pessoa|naoentendi|motivo|contorno|despedida)$/;
+async function recadoPedido(b) {
+  const x = b.interpretar || b.ver || b.enviar || {}, wa = digitos(x.wa), ck = 'wa:conv:' + wa, conv = wa.length >= 10 && await ler(ck), agora = Date.now();
+  if (!conv) throw new Error('Conversa não encontrada');
+  if (b.interpretar) {
+    const ditado = String(x.texto || '').trim().slice(0, 2000);
+    if (!ditado) throw new Error('Dite ou escreva a mensagem');
+    if (!process.env.ANTHROPIC_API_KEY) throw new Error('Falta a chave da IA na Vercel');
+    try { return { recado: await iaRecado(conv, ditado) }; }
+    catch (e) { console.error('recado IA', e.message); throw new Error(/credit balance/i.test(e.message) ? 'Os créditos da IA acabaram. Coloque mais créditos na conta da Anthropic.' : /^A IA/.test(e.message) ? e.message : 'A IA não respondeu agora. Tente de novo.'); }
+  }
+  const cfg = await lerCfg(), n = noiteCfg(cfg, conv), segue = recadoSegue(x.segue, x.quantos);
+  if (b.ver) return { depois: segue ? perfilEscolher(n, conv, segue).partes.map(p => ({ texto: p.texto || p.interativo.texto, botoes: (p.interativo?.lista?.itens || p.interativo?.botoes || []).map(y => y.t) })) : [] };
+  const texto = recadoLimpo(x.texto), l0 = conv.leadId && await ler(`lead:${conv.leadId}`);
+  if (!texto) throw new Error('Escreva a mensagem');
+  if (!l0) throw new Error('Esta conversa não está ligada a um lead');
+  if (l0.pid) throw new Error('Já é paciente cadastrado: só a clínica responde');
+  if (l0.optout) throw new Error('Esta pessoa pediu para não receber mensagens');
+  if (!RECADO_ETAPAS.includes(l0.etapa)) throw new Error('Nesta etapa só a clínica responde. Mande a mensagem pela conversa');
+  if (!autoCfg(cfg).ativo) throw new Error('Ligue antes as Mensagens automáticas na Régua');
+  if (agora > (conv.ultimaRecebidaEm || 0) + DIA - 5 * 60000) throw new Error('Passaram 24 horas da última mensagem da pessoa. Pela regra da Meta, só dá para escrever quando ela responder');
+  let vez = false;
+  await atualizarConv(ck, c => { vez = !(agora - (c.recadoEm || 0) < 30000); if (!vez) return false; c.recadoEm = agora; });
+  if (!vez) throw new Error('A mensagem já está sendo enviada');
+  try {
+    const lig = await conversaAutomatico(wa, true);
+    if (lig.erro) throw new Error(lig.erro);
+    await semLembretes(wa); // os lembretes do que ficou para trás não valem mais; os novos começam depois desta mensagem
+    let r = null;
+    await atualizarConv(ck, c => {
+      const { motivo, nada, plano, convite, caro, espera, ...noite } = c.noite || {};
+      if (!segue) { c.noite = { ...noite, ...(plano ? { plano } : {}), vistos: [...new Set([...(noite.vistos || []).filter(v => v !== 'naoentendi'), 'recado'])] }; delete c.filtro; return; }
+      const { c: parte, q, k, e, b: boletos, ec, ...resto } = noite, antes = noite.vistos || [];
+      r = perfilEscolher(n, c, segue);
+      c.noite = { ...resto, disse: agora, perfil: r.perfil, ...(segue.quantos > 1 ? { q: segue.quantos } : {}),
+        vistos: [...new Set([...antes.filter(v => !DE_ANTES.test(v)), ...(antes.some(v => ['boleto', 'pgboletook', 'entboletook', 'pgavalista'].includes(v)) ? ['semrestricao'] : []), 'recado', r.id])] };
+    });
+    const l = await ler(`lead:${l0.id}`);
+    hist(l, `Mensagem ditada: "${texto.slice(0, 200)}"${segue ? `. O automático segue como ${recadoNome(segue)}` : ''}`);
+    if (r) perfilNaFicha(l, r.grava);
+    if (l.etapa === 'perdido') { delete l.desfecho; delete l.arquivadoEm; setEtapa(l, l.orcEnviadoEm ? 'negociacao' : 'conversa', 'A clínica retomou a conversa'); }
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+    await esperarVez(ck);
+    await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: r?.id || 'recado' }, [{ texto }, ...(r?.partes || [])]);
+    await naoLidasApagar(conv.wa, Date.now());
+    return { etapa: l.etapa, etapaEm: l.etapaEm, perfil: l.perfil };
+  } catch (e) { await atualizarConv(ck, c => { delete c.recadoEm; }); throw e; }
+}
+
 // Perfil do WhatsApp (foto, recado, descrição...): ler e salvar pela API
 const PERFIL_CAMPOS = 'about,address,description,email,profile_picture_url,websites,vertical';
 async function lerPerfil() {
@@ -2869,6 +2923,15 @@ module.exports = async (req, res) => {
       await gravar(ck, saida);
       return res.status(200).json(saida);
     }
+    if (req.method === 'GET' && q.recadoteste !== undefined) {
+      const ck = 'ia:teste:recado:' + recadoVersao, feito = await ler(ck);
+      if (feito || !process.env.ANTHROPIC_API_KEY) return res.status(200).json(feito || { ok: false });
+      try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
+      catch { return res.status(200).json({ ok: false, rodando: true }); }
+      const saida = { ok: true, em: Date.now(), casos: await recadoProvar() };
+      await gravar(ck, saida);
+      return res.status(200).json(saida);
+    }
     if (req.method === 'GET' && q.vapid !== undefined) {
       if (!sistema) return res.status(401).json({ erro: 'Chave do sistema errada' });
       return res.status(200).json({ ok: true, chave: (await vapid()).publica });
@@ -2940,6 +3003,11 @@ module.exports = async (req, res) => {
       if (b.tarefa) {
         const x = await tarefaPedido(b.tarefa), wa = digitos(b.tarefa.interpretar ? '' : b.tarefa.wa || b.tarefa.criar?.wa);
         if (wa) await avisarTelas([wa]);
+        return res.status(200).json({ ok: true, ...x });
+      }
+      if (b.recado) {
+        const x = await recadoPedido(b.recado);
+        if (b.recado.enviar) await avisarTelas([digitos(b.recado.enviar.wa)]);
         return res.status(200).json({ ok: true, ...x });
       }
       if (b.automatico) {

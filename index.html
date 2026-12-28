@@ -1229,6 +1229,9 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .tf-bts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .tf-bts i { font-style:normal; background:#fff; color:#027eb5; border-radius:6px; padding:5px 10px; }
 .tf-campos { display:flex; flex-wrap:wrap; gap:12px; margin-top:14px; } .tf-campos > div { flex:1 1 140px; min-width:0; } .tf-campos input { font-size:16px; }
 .tf-previa { white-space:pre-wrap; overflow-wrap:anywhere; background:#d9fdd3; color:#111b21; border-radius:8px; padding:8px 12px; font-size:14px; line-height:1.45; } .tf-sempre { margin-top:12px; font-size:13px; }
+/* Mensagem ditada (recado-ditado.js) */
+.rc-abas { display:flex; border:1px solid var(--champagne); margin-bottom:14px; } .rc-abas button { flex:1 1 0; min-width:0; min-height:44px; padding:8px; border:0; background:none; color:var(--text); font:inherit; font-size:14px; cursor:pointer; } .rc-abas button.on { background:var(--champagne); color:#070707; font-weight:600; cursor:default; } .form-hint + .rc-abas { margin-top:12px; }
+.rc-ops > div { display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; } .rc-ops label { display:flex; align-items:center; gap:10px; min-height:40px; font-size:15px; cursor:pointer; } .rc-ops input { accent-color:var(--champagne); width:18px; height:18px; flex:0 0 auto; } .rc-qtd { width:auto; font-size:16px; } #rcPrevia .tf-previa + .tf-previa { margin-top:6px; }
 .tf-custo { margin-top:14px; padding:12px 14px; border:1px solid var(--border); font-size:13px; line-height:1.5; color:var(--text); } .tf-custo b { display:block; font-size:16px; } .tf-custo label { margin-top:10px; font-size:14px; }
 .tf-custo.gratis { background:#e3f5e8; border-color:#0b7a3b; color:#0b3d20; } .tf-custo.paga { background:#fdeceb; border-color:#c5221f; color:#5c1210; }
 .mkt-wa-cab-txt { flex:1; min-width:0; }
@@ -17026,7 +17029,7 @@ function finOverlay(id, titulo, corpo, botoes) {
 // .ov-titulo, o .od-topo ou o primeiro elemento da caixa. A posição fica em variáveis no fundo, e não na caixa, porque
 // algumas telas trocam a caixa inteira a cada passo. Depois de movida, o fundo clareia.
 // Nas de OV_SOLTAS dá também para usar a tela de trás. No computador a posição vale até recarregar a página.
-const OV_SOLTAS = ['mktLead', 'fluxoPanOverlay', 'tfOverlay'], ovPos = {};
+const OV_SOLTAS = ['mktLead', 'fluxoPanOverlay', 'tfOverlay', 'rcOverlay'], ovPos = {};
 const ovCaixa = ov => ov.firstElementChild;
 function ovNova(ov) {
   if (ov.nodeType !== 1 || !ov.isConnected || ov.children.length !== 1 || !ovCaixa(ov).firstElementChild || ovCaixa(ov).firstElementChild.tagName === 'IMG') return false;
@@ -24464,7 +24467,7 @@ function mktHtmlWaChat(c) {
       <span id="mktWaRobo">${mktWaRoboHtml(c, l)}</span>
       <button class="mkt-wa-icbtn" onclick="tfAbrir('${c.wa}')" title="Gravar tarefa" aria-label="Gravar tarefa">${TF_IC}</button>
       ${l ? `<button class="mkt-wa-icbtn" onclick="mktAbrirLead('${l.id}')" title="Ficha do lead">${MKT_WA_IC.ficha}</button>` : ''}
-      <button class="mkt-wa-icbtn" onclick="odAbrirConversa('${c.wa}')" title="Ditar orçamento" aria-label="Ditar orçamento">${odMic}</button>
+      <button class="mkt-wa-icbtn" onclick="odAbrirConversa('${c.wa}')" title="Ditar orçamento ou mensagem" aria-label="Ditar orçamento ou mensagem">${odMic}</button>
       <button class="mkt-wa-icbtn" onclick="mktWaApagarConversa('${c.wa}')" title="Apagar conversa">${MKT_WA_IC.lixo}</button>
     </div>
     <div id="mktWaTarefa">${tfFaixa(c)}</div>
@@ -25480,6 +25483,7 @@ function mktAgendaMudou() {
 <script src="/corretor.js"></script>
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>
+<script src="/recado-ditado.js"></script>
 <script src="/custos-protocolo.js"></script>
 </body>
 </html>
