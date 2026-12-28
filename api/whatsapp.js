@@ -65,13 +65,17 @@ async function supa(path, opts = {}) {
 }
 const parse = d => { try { return typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return null; } };
 async function ler(key) {
+  // Conversa que já está na memória: pergunta só a versão e baixa se mudou
+  if (key.startsWith('wa:conv:') && vistas.has(key)) return parse((await lerVarias([key])).get(key) ?? null);
   const rows = await supa(`/images?select=data&key=eq.${encodeURIComponent(key)}&limit=1`);
   return rows && rows.length ? parse(rows[0].data) : null;
 }
 // Configuração do Marketing com as taxas do cartão do botão Taxas (Financeiro), que entram na conta das parcelas. Sem elas, valem as do conhecimento-ia.json
 let taxasGuardadas = { em: 0, credito: {}, boleto: undefined };
 async function lerCfg() {
-  const cfg = await ler('config:marketing');
+  const v = vistas.get('config:marketing'), novo = (await supa(`/images?select=data,xmin&key=eq.config:marketing${v ? `&xmin=neq.${v.v}` : ''}&limit=1`))?.[0]; // só baixa se mudou
+  if (novo) vistas.set('config:marketing', { v: novo.xmin, data: novo.data });
+  const cfg = parse((novo || v)?.data ?? null);
   if (Date.now() - taxasGuardadas.em > 60000) {
     try {
       const rows = await supa('/counters?select=key,value&key=like.taxa_%25');
@@ -262,18 +266,22 @@ const espera = ms => new Promise(ok => setTimeout(ok, ms));
 // enquanto o sistema ainda está mandando: quem gravava por último apagava o que o outro tinha acabado de guardar.
 // created_at serve de versão: só grava se ninguém mexeu desde a leitura; senão lê de novo e refaz.
 // mudar(conv ou null) altera a conversa e pode devolver uma nova; devolver false desiste.
+const convsVistas = new Map(); // chave -> { data, created_at, xmin }
 async function mudarConv(ck, mudar) {
   for (let i = 0; ; i++) {
-    const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(ck)}&limit=1`))?.[0];
+    // Se a conversa é a mesma da última vez, não baixa de novo. Se foi apagada nesse meio tempo, a gravação não acha a linha e a volta seguinte lê do zero
+    const v = i ? null : convsVistas.get(ck);
+    const row = (await supa(`/images?select=data,created_at,xmin&key=eq.${encodeURIComponent(ck)}${v ? `&xmin=neq.${v.xmin}` : ''}&limit=1`))?.[0] || v;
+    if (row) { convsVistas.set(ck, row); vistas.set(ck, { v: row.xmin, data: row.data }); } else convsVistas.delete(ck);
     const lida = row ? parse(row.data) : null, r = mudar(lida);
     if (r === false) return lida;
     const conv = r || lida;
     if (!conv) return null;
     if (i >= 12) { await gravar(ck, conv, Number(row?.created_at || conv.criadoEm) + 1); return conv; } // não perde a mensagem por disputa
     if (row) {
-      const ok = await supa(`/images?key=eq.${encodeURIComponent(ck)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
-        body: JSON.stringify({ data: JSON.stringify(conv), created_at: Number(row.created_at) + 1 }) });
-      if (ok && ok.length) return conv;
+      const nova = { data: JSON.stringify(conv), created_at: Number(row.created_at) + 1 };
+      const ok = await supa(`/images?select=key,xmin&key=eq.${encodeURIComponent(ck)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify(nova) });
+      if (ok && ok.length) { convsVistas.set(ck, { ...nova, xmin: ok[0].xmin }); vistas.set(ck, { v: ok[0].xmin, data: nova.data }); return conv; }
     } else {
       try { await supa('/images', { method: 'POST', body: JSON.stringify({ key: ck, data: JSON.stringify(conv), created_at: conv.criadoEm || Date.now() }) }); return conv; }
       catch (e) { if (!/Supabase 409/.test(e.message)) throw e; } // outra chamada criou primeiro

@@ -4360,7 +4360,7 @@ async function applyConfig() {
   btn.disabled = true;
 
   try {
-    const res = await fetch(`${url}/rest/v1/patients?limit=1`, {
+    const res = await fetch(`${url}/rest/v1/patients?select=id&limit=1`, {
       headers: {
         'apikey': anon,
         'Authorization': `Bearer ${service}`
@@ -4446,24 +4446,50 @@ async function supaPaginas(caminho, id) {
     if (r.length < 1000) return tudo;
   }
 }
-async function supaSincRodar(g, tabela, id, campos, filtro) {
-  const guardar = r => { const { xmin, ...linha } = r; g.linhas.set(r[id], { v: xmin, linha }); };
+// Atualizar a página (cada versão nova do sistema pede isso) não baixa tudo de novo: a cópia fica nesta aba, compactada (sessionStorage),
+// some ao fechar a aba ou tocar em Sair, e as versões são conferidas antes de usar
+const SINC_COPIA = 'sc_copia:';
+async function sincCopiaLer(nome) {
+  try {
+    const t = sessionStorage.getItem(SINC_COPIA + nome); if (!t) return null;
+    const b = Uint8Array.from(atob(t), c => c.charCodeAt(0));
+    return new Map(JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text()));
+  } catch (_) { return null; }
+}
+function sincCopiaGravar(nome, g) {
+  if (g.copia || typeof CompressionStream === 'undefined') return;
+  g.copia = setTimeout(async () => {
+    g.copia = 0;
+    try {
+      const b = new Uint8Array(await new Response(new Blob([JSON.stringify([...g.linhas])]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+      let t = ''; for (let i = 0; i < b.length; i += 32768) t += String.fromCharCode(...b.subarray(i, i + 32768));
+      if (authCurrentUser) sessionStorage.setItem(SINC_COPIA + nome, btoa(t));
+    } catch (_) { try { sessionStorage.removeItem(SINC_COPIA + nome); } catch (_) {} } // não coube: na próxima vez baixa tudo
+  }, g.copiou ? 60000 : 3000);
+  g.copiou = true;
+}
+function sincCopiaApagar() { try { Object.keys(sessionStorage).filter(k => k.startsWith(SINC_COPIA)).forEach(k => sessionStorage.removeItem(k)); } catch (_) {} }
+async function supaSincRodar(g, tabela, id, campos, filtro, nome) {
+  let mexeu = false;
+  const guardar = r => { const { xmin, ...linha } = r; g.linhas.set(r[id], { v: xmin, linha }); mexeu = true; };
+  if (!g.linhas) g.linhas = await sincCopiaLer(nome);
   if (!g.linhas) {
     const todas = await supaPaginas(`/${tabela}?select=${campos},xmin${filtro}`, id);
     g.linhas = new Map(); todas.forEach(guardar);
   } else {
     const versoes = new Map((await supaPaginas(`/${tabela}?select=${id},xmin${filtro}`, id)).map(r => [r[id], r.xmin]));
-    for (const k of [...g.linhas.keys()]) if (!versoes.has(k)) g.linhas.delete(k); // apagada
+    for (const k of [...g.linhas.keys()]) if (!versoes.has(k)) { g.linhas.delete(k); mexeu = true; } // apagada
     const mudou = [...versoes].filter(([k, v]) => g.linhas.get(k)?.v !== v).map(([k]) => k);
     for (let i = 0; i < mudou.length; i += 60)
       (await supaFetch(`/${tabela}?select=${campos},xmin&${id}=in.(${mudou.slice(i, i + 60).map(k => encodeURIComponent('"' + k + '"')).join(',')})`) || []).forEach(guardar);
   }
+  if (mexeu) sincCopiaGravar(nome, g);
   return [...g.linhas.values()].map(x => x.linha);
 }
 // Uma leitura por vez em cada lista. Quem pede com uma em andamento espera a próxima, para enxergar o que acabou de gravar
 function supaSincronizar(nome, tabela, id, campos, filtro = '') {
   const g = _sinc[nome] = _sinc[nome] || { linhas: null, indo: null, fila: null };
-  const rodar = () => { g.fila = null; return g.indo = supaSincRodar(g, tabela, id, campos, filtro).finally(() => { g.indo = null; }); };
+  const rodar = () => { g.fila = null; return g.indo = supaSincRodar(g, tabela, id, campos, filtro, nome).finally(() => { g.indo = null; }); };
   if (!g.indo) return rodar();
   return g.fila = g.fila || g.indo.then(rodar, rodar);
 }
@@ -13616,7 +13642,7 @@ function railDica(btn, nome) {
 document.addEventListener('click', e => { if (!e.target.closest('#rail, #railZona')) railFechar(true); });
 
 function fazerLogout() {
-  authCurrentUser = null;
+  authCurrentUser = null; sincCopiaApagar();
   localStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(SESSAO_KEY); sessionStorage.removeItem(TELA_KEY); sessionStorage.removeItem(VOLTAS_KEY);
   voltas.pilha = []; voltas.atual = voltas.vista = null;
   document.body.classList.remove('logado');
@@ -22358,7 +22384,7 @@ document.getElementById('addFioBtn')?.addEventListener('click', () => { execStat
 
   // Testar conexão
   try {
-    await supaFetch('/patients?limit=1');
+    await supaFetch('/patients?select=id&limit=1');
     console.log('✓ Supabase conectado');
   } catch(e) {
     console.error('✗ Supabase ERRO:', e);
@@ -25191,7 +25217,7 @@ async function mktLeadConferir() {
   if (!authCurrentUser || Date.now() - mktLead.indo < 15000 || !getSupaConfig()?.url) return; // a busca que ficou presa (rede caiu, computador dormiu) não trava as próximas
   const vez = mktLead.indo = Date.now();
   try {
-    const [r] = await supaFetch(`/images?select=data,created_at&key=like.${encodeURIComponent('lead:')}%25&order=created_at.desc&limit=1`) || [], em = Number(r?.created_at) || 0;
+    const [r] = await supaFetch(`/images?select=data,created_at&key=like.${encodeURIComponent('lead:')}%25${mktLead.ate === null ? '' : `&created_at=gt.${mktLead.ate}`}&order=created_at.desc&limit=1`) || [], em = Number(r?.created_at) || 0;
     if (mktLead.indo !== vez) return;
     // Os que já estavam aqui quando abriu não tocam, menos o que chegou nos últimos 5 minutos e ainda não tocou neste aparelho (o navegador tinha descansado a aba)
     if (mktLead.ate === null) { let ja = ''; try { ja = localStorage.getItem('sc_caixa'); } catch (_) {} const wa = (typeof r?.data === 'string' ? JSON.parse(r.data) : r?.data)?.wa; mktLead.ate = Date.now() - em < 5 * 60000 && String(wa) !== ja ? em - 1 : em; }
@@ -25208,9 +25234,9 @@ async function mktAvisosConferir() {
   if (!authCurrentUser || Date.now() - mktAvisos.indo < 15000 || !getSupaConfig()?.url) return;
   const vez = mktAvisos.indo = Date.now();
   try {
-    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('aviso:')}%25&created_at=gte.${Date.now() - 24 * 3600000}&order=created_at.desc&limit=20`) || [];
+    const rows = await supaFetch(`/images?select=key,data&key=like.${encodeURIComponent('aviso:')}%25&created_at=gte.${Math.floor(Date.now() / 3600000 - 24) * 3600000}&order=created_at.desc&limit=20`) || [];
     if (mktAvisos.indo !== vez) return;
-    mktAvisos.lista = rows.map(r => typeof r.data === 'string' ? JSON.parse(r.data) : r.data).filter(a => a?.id && !mktAvisos.fechados.has(a.id + a.em));
+    mktAvisos.lista = rows.map(r => typeof r.data === 'string' ? JSON.parse(r.data) : r.data).filter(a => a?.id && !(a.em < Date.now() - 24 * 3600000) && !mktAvisos.fechados.has(a.id + a.em));
     const novo = mktAvisos.lista.some(a => !mktAvisos.vistos?.has(a.id + a.em) && Date.now() - a.em < 5 * 60000);
     mktAvisos.vistos = new Set(mktAvisos.lista.map(a => a.id + a.em));
     mktAvisosDesenhar();
