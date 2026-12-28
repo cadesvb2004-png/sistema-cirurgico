@@ -710,6 +710,7 @@ async function pontuaisRodar(agora) {
       }
       const { x, conv } = achados[0] || {}, l = x && await ler(`lead:${x.id}`);
       if (achados.length !== 1 || !l) st = `achou ${achados.length}`;
+      else if (p.olhar) { st = 'olhado'; n = p.olhar(conv, l); } // só confere, sem mandar nada e sem guardar dado da pessoa
       else if (l.optout || l.pid || !p.etapas.includes(l.etapa)) st = `etapa ${l.etapa}`;
       else if (conv.msgs.some(y => y.de === 'clinica' && !y.auto && y.status !== 'failed' && y.em > p.pessoaAte)) st = 'a clínica já escreveu';
       else {
@@ -1308,7 +1309,7 @@ async function panFalta(row, st, cfg, agora) {
   let id = '';
   const conv = await atualizarConv(ck, c => {
     const d = noiteDados(c), vistos = c.noite?.vistos || [];
-    id = !d || d.nome && d.nascimento || vistos.includes('falta') || vistos.includes('dados') || !noiteAtende(c, l) ? '' : d.nome ? 'faltanasc' : 'faltanome';
+    id = !d || d.nome && d.nascimento || vistos.includes('falta') || vistos.includes('dados') || !noiteAtende(c, l) || !d.nascimento && c.msgs.filter(m => m.de === 'clinica').pop()?.noite === 'nascerrado' ? '' : d.nome ? 'faltanasc' : 'faltanome';
     if (!id) return false;
     c.noite = { ...c.noite, vistos: [...vistos, 'falta'] };
   });

@@ -743,6 +743,11 @@
       "texto": "Obrigado! Me manda também sua data de nascimento, com dia, mês e ano, por favor"
     },
     {
+      "id": "nascerrado",
+      "titulo": "Panorâmica: escreveu a data de nascimento errado",
+      "texto": "Não consegui compreender a sua data de nascimento. Escreva dessa forma, com dia, mês e ano: {hoje}"
+    },
+    {
       "id": "panpedido",
       "titulo": "Panorâmica: legenda do pedido enviado sozinho (sem plano)",
       "texto": "Olá, {nome}! Segue o seu pedido de radiografia panorâmica.\n\nTemos convênio com a clínica Fenelon: nossos pacientes têm 30% de desconto, com unidades em todo o Distrito Federal.\n\nNão precisa imprimir, é só mostrar o pedido no celular. Para saber os horários de atendimento, recomendamos entrar em contato com a clínica: o telefone está no pedido."
