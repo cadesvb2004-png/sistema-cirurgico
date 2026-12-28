@@ -1206,9 +1206,9 @@
     {
       "id": "audio",
       "titulo": "Mandou áudio",
-      "rotulos": { "fimja": "Encerrar" },
-      "opcoes": ["orcamento", "local", "fimja"],
-      "texto": "Infelizmente, não consigo ouvir áudio. Escreva, por favor"
+      "rotulos": { "duvida": "Tirar dúvida" },
+      "opcoes": ["orcamento", "local", "duvida"],
+      "texto": "Infelizmente, não consigo ouvir áudio. Toque em um dos botões abaixo"
     },
     {
       "id": "naoentendi",
