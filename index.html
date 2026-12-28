@@ -7777,6 +7777,37 @@ async function docVerCompartilhar(doc) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = nome;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+// PDF gerado na hora: no celular abre dentro do sistema, com o botão de salvar (numa aba nova o iPhone salva como "Unknown")
+function pdfVer(url, blob, nome) {
+  if (!docNoCelular()) { window.open(url, '_blank'); return; }
+  const doc = docVerAbrir(nome);
+  docVerMostrar(doc, blob).catch(e => { console.error('pdfVer:', e); doc.fechar(); toast('Não consegui abrir o PDF: ' + e.message, 'danger'); });
+}
+// Guarda o PDF no celular com o nome certo, pela janela de compartilhar (Salvar em Arquivos). Devolve false se ele desistiu
+async function pdfGuardarNoCelular(arquivo) {
+  if (navigator.canShare?.({ files: [arquivo] })) {
+    try { await navigator.share({ files: [arquivo] }); return true; }
+    catch (e) { if (e.name !== 'AbortError') toast('Não consegui salvar: ' + e.message, 'danger'); return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(arquivo); a.download = arquivo.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return true;
+}
+const GOV_ABRIR = () => window.open('https://assinador.iti.br/', '_blank', 'noopener');
+const GOV_SALVAR = nome => `Toque em <b>Salvar em Arquivos</b>. O nome já vai certo: <span style="overflow-wrap:anywhere;">${escapeHtml(nome)}</span>`;
+const GOV_ASSINAR = 'No gov.br, escolha o arquivo que você salvou, assine e salve o PDF assinado. Depois feche a janela do gov.br para voltar aqui.';
+// Contrato, relatório e solicitações no celular: primeiro salva, depois abre o gov.br (no computador as duas coisas saem no mesmo clique)
+function govNoCelular(arquivo) {
+  const tela = salvo => {
+    const b = (id, t, pri) => `<button id="${id}" style="${pri ? PF_BTN_PRI : PF_BTN_SEC}padding:10px 14px;margin-top:8px;">${t}</button>`;
+    const passo = (n, t, corpo) => `<div style="padding:12px 0;border-top:1px solid var(--border);font-size:13px;line-height:1.6;"><b>${n}. ${t}</b><div style="font-size:12px;color:var(--text-dim);margin-top:2px;">${corpo[0]}</div>${corpo[1]}</div>`;
+    finOverlay('govCelOverlay', 'Assinar no gov.br', passo(1, 'Salvar o PDF no celular', [GOV_SALVAR(arquivo.name), b('govCelSalvar', salvo ? 'Salvar de novo' : 'Salvar PDF', !salvo)])
+      + passo(2, 'Assinar no gov.br', [GOV_ASSINAR, b('govCelAbrir', 'Abrir o gov.br', salvo)]), '');
+    document.getElementById('govCelSalvar').onclick = async () => { if (await pdfGuardarNoCelular(arquivo) && document.getElementById('govCelOverlay')) tela(true); };
+    document.getElementById('govCelAbrir').onclick = GOV_ABRIR;
+  };
+  tela(false);
+}
 async function docVerCarregar(doc, url) {
   try {
     const r = await fetch(url);
@@ -14188,12 +14219,16 @@ function fluxoPanTela() {
     : 'O PDF é baixado e a conversa do paciente abre. Arraste o PDF para a conversa.';
   finOverlay('fluxoPanOverlay', 'Pedido de PAN', `
     <div style="font-size:14px;line-height:1.7;margin-bottom:12px;"><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
-    ${passo(1, ok, 'Assinar no gov.br', `${dica('Baixa o PDF e abre o Assinador gov.br. Envie o PDF lá, assine e baixe o assinado.')}
+    ${docNoCelular() ? passo(1, ok || x.salvo, 'Salvar o PDF no celular', `${dica(GOV_SALVAR(x.original.nome))}
+      <button onclick="fluxoPanSalvar()" style="${ok || x.salvo ? PF_BTN_SEC : PF_BTN_PRI}padding:8px 14px;margin-top:8px;">${x.salvo ? 'Salvar de novo' : 'Salvar PDF'}</button>`)
+      + passo(2, ok, 'Assinar no gov.br', `${dica(GOV_ASSINAR)}
+      <button onclick="GOV_ABRIR()" style="${x.salvo && !ok ? PF_BTN_PRI : PF_BTN_SEC}padding:8px 14px;margin-top:8px;">Abrir o gov.br</button>`)
+    : passo(1, ok, 'Assinar no gov.br', `${dica('Baixa o PDF e abre o Assinador gov.br. Envie o PDF lá, assine e baixe o assinado.')}
       <button onclick="fluxoPanAssinar()" style="${ok ? PF_BTN_SEC : PF_BTN_PRI}padding:8px 14px;margin-top:8px;">Assinar no gov.br</button>`)}
-    ${passo(2, ok, 'Escolher o PDF assinado', `${dica(ok ? `Assinatura encontrada: <b style="color:var(--success);overflow-wrap:anywhere;">${escapeHtml(x.nome)}</b>` : 'Selecione o arquivo que você baixou do gov.br ou arraste para cá.')}
+    ${passo(docNoCelular() ? 3 : 2, ok, 'Escolher o PDF assinado', `${dica(ok ? `Assinatura encontrada: <b style="color:var(--success);overflow-wrap:anywhere;">${escapeHtml(x.nome)}</b>` : docNoCelular() ? 'Escolha em Arquivos o PDF que você salvou do gov.br.' : 'Selecione o arquivo que você baixou do gov.br ou arraste para cá.')}
       <label style="${PF_BTN_SEC}display:inline-block;cursor:pointer;padding:8px 14px;margin-top:8px;">${ok ? 'Trocar arquivo' : 'Escolher PDF assinado'}<input type="file" id="fluxoPanArq" accept="application/pdf,.pdf" style="display:none;" onchange="fluxoPanAssinado(this.files[0]);this.value='';"></label>`)}
-    ${passo(3, false, 'Enviar ao paciente', dica(envio))}`,
-    `<button onclick="window.open(window._fxPan.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
+    ${passo(docNoCelular() ? 4 : 3, false, 'Enviar ao paciente', dica(envio))}`,
+    `<button onclick="pdfVer(window._fxPan.url, window._fxPan.arquivo, window._fxPan.nome)" style="${PF_BTN_SEC}">Ver PDF</button>
      ${podeCompartilhar ? `<button onclick="fluxoPanEnviar(true)" style="${PF_BTN_SEC}">Baixar e abrir conversa</button>` : ''}
      <button id="fluxoPanBtn" onclick="${x.wa ? 'fluxoPanNaConversa()' : 'fluxoPanEnviar()'}" style="${ok ? PF_BTN_PRI : PF_BTN_SEC}">${ok ? 'Enviar assinado' : 'Enviar sem assinar'}</button>`);
   const cx = document.querySelector('#fluxoPanOverlay > div');
@@ -14201,7 +14236,14 @@ function fluxoPanTela() {
   cx.ondragover = e => e.preventDefault();
   cx.ondrop = e => { e.preventDefault(); fluxoPanAssinado(e.dataTransfer.files[0]); };
 }
-// Salva o PDF sem assinatura e abre o Assinador gov.br no mesmo clique
+// No celular são dois toques: salvar com o nome do paciente e, depois, abrir o gov.br
+async function fluxoPanSalvar() {
+  const x = window._fxPan;
+  if (!await pdfGuardarNoCelular(x.original.arquivo) || window._fxPan !== x) return;
+  x.salvo = true;
+  if (document.getElementById('fluxoPanOverlay')) fluxoPanTela();
+}
+// No computador: salva o PDF sem assinatura e abre o Assinador gov.br no mesmo clique
 function fluxoPanAssinar() {
   const o = window._fxPan.original;
   window.open('https://assinador.iti.br/', '_blank', 'noopener');
@@ -20741,10 +20783,11 @@ async function solExcluir(i) {
 // A integração direta com a assinatura gov.br é exclusiva de órgãos públicos, por isso o arquivo precisa ser enviado lá.
 // Salva o PDF com nome e abre o Assinador gov.br no mesmo clique (a janela abre antes, para não ser bloqueada)
 async function pdfSalvarEAssinar(html, nomeBase) {
-  window.open('https://assinador.iti.br/', '_blank', 'noopener');
+  if (!docNoCelular()) GOV_ABRIR();
   try {
     const blob = await SaveOverlay.durante('Gerando PDF...', () => gerarPdfDocA4(html));
     const nome = String(nomeBase || 'documento').replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf';
+    if (docNoCelular()) return govNoCelular(new File([blob], nome, { type: 'application/pdf' }));
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = nome;
@@ -20756,10 +20799,11 @@ async function pdfSalvarEAssinar(html, nomeBase) {
 async function solPdfAssinar(i) {
   const d = (window._solDocs || [])[i];
   if (!d?.html) { toast('Documento não disponível', 'danger'); return; }
-  window.open('https://assinador.iti.br/', '_blank', 'noopener'); // abre já no clique, para o navegador não bloquear
+  if (!docNoCelular()) GOV_ABRIR(); // abre já no clique, para o navegador não bloquear
   try {
     const blob = await SaveOverlay.durante('Gerando PDF...', () => gerarPdfDocA4(d.html));
     const nome = `${d.cat} - ${state.currentPatient?.name || ''} - ${(d.data || '').slice(0, 10).split('-').reverse().join('-')}`.replace(/[\\/:*?"<>|]/g, '').trim() + '.pdf';
+    if (docNoCelular()) return govNoCelular(new File([blob], nome, { type: 'application/pdf' }));
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = nome;
@@ -21567,7 +21611,7 @@ function solRecTela(x) {
   const comp = !!navigator.canShare?.({ files: [x.arquivo] });
   const ov = finOverlay('solRecOverlay', 'Enviar recomendações', `<div class="fx-aviso" style="margin-bottom:12px;">${motivo}</div>
     <div style="font-size:13px;line-height:1.6;">O PDF de <b>${escapeHtml(x.p.name || '')}</b> está pronto. ${comp ? 'Toque em <b>Compartilhar</b> e escolha o WhatsApp do paciente.' : fone ? 'Ao tocar em <b>Baixar e abrir conversa</b>, a conversa abre com a mensagem escrita: arraste o PDF para ela.' : 'Baixe o PDF para enviar.'}</div>`,
-    `<button onclick="window.open(window._solRec.url,'_blank')" style="${PF_BTN_SEC}">Ver PDF</button>
+    `<button onclick="pdfVer(window._solRec.url, window._solRec.arquivo, window._solRec.nome)" style="${PF_BTN_SEC}">Ver PDF</button>
      <button onclick="solRecManual()" style="${comp ? PF_BTN_SEC : PF_BTN_PRI}">${fone ? 'Baixar e abrir conversa' : 'Baixar PDF'}</button>
      ${comp ? `<button onclick="solRecManual(true)" style="${PF_BTN_PRI}">Compartilhar</button>` : ''}`);
   ov.firstElementChild.lastElementChild.style.flexWrap = 'wrap';
