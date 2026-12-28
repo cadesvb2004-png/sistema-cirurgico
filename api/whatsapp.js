@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { dddFora, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { dddFora, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -572,7 +572,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
-      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, quente: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
       try {
         for (const x of leads) {
           const conv = convs.get(x.id);
@@ -595,6 +595,7 @@ async function pontuaisRodar(agora) {
           if (l.pediuExame) n.pediu++;
           if (l.sinais?.quis) n.quis++;
           if (l.agendou) n.agendou++;
+          if (l.quente) n.quente++;
           if (l.temExame || l.pediuExame || l.agendou) { n.algum++; if (l.anuncio?.id) n.doAnuncio++; if (l.anuncio?.ctwaClid) n.comClique++; }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
@@ -1608,6 +1609,8 @@ const PERGUNTOU = o => o === 'sala' ? 'Perguntou a sala, o andar ou o endereço 
 // Quer uma pessoa: o aviso do celular diz isso no título
 // 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
 const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
+// Já respondeu as perguntas e disse que tem o exame: não pedimos o arquivo, é a clínica que chama (Dr. Cádes, 28/12/2026)
+const JA_TEM = 'Já tem o exame e espera o contato da clínica';
 const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : QUER_ATENDENTE;
 function chamarAtendente(aviso, l, texto = QUER_ATENDENTE) {
   Object.assign(aviso, { titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
@@ -1690,6 +1693,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (mandar && id === 'tenho') { reserva.aviso.texto = JA_TEM; const l = await ler(`lead:${leadId}`); if (l) { hist(l, JA_TEM); marcarAtendente(l); chamarAtendente(reserva.aviso, l, JA_TEM); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } avisar = true; }
   if (r?.desfecho || noMotivo) {
     const l = await ler(`lead:${leadId}`), dito = conv.msgs.filter(x => x.de === 'paciente').pop()?.texto;
     if (l && noMotivo) { hist(l, `Por que não tem interesse: "${String(dito).slice(0, 200)}"${r?.motivo ? ` (${r.motivo})` : ''}`); if (!r?.desfecho) await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -1747,9 +1751,9 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
     else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
       delete p.foto;
-      if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
+      if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular', 'pfdados'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
       noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
-    } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Vou enviar' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
+    } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Já tenho' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
   });
   if (!conv) return;
   const l = await ler(`lead:${leadId}`);
@@ -1796,6 +1800,9 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
     const g = 'wa-' + digitos(conv.wa);
     avisos.push({ titulo: '🦷 Panorâmica pronta: ' + l.nome, texto: 'Nome e nascimento salvos. Toque para conferir e enviar o pedido.', wa: conv.wa, tag: g + '-pan', grupo: g });
   }
+  const quente = !!l.quente;
+  for (const x of marcarSinais(l, conv)) hist(l, x);
+  if (l.quente && !quente) avisos.push({ titulo: '🔥 Lead quente: ' + l.nome, texto: 'Já tem exame e passou nome e nascimento.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-quente', grupo: 'wa-' + digitos(conv.wa) });
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
 }
 
@@ -2041,6 +2048,7 @@ async function receber(value) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       const continua = !ent && msgNova.botao === 'n|orcamento' && /^continuar/i.test(msgNova.texto || '') ? continuarOrcamento(nCfg, conv) : null;
+      if (conv.noite?.perfil && l.dadosLidos?.nome && l.dadosLidos?.nascimento) conv.noite.perfil.temDados = true; // já passou os dados antes: não pede de novo
       perfil = ent ? null : continua || perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
@@ -2099,6 +2107,7 @@ async function receber(value) {
       if (['pgpix', 'pgposso'].includes(noiteId)) { aviso.mudo = false; aviso.texto = noiteId === 'pgpix' ? 'Escolheu pagar à vista no Pix' : 'Sem avalista, mas disse que pode pagar'; }
       if (noiteId === 'outradata') { hist(l, `Quer outra data para a consulta: "${String(r.texto).slice(0, 200)}". Agendamento manual`); aviso.mudo = false; aviso.texto = 'Quer outra data para a consulta. Faça o agendamento manual.'; }
       if (COM_ATENDENTE.includes(noiteId)) { const quer = querAtendente(noiteId, semCartao ? `R$ ${semCartao.e}${semCartao.k ? ` e o restante em ${semCartao.k} vezes` : ''}` : r.texto); hist(l, quer); marcarAtendente(l); chamarAtendente(aviso, l, quer); }
+      if (noiteId === 'tenho') { hist(l, JA_TEM); marcarAtendente(l); chamarAtendente(aviso, l, JA_TEM); }
       if (noiteId === 'boleto') conv.noite = { ...(conv.noite || {}), b: conv.noite?.k || 0 };
       conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: [...new Set([...vistos, noiteId, ...(noiteId === 'agendarpedido' ? ['naotenho'] : []), ...(msgNova.botao === 'n|semrestricao' ? ['semrestricao'] : [])])] };
       if (COM_ATENDENTE.includes(noiteId)) conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
@@ -2171,6 +2180,12 @@ async function receber(value) {
       }
       if (noiteMsg && !repetido) {
         try {
+          if (['pfdadosnome', 'pfdadosnasc', 'pfdadoserrada'].includes(noiteId)) { // o que falta costuma vir logo em seguida
+            await espera(7000);
+            let pronto = null;
+            await atualizarConv(ck, c => { pronto = perfilJuntar(nCfg, c); if (!pronto) return false; c.noite.vistos = [...new Set([...(c.noite.vistos || []), pronto.id])]; });
+            if (pronto) { noiteMsg = pronto.partes; noiteId = pronto.id; conv.noite.perfil.q = 'fim'; }
+          }
           await esperarVez(ck);
           // Enquanto esta pergunta esperava a vez, ele já a respondeu: não repete
           const q = perfil?.partes && /^pf/.test(noiteId) && conv.noite?.perfil?.q, vale = async () => ((await ler(ck))?.noite?.perfil?.q || q) === q;

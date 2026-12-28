@@ -77,8 +77,8 @@
         "{nome}, posso te ajudar com mais alguma informação sobre o implante?"
       ],
       "exame": [
-        "{nome}, conseguiu encontrar o seu exame?\n\nPode ser uma foto, só precisa estar nítida",
-        "{nome}, assim que você mandar o exame, o doutor analisa e eu te passo o orçamento por aqui"
+        "{nome}, você já tem um raio-X da boca toda (panorâmica) ou uma tomografia?",
+        "{nome}, só para eu anotar: você já tem esse exame ou precisa fazer um?"
       ],
       "duvida": [
         "{nome}, pode escrever a sua dúvida, estou por aqui",

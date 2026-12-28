@@ -123,7 +123,31 @@
     {
       "id": "pfexame",
       "titulo": "Pergunta 2: já tem exame",
-      "texto": "Você já tem algum exame para nos enviar? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
+      "texto": "Você já tem algum exame? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
+    },
+    {
+      "id": "pfdados",
+      "texto": "Para finalizar a sua simulação de orçamento, precisamos apenas do seu nome completo e data de nascimento"
+    },
+    {
+      "id": "pfdadosnome",
+      "texto": "Agora só falta o seu nome completo, com o sobrenome"
+    },
+    {
+      "id": "pfdadosnasc",
+      "texto": "Agora só falta a sua data de nascimento, com dia, mês e ano"
+    },
+    {
+      "id": "pfdadosvalor",
+      "texto": "Já te passo o valor!"
+    },
+    {
+      "id": "pfdadosok",
+      "texto": "Obrigado pelo envio, {nome}! Aqui segue o seu orçamento"
+    },
+    {
+      "id": "pfdadosrecebi",
+      "texto": "Obrigado pelo envio, {nome}!"
     },
     {
       "id": "pfsimular",
@@ -202,7 +226,7 @@
       "id": "proximostem",
       "titulo": "Próximos passos: disse que tem o exame, mas ainda não enviou",
       "opcoes": ["local", "comecar", "fimja"],
-      "texto": "Funciona assim:\n1. Primeiro, você nos envia por aqui o exame que já tem. Com ele, o doutor analisa com calma e conversa com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+      "texto": "Funciona assim:\n1. Primeiro, o doutor conversa com você sobre o seu tratamento e sobre o exame que você já tem\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
     },
     {
       "id": "proximosrecebido",
@@ -213,7 +237,7 @@
     {
       "id": "comecarcurto",
       "titulo": "Quero agendar: já viu os próximos passos",
-      "texto": "Ótimo! Você já tem uma panorâmica para nos enviar por aqui?"
+      "texto": "Ótimo! Você já tem uma panorâmica?"
     },
     {
       "id": "pgcartao",
@@ -369,7 +393,7 @@
     {
       "id": "pftemexame",
       "titulo": "Quero agendar: já disse que tem exame",
-      "texto": "Você me disse que já tem um exame. Pode enviar o arquivo ou uma foto por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
+      "texto": "Você me disse que já tem um exame, então já podemos avançar\n\nDe manhã passo para o doutor e falamos com você por aqui"
     },
     {
       "id": "valor",
@@ -680,12 +704,12 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Para economizar o seu tempo e o nosso, antes de marcar a consulta precisamos de um raio-X da boca toda (panorâmica), enviado aqui mesmo pelo WhatsApp\n\nCom ele já sabemos o que você precisa e te passamos o orçamento completo, com o valor e as formas de pagamento\n\nSe você aceitar o orçamento, na consulta o doutor explica o seu caso em detalhes e tira as suas dúvidas. E já deixamos um horário estendido para fazer a cirurgia no mesmo dia, se você quiser\n\nAssim fica tudo ágil e prático, sem ninguém perder tempo\n\nVocê já tem uma panorâmica para nos enviar por aqui?"
+      "texto": "Ótimo! Para economizar o seu tempo e o nosso, antes de marcar a consulta precisamos de um raio-X da boca toda (panorâmica)\n\nCom ele já sabemos o que você precisa e te passamos o orçamento completo, com o valor e as formas de pagamento\n\nSe você aceitar o orçamento, na consulta o doutor explica o seu caso em detalhes e tira as suas dúvidas. E já deixamos um horário estendido para fazer a cirurgia no mesmo dia, se você quiser\n\nAssim fica tudo ágil e prático, sem ninguém perder tempo\n\nVocê já tem uma panorâmica?"
     },
     {
       "id": "tenho",
       "titulo": "Já tem a panorâmica",
-      "texto": "Perfeito! Pode enviar o arquivo ou uma foto por aqui, só precisa estar nítido\n\nDe manhã passo para o doutor analisar"
+      "texto": "Perfeito! Já anotei que você tem o exame\n\nDe manhã passo para o doutor e falamos com você por aqui"
     },
     {
       "id": "naotenho",
@@ -1090,17 +1114,17 @@
     {
       "id": "pfexamequal",
       "titulo": "Pergunta 2: escreveu só \"raio-X\" e não dá para saber se já tem",
-      "texto": "Só para eu entender: você já tem o exame para me enviar ou precisa fazer um?"
+      "texto": "Só para eu entender: você já tem o exame ou precisa fazer um?"
     },
     {
       "id": "naoexame",
       "titulo": "Mandou uma imagem que não parece raio-X nem tomografia",
-      "texto": "Recebi a sua imagem, mas aparentemente ela não é um raio-X nem uma tomografia\n\nPode me enviar outra foto, bem nítida, ou o arquivo do exame?"
+      "texto": "Recebi a sua imagem, mas aparentemente ela não é um raio-X nem uma tomografia\n\nVocê já tem um raio-X da boca toda (panorâmica) ou uma tomografia?"
     },
     {
       "id": "fotoboca",
       "titulo": "Mandou uma foto dos dentes no lugar do exame",
-      "texto": "Recebi a foto, obrigado! Mas, para montar o seu orçamento, o doutor precisa do raio-X da boca toda (panorâmica) ou da tomografia\n\nVocê já tem um desses exames para me enviar?"
+      "texto": "Recebi a foto, obrigado! Mas, para montar o seu orçamento, o doutor precisa do raio-X da boca toda (panorâmica) ou da tomografia\n\nVocê já tem um desses exames?"
     },
     {
       "id": "semint",
