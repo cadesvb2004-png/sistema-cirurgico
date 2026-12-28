@@ -29,6 +29,7 @@ const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/id
 const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const { disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
@@ -524,6 +525,22 @@ async function pontuaisRodar(agora) {
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
+      continue;
+    }
+    if (p.propostaVer) { // só lê: quantas conversas batem e, se for uma só, se a proposta combina com ela (lib/proposta-programada.js)
+      const n = { iniciais: 0, mil: 0, ambos: 0 };
+      try {
+        const convs = await lerPrefixo('wa:conv:'), achados = [];
+        for (const x of leads.filter(x => x.wa)) {
+          const conv = convs.find(c => c.leadId === x.id || digitos(c.wa) === digitos(x.wa)), i = iniciais(x, conv), mil = !!conv && disseMil(conv);
+          if (i) n.iniciais++;
+          if (mil) n.mil++;
+          if (i && mil) achados.push({ x, conv });
+        }
+        n.ambos = achados.length;
+        if (achados.length === 1) Object.assign(n, conferir(achados[0].conv, achados[0].x, p.propostaVer));
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'conferido', em: agora, n }, agora);
       continue;
     }
     if (p.temExame) { // pente-fino: põe a etiqueta em quem já disse que tem a panorâmica ou a tomografia
