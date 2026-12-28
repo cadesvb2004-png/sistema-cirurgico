@@ -28,6 +28,7 @@ const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntra
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
 const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
+const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
@@ -568,6 +569,36 @@ async function pontuaisRodar(agora) {
       n.porque = porque;
       await gravar(K, { st, em: agora, n }, agora);
       await avisarAparelhos({ titulo: (st === 'enviada' ? '✅ Proposta enviada: ' : '⚠ Proposta não enviada: ') + (l?.nome || 'tratamento programado'), texto: st === 'enviada' ? 'Quando ela responder, é com você: o automático está parado nesta conversa.' : porque, ...aberta, tag: 'proposta-' + p.id }).catch(e => console.error('push', e.message));
+      continue;
+    }
+    if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
+      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      try {
+        for (const x of leads) {
+          const conv = convs.get(x.id);
+          if (!conv) continue;
+          n.conversas++;
+          const prova = JSON.parse(JSON.stringify(x)), tem = l => l.temExame === undefined || l.temExame === false && !(l.hist || []).some(h => /^Tirou a etiqueta: já tem exame/.test(h.txt || ''));
+          const mudar = l => { const feito = marcarSinais(l, conv); if (tem(l) && !l.temExame && temExameDe(conv, l) === true) { l.temExame = true; feito.push('Etiqueta: já tem exame'); } return feito; };
+          let l = prova;
+          mudar(prova);
+          if (JSON.stringify(prova) !== JSON.stringify(x)) {
+            l = await ler(`lead:${x.id}`);
+            if (!l) continue;
+            const antes = !!l.temExame;
+            for (const t of mudar(l)) hist(l, t);
+            if (l.temExame && !antes) n.novosExame++;
+            await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          }
+          if (l.temExame) n.exame++;
+          if (l.sinais?.enviou) n.enviou++;
+          if (l.pediuExame) n.pediu++;
+          if (l.sinais?.quis) n.quis++;
+          if (l.agendou) n.agendou++;
+          if (l.temExame || l.pediuExame || l.agendou) { n.algum++; if (l.anuncio?.id) n.doAnuncio++; if (l.anuncio?.ctwaClid) n.comClique++; }
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
       continue;
     }
     if (p.temExame) { // pente-fino: põe a etiqueta em quem já disse que tem a panorâmica ou a tomografia
@@ -1727,6 +1758,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     hist(l, 'Imagem recebida: ' + { exame: 'parece um raio-X ou tomografia', boca: 'foto dos dentes, não é o exame', outra: 'não parece raio-X nem tomografia', duvida: 'não deu para saber se é o exame' }[tipo]);
     const exame = tipo === 'exame' && marcarTemExame(l, conv, conv.msgs.find(x => x.id === foto.id));
     if (exame) hist(l, exame);
+    for (const x of marcarSinais(l, conv)) hist(l, x);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
   let falhou = false;
@@ -2095,11 +2127,13 @@ async function receber(value) {
       if (dia) marcarRetorno(l, dia);
     }
     l.ultimaMsgEm = quando;
+    if (m.referral?.ctwa_clid) l.clique = { id: m.referral.source_id || '', ctwaClid: m.referral.ctwa_clid, em: quando }; // o clique mais novo num anúncio, também de quem volta a escrever; l.anuncio é sempre o primeiro
     conv.leadId = l.id;
     const sujo = !l.pid && marcarNomeSujo(l, conv, conv.msgs.find(x => x.id === m.id));
     if (sujo) hist(l, sujo);
     const exame = marcarTemExame(l, conv, conv.msgs.find(x => x.id === m.id));
     if (exame) hist(l, exame);
+    for (const x of marcarSinais(l, conv)) hist(l, x);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
