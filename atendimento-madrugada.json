@@ -58,7 +58,7 @@
         "local",
         "como"
       ],
-      "texto": "Olá, tudo bem?\n\nA partir de agora, vou conduzir seu atendimento automático sobre implantes dentários\n\nO que você quer saber primeiro? É só tocar em um botão"
+      "texto": "Olá, tudo bem?\n\nO que você quer saber primeiro? É só tocar em um botão"
     },
     {
       "id": "pfinicio",
@@ -93,7 +93,7 @@
     {
       "id": "pfimplante",
       "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Tirar dúvida)",
-      "texto": "Para fazer uma simulação do seu orçamento, precisamos primeiro de alguns dados seus. São só algumas perguntas rápidas\n\nO que você precisa?"
+      "texto": "Para saber o valor do seu implante, toque em uma opção:"
     },
     {
       "id": "pfoutras",
@@ -113,7 +113,7 @@
     {
       "id": "pfquantos",
       "titulo": "Pergunta 1: quantos implantes (lista: Não sei, ou de 2 a 10; se escrever o número, também vale)",
-      "texto": "Você sabe quantos implantes precisa? Toque em Escolher e marque a quantidade. Se não souber, marque Não sei"
+      "texto": "Quantos implantes você precisa?"
     },
     {
       "id": "pfja",
@@ -123,7 +123,7 @@
     {
       "id": "pfexame",
       "titulo": "Pergunta 2: já tem exame",
-      "texto": "Você já tem algum exame? Pode ser um raio-X panorâmico (da boca toda) ou uma tomografia"
+      "texto": "Você já tem raio-X da boca toda ou tomografia?"
     },
     {
       "id": "pfprazo",
@@ -191,22 +191,22 @@
     {
       "id": "pfsimulacao1",
       "titulo": "Perguntas iniciais: terminou e precisa de um implante (simulação)",
-      "texto": "Obrigado! Esta é a simulação para 1 implante completo, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Seu implante completo, já com a coroa:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
-      "texto": "Obrigado! Esta é a simulação para {quantos} implantes completos, já com a coroa e, se for necessário, o provisório\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\n{maisprazo}\n\nQuer saber mais alguma coisa?"
+      "texto": "Seus {quantos} implantes completos, já com a coroa:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfsimulacaoprotocolo",
       "titulo": "Perguntas iniciais: terminou e é para a boca toda ou protocolo (simulação)",
-      "texto": "Obrigado! Para a boca toda, fazemos o protocolo, que são os dentes fixos de uma arcada inteira. Esta é a simulação, por arcada (a de cima ou a de baixo)\n\nNo Pix: {total} à vista\n\nNo cartão: {parcela}\n\nNo boleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+      "texto": "Seus dentes fixos (protocolo), por arcada, a de cima ou a de baixo:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
       "id": "pfforma",
       "titulo": "Fim da simulação: qual forma de pagamento (botões À vista no Pix, Cartão em 12x e Boleto; no protocolo, À vista no Pix, Boleto e Encerrar atendimento)",
-      "texto": "Qual forma de pagamento fica melhor para você?"
+      "texto": "Como prefere pagar?"
     },
     {
       "id": "pffimrecebido",
@@ -218,37 +218,37 @@
       "titulo": "Forma de pagamento: escolheu à vista no Pix",
       "opcoes": ["proximos", "duvida", "fimja"],
       "rotulos": { "duvida": "Tirar dúvida" },
-      "texto": "Ótimo! O Pix é a opção com o menor valor\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
-      "id": "proximos",
+      "id": "proximos", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
       "titulo": "Como funciona / próximos passos: ainda não tem o exame",
-      "opcoes": ["local", "comecar", "fimja"],
-      "texto": "Funciona assim:\n1. Primeiro, precisamos de uma panorâmica (raio-X da boca toda), enviada por aqui mesmo. Com ela, o doutor analisa com calma e conversa com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Funciona assim:\n1. Você faz um raio-X da boca toda\n2. O doutor te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
     },
     {
-      "id": "proximostem",
+      "id": "proximostem", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
       "titulo": "Próximos passos: disse que tem o exame, mas ainda não enviou",
-      "opcoes": ["local", "comecar", "fimja"],
-      "texto": "Funciona assim:\n1. Primeiro, o doutor conversa com você sobre o seu tratamento e sobre o exame que você já tem\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Funciona assim:\n1. O doutor conversa com você sobre o exame que você já tem\n2. Ele te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
     },
     {
-      "id": "proximosrecebido",
+      "id": "proximosrecebido", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
       "titulo": "Próximos passos: já enviou o exame",
-      "opcoes": ["local", "comecar", "fimja"],
-      "texto": "Funciona assim:\n1. Como você já enviou o seu exame, o doutor já pode analisar com calma e conversar com você sobre o seu tratamento\n2. Depois, agendamos a sua consulta de avaliação (gratuita). Nela, o doutor avalia o seu caso, explica tudo em detalhes, mostra como vai ficar e passa os remédios. O pagamento também é feito nesse dia\n3. Se você quiser, já marcamos um horário mais estendido para fazer a cirurgia no mesmo dia, economizando o seu tempo\n\nFicou com alguma dúvida? Se ficou, é só escrever aqui"
+      "opcoes": ["comecar", "duvida", "fimja"],
+      "texto": "Funciona assim:\n1. O doutor analisa o exame que você enviou\n2. Ele te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
     },
     {
       "id": "comecarcurto",
       "titulo": "Quero agendar: já viu os próximos passos",
-      "texto": "Ótimo! Você já tem uma panorâmica?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Você já tem?"
     },
     {
       "id": "pgcartao",
       "titulo": "Forma de pagamento: escolheu o cartão",
       "opcoes": ["proximos", "duvida", "fimja"],
       "rotulos": { "duvida": "Tirar dúvida" },
-      "texto": "Ótimo! Dá para fazer no cartão, sim\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
       "id": "pgboleto",
@@ -261,21 +261,21 @@
       "titulo": "Boleto depois do orçamento: não tem restrição",
       "opcoes": ["proximos", "duvida", "fimja"],
       "rotulos": { "duvida": "Tirar dúvida" },
-      "texto": "Ótimo! Então dá para fazer no boleto\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
       "id": "pgavalista",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
       "opcoes": ["proximos", "duvida", "fimja"],
       "rotulos": { "duvida": "Tirar dúvida" },
-      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer ver os próximos passos?"
     },
     {
       "id": "pgposso",
       "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
       "opcoes": ["proximos", "duvida", "fimja"],
       "rotulos": { "duvida": "Tirar dúvida" },
-      "texto": "Ótimo! Então dá para fazer\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"
+      "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
       "id": "semavalistaprotocolo",
@@ -708,7 +708,7 @@
         "tenho",
         "naotenho"
       ],
-      "texto": "Ótimo! Para economizar o seu tempo e o nosso, antes de marcar a consulta precisamos de um raio-X da boca toda (panorâmica)\n\nCom ele já sabemos o que você precisa e te passamos o orçamento completo, com o valor e as formas de pagamento\n\nSe você aceitar o orçamento, na consulta o doutor explica o seu caso em detalhes e tira as suas dúvidas. E já deixamos um horário estendido para fazer a cirurgia no mesmo dia, se você quiser\n\nAssim fica tudo ágil e prático, sem ninguém perder tempo\n\nVocê já tem uma panorâmica?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Você já tem?"
     },
     {
       "id": "tenho",
@@ -723,7 +723,7 @@
         "depois",
         "encerraratend"
       ],
-      "texto": "Sem problema! Fazemos os nossos raios-X na clínica Fenelon, que tem unidades em quase todas as cidades satélites do Distrito Federal\n\nNossos pacientes têm 30% de desconto lá. E, se você tiver plano de saúde, também pode fazer pelo plano\n\nPosso te enviar o pedido da panorâmica agora, por aqui?"
+      "texto": "Sem problema! Mando o pedido por aqui. Na Fenelon, você tem 30% de desconto ou faz pelo plano de saúde. Posso enviar?"
     },
     {
       "id": "pedir",
@@ -797,10 +797,10 @@
     {"id": "precoestranho", "titulo": "Achou o preço estranho ou barato demais: pergunta a dúvida", "opcoes": ["total", "falaratendente"], "texto": "Compreendo{nome}! Qual é a sua dúvida em relação ao preço? O que você achou estranho?\n\nPode escrever aqui que eu te explico. Se preferir, também posso te passar para o atendente"},
     {"id": "enxerto", "titulo": "Perguntou se faz enxerto ósseo", "opcoes": ["orcamento", "falaratendente", "fimja"], "rotulos": {"fimja": "Encerrar", "orcamento": "Continuar orçamento"}, "texto": "Fazemos sim! Somos uma clínica especializada em implantes dentários\n\nFazemos os procedimentos necessários para o implante, como o enxerto ósseo, a prótese provisória e a prótese definitiva\n\nComo você prefere continuar?"},
     {"id": "iavalor", "titulo": "Perguntou o valor junto com outra coisa, antes de dizer quantos implantes: convida para o orçamento", "texto": "Se você quiser saber o valor do implante, é só tocar em Orçamento"},
-    {"id": "enttotal", "titulo": "Entrada no Pix e o restante no cartão: perguntou os juros ou o total", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "Parcelando uma parte no cartão tem um pequeno acréscimo: {ecentrada} de entrada + {ecparcela} dá {ectotal} no total\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"},
-    {"id": "entcartao", "titulo": "Entrada no Pix e o restante no cartão (conta pelo valor de cartão)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada no Pix, {ecoque} {ecficam} com o restante em {ecparcela} no cartão\n\n{ecmaior}\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"},
+    {"id": "enttotal", "titulo": "Entrada no Pix e o restante no cartão: perguntou os juros ou o total", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "Parcelando uma parte no cartão tem um pequeno acréscimo: {ecentrada} de entrada + {ecparcela} dá {ectotal} no total\n\nQuer ver os próximos passos?"},
+    {"id": "entcartao", "titulo": "Entrada no Pix e o restante no cartão (conta pelo valor de cartão)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada no Pix, {ecoque} {ecficam} com o restante em {ecparcela} no cartão\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
     {"id": "entqual", "titulo": "Quer dar uma entrada e não disse como paga o restante", "opcoes": ["entcartao", "entboleto"], "texto": "Pode sim! O restante você prefere parcelar no cartão ou no boleto?"},
-    {"id": "entboletook", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nQuer saber quais são os próximos passos para você realizar o seu tratamento conosco?"},
+    {"id": "entboletook", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
     {"id": "entboletonome", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto), com a pergunta da restrição", "opcoes": ["comrestricao", "semrestricao"], "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nPara o boleto, preciso só confirmar uma coisa: você tem alguma restrição no seu nome?"},
     {"id": "entvalor", "titulo": "Quer dar uma entrada maior e não disse o valor", "texto": "Pode sim! Uma entrada maior deixa as parcelas menores\n\nQual valor você quer dar de entrada?"},
     {"id": "orcatendente", "titulo": "Não deu para entender a entrada que ele quer, mesmo perguntando de novo: o atendente faz o orçamento, o celular da clínica avisa e o automático para nesta conversa", "texto": "Entendi! Vou chamar um atendente para fazer um orçamento personalizado para você\n\nAssim que possível, ele continua a conversa com você por aqui"},
@@ -829,7 +829,7 @@
         "falaratendente",
         "encerraratend"
       ],
-      "texto": "Como eu falei anteriormente, para fazer o agendamento, nós precisamos antes de um raio-X panorâmico\n\nEsse raio-X é feito nas clínicas Fenelon, que têm unidades em todo o Distrito Federal. Com o nosso pedido, os nossos pacientes têm 30% de desconto\n\nPosso encaminhar o pedido?"
+      "texto": "Ótimo! Para marcar, precisamos de um raio-X da boca toda. Na Fenelon, você tem 30% de desconto ou faz pelo plano de saúde. Posso enviar o pedido?"
     },
     {
       "id": "fenelonlocal",

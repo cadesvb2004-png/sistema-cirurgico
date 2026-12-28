@@ -1524,7 +1524,9 @@ async function boasVindas(st, conv, cfg, passo) {
     if (r) { resposta = r.partes; id = r.id; vistos = r.vistos || []; }
     await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
     const q = perfil.q, vale = async () => (await ler(`wa:conv:${st.wa}`))?.noite?.perfil?.q === q; // já respondeu no meio: não pergunta de novo
-    await enviarPartes({ ...base, noite: id, vale }, [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
+    const abre = !st.depois && id === 'pfimplante' && resposta.length === 1 && resposta[0].interativo; // só a pergunta: vai junto com o cumprimento, em uma mensagem
+    if (abre) abre.texto = 'Olá! ' + abre.texto;
+    await enviarPartes({ ...base, noite: id, vale }, abre ? resposta : [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
   if (!resposta) return enviarPartes(base, inicio);
