@@ -7783,9 +7783,12 @@ function pdfVer(url, blob, nome) {
   const doc = docVerAbrir(nome);
   docVerMostrar(doc, blob).catch(e => { console.error('pdfVer:', e); doc.fechar(); toast('Não consegui abrir o PDF: ' + e.message, 'danger'); });
 }
-// Guarda o PDF no celular com o nome certo, pela janela de compartilhar (Salvar em Arquivos). Devolve false se ele desistiu
+// No Safari o iPhone só pergunta "Deseja baixar?" e guarda em Arquivos > Downloads. No sistema aberto pelo ícone da tela de início
+// esse download não existe: o arquivo toma a tela e não há como voltar, então ali vai pela janela de compartilhar
+const docBaixaDireto = () => /iPhone|iPad/.test(navigator.userAgent) && /Version\/[\d.]+.*Safari\//.test(navigator.userAgent) && !mktEhApp();
+// Guarda o PDF no celular com o nome certo. Devolve false se ele desistiu
 async function pdfGuardarNoCelular(arquivo) {
-  if (navigator.canShare?.({ files: [arquivo] })) {
+  if (!docBaixaDireto() && navigator.canShare?.({ files: [arquivo] })) {
     try { await navigator.share({ files: [arquivo] }); return true; }
     catch (e) { if (e.name !== 'AbortError') toast('Não consegui salvar: ' + e.message, 'danger'); return false; }
   }
@@ -7794,7 +7797,7 @@ async function pdfGuardarNoCelular(arquivo) {
   return true;
 }
 const GOV_ABRIR = () => window.open('https://assinador.iti.br/', '_blank', 'noopener');
-const GOV_SALVAR = nome => `Toque em <b>Salvar em Arquivos</b>. O nome já vai certo: <span style="overflow-wrap:anywhere;">${escapeHtml(nome)}</span>`;
+const GOV_SALVAR = nome => `${docBaixaDireto() ? 'Toque em <b>Baixar</b>. O PDF fica em Arquivos, na pasta Downloads.' : 'Toque em <b>Salvar em Arquivos</b>.'} O nome já vai certo: <span style="overflow-wrap:anywhere;">${escapeHtml(nome)}</span>`;
 const GOV_ASSINAR = 'No gov.br, escolha o arquivo que você salvou, assine e salve o PDF assinado. Depois feche a janela do gov.br para voltar aqui.';
 // Contrato, relatório e solicitações no celular: primeiro salva, depois abre o gov.br (no computador as duas coisas saem no mesmo clique)
 function govNoCelular(arquivo) {
