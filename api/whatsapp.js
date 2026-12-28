@@ -1442,8 +1442,8 @@ async function anotarVagaNoLead(leadId, n, id) {
 const panVagaDe = (l, n) => !n.anotaNome ? null : panVagaVale(l.reserva) ? l.reserva : n.vaga;
 const panChave = wa => `auto:pan:${digitos(wa)}`;
 const panMarcar = (wa, leadId, x) => gravar(panChave(wa), { ...x, wa: digitos(wa), leadId, pedido: x.pedido || Date.now() });
-// l.pan.tomo: o pedido foi de tomografia. Seguem as mesmas mensagens e lembretes, com o nome do exame certo (Dr. Cádes, 27/12/2026)
-const comExame = (l, texto) => l?.pan?.tomo ? texto.replace(/panorâmica/g, 'tomografia') : texto;
+// l.pan.tomo: o pedido foi de tomografia (com ambos, de panorâmica e tomografia). Seguem as mesmas mensagens e lembretes, com o nome do exame certo (Dr. Cádes, 27/12/2026)
+const comExame = (l, texto) => l?.pan?.tomo ? texto.replace(/panorâmica/g, l.pan.ambos ? 'panorâmica e tomografia' : 'tomografia') : texto;
 async function panEnviar(wa, leadId, n, id, vaga, dia, botoes) {
   const l = await ler(`lead:${leadId}`), partes = emPartes(comExame(l, panTexto(n.mensagens.find(m => m.id === id).texto, vaga, dia))).map(texto => ({ texto }));
   if (botoes && partes.length) partes.push({ interativo: { texto: partes.pop().texto, botoes } });

@@ -1839,6 +1839,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   color: var(--danger) !important;
 }
 
+.ped-ex{display:flex;align-items:center;gap:12px;min-height:46px;padding:6px 14px;margin-bottom:6px;border:1px solid var(--border);cursor:pointer;font-size:14px;}
+.ped-ex:has(input:checked){border-color:var(--champagne);}
+.ped-ex input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--champagne);}
+.ped-ex span{flex:1;min-width:0;}
+.ped-ex small{color:var(--text-dim);font-size:12px;white-space:nowrap;}
 /* Tomografia: SIM = verde, NAO = vermelho */
 [data-field="af-tomografia"].selected-sim {
   background: rgba(110, 156, 110, 0.1) !important;
@@ -14166,7 +14171,7 @@ async function fluxoEnviarMsg(id, qual) {
   fluxoHist(a, qual === 'm1' ? 'Mensagem de confirmação enviada (2 dias antes)' : 'Mensagem da véspera enviada (localização)');
   await fluxoSalvarComAviso(a);
 }
-// ── Pedido de PAN (radiografia panorâmica) para quem vai agendar: PDF igual ao pedido de imagem,
+// ── Pedido de exames (panorâmica e tomografia das arcadas) para quem vai agendar: PDF igual ao pedido de imagem,
 // mas para quem ainda não tem cadastro só nome, nascimento e telefone (sem CPF, prontuário e endereço)
 async function fluxoPedidoPanHtml(a) {
   let p = null, dados = '';
@@ -14184,9 +14189,38 @@ async function fluxoPedidoPanHtml(a) {
       <div><span class="label">Nascimento:</span> ${formatDate(a.nascimento) || '—'}</div>
       <div><span class="label">Telefone:</span> ${escapeHtml(a.fone || '—')}</div>
     </div>`;
-  // a.tomo: em vez da panorâmica, a tomografia das duas arcadas (l.panPronta.tomo, preparada pelo servidor)
-  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, [a.tomo ? { titulo: 'Tomografia computadorizada de feixe cônico (TCFC) — Maxila e mandíbula total', detalhe: 'Região: maxila total e mandíbula total.', custo: FENELON.precos.arcadas } : { titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica }],
-    'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(!!a.tomo), dados || null);
+  const ex = pedExames(a);
+  return gerarHtmlSolicitacaoImagem(p || { name: a.nome }, ex.map(k => IMG_EXAMES[k]), 'Planejamento de cirurgia de implantes dentários.', imgObsPadrao(pedTomo(a)), dados || null);
+}
+// a.exames: quais exames entram no pedido (chaves de IMG_EXAMES). Sem escolha, é a panorâmica
+const pedExames = a => a.exames?.length ? a.exames : ['pan'];
+const pedTomo = a => pedExames(a).some(k => k !== 'pan');
+const pedNome = a => pedExames(a).map(k => IMG_EXAMES[k].nome).join(' e ');
+// O que fica anotado no lead (l.pan) e no agendamento (a.pan). tomo e ambos dizem ao servidor o nome do exame nas mensagens seguintes
+const pedAnotar = a => ({ enviadoEm: new Date().toISOString(), exames: pedExames(a), ...(pedTomo(a) ? { tomo: true, ...(pedExames(a).includes('pan') ? { ambos: true } : {}) } : {}) });
+const pedAnotado = pan => `Pedido de ${pan.exames ? pedNome(pan) : pan.tomo ? 'tomografia' : 'panorâmica'}`;
+// Botão "Solicitar exames": escolhe panorâmica, tomografia ou as duas e segue para gerar, assinar e enviar
+function pedEscolher(id, tela) {
+  window._pedEsc = { id, tela };
+  const op = k => `<label class="ped-ex"><input type="checkbox" value="${k}" onchange="pedMarcar(this)"><span>${IMG_EXAMES[k].rotulo}</span><small>${orcFmtBRL(IMG_EXAMES[k].custo)}</small></label>`;
+  finOverlay('pedEscolha', 'Solicitar exames', `
+    <div class="form-label" style="margin-bottom:6px;">Radiografia</div>${op('pan')}
+    <div class="form-label" style="margin:14px 0 6px;">Tomografia</div>${op('sup')}${op('inf')}${op('ambas')}
+    <div class="form-hint" style="margin-top:10px;">Pode marcar panorâmica e tomografia: saem no mesmo pedido.</div>`,
+    `<button onclick="pedGerar()" style="${PF_BTN_PRI}">Gerar pedido</button>`);
+}
+// Superior e inferior juntas viram "superior e inferior", que é um exame só
+function pedMarcar(cb) {
+  const g = k => document.querySelector(`#pedEscolha input[value="${k}"]`);
+  if (cb.value === 'pan' || !cb.checked) return;
+  if (cb.value !== 'ambas' && !(g('sup').checked && g('inf').checked)) { g('ambas').checked = false; return; }
+  g('sup').checked = g('inf').checked = false; g('ambas').checked = true;
+}
+function pedGerar() {
+  const exames = [...document.querySelectorAll('#pedEscolha input:checked')].map(i => i.value), x = window._pedEsc;
+  if (!exames.length) { toast('Escolha pelo menos um exame', 'warning'); return; }
+  document.getElementById('pedEscolha').remove();
+  return fluxoPedidoPan(x.id, { ...(x.tela || {}), exames });
 }
 // Conversa do paciente no WhatsApp do sistema (mesmo DDD e mesmos 8 números finais, com ou sem o 9)
 async function fluxoConversaDe(fone) {
@@ -14200,11 +14234,12 @@ async function fluxoConversaDe(fone) {
 async function fluxoPedidoPan(id, tela, direto) {
   const item = id ? fluxo.itens.find(x => x.id === id) : null;
   if (!item && !tela) return;
+  if (!tela?.exames) return pedEscolher(id, tela);
   const a = { ...(item || {}), ...(tela || {}) };
   let blob;
-  try { blob = await SaveOverlay.durante(a.tomo ? 'Gerando o pedido de tomografia...' : 'Gerando o pedido de PAN...', async () => gerarPdfDocA4(await fluxoPedidoPanHtml(a))); }
+  try { blob = await SaveOverlay.durante('Gerando o pedido de exames...', async () => gerarPdfDocA4(await fluxoPedidoPanHtml(a))); }
   catch (e) { toast('Erro ao gerar PDF: ' + (e.message || e), 'danger'); return; }
-  const nome = `Pedido de ${a.tomo ? 'tomografia superior e inferior' : 'panoramica'} - ${a.nome || ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
+  const nome = `Pedido de ${pedExames(a).map(k => IMG_EXAMES[k].arquivo).join(' e ')} - ${a.nome || ''}.pdf`.replace(/[\\/:*?"<>|]/g, '');
   const arquivo = new File([blob], nome, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const conv = await fluxoConversaDe(a.fone), naConversa = !!conv && mktWaJanelaAberta(conv);
@@ -14223,8 +14258,8 @@ function fluxoPanTela() {
   const envio = x.wa ? 'O PDF vai direto na conversa de WhatsApp deste paciente.'
     : podeCompartilhar ? 'Escolha o WhatsApp e a conversa do paciente. Se o WhatsApp não aparecer na lista, use <b>Baixar e abrir conversa</b> e arraste o PDF para a conversa.'
     : 'O PDF é baixado e a conversa do paciente abre. Arraste o PDF para a conversa.';
-  finOverlay('fluxoPanOverlay', a.tomo ? 'Pedido de tomografia' : 'Pedido de PAN', `
-    <div style="font-size:14px;line-height:1.7;margin-bottom:12px;"><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
+  finOverlay('fluxoPanOverlay', 'Pedido de exames', `
+    <div style="font-size:14px;line-height:1.7;margin-bottom:12px;">Exame: <b>${pedNome(a).replace(/^./, c => c.toUpperCase())}</b><br><b>${escapeHtml(a.nome || '')}</b>${a.nascimento ? `<br>Nascimento: ${formatDate(a.nascimento)}` : ''}<br>Telefone: ${escapeHtml(a.fone || '')}</div>
     ${docNoCelular() ? passo(1, ok || x.salvo, 'Salvar o PDF no celular', `${dica(GOV_SALVAR(x.original.nome))}
       <button onclick="fluxoPanSalvar()" style="${ok || x.salvo ? PF_BTN_SEC : PF_BTN_PRI}padding:8px 14px;margin-top:8px;">${x.salvo ? 'Salvar de novo' : 'Salvar PDF'}</button>`)
       + passo(2, ok, 'Assinar no gov.br', `${dica(GOV_ASSINAR)}
@@ -14273,7 +14308,7 @@ async function fluxoPanAssinado(file) {
 }
 function fluxoPanTexto(a) {
   const primeiro = (a.nome || '').split(/\s+/)[0] || '';
-  return `Olá${primeiro ? ', ' + primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : ''}! ${a.tomo ? `Segue o seu pedido de tomografia das arcadas superior e inferior${a.refeito ? ', agora assinado pelo doutor. Use este no lugar do anterior' : ''}` : 'Segue o seu pedido de radiografia panorâmica'}.
+  return `Olá${primeiro ? ', ' + primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : ''}! Segue o seu pedido de ${pedExames(a).map(k => IMG_EXAMES[k].texto).join(' e ')}${a.refeito ? ', agora assinado pelo doutor. Use este no lugar do anterior' : ''}.
 
 Temos convênio com a clínica Fenelon: nossos pacientes têm ${FENELON.desconto} de desconto, com unidades em todo o Distrito Federal.
 
@@ -14286,7 +14321,7 @@ async function fluxoPanNaConversa() {
   if (b) b.disabled = true;
   const l = mkt.leads.find(i => i.id === c.leadId || mktMesmoFone(i.fone, c.wa)), texto = fluxoPanTexto(x.a);
   try {
-    const j = await SaveOverlay.durante(x.a.tomo ? 'Enviando o pedido de tomografia...' : 'Enviando o pedido de PAN...', async () => {
+    const j = await SaveOverlay.durante('Enviando o pedido de exames...', async () => {
       const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(x.arquivo); });
       return mktWaEnviar({ para: c.wa, documento: { b64, nome: x.nome }, texto, leadId: l?.id, nome: c.nome });
     });
@@ -14302,20 +14337,20 @@ async function fluxoPanMarcar(x) {
   if (!mkt.carregado) await MktDB.carregar().catch(() => {});
   const l = mkt.leads.find(i => x.leadId ? i.id === x.leadId : mktMesmoFone(i.fone, x.a.fone));
   if (l) {
-    l.pan = { enviadoEm: new Date().toISOString(), ...(x.a.tomo ? { tomo: true } : {}) };
-    if (x.a.tomo) delete l.panPronta;
-    mktHist(l, `Pedido de ${x.a.tomo ? 'tomografia' : 'PAN'}${x.assinado ? ' assinado' : ''} enviado pelo WhatsApp`);
+    l.pan = pedAnotar(x.a);
+    if (pedTomo(x.a)) delete l.panPronta;
+    mktHist(l, `Pedido de ${pedNome(x.a)}${x.assinado ? ' assinado' : ''} enviado pelo WhatsApp`);
     mktEtapaPan(l);
     try { await MktDB.salvar(l); } catch (e) { toast('Enviado, mas não consegui anotar na ficha: ' + e.message, 'warning'); }
     if (document.getElementById('mktLead')) mktAbrirLead(l.id);
     if (mktAtivo()) { if (mkt.aba === 'conversas') mktWaListaAtualizar(); else mktRender(); }
   }
   const a = x.id && fluxo.itens.find(i => i.id === x.id);
-  if (!a) { if (!x.leadId && fluxo._form) fluxo._form.pan = { enviadoEm: new Date().toISOString(), fone: x.a.fone }; return; }
+  if (!a) { if (!x.leadId && fluxo._form) fluxo._form.pan = { ...pedAnotar(x.a), fone: x.a.fone }; return; }
   const jaEnviado = a.pan?.enviadoEm;
-  a.pan = { enviadoEm: new Date().toISOString() };
+  a.pan = pedAnotar(x.a);
   // Não repete a linha no histórico se foi enviado de novo logo em seguida
-  if (!jaEnviado || Date.now() - new Date(jaEnviado).getTime() > 5 * 60000) fluxoHist(a, jaEnviado ? 'Pedido de PAN reenviado pelo WhatsApp' : 'Pedido de PAN enviado pelo WhatsApp');
+  if (!jaEnviado || Date.now() - new Date(jaEnviado).getTime() > 5 * 60000) fluxoHist(a, `${pedAnotado(a.pan)} ${jaEnviado ? 'reenviado' : 'enviado'} pelo WhatsApp`);
   await fluxoSalvarComAviso(a);
   if (document.getElementById('fluxoDetalhe')) fluxoAbrirDetalhe(a.id);
 }
@@ -14525,7 +14560,7 @@ async function fluxoAbrirForm(opts = {}) {
     <div id="fxEscolha" style="margin-top:14px;"></div>
     <div style="margin-top:12px;"><label class="form-label" for="fxObs">Observação</label><textarea class="form-input" id="fxObs" rows="2">${escapeHtml(v.obs || '')}</textarea></div>
     ${base ? `<div class="form-hint" style="margin-top:10px;">O agendamento de ${formatDate(base.data)}${base.hora ? ' às ' + base.hora : ''} fica como "Remarcado" no histórico.</div>` : ''}`,
-    `<button onclick="fluxoFormPan()" style="${PF_BTN_SEC}order:-1;margin-right:auto;" title="Gera o PDF da radiografia panorâmica com os dados do paciente">Solicitar PAN</button>
+    `<button onclick="fluxoFormPan()" style="${PF_BTN_SEC}order:-1;margin-right:auto;" title="Escolha panorâmica, tomografia ou as duas e gere o PDF com os dados do paciente">Solicitar exames</button>
      <button onclick="fluxoSalvarForm()" style="${PF_BTN_PRI}">${a ? 'Salvar' : 'Agendar'}</button>`);
   ov.querySelector('div').style.maxWidth = '980px';
   ov.querySelector('div').lastElementChild.classList.add('fx-form-pe');
@@ -14630,7 +14665,7 @@ function fluxoEscolhaClique(ev, iso) {
   fluxoEscolhaDia(iso);
   const novo = document.querySelector('#fxEscolha .fx-esc-corpo'); if (novo) novo.scrollTop = rol;
 }
-// Botão "Solicitar PAN" do agendamento: usa os dados que estão na tela, mesmo antes de agendar
+// Botão "Solicitar exames" do agendamento: usa os dados que estão na tela, mesmo antes de agendar
 function fluxoFormPan() {
   const f = fluxo._form;
   if (!f.pid && !f.novo) { toast('Escolha o paciente', 'warning'); return; }
@@ -14757,7 +14792,7 @@ async function fluxoSalvarForm() {
       } else {
         const a = fluxoNovoItem({ pid: f.pid, nome: f.nome, fone: f.fone, data, hora, duracaoMin: dur, tipo, obs });
         if (!f.pid && f.nascimento) a.nascimento = f.nascimento;
-        if (f.pan && mktMesmoFone(f.pan.fone, a.fone)) { a.pan = { enviadoEm: f.pan.enviadoEm }; a.hist.push({ em: f.pan.enviadoEm, txt: 'Pedido de PAN enviado pelo WhatsApp' }); }
+        if (f.pan && mktMesmoFone(f.pan.fone, a.fone)) { const { fone, ...pan } = f.pan; a.pan = pan; a.hist.push({ em: pan.enviadoEm, txt: `${pedAnotado(pan)} enviado pelo WhatsApp` }); }
         if (f.remarcarDe) {
           const velho = fluxo.itens.find(x => x.id === f.remarcarDe);
           if (velho) {
@@ -14828,7 +14863,7 @@ function fluxoAbrirDetalhe(id) {
     <div style="${ORC_SEC}">Histórico</div>
     <div class="fx-hist">${(a.hist || []).slice().reverse().map(h => `<div><span>${new Date(h.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>${escapeHtml(h.txt)}</div>`).join('')}</div>`,
     `${a._antes ? B('Desfazer última ação', `fluxoDesfazer('${a.id}')`, false, 'margin-right:auto;') : ''}
-     <button onclick="fluxoPedidoPan('${a.id}')" title="${a.pan?.enviadoEm ? 'Pedido de PAN enviado em ' + new Date(a.pan.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Pedido de radiografia panorâmica em PDF para enviar no WhatsApp'}" style="${PF_BTN_SEC}${a.pan?.enviadoEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}">${a.pan?.enviadoEm ? '✓ ' : ''}Pedido de PAN</button>
+     <button onclick="fluxoPedidoPan('${a.id}')" title="${a.pan?.enviadoEm ? pedAnotado(a.pan) + ' enviado em ' + new Date(a.pan.enviadoEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'Pedido de panorâmica ou tomografia em PDF para assinar e enviar no WhatsApp'}" style="${PF_BTN_SEC}${a.pan?.enviadoEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}">${a.pan?.enviadoEm ? '✓ ' : ''}Solicitar exames</button>
      ${B('Excluir', `fluxoExcluir('${a.id}')`, false, 'border-color:var(--border);color:var(--text-faint);')}
      ${a.pid ? B('Abrir ficha', `document.getElementById('fluxoDetalhe').remove();fluxoFecharFilaCelular();abrirFichaPaciente('${a.pid}')`) : ''}`);
 }
@@ -21435,6 +21470,14 @@ const FENELON = {
     ['Gama', 'Setor Sul', 'Quadra 1, Conjunto G, Lote 15, sala 105']
   ]
 };
+// Exames de imagem do pedido: titulo, detalhe e custo saem no PDF; rotulo na tela; nome no histórico; texto na mensagem; arquivo no nome do PDF
+const IMG_TC = 'Tomografia computadorizada de feixe cônico (TCFC)';
+const IMG_EXAMES = {
+  pan: { titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica, rotulo: 'Panorâmica (PAN)', nome: 'panorâmica', texto: 'radiografia panorâmica', arquivo: 'panoramica' },
+  sup: { titulo: `${IMG_TC} — Maxila total`, detalhe: 'Região: maxila total (arcada superior).', custo: FENELON.precos.arcada, rotulo: 'Superior', nome: 'tomografia superior', texto: 'tomografia da arcada superior', arquivo: 'tomografia superior' },
+  inf: { titulo: `${IMG_TC} — Mandíbula total`, detalhe: 'Região: mandíbula total (arcada inferior).', custo: FENELON.precos.arcada, rotulo: 'Inferior', nome: 'tomografia inferior', texto: 'tomografia da arcada inferior', arquivo: 'tomografia inferior' },
+  ambas: { titulo: `${IMG_TC} — Maxila e mandíbula total`, detalhe: 'Região: maxila total e mandíbula total.', custo: FENELON.precos.arcadas, rotulo: 'Superior e inferior', nome: 'tomografia superior e inferior', texto: 'tomografia das arcadas superior e inferior', arquivo: 'tomografia superior e inferior' }
+};
 function solConvenioFenelon() {
   const e = escapeHtml, F = FENELON;
   return `<div class="convenio">
@@ -21465,17 +21508,17 @@ function gerarHtmlSolicitacaoImagem(p, itens, finalidade, obs, dadosHtml) {
 async function gerarSolicitacaoImagem() {
   const g = id => document.getElementById(id);
   const r = window._solImg;
-  const TC = 'Tomografia computadorizada de feixe cônico (TCFC)';
+  const TC = IMG_TC;
   const itens = [];
-  if (g('solImgAmbas').checked) itens.push({ titulo: `${TC} — Maxila e mandíbula total`, detalhe: 'Região: maxila total e mandíbula total.', custo: FENELON.precos.arcadas });
-  if (g('solImgMax').checked) itens.push({ titulo: `${TC} — Maxila total`, detalhe: 'Região: maxila total (arcada superior).', custo: FENELON.precos.arcada });
-  if (g('solImgMand').checked) itens.push({ titulo: `${TC} — Mandíbula total`, detalhe: 'Região: mandíbula total (arcada inferior).', custo: FENELON.precos.arcada });
+  if (g('solImgAmbas').checked) itens.push(IMG_EXAMES.ambas);
+  if (g('solImgMax').checked) itens.push(IMG_EXAMES.sup);
+  if (g('solImgMand').checked) itens.push(IMG_EXAMES.inf);
   if (g('solImgDentes').checked) {
     if (!r.dentes.length) { toast('Marque os dentes no odontograma', 'danger'); return; }
     const ds = ordenarDentes(r.dentes);
     itens.push({ titulo: `${TC} — Dentes / regiões assinalados`, detalhe: `${ds.length === 1 ? 'Dente' : 'Dentes'}: ${ds.join(', ')}.`, dentes: ds });
   }
-  if (g('solImgPano').checked) itens.push({ titulo: 'Radiografia panorâmica', detalhe: '', custo: FENELON.precos.panoramica });
+  if (g('solImgPano').checked) itens.push(IMG_EXAMES.pan);
   if (!itens.length) { toast('Escolha pelo menos um exame', 'danger'); return; }
   const p = state.currentPatient;
   const janela = abrirJanelaPdf('Gerando a solicitação...');
@@ -23009,7 +23052,7 @@ function mktAbrirLead(id) {
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;margin-top:12px;">
       ${l.pid ? '<div><label class="form-label">Data de nascimento</label><div class="form-hint" style="padding:12px 0;">Usa a do cadastro do paciente</div></div>' : orcCampo('Data de nascimento', 'mktLdNasc', l.nascimento || '', { type: 'date', attrs: `min="1900-01-01" max="${fluxoHoje()}"` })}
-      <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;${panEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}" title="${panEm ? 'Pedido de PAN enviado: ' + mktWaHora(new Date(panEm).getTime()) + '. Clique para enviar de novo' : 'Gera o pedido de radiografia panorâmica para assinar e enviar'}">${panEm ? '✓ ' : ''}Solicitar PAN</button>
+      <button onclick="mktSolicitarPan('${l.id}')" style="${PF_BTN_SEC}min-height:44px;${panEm ? 'background:var(--success);border-color:var(--success);color:#fff;' : ''}" title="${panEm ? pedAnotado(l.pan?.enviadoEm ? l.pan : a.pan) + ' enviado: ' + mktWaHora(new Date(panEm).getTime()) + '. Clique para enviar de novo' : 'Escolha panorâmica, tomografia ou as duas para gerar, assinar e enviar'}">${panEm ? '✓ ' : ''}Solicitar exames</button>
     </div>
     ${l.pid ? '' : `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
       ${orcCampo('CPF', 'mktLdCpf', l.cpf || '', { attrs: 'inputmode="numeric" placeholder="000.000.000-00"' })}
@@ -23170,7 +23213,7 @@ async function mktVincularCadastro(p) {
   pacCarregarLista(true);
   return mktLigarPaciente(id, p);
 }
-// Pedido de PAN pela ficha do lead: guarda o que está na tela e abre a janela de assinar e enviar
+// Pedido de exames pela ficha do lead: guarda o que está na tela e abre a janela de assinar e enviar
 async function mktSolicitarPan(id) {
   const l = mkt.leads.find(x => x.id === id);
   if (!l) return;
@@ -23213,7 +23256,7 @@ async function mktAgendar(id) {
   if (l.pid) { await abrir(); await fluxoEscolherPac(l.pid); return; }
   await abrir();
   Object.assign(fluxo._form, { novo: true, nome: l.nome || '', fone: l.fone || '', nascimento: l.nascimento || '' });
-  if (l.pan) fluxo._form.pan = { enviadoEm: l.pan.enviadoEm, fone: l.fone };
+  if (l.pan) { const { enviadoEm, exames, tomo, ambos } = l.pan; fluxo._form.pan = { enviadoEm, fone: l.fone, ...(exames ? { exames } : {}), ...(tomo ? { tomo } : {}), ...(ambos ? { ambos } : {}) }; }
   document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
   setTimeout(() => document.getElementById(l.nome && l.nome.split(/\s+/).length >= 2 ? 'fxNovoNasc' : 'fxNovoNome')?.focus(), 50);
 }
@@ -24348,7 +24391,7 @@ async function mktPanPronta(id, direto) {
   _mktPanIndo = true;
   try {
     const item = l.agendaId && (fluxo.itens || []).find(x => x.id === l.agendaId);
-    await fluxoPedidoPan(item ? item.id : null, { pid: null, nome: l.nome, fone: l.fone, nascimento: l.nascimento, leadId: l.id, ...(l.panPronta?.tomo ? { tomo: true, refeito: !!l.pan?.enviadoEm } : {}) }, direto);
+    await fluxoPedidoPan(item ? item.id : null, { pid: null, nome: l.nome, fone: l.fone, nascimento: l.nascimento, leadId: l.id, exames: l.panPronta?.tomo ? ['ambas'] : ['pan'], refeito: !!(l.panPronta?.tomo && l.pan?.enviadoEm) }, direto);
   } finally { _mktPanIndo = false; mktWaFaixaAtualizar(); }
 }
 async function mktPanDispensar(id) {
