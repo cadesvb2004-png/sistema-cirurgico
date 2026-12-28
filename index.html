@@ -22279,6 +22279,7 @@ const MKT_ETAPAS = [
   { id: 'conversa', nome: 'Em conversa', temp: 'morno' },
   { id: 'manual', nome: 'Conversa manual', temp: 'manual' }, // a clínica assumiu a conversa: escreveu à mão ou desligou o automático; ligar de novo devolve para "Em conversa"
   { id: 'atendente', nome: 'Aguardando atendimento', temp: 'atendente' }, // pediu para falar com atendente: o automático parou e espera a clínica escrever
+  { id: 'tem_exame', nome: 'Já tem exame', temp: 'exame' }, // etiqueta (l.temExame), como nome_sujo: disse que já tem panorâmica ou tomografia. Vai junto com qualquer etapa
   { id: 'contatar', nome: 'Entrar em contato', temp: 'retorno' }, // combinou um dia para falar (l.retorno): entra e sai sozinho (api/whatsapp.js)
   { id: 'negociacao', nome: 'Em negociação', temp: 'negociacao' }, // recebeu um orçamento da clínica: PDF, ditado ou escrito à mão (mktOrcEnviado)
   { id: 'proposta', nome: 'Proposta', temp: 'quente' }, // achou caro, disse a entrada e a parcela que cabem e espera o doutor (lib/caro.js); sem lembrete automático
@@ -22302,6 +22303,7 @@ const MKT_TEMP = {
   negociacao: { nome: 'Orçamento enviado', cor: '#00838f' },
   paciente: { nome: 'Paciente', cor: '#1e8e3e' },
   sujo: { nome: 'Não pode no boleto', cor: '#111111' },
+  exame: { nome: 'Lead bom', cor: '#1b5e20' },
   arquivo: { nome: 'Arquivo', cor: '#6b6560' }
 };
 // Respostas das perguntas iniciais do atendimento automático (l.perfil, gravadas pelo lib/perfil.js)
@@ -22468,21 +22470,27 @@ function mktHist(l, txt) { (l.hist = l.hist || []).push({ em: new Date().toISOSt
 // O lead pode estar em mais de uma etapa (Dr. Cádes, 25/12/2026). l.etapa é a principal, que comanda o automático, os lembretes e a régua;
 // l.etapasMais são as outras, só para o funil e os filtros. api/whatsapp.js segue a mesma regra
 // Nome sujo e sem avalista (Dr. Cádes, 27/12/2026): o servidor marca quando o lead diz as duas coisas (lib/restricao.js). false: tirada à mão
-const MKT_SUJO = 'nome_sujo';
-function mktMarcarSujo(l, sim) {
-  if (!!l.nomeSujo === sim) return false;
-  l.nomeSujo = sim;
-  mktHist(l, sim ? 'Etiqueta: nome sujo, sem avalista' : 'Tirou a etiqueta de nome sujo, sem avalista');
-  return true;
+// Já tem panorâmica ou tomografia (Dr. Cádes, 28/12/2026): mesma coisa, em lib/tem-exame.js
+const MKT_ETIQUETAS = { nome_sujo: { campo: 'nomeSujo', txt: 'nome sujo, sem avalista' }, tem_exame: { campo: 'temExame', txt: 'já tem exame' } };
+const mktEhEtiqueta = id => id in MKT_ETIQUETAS;
+function mktMarcarEtiquetas(l, ids) {
+  let mudou = false;
+  for (const [id, { campo, txt }] of Object.entries(MKT_ETIQUETAS)) {
+    const sim = ids.includes(id);
+    if (!!l[campo] === sim) continue;
+    l[campo] = sim; mudou = true;
+    mktHist(l, `${sim ? 'Etiqueta:' : 'Tirou a etiqueta:'} ${txt}`);
+  }
+  return mudou;
 }
-const mktEtapasDe = l => [mktEtapa(l.etapa).id, ...(l.etapasMais || []).filter(x => x !== l.etapa), ...(l.nomeSujo ? [MKT_SUJO] : [])];
+const mktEtapasDe = l => [mktEtapa(l.etapa).id, ...(l.etapasMais || []).filter(x => x !== l.etapa), ...Object.keys(MKT_ETIQUETAS).filter(id => l[MKT_ETIQUETAS[id].campo])];
 const mktEtapasNomes = l => mktEtapasDe(l).map(x => mktEtapa(x).nome).join(' + ');
 // Marcadas à mão: a principal é a mais adiantada no funil. Devolve se mudou algo
 function mktSetEtapas(l, ids) {
-  const etq = mktMarcarSujo(l, ids.includes(MKT_SUJO));
-  ids = ids.filter(x => x !== MKT_SUJO);
+  const etq = mktMarcarEtiquetas(l, ids);
+  ids = ids.filter(x => !mktEhEtiqueta(x));
   if (!ids.length) return etq; // só a etiqueta: a etapa continua a mesma
-  const antes = mktEtapasDe(l).filter(x => x !== MKT_SUJO), ordem = x => MKT_ETAPAS.findIndex(e => e.id === x);
+  const antes = mktEtapasDe(l).filter(x => !mktEhEtiqueta(x)), ordem = x => MKT_ETAPAS.findIndex(e => e.id === x);
   if (antes.length === ids.length && ids.every(x => antes.includes(x))) return etq;
   const principal = [...ids].sort((a, b) => ordem(b) - ordem(a))[0], mais = ids.filter(x => x !== principal);
   const nomes = [principal, ...mais].map(x => mktEtapa(x).nome).join(' + ');
@@ -22747,7 +22755,7 @@ function mktHtmlFunil() {
     const t = MKT_TEMP[e.temp];
     let doEt = lista.filter(l => mktEtapasDe(l).includes(e.id)).sort((a, b) => e.id === 'contatar' ? (a.retorno?.em || Infinity) - (b.retorno?.em || Infinity) || 0 : (b.etapaEm || 0) - (a.etapaEm || 0));
     const total = doEt.length;
-    if (['perdido', 'fechou', MKT_SUJO].includes(e.id) && !mkt.busca) doEt = doEt.slice(0, 30);
+    if (['perdido', 'fechou', 'nome_sujo'].includes(e.id) && !mkt.busca) doEt = doEt.slice(0, 30);
     return `<div class="mkt-col" data-etapa="${e.id}" ondragover="event.preventDefault();this.classList.add('alvo')" ondragleave="this.classList.remove('alvo')" ondrop="mktSoltar(event,'${e.id}')">
       <div class="mkt-col-cab" style="--c:${t.cor}"><span>${e.nome}</span><b>${total}</b></div>
       <div class="mkt-col-temp" style="--c:${t.cor}">${t.nome}</div>
@@ -22778,9 +22786,11 @@ async function mktSoltar(ev, etapa) {
 async function mktMover(id, etapa, de) {
   const l = mkt.leads.find(x => x.id === id);
   if (!l || de === etapa) return;
-  if (etapa === MKT_SUJO || de === MKT_SUJO) de = ''; // a etiqueta não troca a etapa
+  if (mktEhEtiqueta(etapa)) { if (l[MKT_ETIQUETAS[etapa].campo]) return; de = ''; } // a etiqueta não troca a etapa nem tira as outras
+  const etqs = mktEtapasDe(l).filter(mktEhEtiqueta);
+  if (mktEhEtiqueta(de)) de = '';
   if (etapa === 'perdido') return l.etapa === 'perdido' ? undefined : mktPerder(id);
-  if (!mktSetEtapas(l, [...new Set([...(de ? mktEtapasDe(l).filter(x => x !== de) : []), etapa])])) return;
+  if (!mktSetEtapas(l, [...new Set([...(de ? mktEtapasDe(l).filter(x => x !== de) : etqs), etapa])])) return;
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); }
   document.getElementById('mktLead')?.remove();
   mktRender();
@@ -23259,7 +23269,7 @@ function mktHtmlRegua() {
     <div style="max-width:720px;">${orcCampo('Frase de preço ({preco}) — entra na mensagem de quem pergunta valor', 'mktPreco', c.preco, { attrs: 'placeholder="Ex.: O implante unitário sai por R$ X no Pix ou em até 12x no cartão."' })}
       <button onclick="mktSalvarPreco()" style="${PF_BTN_SEC}margin-top:8px;">Salvar frase de preço</button></div>
   </div>
-  ${MKT_ETAPAS.filter(e => !['perdido', 'fora_perfil', MKT_SUJO].includes(e.id) && !(c.auto.ativo && ['novo', 'sem_resposta'].includes(e.id))).map(e => {
+  ${MKT_ETAPAS.filter(e => !['perdido', 'fora_perfil'].includes(e.id) && !mktEhEtiqueta(e.id) && !(c.auto.ativo && ['novo', 'sem_resposta'].includes(e.id))).map(e => {
     const passos = c.regua[e.id] || [];
     return `<div class="mkt-bloco" data-keep-case>
       <div class="fx-sub" style="color:${MKT_TEMP[e.temp].cor};">${e.nome}</div>
@@ -23962,7 +23972,7 @@ function mktHtmlWaItens() {
       <div class="mkt-wa-icorpo">
         <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando ${u ? 'nl' : ''}">${ult ? mktWaQuando(ult.em, true) : ''}</span></div>
         <div class="mkt-wa-l2"><span class="mkt-wa-prev">${ult && ult.de === 'clinica' ? mktWaTick(ult) : ''}${prev}</span>${u ? `<span class="mkt-wa-nlidas">${u}</span>` : ''}</div>
-        ${l ? `<div class="mkt-wa-etqs">${mktEtapasDe(l).sort((a, b) => (b === MKT_SUJO) - (a === MKT_SUJO)).map(x => `<span class="mkt-wa-etq${x === MKT_SUJO ? ' sujo' : ''}" style="background:${MKT_TEMP[mktEtapa(x).temp].cor}">${escapeHtml(mktEtapa(x).nome)}</span>`).join('')}</div>` : ''}
+        ${l ? `<div class="mkt-wa-etqs">${mktEtapasDe(l).sort((a, b) => mktEhEtiqueta(b) - mktEhEtiqueta(a)).map(x => `<span class="mkt-wa-etq${mktEhEtiqueta(x) ? ' sujo' : ''}" style="background:${MKT_TEMP[mktEtapa(x).temp].cor}">${escapeHtml(mktEtapa(x).nome)}</span>`).join('')}</div>` : ''}
       </div>
     </div>`;
   }).join('') + achadas;
@@ -24342,7 +24352,7 @@ function mktEtapasAbrir(btn, id) {
 }
 // Perdido fica sozinho: marcou, sai das outras; marcou outra, sai de Perdido
 function mktEtapasMarcar(cx) {
-  if (cx.checked) document.querySelectorAll('#mktEtapasPop input').forEach(x => { if (x !== cx && ![cx.value, x.value].includes(MKT_SUJO) && (cx.value === 'perdido' || x.value === 'perdido')) x.checked = false; });
+  if (cx.checked) document.querySelectorAll('#mktEtapasPop input').forEach(x => { if (x !== cx && ![cx.value, x.value].some(mktEhEtiqueta) && (cx.value === 'perdido' || x.value === 'perdido')) x.checked = false; });
 }
 async function mktEtapasSalvar(btn, id) {
   const ids = [...document.querySelectorAll('#mktEtapasPop input:checked')].map(x => x.value), wa = mktWa.aberta, naFicha = !!document.getElementById('mktLead');
@@ -24356,7 +24366,7 @@ async function mktEtapasSalvar(btn, id) {
     if (i >= 0) mkt.leads[i] = l; else mkt.leads.push(l);
     mktEtapasFechar();
     if (ids.includes('perdido') && l.etapa !== 'perdido') { // pergunta o motivo antes
-      if (mktMarcarSujo(l, ids.includes(MKT_SUJO))) await MktDB.salvar(l);
+      if (mktMarcarEtiquetas(l, ids)) await MktDB.salvar(l);
       return mktPerder(id);
     }
     const antes = mktEtapasDe(l), nova = { ...l, marcos: { ...l.marcos }, hist: [...(l.hist || [])] };

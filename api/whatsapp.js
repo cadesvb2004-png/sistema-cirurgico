@@ -27,6 +27,7 @@ const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
 const { nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
+const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco } = require('../lib/levantamento.js');
@@ -519,6 +520,24 @@ async function pontuaisRodar(agora) {
             await despedidaMarcar(conv, l, conv.ultimaRecebidaEm); n.criada++;
           }
           n.sai = new Date(despedidaEm(conv.ultimaRecebidaEm)).toISOString();
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
+      continue;
+    }
+    if (p.temExame) { // pente-fino: põe a etiqueta em quem já disse que tem a panorâmica ou a tomografia
+      const n = { conversas: 0, marcados: 0, etapas: {} }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      try {
+        for (const x of leads) {
+          const conv = convs.get(x.id);
+          if (conv) n.conversas++;
+          if (x.temExame !== undefined || temExameDe(conv, x) !== true) continue;
+          const l = await ler(`lead:${x.id}`);
+          if (!l || l.temExame !== undefined) continue;
+          l.temExame = true;
+          hist(l, 'Etiqueta: já tem exame');
+          await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          n.marcados++; n.etapas[l.etapa] = (n.etapas[l.etapa] || 0) + 1;
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
@@ -1647,6 +1666,8 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
   if (l) {
     if (recusa && foto.perguntou && !conv.noite?.perfil?.exame && l.perfil) delete l.perfil.exame;
     hist(l, 'Imagem recebida: ' + { exame: 'parece um raio-X ou tomografia', boca: 'foto dos dentes, não é o exame', outra: 'não parece raio-X nem tomografia', duvida: 'não deu para saber se é o exame' }[tipo]);
+    const exame = tipo === 'exame' && marcarTemExame(l, conv, conv.msgs.find(x => x.id === foto.id));
+    if (exame) hist(l, exame);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
   let falhou = false;
@@ -2019,6 +2040,8 @@ async function receber(value) {
     conv.leadId = l.id;
     const sujo = !l.pid && marcarNomeSujo(l, conv, conv.msgs.find(x => x.id === m.id));
     if (sujo) hist(l, sujo);
+    const exame = marcarTemExame(l, conv, conv.msgs.find(x => x.id === m.id));
+    if (exame) hist(l, exame);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
