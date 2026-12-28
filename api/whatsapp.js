@@ -22,7 +22,7 @@ const { dddFora, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, per
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
-const { sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
+const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, sumiuDesistiu } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
@@ -369,7 +369,8 @@ function autoDecidir(st, conv, a, agora) {
   const base = passo === 0 ? st.desde : Math.max(daClinica[daClinica.length - 1].em, st.tentou || 0);
   if (agora < base + p.min * 60000) return { espera: true };
   // A primeira resposta vale o horário em que ele chamou; os lembretes, o horário de agora
-  if (passo > 0 && !autoNaJanela(a, agora)) return { espera: true };
+  if (passo > 0 && daMadrugada({ ultimaRecebidaEm: conv.ultimaRecebidaEm || st.desde }, agora, horaBrasilia)) return { passo }; // chegou e parou nesta madrugada: tempos normais (Dr. Cádes, 28/12/2026)
+  if (passo > 0 && p.min > 30 && !autoNaJanela(a, agora)) return { espera: true };
   if (p.manha && horaBrasilia(agora) < p.manha) return { espera: true }; // passou da meia-noite: sai de manhã, a partir desta hora
   return { passo };
 }
@@ -804,11 +805,11 @@ async function varrerSilencio(a, agora) {
   const todos = await lerPrefixo('lead:'), olhar = x => x.wa && agora - (x.criadoEmMs || agora) >= DIA && (naReguaPerdido(x) || ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(x.etapa));
   const vistasAgora = await lerVarias(todos.filter(olhar).map(x => `wa:conv:${digitos(x.wa)}`));
   for (const x of todos) {
-    if (x.avisarManha && horaBrasilia(agora) >= 6) { // perguntou o nome ou o CRO de madrugada
+    if (x.avisarManha) { // perguntou o nome ou o CRO
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.avisarManha;
       if (av) { delete l.avisarManha; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
     }
-    if (x.contraproposta?.avisar && horaBrasilia(agora) >= 6) { // pediu de madrugada: o celular toca de manhã
+    if (x.contraproposta?.avisar) {
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.contraproposta?.avisar;
       if (av) { delete l.contraproposta.avisar; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
     }
@@ -1154,7 +1155,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   let d = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia);
   // Antes de perder quem parou na negociação do protocolo, sai a oferta em duas etapas, no horário de envio
   if (d.negocia && !d.cheio && caroUltimoCaso(conv, noiteCfg(cfg, conv), d.onde.id)) {
-    if (!autoNaJanela(a, agora) || horaBrasilia(agora) < (a.sumiu.manha || 0)) return false;
+    if (!daMadrugada(conv, agora, horaBrasilia) && (!autoNaJanela(a, agora) || horaBrasilia(agora) < (a.sumiu.manha || 0))) return false;
     d = { vez: 1, onde: d.onde, ultima: true };
   }
   if (d.espera) return false;
@@ -1319,7 +1320,7 @@ async function panAutomatico(ck, leadId, n, dia) {
   }
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   await panMarcar(conv.wa, leadId, plano || falha ? { pan: 'assinar', em: Date.now() + 3600000 } : { pan: 'perguntar', em: Date.now() + 60000 });
-  if (dia) await avisarAparelhos({ titulo: (plano ? '✍ Assinar panorâmica: ' : falha ? '🦷 Panorâmica pronta: ' : '🦷 Panorâmica pedida: ') + l.nome, wa: conv.wa, tag: grupo + '-pan', grupo,
+  await avisarAparelhos({ titulo: (plano ? '✍ Assinar panorâmica: ' : falha ? '🦷 Panorâmica pronta: ' : '🦷 Panorâmica pedida: ') + l.nome, wa: conv.wa, tag: grupo + '-pan', grupo,
     texto: plano ? 'Vai fazer pelo plano. Toque para assinar no gov.br e enviar.' : falha ? 'O pedido não saiu sozinho. Toque para enviar.' : 'O sistema já enviou o pedido na conversa.' }).catch(e => console.error('push', e.message));
   if (!plano && !falha) await panProximos(conv.wa).catch(e => console.error('pan passos', e.message)); // se não der, o agendador manda no minuto seguinte
 }
@@ -1742,8 +1743,7 @@ async function relerDados(agora) {
       if (conv?.noite?.vistos?.includes('naotenho')) { await guardarDadosPaciente(ck, x.id, avisos); await panAutomatico(ck, x.id, nCfgAgora, horaBrasilia(agora) >= 6); }
     } catch (e) { console.error('reler', x.id, e.message); }
   }
-  const h = horaBrasilia(agora);
-  if (h >= 6) for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
+  for (const a of avisos) await avisarAparelhos(a).catch(e => console.error('push', e.message));
 }
 
 async function receber(value) {
@@ -1867,7 +1867,7 @@ async function receber(value) {
         const robo = madrugada || botaoAuto;
         const filtro = !robo && f.ativo && (naJanela || f.noturno);
         if (filtro) { conv.filtro = { st: 'andamento', em: agora }; l.filtro = { st: 'andamento', r: [] }; if (naJanela) aviso.mudo = true; }
-        if (robo) { conv.noite = { em: agora, vistos: [], espera: true, ...(conv.recomeco ? { livre: conv.recomeco - 1 } : {}) }; if (madrugada) aviso.mudo = true; }
+        if (robo) { conv.noite = { em: agora, vistos: [], espera: true, ...(conv.recomeco ? { livre: conv.recomeco - 1 } : {}) }; } // o aviso de lead novo toca 24 horas (Dr. Cádes, 28/12/2026)
         autoNovo = autoNovo || naJanela || robo;
         await gravar(`auto:${digitos(wa)}`, { wa: digitos(wa), leadId: l.id, passo: naJanela || robo || filtro || a.noturno ? 0 : 1, desde: agora, noite: !naJanela && !robo, ...(robo ? { madrugada: true, dia: !naHora } : {}), ...(filtro ? { filtro: true } : {}) }).catch(e => console.error('auto', e.message));
         if (naJanela || robo) autoEspera = Number(a.passos[0].min) * 60000;
