@@ -30,6 +30,7 @@ const { podeContatar, semComoPagar, nomeSujoDe, marcarNomeSujo, semSaidaAgora } 
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const Confirmacao = require('../confirmacao.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
@@ -850,7 +851,19 @@ async function pontuaisRodar(agora) {
         else {
           const texto = String(p.texto || '').replace('{nome}', primeiro(l.nome || conv.nome));
           if (p.convite) await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, convite: { ...p.convite, em: agora } }; });
-          if (p.fecho) { const n = noiteCfg(await lerCfg()); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'panquando' }, [{ interativo: { texto: emPartes(n.mensagens.find(m => m.id === 'panquando').texto).pop(), botoes: PAN_FIM } }]); }
+          if (p.confirmar) { // a confirmação da avaliação que está na agenda, igual à que a tela manda ao marcar
+            const a = l.agendaId && await ler(`agenda:${l.agendaId}`);
+            if (!Confirmacao.vale(a) || a.msgs?.conf) throw new Error('agenda');
+            const [um, dois] = Confirmacao.partes(a), base = { para: conv.wa, leadId: l.id, auto: true, passo: 'agendado' }, quando = new Date().toISOString();
+            ({ id } = await enviar({ ...base, texto: um, segue: true }));
+            await enviar({ ...base, texto: dois });
+            a.msgs = { ...(a.msgs || {}), conf: { enviadaEm: quando } };
+            a.hist = [...(a.hist || []), { em: quando, txt: 'Confirmação com o endereço enviada pelo WhatsApp' }];
+            a.atualizadoEm = Date.now();
+            await gravar(`agenda:${a.id}`, a, a.criadoEmMs);
+            l.regua = { etapa: 'agendado', enviados: { a1: quando } };
+            hist(l, 'Confirmação do agendamento enviada'); await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+          } else if (p.fecho) { const n = noiteCfg(await lerCfg()); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'panquando' }, [{ interativo: { texto: emPartes(n.mensagens.find(m => m.id === 'panquando').texto).pop(), botoes: PAN_FIM } }]); }
           else if (p.partes) { // retoma o atendimento automático num ponto da conversa
             const nome = sumiuNome(l.dadosLidos?.nome || conv.nome);
             await atualizarConv(ck, c => { c.noite = { ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, ...p.noite(c.noite || {}) }; });

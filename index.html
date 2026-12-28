@@ -7442,6 +7442,7 @@ function gerarReceituario(alergias = [], respostas = {}) {
 
 // Endereço de atendimento: sai nos receituários e solicitações e é o padrão das mensagens da agenda
 const ENDERECO_ATENDIMENTO = 'Edifício Liberty Mall, SCN Quadra 2, Bloco D, Asa Norte, Brasília/DF, CEP 70712-904';
+const ENDERECO_CONSULTA = 'Edifício Liberty Mall, Torre A, sala 523. Comecinho da Asa Norte, em frente ao HRAN (SCN Quadra 2, Bloco D)'; // o que o paciente recebe
 const MAPA_ATENDIMENTO = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Liberty Mall, SCN Quadra 2 Bloco D, Asa Norte, Brasília DF');
 
 /* Gera o HTML do receituário para PDF */
@@ -14064,7 +14065,7 @@ const FluxoDB = {
     try { const raw = await DB.getXray(FLUXO_CFG_KEY); fluxo.cfg = raw ? JSON.parse(raw) : {}; } catch (_) { fluxo.cfg = {}; }
     // Sem endereço salvo (ou ainda com o antigo, do DF Plaza), vale o endereço de atendimento atual
     if ((!fluxo.cfg.endereco && !fluxo.cfg.mapa) || /DF (CENTURY )?PLAZA/i.test(fluxo.cfg.endereco || '')) {
-      fluxo.cfg = { ...fluxo.cfg, endereco: ENDERECO_ATENDIMENTO, mapa: MAPA_ATENDIMENTO };
+      fluxo.cfg = { ...fluxo.cfg, endereco: ENDERECO_CONSULTA, mapa: MAPA_ATENDIMENTO };
     }
     return fluxo.cfg;
   }
@@ -14665,6 +14666,56 @@ async function fluxoEscolherPac(pid) {
   Object.assign(fluxo._form, { pid: r.id, nome: r.name || '', fone: r.particular?.whatsapp || '', novo: false });
   document.getElementById('fxPacBox').innerHTML = fluxoFormPacHtml();
 }
+// Marcou (ou mudou o horário da) avaliação: a confirmação sai sozinha pela conversa do sistema (Dr. Cádes, 28/12/2026).
+// Só é grátis até 24 h depois da última mensagem do paciente; passado isso, a tela avisa e oferece o WhatsApp comum.
+async function fluxoConfirmar(a, mudou, manual) {
+  if (!window.Confirmacao || !Confirmacao.vale(a)) return;
+  const falhou = porque => finOverlay('fluxoConfAviso', 'Confirmação não enviada', `<div style="font-size:14px;line-height:1.6;">O horário de <b>${escapeHtml(a.nome || '')}</b> está salvo, mas a confirmação não saiu: ${escapeHtml(porque)}</div>`,
+    fluxoNumero(a) ? `<button onclick="fluxoConfirmarFora('${a.id}',${!!mudou})" style="${PF_BTN_PRI}">Enviar pelo meu WhatsApp</button>` : '');
+  if (!fluxoNumero(a)) return falhou('este paciente não tem WhatsApp no agendamento.');
+  try { if (mktWaChave()) await mktWaCarregar(); } catch (_) {} // a última mensagem dele pode ter chegado há pouco
+  if (!mkt.carregado) await MktDB.carregar().catch(() => {});
+  const c = await fluxoConversaDe(a.fone);
+  if (!c) return falhou('ainda não há conversa com este número aqui no sistema.');
+  if (!mktWaJanelaAberta(c)) return falhou('faz mais de 24 horas que ele não escreve, e a Meta cobraria pela mensagem.');
+  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  if (l?.optout) return falhou('este paciente pediu para não receber mensagens.');
+  let foi = 0;
+  try {
+    for (const texto of Confirmacao.partes(a, mudou)) {
+      const j = await mktWaEnviar({ para: c.wa, texto, leadId: l?.id, nome: c.nome, passo: 'agendado' });
+      foi++;
+      mktWa.pendentes.push({ id: 'tmp_' + Date.now() + foi, realId: j.id, wa: c.wa, de: 'clinica', em: Date.now(), tipo: 'text', texto, status: 'sent' });
+    }
+  } catch (e) { if (!foi) return falhou(e.message); console.error('confirmação', e); }
+  await fluxoConfAnotar(a, 'Confirmação com o endereço enviada pelo WhatsApp');
+  if (l) {
+    if (l.etapa === 'agendado') l.regua = { etapa: 'agendado', enviados: { ...(l.regua?.etapa === 'agendado' ? l.regua.enviados : {}), a1: new Date().toISOString() } };
+    mktHist(l, 'Confirmação do agendamento enviada');
+    await MktDB.salvar(l).catch(e => console.error('confirmação no lead', e));
+  }
+  toast(manual ? 'Confirmação enviada' : `${mudou ? 'Horário alterado' : 'Paciente agendado'} e confirmação enviada no WhatsApp`);
+  if (mktAtivo() && mkt.aba === 'conversas') { mktWaRedesenharMsgs(true); mktWaAtualizarConversa(); }
+}
+async function fluxoConfAnotar(a, txt) {
+  a.msgs = { ...(a.msgs || {}), conf: { enviadaEm: new Date().toISOString() } };
+  fluxoHist(a, txt);
+  await fluxoSalvarComAviso(a);
+}
+async function fluxoConfirmarFora(id, mudou) {
+  const a = fluxo.itens.find(x => x.id === id);
+  document.getElementById('fluxoConfAviso')?.remove();
+  if (!a) return;
+  window.open(`https://wa.me/${fluxoNumero(a)}?text=${encodeURIComponent(Confirmacao.partes(a, mudou).join('\n\n'))}`, '_blank');
+  await fluxoConfAnotar(a, 'Confirmação com o endereço aberta no WhatsApp comum');
+}
+async function fluxoConfirmarDeNovo(id, b) {
+  const a = fluxo.itens.find(x => x.id === id);
+  if (!a || b?.disabled) return;
+  if (b) b.disabled = true;
+  document.getElementById('fluxoDetalhe')?.remove();
+  await fluxoConfirmar(a, false, true);
+}
 async function fluxoSalvarForm() {
   const f = fluxo._form;
   const val = id => document.getElementById(id)?.value?.trim() || '';
@@ -14685,6 +14736,7 @@ async function fluxoSalvarForm() {
       if (!await ovConfirmar(`Já existe ${quem}. Agendar mesmo assim?`)) return;
     }
   }
+  let confirmar = null; // agendamento novo ou com horário trocado
   try {
     await SaveOverlay.durante('Salvando...', async () => {
       // Paciente novo: só o nome (e o WhatsApp, se tiver) no agendamento; o cadastro é feito na chegada
@@ -14696,6 +14748,7 @@ async function fluxoSalvarForm() {
         if (!a.pid) Object.assign(a, f.pid ? { pid: f.pid, nome: f.nome, fone: f.fone } : { nome: f.nome, fone: f.fone, nascimento: f.nascimento });
         if (mudouData) { a.msgs = {}; fluxoHist(a, `Horário alterado para ${formatDate(data)}${hora ? ' ' + hora : ''}`); }
         await FluxoDB.salvar(a);
+        if (mudouData) confirmar = { a, mudou: true };
       } else {
         const a = fluxoNovoItem({ pid: f.pid, nome: f.nome, fone: f.fone, data, hora, duracaoMin: dur, tipo, obs });
         if (!f.pid && f.nascimento) a.nascimento = f.nascimento;
@@ -14712,11 +14765,13 @@ async function fluxoSalvarForm() {
         }
         await FluxoDB.salvar(a);
         if (window._mktLeadAgendar) await mktVincularAgendamento(a);
+        confirmar = { a, mudou: !!f.remarcarDe };
       }
     });
   } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('fluxoForm')?.remove();
   toast(f.id ? 'Agendamento alterado' : 'Paciente agendado');
+  if (confirmar) fluxoConfirmar(confirmar.a, confirmar.mudou).catch(e => console.error('confirmação', e));
   if (data && document.getElementById('view-fluxo')?.classList.contains('active')) fluxo.dia = data;
   fluxoAtualizarTelas();
   if (mktAtivo() && mkt.aba === 'conversas') mktWaListaAtualizar(); // etiqueta da etapa do lead
@@ -14745,12 +14800,14 @@ function fluxoAbrirDetalhe(id) {
     B('Desmarcou', `fluxoMudarStatus('${a.id}','desmarcou')`, false, 'border-color:var(--danger);color:var(--danger);'));
   if (ativo && a.data && a.data <= fluxoHoje()) acoes.push(B('Faltou', `fluxoMudarStatus('${a.id}','faltou')`, false, 'border-color:var(--danger);color:var(--danger);'));
   if (a.status === 'desmarcou' || a.status === 'faltou') acoes.push(B('Remarcar', `fluxoAbrirForm({remarcarDe:'${a.id}'})`, true));
-  const msgsHtml = ativo && a.data ? ['m1', 'm2'].map(q => {
+  const conf = window.Confirmacao?.vale(a) ? `<div class="fx-msgline"><span>Confirmação ao agendar</span><span>${a.msgs?.conf ? `Enviada ${new Date(a.msgs.conf.enviadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : 'Não enviada'}</span>
+      <button onclick="fluxoConfirmarDeNovo('${a.id}',this)" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;">${a.msgs?.conf ? 'Enviar de novo' : 'Enviar agora'}</button></div>` : '';
+  const msgsHtml = conf + (ativo && a.data ? ['m1', 'm2'].map(q => {
     const m = a.msgs?.[q];
     const nome = q === 'm1' ? 'Confirmação (2 dias antes)' : 'Véspera com localização';
     return `<div class="fx-msgline"><span>${nome}</span><span>${m ? `Enviada ${new Date(m.enviadaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}${m.resposta ? ' · ' + ({ confirmou: 'confirmou', duvida: 'tem dúvida', desmarcou: 'desmarcou' }[m.resposta]) : ''}` : 'Não enviada'}</span>
       <button onclick="fluxoEnviarMsg('${a.id}','${q}')" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;">${m ? 'Enviar de novo' : 'Enviar agora'}</button></div>`;
-  }).join('') : '';
+  }).join('') : '');
   const tempos = [];
   if (a.chegadaEm) tempos.push(['Chegou', fluxoHoraDe(a.chegadaEm)]);
   if (a.chamadoEm) tempos.push(['Esperou', fluxoDurTxt((a.chamadoEm - a.chegadaEm) / 1000)], ['Início do atendimento', fluxoHoraDe(a.chamadoEm)]);
@@ -25354,6 +25411,7 @@ function mktAgendaMudou() {
 }
 
 </script>
+<script src="/confirmacao.js"></script>
 <script src="/corretor.js"></script>
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>
