@@ -22282,6 +22282,7 @@ const MKT_ETAPAS = [
   { id: 'tem_exame', nome: 'Já tem exame', temp: 'exame' }, // etiqueta (l.temExame), como nome_sujo: disse que já tem panorâmica ou tomografia. Vai junto com qualquer etapa
   { id: 'pediu_exame', nome: 'Solicitou exame', temp: 'pediu', semColuna: true }, // etiquetas de lead quente (lib/sinais.js): aparecem na conversa e no filtro, sem coluna no funil
   { id: 'quis_agendar', nome: 'Agendou', temp: 'agendou', semColuna: true },
+  { id: 'chamar_primeiro', nome: 'Chamar primeiro', temp: 'primeiro', semColuna: true }, // já tem exame e quer fazer o quanto antes
   { id: 'lead_quente', nome: 'Lead quente', temp: 'quente', semColuna: true }, // já tem exame e passou nome e nascimento
   { id: 'contatar', nome: 'Entrar em contato', temp: 'retorno' }, // combinou um dia para falar (l.retorno): entra e sai sozinho (api/whatsapp.js)
   { id: 'negociacao', nome: 'Em negociação', temp: 'negociacao' }, // recebeu um orçamento da clínica: PDF, ditado ou escrito à mão (mktOrcEnviado)
@@ -22309,12 +22310,14 @@ const MKT_TEMP = {
   exame: { nome: 'Lead bom', cor: '#1b5e20' },
   pediu: { nome: 'Pediu o exame', cor: '#0b5d73' },
   agendou: { nome: 'Escolheu a data', cor: '#4527a0' },
+  primeiro: { nome: 'Chamar primeiro', cor: '#ad1457' },
   arquivo: { nome: 'Arquivo', cor: '#6b6560' }
 };
 // Respostas das perguntas iniciais do atendimento automático (l.perfil, gravadas pelo lib/perfil.js)
 const MKT_PERFIL = {
   implante: { um: 'Um implante', alguns: 'Mais de um implante', mais: 'Mais de um implante', boca: 'Implante na boca toda', sodente: 'Já tem implante, quer só o dente', outro: 'Já tem implante, quer outro', ja: 'Já tem implante' },
   exame: { pan: 'Tem raio-X', tomo: 'Tem tomografia', sem: 'Não tem exame' },
+  prazo: { logo: 'Quer fazer o quanto antes', ummes: 'Quer fazer em até 1 mês', pesquisa: 'Só está pesquisando' },
   pagamento: { pix: 'À vista no Pix', cartao: 'Cartão', boleto: 'Boleto' },
   nome: { limpo: 'Sem restrição', restricao: 'Com restrição', avalista: 'Com restrição, tem avalista', semavalista: 'Com restrição, sem avalista' }
 };
@@ -22480,7 +22483,8 @@ const MKT_ETIQUETAS = { nome_sujo: { campo: 'nomeSujo', txt: 'nome sujo, sem ava
   // Solicitou exame: aceitou ou recebeu o pedido. Agendou: escolheu a data, ou a clínica marcou. A data de cada sinal fica em l.sinais
   pediu_exame: { campo: 'pediuExame', txt: 'solicitou exame', tambem: l => !!(l.pan?.enviadoEm || l.panPronta), repete: ['pan_solicitada'] },
   quis_agendar: { campo: 'agendou', txt: 'agendou', tambem: l => !!l.marcos?.agendou, repete: ['agendado', 'confirmado'] },
-  lead_quente: { campo: 'quente', txt: 'lead quente' } };
+  lead_quente: { campo: 'quente', txt: 'lead quente' },
+  chamar_primeiro: { campo: 'primeiro', txt: 'chamar primeiro' } };
 const mktTemEtiqueta = (l, id) => { const e = MKT_ETIQUETAS[id]; return !!l[e.campo] || l[e.campo] !== false && !!e.tambem?.(l); };
 const mktEhEtiqueta = id => id in MKT_ETIQUETAS;
 function mktMarcarEtiquetas(l, ids) {
@@ -22927,7 +22931,7 @@ function mktAbrirLead(id) {
     </div>
     <button onclick="mktCadastrarPaciente('${l.id}')" style="${PF_BTN_PRI}width:100%;min-height:46px;margin-top:12px;" title="Abre o cadastro de pacientes já preenchido com estes dados">Cadastrar paciente</button>`}
     <div class="mkt-perfil">
-      ${[['implante', 'Precisa de'], ['exame', 'Exame'], ['pagamento', 'Forma de pagamento'], ['nome', 'Nome para o boleto']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
+      ${[['implante', 'Precisa de'], ['exame', 'Exame'], ['prazo', 'Quando pretende fazer'], ['pagamento', 'Forma de pagamento'], ['nome', 'Nome para o boleto']].map(([k, nome]) => `<div><label class="form-label" for="mktLdPf_${k}">${nome}</label><select class="form-select" id="mktLdPf_${k}"><option value="">Não informado</option>${Object.entries(MKT_PERFIL[k]).filter(([v]) => !['mais', 'ja'].includes(v) || v === l.perfil?.[k]).map(([v, t]) => `<option value="${v}" ${v === l.perfil?.[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></div>`).join('')}
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
@@ -22981,7 +22985,7 @@ async function mktGravarFicha(l) {
   if (document.getElementById('mktLdNasc')) l.nascimento = v('mktLdNasc');
   if (document.getElementById('mktLdCpf')) { l.cpf = v('mktLdCpf'); l.sexo = v('mktLdSexo'); }
   const pf = { ...(l.perfil || {}) };
-  for (const k of ['implante', 'exame', 'pagamento', 'nome', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
+  for (const k of ['implante', 'exame', 'prazo', 'pagamento', 'nome', 'quantos', 'cidade']) { const x = v('mktLdPf_' + k).replace(/^Não sabe$/, 'naosei'); if (x) pf[k] = x; else delete pf[k]; }
   if (Object.keys(pf).length) l.perfil = pf;
   try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return false; }
   return true;

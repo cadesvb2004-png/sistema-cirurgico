@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { dddFora, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -1258,6 +1258,16 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
   }
+  if (d.onde.id === 'pfprazo') { // não disse quando pretende fazer: segue para o orçamento, sem insistir (Dr. Cádes, 28/12/2026)
+    const era = conv.msgs[conv.msgs.length - 1].id;
+    let r = null;
+    await atualizarConv(ck, c => { r = c.msgs[c.msgs.length - 1].id === era ? perfilPularPrazo(noiteCfg(cfg, c), c) : null; if (!r) return false; c.noite.vistos = [...new Set([...(c.noite.vistos || []), r.id])]; });
+    if (!r) return false;
+    await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, noite: r.id }, r.partes);
+    l = await ler(`lead:${st.leadId}`);
+    if (l) { hist(l, 'Não respondeu quando pretende fazer o tratamento: o sistema seguiu para o próximo passo'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
+    return true;
+  }
   const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
   const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia, d.vez);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
@@ -1751,7 +1761,7 @@ async function fotoConferir(ck, leadId, foto, n, dia) {
     if (foto.pan) partes = [...t.slice(0, -1), 'Pode me enviar outra foto, bem nítida, ou o arquivo do exame?'].map(texto => ({ texto }));
     else if (p && p.q !== 'fim' && p.q) { // no meio das perguntas iniciais: volta à do exame, ou repete a que está em aberto
       delete p.foto;
-      if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular', 'pfdados'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
+      if (foto.perguntou && ['pfnasc', 'pfcidade', 'pfsimular', 'pfprazo', 'pfdados'].includes(p.q)) { delete p.exame; p.q = 'pfexame'; }
       noite = p.q; partes = [...t.slice(0, -1).map(texto => ({ texto })), ...perfilAbrir(n, p).partes];
     } else partes = [...t.slice(0, -1).map(texto => ({ texto })), { interativo: { texto: t[t.length - 1], botoes: [{ id: 'n|tenho', t: 'Já tenho' }, { id: 'n|naotenho', t: 'Não tenho o exame' }] } }];
   });
@@ -1802,7 +1812,7 @@ async function guardarDadosPaciente(ck, leadId, avisos) {
   }
   const quente = !!l.quente;
   for (const x of marcarSinais(l, conv)) hist(l, x);
-  if (l.quente && !quente) avisos.push({ titulo: '🔥 Lead quente: ' + l.nome, texto: 'Já tem exame e passou nome e nascimento.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-quente', grupo: 'wa-' + digitos(conv.wa) });
+  if (l.quente && !quente) avisos.push({ titulo: '🔥 Lead quente: ' + l.nome, texto: `Já tem exame${l.perfil?.prazo === 'logo' ? ', quer fazer o quanto antes' : ''} e passou nome e nascimento.`, wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-quente', grupo: 'wa-' + digitos(conv.wa) });
   await gravar(`lead:${l.id}`, l, l.criadoEmMs);
 }
 
