@@ -26,7 +26,7 @@ const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNo
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
-const { semComoPagar, nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
+const { podeContatar, semComoPagar, nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
@@ -572,7 +572,7 @@ async function pontuaisRodar(agora) {
       continue;
     }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
-      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, semPagar: 0, tirouPrimeiro: 0, tirouContatar: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
+      const n = { conversas: 0, exame: 0, enviou: 0, pediu: 0, agendou: 0, quis: 0, primeiro: 0, semPagar: 0, tirouPrimeiro: 0, tirouContatar: 0, contatar: 0, contatarMao: 0, algum: 0, doAnuncio: 0, comClique: 0, novosExame: 0 }, convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c]));
       try {
         for (const x of leads) {
           const conv = convs.get(x.id);
@@ -581,7 +581,9 @@ async function pontuaisRodar(agora) {
           const prova = JSON.parse(JSON.stringify(x)), tem = l => l.temExame === undefined || l.temExame === false && !(l.hist || []).some(h => /^Tirou a etiqueta: já tem exame/.test(h.txt || ''));
           // Foi o sistema que pôs em Entrar em contato, e não a clínica
           const auto = l => l.etapa === 'contatar' && !!l.retorno && /^Etapa:/.test((l.hist || []).filter(h => /^(Etapas?:|Movido para) .*Entrar em contato/.test(h.txt || '')).pop()?.txt || '');
-          const mudar = l => { const feito = marcarSinais(l, conv); if (semComoPagar(l) && auto(l)) setEtapa(l, noiteAssumida(conv) ? 'manual' : 'conversa', 'Saiu de Entrar em contato: nome sujo, sem avalista e sem Pix ou cartão'); if (tem(l) && !l.temExame && temExameDe(conv, l) === true) { l.temExame = true; feito.push('Etiqueta: já tem exame'); } return feito; };
+          const mudar = l => { const feito = marcarSinais(l, conv); if (tem(l) && !l.temExame && temExameDe(conv, l) === true) { l.temExame = true; feito.push('Etiqueta: já tem exame'); }
+            if (!podeContatar(l) && auto(l)) setEtapa(l, noiteAssumida(conv) ? 'manual' : 'conversa', 'Saiu de Entrar em contato: sem exame, sem pressa e sem pedido de raio-X');
+            return feito; };
           let l = prova;
           mudar(prova);
           if (JSON.stringify(prova) !== JSON.stringify(x)) {
@@ -601,6 +603,7 @@ async function pontuaisRodar(agora) {
           if (l.agendou) n.agendou++;
           if (l.primeiro) n.primeiro++;
           if (semComoPagar(l)) n.semPagar++;
+          if (l.etapa === 'contatar') { n.contatar++; if (!podeContatar(l)) n.contatarMao++; }
           if (l.temExame || l.pediuExame || l.agendou) { n.algum++; if (l.anuncio?.id) n.doAnuncio++; if (l.anuncio?.ctwaClid) n.comClique++; }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
@@ -1185,8 +1188,8 @@ function marcarRetorno(l, dia) {
   hist(l, `Prefere deixar para depois: chamar de novo em ${x.split('-').reverse().join('/')}`);
   paraContatar(l);
 }
-// Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026). Quem não tem como pagar só entra nela à mão (28/12/2026)
-function paraContatar(l) { if (!semComoPagar(l) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
+// Combinou um dia: fica na etapa "Entrar em contato" até voltar a falar (Dr. Cádes, 25/12/2026). Sem sinal de interesse, só entra nela à mão (lib/restricao.js, 28/12/2026)
+function paraContatar(l) { if (podeContatar(l) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 7; // quando ele não diz quando volta
 // Tocou em "Não tenho interesse" (ou escreveu isso) depois de já ter recebido alguma informação: antes de perder, pergunta o motivo, uma vez só
