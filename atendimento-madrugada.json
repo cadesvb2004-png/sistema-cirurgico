@@ -178,6 +178,10 @@
       "titulo": "Perguntas iniciais: deu duas respostas diferentes (tocou em duas opções, ou escreveu uma coisa e tocou em outra)",
       "texto": "{nome}, não entendi bem o que você precisa\n\nVou mandar a pergunta de novo. Responda com atenção, por favor: é só tocar em um dos botões, sem escrever"
     },
+    {"id": "pfantes", "titulo": "Perguntou outra coisa antes de responder uma pergunta do roteiro (a pergunta vem em seguida)", "texto": "Vou te ajudar com isso! Antes, preciso que você responda esta pergunta"},
+    {"id": "confirmatrat", "titulo": "Falou de outro tratamento: confirma do que precisa ({tratamento} e {outro} são preenchidos sozinhos)", "texto": "Eu entendi que você quer fazer {tratamento}, mas agora você falou {outro}. Fiquei em dúvida\n\nO que você precisa fazer?"},
+    {"id": "tratexplica", "titulo": "Falou de outro tratamento: tocou em Explicar melhor", "texto": "Pode me escrever, com as suas palavras, o que você precisa fazer?"},
+    {"id": "tratdois", "titulo": "Precisa de dois tratamentos (protocolo e implante): uma pessoa faz um orçamento só", "texto": "Entendi! Nesse caso, uma pessoa do atendimento vai preparar um orçamento só, com os dois, e te responde por aqui"},
     {
       "id": "pfdenovo",
       "titulo": "Perguntas iniciais: não deu para entender a resposta",

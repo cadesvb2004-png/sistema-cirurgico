@@ -12,13 +12,15 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, PLANO } = require('../lib/madrugada.js');
+const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, cumprimentou } = require('../lib/perfil.js');
+const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
+const { roteiroReceber, roteiroComPergunta } = require('../lib/roteiro.js');
+const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, PAN_FEITO, panEscolha, panDaIA, panQuandoVoltar, panQuandoLembrar, panQuandoLimite, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
@@ -1667,8 +1669,11 @@ async function boasVindasMandar(st, conv, cfg, passo) {
   if (ouviu) await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite.vistos = [...new Set([...(c.noite.vistos || []), 'audio'])]; });
   const contou = perfil ? perfilAntes(perfil, todas || noiteEscreveuAntes(conv)) : {};
   if (perfil && !perfil.implante && noiteAnuncioProtocolo(conv).length) perfil.implante = 'boca'; // veio do anúncio do protocolo: a pergunta sai do mesmo jeito, mas o preço que ele pedir antes é o do protocolo
-  let id = noitePrimeira(conv), resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
-  if (!id && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
+  // Saudação e "o que você precisa?" primeiro, sempre: preço, entrada, boleto e o resto só depois. No meio delas só cabem o endereço e o dia de atendimento, se foi o que ele perguntou (Dr. Cádes, 29/12/2026)
+  let id = noitePrimeira(conv);
+  if (perfil && !['local', 'regiao', ...(n.proximoDia ? ['agenda', 'agendaoutro'] : [])].includes(id)) id = null;
+  let resposta = id ? noiteMensagem(n, id, [], st.dia, { q: noiteQuantos(conv), c: noiteQuanto(conv).c }) : null, quanto = null;
+  if (!id && !perfil && iaLigada(cfg) && noiteEscreveuAntes(conv).length) {
     const r = await iaResponder(conv, n, st.dia).catch(e => { console.error('ia', e.message); return null; });
     if (r?.partes && !r.pessoa) { id = r.id; resposta = r.partes; quanto = r; }
   }
@@ -1681,7 +1686,7 @@ async function boasVindasMandar(st, conv, cfg, passo) {
     await atualizarConv(`wa:conv:${st.wa}`, c => { c.noite = noiteGuardar({ ...livreDe(c), saudou: agora, em: c.noite?.em || Date.now(), vistos: [...new Set([...(c.noite?.vistos || []), ...vistos, id])], perfil }, id, quanto); });
     const q = perfil.q, vale = async () => (await ler(`wa:conv:${st.wa}`))?.noite?.perfil?.q === q; // já respondeu no meio: não pergunta de novo
     const abre = !st.depois && id === 'pfimplante' && resposta.length === 1 && resposta[0].interativo; // só a pergunta: vai junto com o cumprimento, em uma mensagem
-    if (abre && !ouviu) abre.texto = 'Olá! ' + abre.texto;
+    if (abre && !ouviu) abre.texto = 'Olá, tudo bem?\n\n' + abre.texto; // o cumprimento que ele pediu (Dr. Cádes, 29/12/2026)
     await enviarPartes({ ...base, noite: id, vale }, abre ? [...(ouviu || []), ...resposta] : [...(st.depois ? [{ texto: n.mensagens.find(m => m.id === 'pfdddsim').texto }] : ouviu || inicio.slice(0, -1)), ...resposta], st.depois ? 2 : 3);
     return anotarVagaNoLead(st.leadId, n, id);
   }
@@ -1844,6 +1849,9 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (!r?.pessoa && !caro) partes = noiteMaisDeUm(n, c, id, noiteLembrarDados(n, c, id, partes));
     const aj = !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
+    const falta = !aj && !caro && !r?.desfecho && id && id !== 'contorno' && !noMotivo && roteiroComPergunta(n, c, id, partes); // respondeu no meio de uma pergunta do roteiro: ela vai junto de novo
+    if (falta) { id = falta.id; partes = falta.partes; vistos.push(...falta.vistos); }
+    if (r?.muda) Object.assign(c.noite = { ...(c.noite || {}) }, r.muda);
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
     else if (PLANO[id]) { c.noite = { ...(c.noite || {}), plano: planoDepois(c.noite, id) }; const d = noiteDados(c); if (d?.nome && d.nascimento) partes = null; } // os dados já vieram: não pede de novo
     c.noite = noiteGuardar({ ...(c.noite || {}), em: c.noite?.em || Date.now(), vistos: [...new Set([...vistos, ...(id ? [id] : [])])] }, id, r);
@@ -1858,6 +1866,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
   if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) { hist(l, sujo); for (const x of marcarSinais(l, conv)) hist(l, x); } await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (r?.hist) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.hist); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (mandar && COM_ATENDENTE.includes(id)) { const quer = querAtendente(id, conv.msgs.filter(x => x.de === 'paciente' && x.tipo !== 'reaction').pop()?.texto); reserva.aviso.texto = quer; const l = await ler(`lead:${leadId}`); if (l) { hist(l, quer); marcarAtendente(l); chamarAtendente(reserva.aviso, l, quer); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
@@ -2159,8 +2168,16 @@ async function receber(value) {
     if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
     const quieto = naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
+    // O roteiro não pula perguntas e trata de um tratamento por vez (lib/roteiro.js e lib/tratamento.js)
+    const rot = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
+    if (rot) {
+      conv.noite = rot.noite || { ...conv.noite, ...rot.muda };
+      if (rot.hist) hist(l, rot.hist);
+      if (rot.atendente) { hist(l, rot.atendente); marcarAtendente(l); conv.noite.manual = Date.now(); }
+    }
+    const pronto = !!(rot?.partes || rot?.passo), travado = msgNova.tipo === 'text' && !msgNova.botao && perfilTravado(conv) && !foraDoRoteiro(msgNova.texto);
     // Entrada no Pix e o restante no cartão ou no boleto: a conta é do sistema, sem a IA
-    const podeCaro = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
+    const podeCaro = !pronto && !travado && !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
     const maisVezes = podeCaro ? caroMaisVezes(conv, msgNova, nCfg, sumiuNome(l.dadosLidos?.nome || conv.nome), quando) : null; // protocolo em 24 vezes
     const lida = podeCaro && !maisVezes ? entradaParcelada(conv, msgNova, nCfg) : null, ent = lida?.id ? lida : null;
     if (ent) {
@@ -2212,7 +2229,12 @@ async function receber(value) {
     if (acabou) { noiteId = 'encerrar'; voltou = false; }
     else if (despede) { noiteId = 'despedida'; voltou = false; aviso.mudo = true; }
     else if (quieto) aviso.mudo = true;
-    else if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
+    else if (pronto) {
+      aviso.mudo = true;
+      if (rot.partes) { perfil = { id: rot.id, grava: rot.grava || {}, partes: rot.partes }; const linha = perfilNaFicha(l, perfil.grava); if (linha) hist(l, linha); }
+      else noiteId = rot.passo;
+      if (rot.atendente) chamarAtendente(aviso, l, rot.atendente);
+    } else if (!caro && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l)) {
       perguntouExame = conv.noite?.perfil?.q === 'pfexame';
       // Perguntas iniciais (lib/perfil.js): se é a resposta de uma delas, guarda na ficha e manda a próxima
       const continua = !ent && msgNova.botao === 'n|orcamento' && /^continuar/i.test(msgNova.texto || '') ? continuarOrcamento(nCfg, conv) : null;
@@ -2230,7 +2252,7 @@ async function receber(value) {
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
+    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && !pronto && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
       noiteId = null; aviso.mudo = true;
     }
@@ -2267,7 +2289,7 @@ async function receber(value) {
       if (!pedeMotivo) noiteMsg = noiteMaisDeUm(nCfg, conv, noiteId, noiteLembrarDados(nCfg, conv, noiteId, noiteMsg));
       if (noiteId === 'precoestranho') noiteMsg = comNome(noiteMsg, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (['raiovalor', 'fenelonplano'].includes(noiteId) || msgNova.botao === 'n|valorimplante' || msgNova.tipo === 'text' && !msgNova.botao && noiteValorExame(conv, msgNova.texto) === 'valor') noiteMsg = panFechar(l, noiteMsg, noiteId);
-      const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora);
+      const fecho = comMotivo(conv, desfechoDe(noiteId)), aj = !fecho && !pedeMotivo && !pronto && (perfilResposta(nCfg, conv, noiteId, noiteMsg, !naHora) || roteiroComPergunta(nCfg, conv, noiteId, noiteMsg));
       if (aj) { noiteId = aj.id; noiteMsg = aj.partes; vistos = [...vistos, ...aj.vistos]; if (aj.boca) { aviso.mudo = false; aviso.texto = 'Perguntou o valor da boca toda. Prepare a simulação.'; } }
       const pagou = perfilPagamento(noiteId), linhaPag = pagou && perfilNaFicha(l, pagou);
       if (linhaPag && !toque) hist(l, linhaPag);
@@ -2482,7 +2504,7 @@ const perguntaNoMeio = (conv, msg) => {
 const JUNTO_MS = 15000;
 async function cedeVez(ck, msg, id) {
   const botao = !!msg.botao;
-  if (!botao && !(msg.tipo === 'text' && /^pf/.test(id || ''))) return false;
+  if (!botao && !(msg.tipo === 'text' && /^(pf|confirmatrat$)/.test(id || ''))) return false;
   await espera(Math.max(0, msg.em + (botao ? 5000 : 8000) - Date.now()));
   for (const fim = Date.now() + 40000; Date.now() < fim; await espera(2000)) {
     const msgs = (await ler(ck))?.msgs || [], i = msgs.findIndex(x => x.id === msg.id), dele = x => x.de === 'paciente' && x.tipo !== 'reaction', mesma = x => dele(x) && x.botao && x.resp?.id === msg.resp?.id;
@@ -2666,8 +2688,6 @@ async function conversaAutomatico(wa, ligar) {
 // Mensagem ditada pelo doutor na conversa (lib/recado.js): { interpretar } a IA escreve; { ver } mostra o que o automático manda em seguida, sem mudar nada;
 // { enviar } manda a mensagem e liga o automático, que segue como se o lead tivesse escolhido o tratamento que o doutor disse
 const RECADO_ETAPAS = ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'perdido', 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
-// Preços e perguntas da negociação do tratamento anterior: com outro tratamento, voltam a poder sair
-const DE_ANTES = /^(valor|valorunitario|anuncio|total|parcelar|parcelado|boleto|juros\w+|entrada\w+|proximos|simulacao|possopagar|pf\w+|pg\w+|ent\w+|caro\w*|pessoa|naoentendi|motivo|contorno|despedida)$/;
 async function recadoPedido(b) {
   const x = b.interpretar || b.ver || b.enviar || {}, wa = digitos(x.wa), ck = 'wa:conv:' + wa, conv = wa.length >= 10 && await ler(ck), agora = Date.now();
   if (!conv) throw new Error('Conversa não encontrada');
@@ -2699,10 +2719,7 @@ async function recadoPedido(b) {
     await atualizarConv(ck, c => {
       const { motivo, nada, plano, convite, caro, espera, ...noite } = c.noite || {};
       if (!segue) { c.noite = { ...noite, ...(plano ? { plano } : {}), vistos: [...new Set([...(noite.vistos || []).filter(v => v !== 'naoentendi'), 'recado'])] }; delete c.filtro; return; }
-      const { c: parte, q, k, e, b: boletos, ec, ...resto } = noite, antes = noite.vistos || [];
-      r = perfilEscolher(n, c, segue);
-      c.noite = { ...resto, disse: agora, perfil: r.perfil, ...(segue.quantos > 1 ? { q: segue.quantos } : {}),
-        vistos: [...new Set([...antes.filter(v => !DE_ANTES.test(v)), ...(antes.some(v => ['boleto', 'pgboletook', 'entboletook', 'pgavalista'].includes(v)) ? ['semrestricao'] : []), 'recado', r.id])] };
+      ({ r, noite: c.noite } = tratTrocar(n, c, noite, segue, agora, 'recado'));
     });
     const l = await ler(`lead:${l0.id}`);
     hist(l, `Mensagem ditada: "${texto.slice(0, 200)}"${segue ? `. O automático segue como ${recadoNome(segue)}` : ''}`);
@@ -2765,7 +2782,8 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
     else if (conv.noite && d.noite?.saudou !== conv.noite.saudou && Date.now() - (d.noite?.saudou || 0) < SAUDOU_MS) { // as boas-vindas começaram depois da nossa leitura: não apaga a pergunta que elas deixaram em aberto
       const { espera, ...lida } = conv.noite;
       d.noite = { ...lida, ...d.noite, ...(lida.manual ? { manual: lida.manual } : {}), vistos: [...new Set([...(d.noite.vistos || []), ...(lida.vistos || [])])] };
-    } else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
+    } else if (conv.noite?.trocou === quando) d.noite = conv.noite; // mudou de tratamento: os preços do anterior podem sair de novo
+    else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
     d.msgs = [...(d.msgs || []), nova].sort((a, b) => a.em - b.em).slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
     d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);
