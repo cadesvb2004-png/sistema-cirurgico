@@ -854,9 +854,9 @@
     },
     {
       "id": "continuar",
-      "titulo": "Agradeceu e parou (\"obrigado\", \"ok\"): pergunta se quer continuar",
+      "titulo": "Agradeceu (\"obrigado\", \"ok\"), ou recebeu o orçamento e ficou 3 minutos sem responder: pergunta se quer continuar (quem agradece ouve antes \"Por nada!\")",
       "opcoes": [
-        "comecar",
+        "falaratendente",
         "sopesquisa",
         "fimja"
       ],
