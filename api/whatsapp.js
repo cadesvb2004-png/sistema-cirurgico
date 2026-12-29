@@ -527,6 +527,33 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
       continue;
     }
+    if (p.reguaVer) { // só leitura: o que a régua fará, hora a hora, com cada lead parado, na regra de hoje e em duas outras. Sem nome nem telefone
+      const n = { total: {}, exame: [] };
+      try {
+        const a = autoCfg(await lerCfg()), lista = await seguirLista(), H1 = 3600000, F = require('../fases.js'), { soCoroa: coroa } = require('../lib/madrugada.js');
+        const simula = (l0, c0, op) => {
+          const l = JSON.parse(JSON.stringify(l0)), conv = JSON.parse(JSON.stringify(c0)), sai = [];
+          for (let t = agora; t < agora + 10 * DIA; t += H1) {
+            const h = horaBrasilia(t), dia = diaBrasilia(t).slice(8), s = silencioDecidir(l, conv, a, t);
+            if (s?.perdido) { sai.push(dia + ' perdido'); break; }
+            const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, seguirEncerrar(a), op) : null, id = s?.modelo?.id || d?.passo?.id;
+            if (d?.perdido) { sai.push(dia + ' perdido7'); break; }
+            if (!id || !s && !seguirVia(conv, t)) { if (id && !sai.includes(dia + ' ' + id + ' cobrada')) sai.push(dia + ' ' + id + ' cobrada'); continue; }
+            l.modelos = { ...(l.modelos || {}), [id]: 1 }; conv.msgs.push({ de: 'clinica', auto: true, em: t, tipo: 'template', texto: '', passo: id }); sai.push(dia + ' ' + id);
+          }
+          return sai.join(', ') || 'nada';
+        };
+        for (const { l, conv } of lista) {
+          const ms = (conv.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], hum = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
+          const sims = [{}, { todos: true }, { todos: true, manual: true }].map(op => simula(l, conv, op)), dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
+          sims.forEach((s, i) => { for (const x of s.split(', ')) { const k = `${i} ${x}`; n.total[k] = (n.total[k] || 0) + 1; } });
+          for (const k of ['v3', 's3', 'm3', 'm6']) if (l.modelos?.[k]) n.total['ja ' + k] = (n.total['ja ' + k] || 0) + 1;
+          if (l.temExame) n.exame.push([String(l.id).slice(-5), l.etapa, F.faseDe(l, conv), F.calorDe(l, conv).cor, noiteAssumida(conv) ? 'mao' : conv.noite?.livre ? 'verde' : 'auto', coroa(conv) ? 'coroa' : '', ult?.de === 'paciente' ? 'dele' : ult?.auto ? 'robo' : 'mao', ult?.status || '', dd(conv.ultimaRecebidaEm), dd(ult?.em), dd(hum?.em), F.vezDe(l, conv, agora)?.motivo || '', ...sims].join('|'));
+        }
+      } catch (e) { n.erro = e.message.slice(0, 200); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'conferida', em: agora, n }, agora);
+      continue;
+    }
     if (p.seguirVer) { // só contagens: quem receberia o quê, sem mandar nada
       const n = { leads: 0, agora: {}, aviso9: '', aviso17: '' };
       try {
