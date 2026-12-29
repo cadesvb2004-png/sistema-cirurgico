@@ -531,10 +531,12 @@ async function pontuaisRodar(agora) {
       const n = { total: {}, exame: [] };
       try {
         const a = autoCfg(await lerCfg()), lista = await seguirLista(), H1 = 3600000, F = require('../fases.js'), { soCoroa: coroa } = require('../lib/madrugada.js');
+        const quando = []; // 3 horas por dia bastam, e a conta não prende o servidor
+        for (let t = Math.ceil(agora / H1) * H1; t < agora + 9 * DIA; t += H1) { const h = horaBrasilia(t); if ([9, 14, 19].includes(h)) quando.push([t, h, diaBrasilia(t).slice(8)]); }
         const simula = (l0, c0, op) => {
           const l = JSON.parse(JSON.stringify(l0)), conv = JSON.parse(JSON.stringify(c0)), sai = [];
-          for (let t = agora; t < agora + 10 * DIA; t += H1) {
-            const h = horaBrasilia(t), dia = diaBrasilia(t).slice(8), s = silencioDecidir(l, conv, a, t);
+          for (const [t, h, dia] of quando) {
+            const s = silencioDecidir(l, conv, a, t);
             if (s?.perdido) { sai.push(dia + ' perdido'); break; }
             const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, seguirEncerrar(a), op) : null, id = s?.modelo?.id || d?.passo?.id;
             if (d?.perdido) { sai.push(dia + ' perdido7'); break; }
@@ -544,6 +546,7 @@ async function pontuaisRodar(agora) {
           return sai.join(', ') || 'nada';
         };
         for (const { l, conv } of lista) {
+          await new Promise(ok => setImmediate(ok));
           const ms = (conv.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], hum = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
           const sims = [{}, { todos: true }, { todos: true, manual: true }].map(op => simula(l, conv, op)), dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
           sims.forEach((s, i) => { for (const x of s.split(', ')) { const k = `${i} ${x}`; n.total[k] = (n.total[k] || 0) + 1; } });
