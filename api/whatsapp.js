@@ -1781,10 +1781,11 @@ const IA_ESPERA = 12000, QUER_ATENDENTE = 'Quer falar com atendente. O automáti
 const PERGUNTOU = o => o === 'sala' ? 'Perguntou a sala, o andar ou o endereço completo. O automático parou nesta conversa: responda você' : `Perguntou o seu ${o || 'nome ou CRO'}. O automático parou nesta conversa: responda você`;
 // Quer uma pessoa: o aviso do celular diz isso no título
 // 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
-const COM_ATENDENTE = ['falaratendente', 'orcatendente'];
+// 'naocompreende': ignora os botões e escreve muito, ou insiste no áudio: o sistema avisa que não compreendeu e passa para o atendente (Dr. Cádes, 29/12/2026)
+const COM_ATENDENTE = ['falaratendente', 'orcatendente', 'naocompreende'];
 // Já respondeu as perguntas e disse que tem o exame: não pedimos o arquivo, é a clínica que chama (Dr. Cádes, 28/12/2026)
 const JA_TEM = 'Já tem o exame e espera o contato da clínica';
-const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : QUER_ATENDENTE;
+const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : id === 'naocompreende' ? `O automático não conseguiu entender e parou. Fale com ele o quanto antes${dito ? `. Ele escreveu: "${String(dito).slice(0, 120)}"` : ': está mandando áudio'}` : QUER_ATENDENTE;
 function chamarAtendente(aviso, l, texto = QUER_ATENDENTE) {
   Object.assign(aviso, { naTela: true, titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
 }
@@ -2244,7 +2245,8 @@ async function receber(value) {
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
       if (perfil?.ddd === 'dfnao') aplicarDesfecho(l, { motivo: 'Distância / localização', porque: 'DDD de fora, não consegue fazer em Brasília' });
-      if (perfil?.partes) {
+      if (perfil?.passo) noiteId = perfil.passo;
+      else if (perfil?.partes) {
         aviso.mudo = true;
         if (perfil.boca) { aviso.mudo = false; aviso.texto = (l.perfil?.quantos > 1 ? `Quer ${l.perfil.quantos} implantes` : 'Quer implante na boca toda') + ' e respondeu as perguntas. Prepare a simulação.'; }
       } else noiteId = ent ? ent.id : msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
@@ -2252,7 +2254,7 @@ async function receber(value) {
     }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && !pronto && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
+    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !perfil?.passo && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && !pronto && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
       iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
       noiteId = null; aviso.mudo = true;
     }

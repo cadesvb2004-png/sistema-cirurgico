@@ -85,7 +85,7 @@
   // Sua vez: quem depende do doutor, na ordem em que ele deve atender. null: não depende dele agora. desde: quando começou a esperar
   const CORTESIA = /^((ok|okay|ta|bom|certo|beleza|blz|muito|obrigad[oa]|obg|valeu|sim|amem|de nada|dia|boa|tarde|noite|igualmente|combinado|perfeito|otimo|voce|vc|tambem|tamben|tbm|pra|para|doutor|dr) ?)*$/;
   const ENCERROU = ['n|fim', 'n|fimja', 'n|semint', 'n|encerraratend', 'n|desistir', 'seguir|nao'];
-  const ATENDENTE = ['orcatendente', 'falaratendente'], DOUTOR = ['carofim', 'carosemfoto', 'carorecebi', 'caroveja']; // respostas em que o automático disse que a clínica continua
+  const ATENDENTE = ['orcatendente', 'falaratendente', 'naocompreende'], DOUTOR = ['carofim', 'carosemfoto', 'carorecebi', 'caroveja']; // respostas em que o automático disse que a clínica continua
   const EXAME = ['pfjafoto', 'pfjafotodia', 'arquivo', 'pffimrecebido'];
   function vezDe(l, conv, agora = Date.now()) {
     if (!l || l.optout) return null;
@@ -96,7 +96,7 @@
     const nossa = msgs.filter(m => m.de === 'clinica').pop(), mais = l.etapasMais || [];
     // 1. Pediu atendente, ou escreveu e ninguém respondeu
     const chamou = l.etapa === 'atendente' || mais.includes('atendente');
-    if ((chamou || ATENDENTE.includes(nossa?.noite)) && novo(dele)) return vez(1, 'Pediu para falar com você', dele);
+    if ((chamou || ATENDENTE.includes(nossa?.noite)) && novo(dele)) return vez(1, nossa?.noite === 'naocompreende' ? 'O automático não entendeu: fale com ele logo' : 'Pediu para falar com você', dele);
     if (ult?.de === 'paciente' && agora - ult.em > 5 * 60000 && novo(ult.em) && !(ult.tipo === 'text' && CORTESIA.test(norm(ult.texto))) && ult.tipo !== 'sticker' && (!conv?.noite?.nada || conv.noite.nada !== ult.id))
       return vez(1, 'Escreveu e está sem resposta', ult.em);
     // 2. Fez uma proposta de valor

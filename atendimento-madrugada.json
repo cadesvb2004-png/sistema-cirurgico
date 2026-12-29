@@ -1208,6 +1208,8 @@
       "titulo": "Quer falar com atendente: o celular da clínica avisa e o automático para nesta conversa",
       "texto": "Certo! Vou passar para o atendente\n\nAssim que possível, ele continua a conversa com você por aqui"
     },
+    {"id": "naocompreende", "titulo": "Ignorou os botões e escreveu muito, ou insistiu no áudio: avisa e passa para o atendente", "texto": "Nós não estamos conseguindo compreender as suas respostas\n\nAguarde 1 segundo que vou passar para um atendente"},
+    {"id": "naocompreendenoite", "titulo": "Não deu para compreender, de madrugada: passa para o atendente de manhã", "texto": "Nós não estamos conseguindo compreender as suas respostas\n\nVou passar para um atendente. De manhã ele continua a conversa com você por aqui"},
     {
       "id": "audio",
       "titulo": "Mandou áudio",
