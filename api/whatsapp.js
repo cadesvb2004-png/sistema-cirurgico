@@ -527,18 +527,18 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);
       continue;
     }
-    if (p.reguaVer) { // só leitura: o que a régua fará, hora a hora, com cada lead parado, na regra de hoje e em duas outras. Sem nome nem telefone
+    if (p.reguaVer) { // só leitura: o que a régua fará, hora a hora, com cada lead parado. Sem nome nem telefone
       const n = { total: {}, exame: [] };
       try {
         const a = autoCfg(await lerCfg()), lista = await seguirLista(), H1 = 3600000, F = require('../fases.js'), { soCoroa: coroa } = require('../lib/madrugada.js');
         const quando = []; // 3 horas por dia bastam, e a conta não prende o servidor
         for (let t = Math.ceil(agora / H1) * H1; t < agora + 9 * DIA; t += H1) { const h = horaBrasilia(t); if ([9, 14, 19].includes(h)) quando.push([t, h, diaBrasilia(t).slice(8)]); }
-        const simula = (l0, c0, op) => {
+        const simula = (l0, c0) => {
           const l = JSON.parse(JSON.stringify(l0)), conv = JSON.parse(JSON.stringify(c0)), sai = [];
           for (const [t, h, dia] of quando) {
             const s = silencioDecidir(l, conv, a, t);
             if (s?.perdido) { sai.push(dia + ' perdido'); break; }
-            const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, seguirEncerrar(a), op) : null, id = s?.modelo?.id || d?.passo?.id;
+            const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, seguirEncerrar(a)) : null, id = s?.modelo?.id || d?.passo?.id;
             if (d?.perdido) { sai.push(dia + ' perdido7'); break; }
             if (!id || !s && !seguirVia(conv, t)) { if (id && !sai.includes(dia + ' ' + id + ' cobrada')) sai.push(dia + ' ' + id + ' cobrada'); continue; }
             l.modelos = { ...(l.modelos || {}), [id]: 1 }; conv.msgs.push({ de: 'clinica', auto: true, em: t, tipo: 'template', texto: '', passo: id }); sai.push(dia + ' ' + id);
@@ -548,7 +548,7 @@ async function pontuaisRodar(agora) {
         for (const { l, conv } of lista) {
           await new Promise(ok => setImmediate(ok));
           const ms = (conv.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], hum = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
-          const sims = [{}, { todos: true }, { todos: true, manual: true }].map(op => simula(l, conv, op)), dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
+          const sims = [simula(l, conv)], dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
           sims.forEach((s, i) => { for (const x of s.split(', ')) { const k = `${i} ${x}`; n.total[k] = (n.total[k] || 0) + 1; } });
           for (const k of ['v3', 's3', 'm3', 'm6']) if (l.modelos?.[k]) n.total['ja ' + k] = (n.total['ja ' + k] || 0) + 1;
           if (l.temExame) n.exame.push([String(l.id).slice(-5), l.etapa, F.faseDe(l, conv), F.calorDe(l, conv).cor, noiteAssumida(conv) ? 'mao' : conv.noite?.livre ? 'verde' : 'auto', coroa(conv) ? 'coroa' : '', ult?.de === 'paciente' ? 'dele' : ult?.auto ? 'robo' : 'mao', ult?.status || '', dd(conv.ultimaRecebidaEm), dd(ult?.em), dd(hum?.em), F.vezDe(l, conv, agora)?.motivo || '', ...sims].join('|'));
@@ -1060,6 +1060,7 @@ async function varrerSilencio(a, agora) {
 }
 // ---------- Follow-up por etapa e os avisos das 9h e das 17h (lib/seguir.js) ----------
 const SEGUIR_DESDE = Date.parse('2026-12-29T08:00:00-03:00'); // as mensagens começam na manhã seguinte à publicação, com tempo para a Meta aprovar os textos
+const SEGUIR_MAX = 25;
 async function seguirLista() {
   const leads = (await lerPrefixo('lead:')).filter(l => digitos(l.wa) && !l.optout && !['perdido', 'fora_perfil', 'fechou'].includes(l.etapa));
   const convs = await lerVarias(leads.map(l => `wa:conv:${digitos(l.wa)}`));
@@ -1070,10 +1071,11 @@ async function seguirVarrer(a, agora) {
   const hora = horaBrasilia(agora);
   if (agora < SEGUIR_DESDE || hora < 8 || hora >= 20) return;
   const lista = await seguirLista(), envia = !(a.semModelo || []).includes(diaBrasilia(agora));
+  let saiu = 0; // no máximo SEGUIR_MAX mensagens por hora: as respostas não chegam todas juntas, e o agendador não fica preso
   for (const x of lista) {
     try {
       const antes = seguirDecidir(x.l, x.conv, agora, seguirEncerrar(a));
-      if (!antes || antes.passo && !(envia && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
+      if (!antes || antes.passo && !(envia && saiu < SEGUIR_MAX && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
       const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && seguirDecidir(l, conv, agora, seguirEncerrar(a)), via = d?.passo && seguirVia(conv, agora);
       if (d?.perdido) {
         l.motivoPerda = d.perdido;
@@ -1091,6 +1093,7 @@ async function seguirVarrer(a, agora) {
       l.modelos = { ...(l.modelos || {}), [d.passo.id]: new Date(agora).toISOString() }; // marca antes: se falhar, não insiste
       hist(l, `Mensagem automática: "${m.texto.split('\n').pop()}"`);
       await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+      saiu++;
       const ids = m.ids || m.botoes.map(t => /^nao\b/.test(norm(t)) ? 'modelo|nao' : 'modelo|sim');
       await enviar({ para: conv.wa, leadId: l.id, auto: true, passo: d.passo.id, ...(via === 'livre' ? { interativo: { texto: m.texto, botoes: m.botoes.map((t, i) => ({ id: ids[i], t })) } } : { template: { nome: m.nome, texto: m.texto, botoes: m.botoes, ids } }) });
     } catch (e) { console.error('seguir', x.l.id, e.message); }
