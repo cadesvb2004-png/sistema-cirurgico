@@ -1516,6 +1516,10 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
 .ov-movida > :first-child { position:relative; left:var(--ovx); top:var(--ovy); flex:none; width:min(var(--ovw), 100vw) !important; max-height:var(--ovh) !important; margin:0 !important; overflow-y:auto !important; overscroll-behavior:contain; }
 .ov-solta { background:transparent !important; pointer-events:none; }
 .ov-solta > * { pointer-events:auto; }
+/* Quem rola é a caixa: no iPhone o dedo não rola um fundo com pointer-events:none, e um fundo que não rola corta a janela alta */
+.ov-solta:not(.ov-movida) > :first-child, .ov-rola:not(.ov-movida) > :first-child { max-height:100%; box-sizing:border-box; overflow-y:auto; overscroll-behavior:contain; }
+/* Confirmar sempre à vista no pé de Gravar tarefa e Ditar mensagem */
+.ov-solta .od-cx { padding-bottom:0; } .ov-solta .od-fim { position:sticky; bottom:0; z-index:2; background:var(--bg-card); padding-bottom:14px; } .ov-solta .od-fim button { flex:1 1 auto; min-height:44px; }
 .ov-movida > :first-child, .ov-solta > :first-child { box-shadow:0 12px 40px rgba(0,0,0,.35); }
 @media (pointer:coarse) { .ov-alca::before { content:''; position:absolute; top:7px; left:50%; width:40px; height:4px; margin-left:-20px; border-radius:2px; background:var(--text-faint); opacity:.6; } }
 .almox-mov.entrada span:last-child { color:var(--success); }
@@ -17079,6 +17083,7 @@ function ovX(ov, h) {
 }
 function ovMovel(ov) {
   ov.classList.add('ov-janela');
+  if (getComputedStyle(ov).overflowY === 'visible') ov.classList.add('ov-rola');
   const vigia = new MutationObserver(() => alca());
   const alca = () => {
     const cx = ovCaixa(ov);
