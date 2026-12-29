@@ -33,7 +33,7 @@ const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const Confirmacao = require('../confirmacao.js');
-const { PASSOS: SEGUIR, seguirDecidir, seguirVia, seguirAviso } = require('../lib/seguir.js');
+const { PASSOS: SEGUIR, seguirDecidir, seguirVia, seguirAviso, ultimoDia } = require('../lib/seguir.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
@@ -408,12 +408,14 @@ function silencioDecidir(l, conv, a, agora) {
   if (!clinica.length || perdido && msgs[msgs.length - 1].de === 'paciente' || !perdido && msgs.some(m => m.de === 'paciente' && m.em > clinica[0].em)) return null; // espera a clínica, ou já respondeu
   const idade = agora - Math.max(l.criadoEmMs || 0, conv.ultimaRecebidaEm || 0, ...clinica.filter(m => m.passo === 'tarefa').map(m => m.em)); // a tarefa do doutor recomeça a contagem
   if (!perdido && a.desistir > 0 && idade >= a.desistir * DIA) return { perdido: true };
+  if (!perdido) return null; // as mensagens dos dias 3, 5 e 7 saem por lib/seguir.js
   if (!autoNaJanela(a, agora) || !(conv.gratisAte > agora + 3600000)) return null;
   // Datas sem modelo (a.semModelo, ex.: Natal): sai no dia seguinte. E nunca antes de a.modeloDesde horas
   if ((a.semModelo || []).includes(diaBrasilia(agora)) || horaBrasilia(agora) < (a.modeloDesde || 0)) return null;
   const vencidos = (a.modelos || []).filter(m => m.nome && idade >= m.dias * DIA && !(l.modelos || {})[m.id]);
   const m = vencidos[vencidos.length - 1];
   // Só no dia dele: o que passou mais de um dia não é mandado atrasado
+  if (m?.id === 'm6') return ultimoDia(conv, agora) && agora - clinica[clinica.length - 1].em > DIA / 2 ? { modelo: m } : null;
   return m && idade < (m.dias + 1) * DIA && agora - clinica[clinica.length - 1].em > DIA / 2 ? { modelo: m } : null;
 }
 // Pediu para deixar para depois e o dia chegou: manda o "oi". Sem mensagem grátis possível (ou se ela falhar), avisa o celular da clínica
@@ -440,7 +442,7 @@ const RETORNOS_LIDOS = { ld_mxzb7r274x5m3: '2027-01-06', ld_mxyz8d2mic4w0: '2026
 // ---------- "Chamar de novo" (chamar-de-novo.json): modelos enviados uma vez para a Meta aprovar; quem manda é a clínica, na conversa ----------
 const WABA_ID = process.env.WHATSAPP_WABA_ID || '989157504060698'; // conta do WhatsApp na Meta (não é segredo)
 // Todos os que precisam existir na Meta: os do botão, os do 3º e 6º dia e o do dia combinado (o mesmo nome aparece uma vez só)
-const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, RECADO, ...CHAMAR, ...SEGUIR].filter(m => m.nome).map(m => [m.nome, m])).values()];
+const MODELOS = [...new Map([...AUTO_PADRAO.modelos, AUTO_PADRAO.retorno, RECADO, ...CHAMAR, ...SEGUIR].filter(m => m.nome && !m.espera).map(m => [m.nome, m])).values()];
 let modelosVistos = null, modelosCriados = false;
 async function modelosStatus() {
   if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
@@ -538,10 +540,10 @@ async function pontuaisRodar(agora) {
           for (const [t, h, dia] of quando) {
             const s = silencioDecidir(l, conv, a, t);
             if (s?.perdido) { sai.push(dia + ' perdido'); break; }
-            const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, seguirEncerrar(a)) : null, id = s?.modelo?.id || d?.passo?.id;
+            const d = h >= 8 && h < 20 ? seguirDecidir(l, conv, t, a.modelos) : null, id = s?.modelo?.id || d?.passo?.id;
             if (d?.perdido) { sai.push(dia + ' perdido7'); break; }
             if (!id || !s && !seguirVia(conv, t)) { if (id && !sai.includes(dia + ' ' + id + ' cobrada')) sai.push(dia + ' ' + id + ' cobrada'); continue; }
-            l.modelos = { ...(l.modelos || {}), [id]: 1 }; conv.msgs.push({ de: 'clinica', auto: true, em: t, tipo: 'template', texto: '', passo: id }); sai.push(dia + ' ' + id);
+            l.modelos = { ...(l.modelos || {}), [id]: new Date(t).toISOString() }; conv.msgs.push({ de: 'clinica', auto: true, em: t, tipo: 'template', texto: '', passo: id }); sai.push(dia + ' ' + id);
           }
           return sai.join(', ') || 'nada';
         };
@@ -550,7 +552,7 @@ async function pontuaisRodar(agora) {
           const ms = (conv.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], hum = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
           const sims = [simula(l, conv)], dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
           sims.forEach((s, i) => { for (const x of s.split(', ')) { const k = `${i} ${x}`; n.total[k] = (n.total[k] || 0) + 1; } });
-          for (const k of ['v3', 's3', 'm3', 'm6']) if (l.modelos?.[k]) n.total['ja ' + k] = (n.total['ja ' + k] || 0) + 1;
+          for (const k of ['v3', 's3', 'm3', 'm6', 'd5', 'p1']) if (l.modelos?.[k]) n.total['ja ' + k] = (n.total['ja ' + k] || 0) + 1;
           if (l.temExame) n.exame.push([String(l.id).slice(-5), l.etapa, F.faseDe(l, conv), F.calorDe(l, conv).cor, noiteAssumida(conv) ? 'mao' : conv.noite?.livre ? 'verde' : 'auto', coroa(conv) ? 'coroa' : '', ult?.de === 'paciente' ? 'dele' : ult?.auto ? 'robo' : 'mao', ult?.status || '', dd(conv.ultimaRecebidaEm), dd(ult?.em), dd(hum?.em), F.vezDe(l, conv, agora)?.motivo || '', ...sims].join('|'));
         }
       } catch (e) { n.erro = e.message.slice(0, 200); }
@@ -561,7 +563,7 @@ async function pontuaisRodar(agora) {
       const n = { leads: 0, agora: {}, aviso9: '', aviso17: '' };
       try {
         const a = autoCfg(await lerCfg()), lista = await seguirLista(); n.leads = lista.length;
-        for (const t of p.seguirVer) for (const { l, conv } of lista) { const d = seguirDecidir(l, conv, t, seguirEncerrar(a)), k = d && (d.perdido ? 'perdido' : `${d.passo.id} ${seguirVia(conv, t) || 'não grátis'}`); if (k) (n.agora[new Date(t).toISOString().slice(5, 13)] ||= {})[k] = (n.agora[new Date(t).toISOString().slice(5, 13)][k] || 0) + 1; }
+        for (const t of p.seguirVer) for (const { l, conv } of lista) { const d = seguirDecidir(l, conv, t, a.modelos), k = d && (d.perdido ? 'perdido' : `${d.passo.id} ${seguirVia(conv, t) || 'não grátis'}`); if (k) (n.agora[new Date(t).toISOString().slice(5, 13)] ||= {})[k] = (n.agora[new Date(t).toISOString().slice(5, 13)][k] || 0) + 1; }
         n.aviso9 = seguirAviso(lista, 9, agora)?.texto || ''; n.aviso17 = seguirAviso(lista, 17, agora)?.titulo || '';
         n.modelos = Object.fromEntries(Object.entries(await modelosStatus()).filter(([k]) => /^seguir_/.test(k)).map(([k, v]) => [k, v.st]));
       } catch (e) { n.erro = e.message.slice(0, 100); }
@@ -1060,23 +1062,22 @@ async function varrerSilencio(a, agora) {
 }
 // ---------- Follow-up por etapa e os avisos das 9h e das 17h (lib/seguir.js) ----------
 const SEGUIR_DESDE = Date.parse('2026-12-29T08:00:00-03:00'); // as mensagens começam na manhã seguinte à publicação, com tempo para a Meta aprovar os textos
-const SEGUIR_MAX = 25;
+const SEGUIR_MAX = 40;
 async function seguirLista() {
   const leads = (await lerPrefixo('lead:')).filter(l => digitos(l.wa) && !l.optout && !['perdido', 'fora_perfil', 'fechou'].includes(l.etapa));
   const convs = await lerVarias(leads.map(l => `wa:conv:${digitos(l.wa)}`));
   return leads.map(l => ({ l, conv: parse(convs.get(`wa:conv:${digitos(l.wa)}`) ?? null) })).filter(x => x.conv);
 }
-const seguirEncerrar = a => (a.modelos || []).find(m => m.id === 'm6');
 async function seguirVarrer(a, agora) {
   const hora = horaBrasilia(agora);
   if (agora < SEGUIR_DESDE || hora < 8 || hora >= 20) return;
-  const lista = await seguirLista(), envia = !(a.semModelo || []).includes(diaBrasilia(agora));
+  const lista = (await seguirLista()).sort((x, y) => (x.conv.gratisAte || Infinity) - (y.conv.gratisAte || Infinity)), envia = !(a.semModelo || []).includes(diaBrasilia(agora));
   let saiu = 0; // no máximo SEGUIR_MAX mensagens por hora: as respostas não chegam todas juntas, e o agendador não fica preso
   for (const x of lista) {
     try {
-      const antes = seguirDecidir(x.l, x.conv, agora, seguirEncerrar(a));
+      const antes = seguirDecidir(x.l, x.conv, agora, a.modelos);
       if (!antes || antes.passo && !(envia && saiu < SEGUIR_MAX && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
-      const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && seguirDecidir(l, conv, agora, seguirEncerrar(a)), via = d?.passo && seguirVia(conv, agora);
+      const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && seguirDecidir(l, conv, agora, a.modelos), via = d?.passo && seguirVia(conv, agora);
       if (d?.perdido) {
         l.motivoPerda = d.perdido;
         setEtapa(l, 'perdido', `Perdido: ${d.perdido.replace(/^./, c => c.toLowerCase())}, 7 dias. Conversa arquivada`);
@@ -1085,7 +1086,7 @@ async function seguirVarrer(a, agora) {
         continue;
       }
       if (!via) continue;
-      let m = d.passo;
+      let m = d.passo.espera ? { ...d.passo, ...d.passo.antes } : d.passo; // espera: o doutor ainda não aprovou o texto novo, então vale o antigo
       if (via === 'modelo') {
         m = await modeloEmUso(m);
         if ((await modelosStatus())[m.nome]?.st !== 'APPROVED') continue; // ainda em análise: tenta na próxima hora, enquanto for o dia dela
@@ -1094,7 +1095,8 @@ async function seguirVarrer(a, agora) {
       hist(l, `Mensagem automática: "${m.texto.split('\n').pop()}"`);
       await gravar(`lead:${l.id}`, l, l.criadoEmMs);
       saiu++;
-      const ids = m.ids || m.botoes.map(t => /^nao\b/.test(norm(t)) ? 'modelo|nao' : 'modelo|sim');
+      // Conversa em que a clínica escreveu: o automático não responde aos botões, então o toque chama a clínica
+      const ids = (m.ids || m.botoes.map(t => /^nao\b/.test(norm(t)) ? 'modelo|nao' : 'modelo|sim')).map(x => noiteAssumida(conv) && x.startsWith('n|') ? 'seguir|sim' : x);
       await enviar({ para: conv.wa, leadId: l.id, auto: true, passo: d.passo.id, ...(via === 'livre' ? { interativo: { texto: m.texto, botoes: m.botoes.map((t, i) => ({ id: ids[i], t })) } } : { template: { nome: m.nome, texto: m.texto, botoes: m.botoes, ids } }) });
     } catch (e) { console.error('seguir', x.l.id, e.message); }
   }
@@ -2103,8 +2105,8 @@ async function receber(value) {
         const dito = semAcento(String(r.texto || '')).toLowerCase();
         aviso.mudo = !MUDOU_CONDICAO.test(dito) || /\bnao\b/.test(dito);
         if (!aviso.mudo) aviso.texto = `Tinha restrição e não tinha avalista. Agora escreveu: ${String(r.texto).slice(0, 200)}`;
-      } else if (!pedeMotivo && ['modelo|nao', 'interesse|nao'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
-        recusou = r.botao === 'interesse|nao' && l.etapa !== 'perdido';
+      } else if (!pedeMotivo && ['modelo|nao', 'interesse|nao', 'seguir|fim'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
+        recusou = ['interesse|nao', 'seguir|fim'].includes(r.botao) && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
         setEtapa(l, 'perdido', `Perdido: tocou em "${r.texto}". Conversa arquivada`);
         l.arquivadoEm = l.etapaEm;
@@ -2200,7 +2202,8 @@ async function receber(value) {
     const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
     const naoAgora = msgNova.botao === 'seguir|nao' && aCfg.ativo; // "Agora não" numa mensagem de follow-up (lib/seguir.js): só agradece
     if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
-    const quieto = naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
+    const semInteresse = msgNova.botao === 'seguir|fim' && aCfg.ativo; // "Não tenho interesse": agradece, e já foi para Perdido acima
+    const quieto = naoAgora || semInteresse || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
     // O roteiro não pula perguntas e trata de um tratamento por vez (lib/roteiro.js e lib/tratamento.js)
     const rot = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
