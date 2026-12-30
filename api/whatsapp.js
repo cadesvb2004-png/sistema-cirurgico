@@ -34,6 +34,7 @@ const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
 const { metaEvento } = require('../lib/meta-evento.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
+const { trocarTaxas } = require('../lib/taxas-cartao.js');
 const Confirmacao = require('../confirmacao.js');
 const { PASSOS: SEGUIR, INI: SEGUIR_INI, FIM: SEGUIR_FIM, reguaDe, seguirDecidir, seguirVia, seguirTexto, seguirAviso } = require('../lib/seguir.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
@@ -500,6 +501,12 @@ async function pontuaisRodar(agora) {
     try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
     catch { continue; } // outra chamada já pegou
     let st, id = '', ck = '', n;
+    if (p.taxas) { // taxas da maquininha e preços no cartão da Tabela de valores (lib/taxas-cartao.js)
+      const n = await trocarTaxas(supa, p.taxas).catch(e => ({ erro: e.message.slice(0, 120) }));
+      taxasGuardadas.em = 0;
+      await gravar(K, { st: n.erro ? 'falhou' : 'trocadas', em: agora, n }, agora);
+      continue;
+    }
     if (p.automatico) {
       const n = await automaticoEtapa(p.automatico, leads).catch(e => ({ erro: e.message.slice(0, 80) }));
       await gravar(K, { st: n.erro ? 'falhou' : 'ligado', em: agora, n }, agora);

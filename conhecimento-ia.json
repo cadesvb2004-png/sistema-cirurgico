@@ -2,7 +2,7 @@
   "modelo": "claude-haiku-5-5",
   "maximoPorDia": 30,
   "pessoa": "Recebi sua mensagem! Vou confirmar com o doutor e te respondo por aqui",
-  "taxasCartao": { "2": 3.98, "3": 3.98, "4": 4.98, "5": 5.98, "6": 6.98, "7": 7.98, "8": 7.98, "9": 7.98, "10": 7.98, "11": 7.98, "12": 7.98 },
+  "taxasCartao": { "2": 9.9, "3": 11.28, "4": 12.64, "5": 13.97, "6": 15.27, "7": 16.55, "8": 17.81, "9": 19.04, "10": 20.24, "11": 21.43, "12": 22.59 },
   "taxaBoleto": 2.15,
   "valores": {
     "implante": 700,
