@@ -628,6 +628,12 @@ async function pontuaisRodar(agora) {
       const n = {};
       try { n.permissoes = ((await graph('/me/permissions')).data || []).filter(x => x.status === 'granted').map(x => x.permission); } catch (e) { n.erroPermissoes = e.message.slice(0, 160); }
       try { const r = await graph(`/${WABA_ID}/dataset`); n.conjunto = r.id || r.dataset_id || r.data?.[0]?.id || 'nenhum'; } catch (e) { n.erroConjunto = e.message.slice(0, 160); }
+      // A chave lê o número da clínica e é do aplicativo que recebe as mensagens?
+      try { n.numero = !!(await graph(`/${WA_PHONE_ID}?fields=id`)).id; } catch (e) { n.erroNumero = e.message.slice(0, 160); }
+      try { const app = (await graph('/app')).id; n.recebe = ((await graph(`/${WABA_ID}/subscribed_apps`)).data || []).some(x => x.whatsapp_business_api_data?.id === app); } catch (e) { n.erroRecebe = e.message.slice(0, 160); }
+      if (p.criar && n.conjunto === 'nenhum' && n.permissoes?.includes('whatsapp_business_manage_events')) { // a Meta devolve o que já existe, se houver
+        try { const r = await graph(`/${WABA_ID}/dataset`, {}); n.criado = r.id || r.dataset_id || Object.keys(r).join(','); } catch (e) { n.erroCriar = e.message.slice(0, 160); }
+      }
       await gravar(K, { st: 'feito', em: agora, n }, agora);
       continue;
     }
