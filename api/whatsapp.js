@@ -14,7 +14,7 @@ const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
 const { aLer, desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
-const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
+const { iaProvarLeitura, LEITURAS, iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
@@ -3196,12 +3196,13 @@ module.exports = async (req, res) => {
     }
     // Prova da IA com perguntas inventadas: uma vez por versão da IA, não por publicação (a linha gravada antes de rodar segura as repetições)
     if (req.method === 'GET' && q.iateste !== undefined) {
-      const cfg = (await lerCfg()) || {}, n = noiteCfg(cfg), soProtocolo = q.iateste === 'protocolo', ck = (soProtocolo ? 'ia:teste:prot:' : 'ia:teste:v:') + iaProvaVersao(n);
+      const cfg = (await lerCfg()) || {}, n = noiteCfg(cfg), soProtocolo = q.iateste === 'protocolo', soLeitura = q.iateste === 'leitura', ck = (soLeitura ? 'ia:teste:leit:' + LEITURAS.length + ':' : soProtocolo ? 'ia:teste:prot:' : 'ia:teste:v:') + iaProvaVersao(n);
       if (!iaLigada(cfg)) return res.status(200).json({ ok: false, erro: 'IA desligada' });
       const feito = await ler(ck);
       if (feito) return res.status(200).json(feito);
       try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: ck, data: JSON.stringify({ ok: false, rodando: true }), created_at: Date.now() }) }); }
       catch { return res.status(200).json({ ok: false, rodando: true }); }
+      if (soLeitura) { await iaAquecer(n); const saida = { ok: true, em: Date.now(), casos: await iaProvarLeitura(n) }; await gravar(ck, saida); return res.status(200).json(saida); }
       if (soProtocolo) { const saida = { ok: true, em: Date.now(), casos: await iaProvarProtocolo(n) }; await gravar(ck, saida); return res.status(200).json(saida); }
       await iaAquecer(n);
       const [retomadas, casos, conversa, conversa2, conversa3] = await Promise.all([iaProvarRetomar(n), iaProvar(n), iaSimular(n), iaSimular(n, CONVERSA2), iaSimular(n, CONVERSA3)]), saida = { ok: true, em: Date.now(), retomadas, casos, conversa, conversa2, conversa3 };
