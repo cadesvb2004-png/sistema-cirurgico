@@ -18,7 +18,7 @@ const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, 
 const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
-const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
+const { perfilEscolher, dddFora, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
 const { roteiroReceber, roteiroComPergunta } = require('../lib/roteiro.js');
 const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
@@ -660,6 +660,24 @@ async function pontuaisRodar(agora) {
           for (const x of conv.msgs || []) if (x.em >= p.seguirHoje && ids.includes(x.passo)) { const k = x.passo + ' ' + (x.status || 'enviada'); n.saiu[k] = (n.saiu[k] || 0) + 1; if (x.status === 'failed') { const e = String(x.erro?.codigo || x.erro || '').replace(/\d{8,}/g, '#').slice(0, 60); n.erros[e] = (n.erros[e] || 0) + 1; } }
           const d = seguirDecidir(l, conv, agora), k = d?.passo?.id || (d?.perdido && 'perdido');
           if (k) n.falta[k] = (n.falta[k] || 0) + 1;
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: 'conferido', em: agora, n }, agora);
+      continue;
+    }
+    if (p.prazoVer) { // só conta: quem recebeu o orçamento desde então sem ter respondido quando pretende fazer
+      const n = { orcamentos: 0, semResposta: 0, peloSilencio: 0, outro: 0, depois: { calado: 0, respondeu: 0 } };
+      try {
+        for (const c of await lerPrefixo('wa:conv:')) {
+          const ms = (c.msgs || []).filter(x => x.status !== 'failed'), i = ms.findIndex(x => x.noite === 'pfsimulacao' && x.em >= p.prazoVer);
+          if (i < 0 || !c.noite?.perfil) continue;
+          n.orcamentos++;
+          const q = ms.slice(0, i).map(x => x.noite === 'pfprazo').lastIndexOf(true);
+          if (q < 0 || ms.slice(q + 1, i).some(x => x.de === 'paciente')) { if (!c.noite.perfil.prazo) n.outro++; continue; }
+          n.semResposta++;
+          const l = leads.find(x => x.id === c.leadId);
+          if ((l?.hist || []).some(h => /Não respondeu a última pergunta/.test(JSON.stringify(h)))) n.peloSilencio++;
+          n.depois[ms.slice(i).some(x => x.de === 'paciente') ? 'respondeu' : 'calado']++;
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: 'conferido', em: agora, n }, agora);
@@ -1496,16 +1514,6 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' });
     return false;
-  }
-  if (['pfprazo', 'pfdados'].includes(d.onde.id)) { // não disse quando pretende fazer: segue para o orçamento, sem insistir (Dr. Cádes, 28/12/2026)
-    const era = conv.msgs[conv.msgs.length - 1].id;
-    let r = null;
-    await atualizarConv(ck, c => { r = c.msgs[c.msgs.length - 1].id === era ? perfilPularPrazo(noiteCfg(cfg, c), c) : null; if (!r) return false; c.noite.vistos = [...new Set([...(c.noite.vistos || []), r.id])]; });
-    if (!r) return false;
-    await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, noite: r.id }, r.partes);
-    l = await ler(`lead:${st.leadId}`);
-    if (l) { hist(l, 'Não respondeu a última pergunta: o sistema seguiu para o próximo passo'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
-    return true;
   }
   const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
   const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia, d.vez);
@@ -2861,7 +2869,7 @@ async function conversaAutomatico(wa, ligar) {
     if (c.msgs.some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && m.em > (noite.livre || 0))) { // uma pessoa conversou: as perguntas que o automático tinha deixado abertas não valem mais
       for (const k of ['motivo', 'nada', 'plano', 'convite', 'caro']) delete c.noite[k];
       c.noite.vistos = noite.vistos.filter(x => !['pessoa', 'dados', 'falta', 'motivo', 'contorno'].includes(x));
-      perfilFechar(c.noite.perfil);
+      if (c.noite.perfil?.q) c.noite.perfil = { ...c.noite.perfil, q: 'fim' };
     }
   });
   if (!ligar) await semLembretes(wa);
