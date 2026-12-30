@@ -2001,7 +2001,8 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const p = c.noite?.perfil, aberta = aLer(n, c);
     leu = null;
     if (r?.opcao) { // escreveu a resposta da pergunta do roteiro: segue como se tivesse tocado
-      leu = perfilReceber(n, c, { tipo: 'interactive', botao: 'p|' + r.opcao, texto: '', em: Date.now() }, null, sumiuNome(c.nome));
+      const todos = p?.q === 'pfquantos' && r.opcao === 'boca'; // ia dizer quantos e é a boca toda
+      leu = perfilReceber(n, c, todos ? { tipo: 'text', texto: 'Todos', em: Date.now() } : { tipo: 'interactive', botao: 'p|' + r.opcao, texto: '', em: Date.now() }, null, sumiuNome(c.nome));
       if (!leu?.partes?.length) { mandar = false; return false; }
       delete p.nc; delete p.rq;
       if (leu.grava?.quantos > 1) c.noite.q = Number(leu.grava.quantos);
