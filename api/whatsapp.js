@@ -13,7 +13,7 @@
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
-const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
+const { aLer, desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
@@ -42,7 +42,7 @@ const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { iaRecado, recadoSegue, recadoNome, recadoLimpo, recadoProvar, recadoVersao } = require('../lib/recado.js');
-const { pessoa: FALA_PESSOA } = require('../conhecimento-ia.json');
+const BASE_IA = require('../conhecimento-ia.json'), { pessoa: FALA_PESSOA } = BASE_IA;
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
 
@@ -660,6 +660,35 @@ async function pontuaisRodar(agora) {
           for (const x of conv.msgs || []) if (x.em >= p.seguirHoje && ids.includes(x.passo)) { const k = x.passo + ' ' + (x.status || 'enviada'); n.saiu[k] = (n.saiu[k] || 0) + 1; if (x.status === 'failed') { const e = String(x.erro?.codigo || x.erro || '').replace(/\d{8,}/g, '#').slice(0, 60); n.erros[e] = (n.erros[e] || 0) + 1; } }
           const d = seguirDecidir(l, conv, agora), k = d?.passo?.id || (d?.perdido && 'perdido');
           if (k) n.falta[k] = (n.falta[k] || 0) + 1;
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: 'conferido', em: agora, n }, agora);
+      continue;
+    }
+    if (p.escreveVer) { // só conta: quem escreve em vez de tocar, e o que o automático respondeu
+      const n = { dias: {}, grupos: {} }, SAIU = { anotar: /^Só para eu anotar certinho/i, orcamento: /^Para eu te passar o orçamento certo/i, antes: /^Vou te ajudar com isso! Antes/i, naoCompreendeu: /^Nós não estamos conseguindo/i, naoEntendi: /^Não (compreendi|entendi)/i, pessoa: /doutor.*responde|vou passar/i };
+      try {
+        for (const c of await lerPrefixo('wa:conv:')) {
+          const ms = (c.msgs || []).filter(x => x.status !== 'failed' && x.tipo !== 'reaction'), novo = ms[0]?.em >= p.escreveVer && ms[0].de === 'paciente';
+          let q = '', ant = '';
+          const erro = {};
+          for (const x of ms) {
+            if (x.de === 'clinica') {
+              if (!x.auto || x.lembrete) continue;
+              for (const k in SAIU) if (SAIU[k].test(x.texto || '')) erro[k] = 1 + (erro[k] || 0);
+              if (x.botoes?.length && /^pf/.test(x.noite || '')) { if (x.texto === ant) erro.repetiu = 1 + (erro.repetiu || 0); ant = x.texto; q = x.noite; } else if (x.noite === 'pfsimulacao') q = '';
+            } else if (x.em >= p.escreveVer) {
+              const d = n.dias[new Date(x.em - 3 * 36e5).toISOString().slice(5, 10)] ||= { tocou: 0, escreveu: 0, noRoteiro: 0 };
+              if (x.botao) d.tocou++; else if (x.tipo === 'text') { d.escreveu++; if (q) d.noRoteiro++; }
+            }
+          }
+          if (!novo) continue;
+          const dele = ms.filter(x => x.de === 'paciente'), toques = dele.filter(x => x.botao).length, textos = dele.filter(x => x.tipo === 'text' && !x.botao).length - 1; // sem a primeira, que vem do anúncio
+          const g = n.grupos[textos >= 3 && textos > toques ? 'escreve' : textos >= 1 ? 'mistura' : toques ? 'toca' : 'calado'] ||= { conversas: 0, orcamento: 0, manual: 0, comErro: 0, erros: {} };
+          g.conversas++; if (ms.some(x => x.noite === 'pfsimulacao')) g.orcamento++; if (c.noite?.manual) g.manual++;
+          if (Object.keys(erro).length) g.comErro++;
+          for (const k in erro) g.erros[k] = (g.erros[k] || 0) + 1;
+          const i = ms.findIndex(x => x.botao === 'p|pesquisa'); if (i >= 0) { n.pesquisa = (n.pesquisa || 0) + 1; if (ms.slice(i + 1, i + 4).some(x => x.noite === 'pfsimulacao')) n.pesquisaOrcamento = (n.pesquisaOrcamento || 0) + 1; }
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: 'conferido', em: agora, n }, agora);
@@ -1934,7 +1963,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const noMotivo = conv.noite?.motivo && !conv.noite.motivo.m; // respondeu por que não tem interesse: tenta contornar uma vez
   const doAnuncio = noMotivo ? '' : noiteDoAnuncio(conv, conv.msgs.find(x => x.id === msgId)?.texto); // resposta certa, sem gastar IA
   if (doAnuncio) { r = { id: 'anuncio', partes: noiteMensagem(n, 'anuncio', conv.noite?.vistos || [], dia) }; if (doAnuncio === 'reclama') r.partes = [{ texto: 'Desculpe a confusão, vou explicar melhor' }, ...r.partes]; }
-  else if (!noMotivo && !precoEstranho(conv, conv.msgs.find(x => x.id === msgId)?.texto) && noiteFalaDemais(conv)) { const id = noiteFalaDemais(conv); r = { id, partes: noiteMensagem(n, id, [], dia) }; }
+  else if (!noMotivo && !precoEstranho(conv, conv.msgs.find(x => x.id === msgId)?.texto) && !aLer(n, conv) && !reserva.insiste && noiteFalaDemais(conv)) { const id = noiteFalaDemais(conv); r = { id, partes: noiteMensagem(n, id, [], dia) }; }
   else try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
   if (r?.identidade) {
     let vale = false;
@@ -1960,21 +1989,42 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   const caro = !r?.caro ? null : r.menor ? caroAbrirEntrada(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n), r.menor) : caroAbrir(n, sumiuNome(conv.nome), Date.now(), caroInicio(conv, n, conv.msgs.find(x => x.id === msgId)), { varios: (noiteQuanto(conv).q || 1) > 1 });
   if (caro) { r.partes = caro.partes; r.id = caro.id; }
   if (r?.id === 'precoestranho') r.partes = comNome(r.partes, sumiuNome(conv.nome));
-  let id = r ? r.id : reserva.regra;
+  let id = r ? r.id : reserva.regra, leu = null;
   const jaPediu = PLANO[id] && !!(await ler(`lead:${leadId}`))?.pan?.enviadoEm;
   let avisar = caro ? false : r ? !!r.pessoa || !noiteInforma(id) && id !== 'ia' : !id || !noiteInforma(id), partes = r ? r.partes : null, mandar = false, semExame = false;
   conv = await atualizarConv(ck, c => {
     mandar = valeAinda(c);
     if (!mandar) return false;
     const vistos = [...(c.noite?.vistos || [])], hoje = new Date().toISOString().slice(0, 10);
-    if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
+    const p = c.noite?.perfil, aberta = aLer(n, c);
+    leu = null;
+    if (r?.opcao) { // escreveu a resposta da pergunta do roteiro: segue como se tivesse tocado
+      leu = perfilReceber(n, c, { tipo: 'interactive', botao: 'p|' + r.opcao, texto: '', em: Date.now() }, null, sumiuNome(c.nome));
+      if (!leu?.partes?.length) { mandar = false; return false; }
+      delete p.nc; delete p.rq;
+      if (leu.grava?.quantos > 1) c.noite.q = Number(leu.grava.quantos);
+      if (['um', 'boca'].includes(leu.grava?.implante)) delete c.noite.q;
+      id = leu.id; avisar = !!leu.boca; partes = [...r.partes, ...leu.partes];
+    } else if (!r && reserva.insiste) { // a IA falhou: a repetição de antes
+      id = reserva.insiste.passo || reserva.insiste.id; avisar = false;
+      partes = reserva.insiste.passo ? noiteMensagem(n, id, vistos, dia) : reserva.insiste.partes;
+    } else if (aberta && r?.id === 'ia' && /^n[aã]o (compreendi|entendi)/i.test(r.partes[0]?.texto || '')) { // pergunta uma vez o que ele quis dizer; na segunda, passa para uma pessoa
+      p.nc = (p.nc || 0) + 1;
+      if (p.nc > 1) { id = 'naocompreende'; partes = noiteMensagem(n, id, vistos, dia); } else partes = partes.filter(x => x.texto);
+    } else if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
     if (id === 'inicio' && jaSaudamos(c)) { partes = null; id = null; } // as boas-vindas já saíram
     if (caro) c.noite = { ...(c.noite || {}), caro: caro.estado };
-    if (!r?.pessoa && !caro) partes = noiteMaisDeUm(n, c, id, noiteLembrarDados(n, c, id, partes));
-    const aj = !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
+    const lido = !!leu || !r && !!reserva.insiste || aberta && p.nc && /^n[aã]o (compreendi|entendi)/i.test(r?.partes?.[0]?.texto || '');
+    if (!r?.pessoa && !caro && !lido) partes = noiteMaisDeUm(n, c, id, noiteLembrarDados(n, c, id, partes));
+    const aj = !lido && !r?.pessoa && !caro && !r?.desfecho && id !== 'contorno' && partes && perfilResposta(n, c, id, partes, dia);
     if (aj) { id = aj.id; partes = aj.partes; vistos.push(...aj.vistos); if (aj.boca) avisar = true; }
-    const falta = !aj && !caro && !r?.desfecho && id && id !== 'contorno' && !noMotivo && roteiroComPergunta(n, c, id, partes); // respondeu no meio de uma pergunta do roteiro: ela vai junto de novo
+    if (aj && aberta && r) { // entendeu e respondeu ao assunto: a pergunta do roteiro volta em seguida, mas não em toda resposta
+      delete p.nc; p.t = 0;
+      const daPergunta = x => !!x.interativo && (x.interativo.botoes || x.interativo.lista?.itens || []).some(b => /^p\|/.test(b.id)), semEla = partes.filter(x => !daPergunta(x));
+      if (p.rq === p.q && semEla.length && !semEla.some(x => /responda esta pergunta/i.test(x.texto || ''))) { partes = semEla; delete p.rq; } else p.rq = p.q;
+    }
+    const falta = !lido && !(r?.pessoa && aberta) && !aj && !caro && !r?.desfecho && id && id !== 'contorno' && !noMotivo && roteiroComPergunta(n, c, id, partes); // respondeu no meio de uma pergunta do roteiro: ela vai junto de novo
     if (falta) { id = falta.id; partes = falta.partes; vistos.push(...falta.vistos); }
     if (r?.muda) Object.assign(c.noite = { ...(c.noite || {}) }, r.muda);
     if (PLANO[id] && jaPediu) { partes = null; avisar = true; } // voltou ao automático já com o pedido da panorâmica: não pede de novo
@@ -1991,6 +2041,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
   if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) { hist(l, sujo); for (const x of marcarSinais(l, conv)) hist(l, x); } await gravar(`lead:${l.id}`, l, l.criadoEmMs); await metaAvisar(l); } }
+  if (leu) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, leu.grava || {}); if (linha) hist(l, `${linha} (escreveu)`); for (const x of marcarSinais(l, conv)) hist(l, x); await gravar(`lead:${l.id}`, l, l.criadoEmMs); if (leu.boca) reserva.aviso.texto = 'Quer implante na boca toda e respondeu as perguntas. Prepare a simulação.'; } }
   if (r?.hist) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.hist); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
@@ -2324,6 +2375,10 @@ async function receber(value) {
       if (rot.hist) hist(l, rot.hist);
       if (rot.atendente) { hist(l, rot.atendente); marcarAtendente(l); conv.noite.manual = Date.now(); }
     }
+    // Não é uma resposta clara: em vez de repetir a pergunta, a IA lê o que ele escreveu (Dr. Cádes, 30/12/2026). Se ela falhar, sai a repetição
+    const lerIsto = BASE_IA.lerRoteiro && (madrugada || peloBotao) && iaLigada(cfg) && iaAtende(conv, msgNova, true);
+    let insiste = null;
+    if (rot?.insiste && lerIsto) { insiste = { id: rot.id, partes: rot.partes, passo: rot.passo }; rot.partes = rot.passo = null; }
     const pronto = !!(rot?.partes || rot?.passo), travado = msgNova.tipo === 'text' && !msgNova.botao && perfilTravado(conv) && !foraDoRoteiro(msgNova.texto);
     // Entrada no Pix e o restante no cartão ou no boleto: a conta é do sistema, sem a IA
     const podeCaro = !pronto && !travado && !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l);
@@ -2400,10 +2455,11 @@ async function receber(value) {
       } else noiteId = ent ? ent.id : msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
       if ((madrugada || peloBotao) && noiteId && noiteInforma(noiteId)) aviso.mudo = true;
     }
+    if (perfil?.insiste && lerIsto) { insiste = { id: perfil.id, partes: perfil.partes, passo: perfil.passo }; perfil = null; noiteId = null; }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
-    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !perfil?.passo && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && !pronto && (iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
-      iaReserva = { regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
+    if (!acabou && !despede && !quieto && !caro && !convite && !pan && !perfil?.partes && !perfil?.passo && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao) && noiteAtende(conv, l) && iaLigada(cfg) && !ent && !pronto && (insiste || iaAtende(conv, msgNova) || !noiteId && perguntaNoMeio(conv, msgNova) && iaAtende(conv, msgNova, true))) {
+      iaReserva = { insiste, regra: noiteId, aviso: { ...aviso, mudo: false }, em: quando };
       noiteId = null; aviso.mudo = true;
     }
     // Perdido que voltou: só cumprimentou, ou escreveu algo que nem a IA nem as regras respondem
