@@ -24,7 +24,7 @@ const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, panPerguntou, panEscolha, panDaIA, panQuandoLembrar, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
-const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue } = require('../lib/sumiu.js');
+const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, deAjuda, sumiuAjudaResposta } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
 const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/identidade.js');
@@ -1365,6 +1365,11 @@ async function sumiuLinha(row, st, cfg, a, agora) {
     if (!daMadrugada(conv, agora, horaBrasilia) && (!autoNaJanela(a, agora) || horaBrasilia(agora) < (a.sumiu.manha || 0))) return false;
     d = { vez: 1, onde: d.onde, ultima: true };
   }
+  // Parou na negociação e já teve o "Continuar | Encerrar": antes de seguir a régua, pergunta se ficou com dúvida ou dificuldade
+  else if (d.negocia && !d.cheio && d.ja === 1) {
+    if (!daMadrugada(conv, agora, horaBrasilia) && (!autoNaJanela(a, agora) || horaBrasilia(agora) < (a.sumiu.manha || 0))) return false;
+    d = { vez: 1, onde: d.onde, ultima: true };
+  }
   if (d.espera) return false;
   if (!d.fim) await guardarDadosPaciente(ck, st.leadId, []).catch(() => {}); // corrige antes um nome lido errado
   let l = d.fim ? null : await ler(`lead:${st.leadId}`);
@@ -1403,10 +1408,10 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const n = noiteCfg(cfg, conv), dia = !noiteNaHora(n, horaBrasilia(agora)), porPartes = d.ultima && caroUltimoCaso(conv, n, d.onde.id);
   const { pergunta, opcoes } = porPartes ? { pergunta: '', opcoes: { botoes: caroBotoes('caropartes') } } : sumiuAnexo(conv, n, d.onde, d.ultima, dia, d.vez);
   const titulos = [...(opcoes.botoes || []), ...(opcoes.lista?.itens || [])].map(b => b.t);
-  const continuar = d.onde.id === 'continuar' && !d.vez;
+  const continuar = d.onde.id === 'continuar' && !d.vez, ajuda = !porPartes && deAjuda(conv, d.onde, d.vez);
   // Recebeu os R$ 700 do anúncio depois da simulação completa (botão antigo): esclarece, para não ficar com dois preços
   const vistos = conv.noite?.vistos || [], doisPrecos = d.vez === 1 && !a.sumiu.orcamento && noiteQuanto(conv).c !== 't' && d.onde.id === 'valor' && vistos.includes('pfsimulacao') && vistos.indexOf('pfsimulacao') < vistos.indexOf('valor');
-  const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : sumiuPergunta(a, d.onde, d.vez, pergunta) || sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
+  const paraQue = porPartes ? [a.sumiu.textos.caropartes] : d.onde.ja ? null : ['local', 'pflocal', 'regiao'].includes(d.onde.id) || deAjuda(conv, d.onde, d.vez) ? sumiuParaQue(a, d.onde, d.vez, pergunta, conv) || sumiuPergunta(a, d.onde, d.vez, pergunta) : sumiuPergunta(a, d.onde, d.vez, pergunta) || sumiuParaQue(a, d.onde, d.vez, pergunta, conv);
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e, se for necessário, o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', d.onde.curta ? 'Se tiver alguma dúvida, é só escrever aqui' : pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
@@ -1421,7 +1426,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   const perguntou = !continuar && !!paraQue && !!pergunta && paraQue.join('\n\n') === pergunta && (opcoes.botoes || []).some(b => b.id === 'n|sopesquisa'); // ficou mudo depois do orçamento e recebeu a pergunta de 'continuar'
   let falha = '';
   // A pergunta com botões continua valendo para quem responde escrevendo "sim" ou "não"
-  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1), alvo: d.onde.id }), ...(d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : perguntou ? { noite: 'continuar' } : {}) }, partes); }
+  try { await enviarPartes({ para: st.wa, leadId: st.leadId, auto: true, ...(d.onde.ja ? {} : { lembrete: 's' + (d.vez + 1), alvo: d.onde.id }), ...(ajuda ? { ajuda: true } : d.onde.ponto === 'pergunta' && !/^pf/.test(d.onde.id) ? { noite: d.onde.id } : perguntou ? { noite: 'continuar' } : {}) }, partes); }
   catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
   l = await ler(`lead:${st.leadId}`);
   if (l) { hist(l, falha ? `Parou de responder: a mensagem para retomar não saiu: ${falha}` : continuar ? 'Agradeceu e parou: perguntamos se quer continuar' : `Parou de responder: ${d.vez + 1}ª mensagem para retomar${daIA ? ', escrita pela IA' : ''}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs); }
@@ -2122,7 +2127,7 @@ async function receber(value) {
     if (['SAIR', 'PARAR', 'STOP', 'CANCELAR MENSAGENS'].includes(cmd) && !l.optout) { l.optout = new Date().toISOString(); hist(l, 'Pediu para não receber mais mensagens (régua parada)'); }
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
-    const recebida = conv.msgs.find(x => x.id === m.id), msgNova = panEncerra(conv, recebida) ? { ...recebida, botao: 'n|fimpan' } : recebida, toque = /^[np]\|/.test(msgNova?.botao || '');
+    const recebida = conv.msgs.find(x => x.id === m.id), deLembrete = sumiuAjudaResposta(conv, recebida), msgNova = panEncerra(conv, recebida) ? { ...recebida, botao: 'n|fimpan' } : deLembrete ? { ...recebida, botao: deLembrete } : recebida, toque = /^[np]\|/.test(msgNova?.botao || '');
     const manual = !!conv.noite?.manual, peloBotao = botaoAuto || !!conv.noite?.ligado && aCfg.ativo; // quem uma pessoa já atende fica de fora em noiteAtende
     const volta = !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
@@ -2630,7 +2635,7 @@ async function enviar(b) {
   const conv = await mudarConv(ck, atual => {
     const conv = atual || { wa: waReal, fone: foneBonito(waReal), nome: b.nome || '', msgs: [], criadoEm: em, ...(b.semFunil ? { semFunil: true } : {}) };
     const cit = citacao(conv, citada);
-    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete, ...(b.alvo ? { alvo: b.alvo } : {}) } : {}) });
+    conv.msgs.push({ id, de: 'clinica', em, tipo: corpo.type, status: 'enviada', ...resumo, ...(cit ? { resp: cit } : {}), ...(b.passo ? { passo: b.passo } : {}), ...(b.auto === true ? { auto: true } : {}), ...(b.noite ? { noite: b.noite } : {}), ...(b.segue ? { segue: true } : {}), ...(b.ajuda ? { ajuda: true } : {}), ...(b.lembrete ? { lembrete: b.lembrete, ...(b.alvo ? { alvo: b.alvo } : {}) } : {}) });
     if (conv.msgs.length > MAX_MSGS) conv.msgs = conv.msgs.slice(-MAX_MSGS);
     conv.ultimaEm = em;
     if (b.auto !== true && conv.noite?.ligado) delete conv.noite.ligado; // a clínica escreveu: a conversa volta a ser dela
