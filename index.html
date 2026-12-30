@@ -25372,11 +25372,15 @@ function mktAvisosDesenhar() {
     if (!ev.target.closest('button') && a.wa) mktAbrirConversaDoAviso(a.wa);
   };
 }
+// Com o tempo real vivo (respondeu há menos de 1 minuto), lead novo e aviso chegam na hora por ele: a conferência a cada 20 s vira reserva, uma vez por minuto
+const mktTempoRealVivo = () => mktWa._ws?.readyState === 1 && Date.now() - (mktWa._wsVivo || 0) < 60000;
+let mktReservaVez = 0;
+function mktReservaConferir() { if (mktReservaVez++ % 3 && mktTempoRealVivo()) return; mktLeadConferir(); mktAvisosConferir(); }
 // O relógio fica num worker: numa aba em segundo plano o navegador atrasa os da página
 try {
   const relogio = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 20000)'], { type: 'text/javascript' })));
-  relogio.onmessage = () => { if (!authCurrentUser) return; mktWaTempoReal(); mktWa._wsBater?.(); mktLeadConferir(); mktAvisosConferir(); };
-} catch (_) { setInterval(() => { mktLeadConferir(); mktAvisosConferir(); }, 20000); }
+  relogio.onmessage = () => { if (!authCurrentUser) return; mktWaTempoReal(); mktWa._wsBater?.(); mktReservaConferir(); };
+} catch (_) { setInterval(mktReservaConferir, 20000); }
 // Uma página com uma trava aberta não é congelada pelo navegador para economizar bateria
 try { navigator.locks?.request('sc_som_lead', { mode: 'shared' }, () => new Promise(() => {})).catch(() => {}); } catch (_) {}
 // Ao entrar: prepara o som. Se o navegador ainda não deixa tocar, mostra um aviso até o primeiro clique
@@ -25486,10 +25490,11 @@ function mktWaTempoReal() {
     mktWa._wsBater = () => { if (ws.readyState === 1) mandar('phoenix', 'heartbeat', {}); };
   };
   ws.onmessage = ev => {
+    mktWa._wsVivo = Date.now();
     let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
     if (m.event !== 'broadcast' || m.payload?.event !== 'mudou') return;
     const wa = String(m.payload.payload?.wa || '');
-    mktWa._wsUltimo = Date.now();
+    mktWa._wsUltimo = Date.now(); mktReservaVez = 0; // e confere outra vez no próximo passo do relógio
     mktLeadConferir(); mktAvisosConferir(); mktNumeroIcone(3000);
     if (!mktWa._poll) return; // ainda não abriu o Marketing: só o som
     if (!mktAtivo() || document.visibilityState !== 'visible') { mktWa._atrasada = true; return; } // põe em dia quando a tela voltar
@@ -25513,8 +25518,8 @@ function mktWaIniciarPoll() {
   // Conversa aberta: confere a cada 2,5 s só ela (mensagem nova e tiques aparecem quase na hora)
   mktWa._pollRapido = setInterval(() => {
     if (!mktAtivo() || document.visibilityState !== 'visible' || !mktWaAtiva() || mkt.aba !== 'conversas' || !mktWa.aberta || mktWa.grav || mktWa.tocando) return;
-    // Com o tempo real ligado, a conferência fica só de reserva (a cada ~10 s)
-    if (mktWa._ws?.readyState === 1 && (mktWa._ciclo2 = (mktWa._ciclo2 || 0) + 1) % 4) return;
+    // Com o tempo real ligado, a conferência fica só de reserva (a cada ~20 s)
+    if ((mktWa._ciclo2 = (mktWa._ciclo2 || 0) + 1) % (mktTempoRealVivo() ? 8 : mktWa._ws?.readyState === 1 ? 4 : 1)) return;
     mktWaAtualizarConversa();
   }, 2500);
   mktWa._poll = setInterval(() => {
