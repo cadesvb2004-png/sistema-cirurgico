@@ -1038,7 +1038,7 @@ async function varrerSilencio(a, agora) {
         await gravar(`lead:${l.id}`, l, l.criadoEmMs).catch(() => {});
       }
     }
-    if (!olhar(x)) continue;
+    if (REGUA_PAUSADA || !olhar(x)) continue;
     try {
       if (!silencioDecidir(x, parse(vistasAgora.get(`wa:conv:${digitos(x.wa)}`) ?? null), a, agora)) continue; // nada a fazer: nem lê de novo
       const conv = await ler(`wa:conv:${digitos(x.wa)}`), l = await ler(`lead:${x.id}`);
@@ -1063,6 +1063,10 @@ async function varrerSilencio(a, agora) {
 // ---------- Follow-up por etapa e os avisos das 9h e das 17h (lib/seguir.js) ----------
 const SEGUIR_DESDE = Date.parse('2026-12-29T08:00:00-03:00'); // as mensagens começam na manhã seguinte à publicação, com tempo para a Meta aprovar os textos
 const SEGUIR_MAX = 40;
+// Régua pausada (Dr. Cádes, 29/12/2026, 21h08): ele vai refazer do zero, com 3 réguas. Enquanto true, não saem as mensagens dos dias seguintes nem vai ninguém sozinho para Perdido
+// por falta de resposta. Continuam: o 1º dia do lead novo, os lembretes logo depois de uma resposta, quem faltou ou compareceu, o dia combinado e os avisos das 9h e das 17h
+const REGUA_PAUSADA = true;
+const daReguaPausada = d => REGUA_PAUSADA && !!d && !['f1', 'c1', 'c6'].includes(d.passo?.id) && d.perdido !== 'Faltou e não remarcou';
 async function seguirLista() {
   const leads = (await lerPrefixo('lead:')).filter(l => digitos(l.wa) && !l.optout && !['perdido', 'fora_perfil', 'fechou'].includes(l.etapa));
   const convs = await lerVarias(leads.map(l => `wa:conv:${digitos(l.wa)}`));
@@ -1076,8 +1080,9 @@ async function seguirVarrer(a, agora) {
   for (const x of lista) {
     try {
       const antes = seguirDecidir(x.l, x.conv, agora, a.modelos);
-      if (!antes || antes.passo && !(envia && saiu < SEGUIR_MAX && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
+      if (!antes || daReguaPausada(antes) || antes.passo && !(envia && saiu < SEGUIR_MAX && seguirVia(x.conv, agora))) continue; // sem mensagem grátis possível, não sai
       const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && seguirDecidir(l, conv, agora, a.modelos), via = d?.passo && seguirVia(conv, agora);
+      if (daReguaPausada(d)) continue;
       if (d?.perdido) {
         l.motivoPerda = d.perdido;
         setEtapa(l, 'perdido', `Perdido: ${d.perdido.replace(/^./, c => c.toLowerCase())}, 7 dias. Conversa arquivada`);
