@@ -1820,7 +1820,7 @@ function depoisDeResponder(tarefa) {
 // Aviso à Meta (lib/meta-evento.js), sempre depois de responder ao lead: se falhar, só fica anotado. A linha meta:evento:<clique>, criada antes de enviar, garante um aviso por clique
 const META_EVENTO = AUTO_PADRAO.metaEvento || {};
 async function metaAvisar(ficha) {
-  if (!META_EVENTO.ligado || !META_EVENTO.conjunto || !ficha.escolheuPagarEm || ficha.metaEvento) return;
+  if (!META_EVENTO.ligado || !META_EVENTO.conjunto || !ficha.pixCartaoEm || ficha.metaEvento) return;
   await depoisOuAgora(async () => {
     await espera(20000); // as mensagens dele saem primeiro
     const l = await ler(`lead:${ficha.id}`), ev = l && !l.metaEvento && metaEvento(l, await ler(`wa:conv:${digitos(l.wa)}`), WABA_ID, Date.now());
