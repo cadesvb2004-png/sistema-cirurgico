@@ -17,7 +17,7 @@ const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, 
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
-const { PERIODOS, voltaId, soCortesia, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
+const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
 const { roteiroReceber, roteiroComPergunta } = require('../lib/roteiro.js');
 const { tratTrocar } = require('../lib/tratamento.js');
@@ -506,6 +506,7 @@ async function pontuaisRodar(agora) {
     if (p.reguaVer) { // só leitura: o que a régua fará, hora a hora, com cada lead parado. Sem nome nem telefone
       const n = { total: {}, exame: [] };
       try {
+        n.guardadas = await tarefasGuardar(agora);
         const a = autoCfg(await lerCfg()), lista = await seguirLista(), H1 = 3600000, F = require('../fases.js'), { soCoroa: coroa } = require('../lib/madrugada.js');
         const quando = []; // 3 horas por dia bastam, e a conta não prende o servidor
         for (let t = Math.ceil(agora / H1) * H1; t < agora + 9 * DIA; t += H1) { const h = horaBrasilia(t); if ([9, 14, 19].includes(h)) quando.push([t, h, diaBrasilia(t).slice(8)]); }
@@ -525,6 +526,7 @@ async function pontuaisRodar(agora) {
           const sims = [simula(l, conv)], dd = t => t ? Number(((agora - t) / DIA).toFixed(1)) : null;
           sims.forEach((s, i) => { for (const x of s.split(', ')) { const k = `${i} ${x}`; n.total[k] = (n.total[k] || 0) + 1; } });
           const R = reguaDe(l, conv, ms).regua, kr = 'regua ' + R; n.total[kr] = (n.total[kr] || 0) + 1;
+          const ac = require('../lib/retorno.js').combinado(conv); if (ac) (n.acordo ||= []).push([String(l.id).slice(-5), l.etapa, ac.recusou ? 'recusou' : diaBrasilia(ac.ate).slice(5) + (ac.ate > agora ? '' : ' passou'), l.retorno ? 'ret' : '', sims[0]].join(' '));
           if (sims[0] === 'nada' || p.lista) n.exame.push(['r' + R, String(l.id).slice(-5), l.etapa, F.faseDe(l, conv), F.calorDe(l, conv).cor, noiteAssumida(conv) ? 'mao' : conv.noite?.livre ? 'verde' : 'auto', coroa(conv) ? 'coroa' : '', ult?.de === 'paciente' ? 'dele' : ult?.auto ? 'robo' : 'mao', ult?.status || '', dd(conv.ultimaRecebidaEm), dd(ult?.em), dd(hum?.em), F.vezDe(l, conv, agora)?.motivo || '', ...sims].join('|'));
         }
         n.modelos = Object.fromEntries(Object.entries(await modelosStatus()).map(([k, v]) => [k, v.st + (v.motivo ? ' ' + v.motivo : '')]));
@@ -1019,9 +1021,23 @@ async function seguirLista() {
   const convs = await lerVarias(leads.map(l => `wa:conv:${digitos(l.wa)}`));
   return leads.map(l => ({ l, conv: parse(convs.get(`wa:conv:${digitos(l.wa)}`) ?? null) })).filter(x => x.conv);
 }
+// Mensagem que o doutor deixou marcada para um dia vale como dia combinado, mesmo que o lead tenha perdido essa marca
+async function tarefasGuardar(agora) {
+  const rows = await supa(`/images?select=data,created_at&key=like.${encodeURIComponent('tarefa:')}%25&created_at=gt.${agora}&created_at=lt.${agora + 366 * DIA}&limit=200`) || [];
+  let n = 0;
+  for (const t of rows.map(r => parse(r.data))) {
+    if (t?.st !== 'agendada' || t.tipo !== 'mensagem' || t.sistema || !t.leadId) continue;
+    const l = await ler(`lead:${t.leadId}`);
+    if (!l || l.pid || l.retorno && !l.retorno.avisado) continue;
+    l.retorno = { em: t.em, dito: true, tarefa: t.id, ...(t.sempre ? { sempre: true } : {}) };
+    await gravar(`lead:${l.id}`, l, l.criadoEmMs); n++;
+  }
+  return n;
+}
 async function seguirVarrer(a, agora) {
   const hora = horaBrasilia(agora);
   if (hora < SEGUIR_INI || hora >= SEGUIR_FIM) return;
+  await tarefasGuardar(agora);
   const lista = (await seguirLista()).sort((x, y) => (x.conv.gratisAte || Infinity) - (y.conv.gratisAte || Infinity)), envia = !(a.semModelo || []).includes(diaBrasilia(agora));
   const status = await modelosStatus().catch(e => { console.error('modelos', e.message); return null; }); // null: a Meta não respondeu, então os modelos ficam para a próxima hora
   let saiu = 0; // no máximo SEGUIR_MAX mensagens por hora: as respostas não chegam todas juntas, e o agendador não fica preso
@@ -1107,7 +1123,7 @@ async function tarefaCumprir(t, versao, agora, forcar) {
   const parou = t.st === 'rodando'; // a função caiu no meio: não dá para saber se a mensagem saiu, então não repete
   if (!await tarefaMudar(t.id, versao, { ...t, st: 'rodando' }, agora + 10 * 60000)) return null;
   const conv = await ler(`wa:conv:${t.wa}`), l = t.leadId ? await ler(`lead:${t.leadId}`) : null;
-  const d = parou ? { avisar: 'O envio parou no meio. Confira na conversa se a mensagem saiu.' } : tarefaDecidir(t, conv, l, agora, soCortesia, forcar);
+  const d = parou ? { avisar: 'O envio parou no meio. Confira na conversa se a mensagem saiu.' } : tarefaDecidir(t, conv, l, agora, soGentil, forcar);
   let fim;
   if (d.cancelar) fim = { st: 'cancelada', porque: d.cancelar };
   else if (d.enviar) {
@@ -2082,8 +2098,9 @@ async function receber(value) {
           aviso.titulo = '↩️ Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
         }
       }
-      else if (l.etapa === 'sem_resposta' || l.etapa === 'contatar' && !soCortesia(conv.msgs.find(x => x.id === m.id) || {}) || (!noFiltro && l.etapa === 'novo')) setEtapa(l, l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : noiteAssumida(conv) ? 'manual' : 'conversa', 'Respondeu no WhatsApp'); // quem já tem orçamento volta para a negociação
-      if (l.retorno && !l.retorno.sempre && !soCortesia(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno; // voltou a falar antes do dia combinado
+      else if (l.etapa === 'sem_resposta' || l.etapa === 'contatar' && !soGentil(conv.msgs.find(x => x.id === m.id) || {}) || (!noFiltro && l.etapa === 'novo')) setEtapa(l, l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : noiteAssumida(conv) ? 'manual' : 'conversa', 'Respondeu no WhatsApp'); // quem já tem orçamento volta para a negociação
+      // Voltou a falar antes do dia combinado. O dia marcado pelo doutor (tarefa) continua: só ele cancela, e na hora a tarefa confere a conversa
+      if (l.retorno && !l.retorno.sempre && (!l.retorno.tarefa || /^pan\d{10}/.test(l.retorno.tarefa)) && !soGentil(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno;
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima

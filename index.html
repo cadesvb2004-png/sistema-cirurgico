@@ -22811,7 +22811,36 @@ function mktTexto(l, passo) {
   return t;
 }
 function mktNumeroWa(f) { let d = String(f || '').replace(/\D/g, ''); if (!d) return ''; if (d.length <= 11) d = '55' + d; return d; }
+// Esta mensagem ainda faz sentido depois da última conversa? '' = sim; senão, o motivo (Dr. Cádes, 29/12/2026: não mandar nada a quem já conversou ou combinou um dia)
+function mktNaoCabe(l, quando) {
+  const c = mktConvDe(l), agora = Date.now();
+  if (l.optout) return 'Pediu para não receber mensagens';
+  if (l.retorno?.em > agora && !l.retorno.avisado) return `Combinou falar em ${mktRetornoDia(l)}`;
+  if (!c) return l.wa && !mktWa.convs.length ? 'A conversa ainda não foi lida' : '';
+  const msgs = (c.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = msgs[msgs.length - 1], ac = Retorno.combinado(c);
+  if (ac?.recusou) return 'Disse que não quer, ou vocês já se despediram';
+  if (ac?.ate > agora) return `Disse que volta a falar. Espere até ${new Date(ac.ate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`;
+  if (ult?.de === 'paciente') return 'Escreveu por último: responda pela conversa';
+  if (ult && ult.em > (quando || 0)) return 'Vocês já conversaram depois que esta mensagem foi marcada';
+  if (['novo', 'conversando', 'valor', 'raiox'].includes(mktVer(l).fase)) return 'O lembrete deste contato já sai sozinho pelas réguas';
+  return '';
+}
+const _mktInsiste = {};
+// Lê de novo o lead e a conversa no banco antes de mandar. false: não manda agora
+async function mktConferir(id, passoId) {
+  const rows = await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + id)}&limit=1`), novo = rows?.[0] && (typeof rows[0].data === 'string' ? JSON.parse(rows[0].data) : rows[0].data);
+  if (novo) { const i = mkt.leads.findIndex(x => x.id === id); if (i >= 0) mkt.leads[i] = novo; }
+  await mktWaCarregar();
+  const l = mkt.leads.find(x => x.id === id), p = l && mktPassos(l).find(x => x.id === passoId);
+  const porque = l && mktNaoCabe(l, p ? (l.etapaEm || l.criadoEmMs || 0) + p.apos * 3600000 : 0), k = id + passoId;
+  if (!porque || Date.now() - (_mktInsiste[k] || 0) < 15000) { delete _mktInsiste[k]; return true; }
+  _mktInsiste[k] = Date.now();
+  toast(`Não enviei. ${porque}. Para mandar mesmo assim, toque de novo.`, 'warning');
+  mktRender();
+  return false;
+}
 async function mktEnviarPasso(id, passoId) {
+  try { if (!await mktConferir(id, passoId)) return; } catch (e) { toast('Não consegui conferir a conversa, então não enviei: ' + e.message, 'danger'); return; }
   const l = mkt.leads.find(x => x.id === id);
   if (!l) return;
   const p = mktPassos(l).find(x => x.id === passoId);
@@ -22819,7 +22848,6 @@ async function mktEnviarPasso(id, passoId) {
   if (!p || !num) { toast(num ? 'Mensagem não encontrada' : 'Lead sem WhatsApp', 'warning'); return; }
   if (mktWaAtiva()) {
     // WhatsApp oficial: só texto livre dentro das 24 h depois da última mensagem do paciente
-    await mktWaCarregar().catch(() => {});
     const c = mktWaConvDoLead(l);
     if (!mktWaJanelaAberta(c)) { toast('Passaram 24 h da última mensagem dele: pela regra da Meta só vai com modelo aprovado. Pule esta mensagem por enquanto.', 'warning'); return; }
     try { await SaveOverlay.durante('Enviando...', () => mktWaEnviar({ para: c.wa, texto: mktTexto(l, p), leadId: l.id, nome: c.nome, passo: p.id })); }
@@ -22845,7 +22873,7 @@ async function mktPularPasso(id, passoId) {
 }
 function mktPendentes() {
   const agora = Date.now();
-  return mkt.leads.map(l => ({ l, s: mktPassoAtual(l, agora) })).filter(x => x.s.vencido && x.l.fone)
+  return mkt.leads.map(l => ({ l, s: mktPassoAtual(l, agora) })).filter(x => x.s.vencido && x.l.fone && !mktNaoCabe(x.l, x.s.vencido.quando))
     .sort((a, b) => a.s.vencido.quando - b.s.vencido.quando);
 }
 // Linha no painel "WhatsApp para enviar agora" da agenda
@@ -22939,7 +22967,7 @@ function mktHtmlFunil() {
       <div class="mkt-col-quem">${e.quem}</div>
       <div class="mkt-col-corpo">${doEt.map(l => {
         const s = mktPassoAtual(l, agora), v = mktVer(l), t = MKT_TEMP[v.cor];
-        const reg = s.vencido ? `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
+        const reg = s.vencido ? mktNaoCabe(l, s.vencido.quando) ? '' : `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
           : s.proximo ? `<div class="mkt-card-reg">Próxima: ${escapeHtml(s.proximo.titulo)} ${mktQuandoTxt(s.proximo.quando)}</div>`
           : s.optout ? `<div class="mkt-card-reg fim">Pediu para não receber mensagens</div>` : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
         const nota = e.id === 'perdido' ? l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : ''
@@ -23124,7 +23152,7 @@ function mktAbrirLead(id) {
     ${passos.length ? passos.map(p => {
       const e = env[p.id], quando = base + p.apos * 3600000;
       const st = e === 'pulado' ? '<span class="mkt-pass pulado">pulada</span>' : e ? `<span class="mkt-pass ok">enviada ${new Date(e).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>`
-        : quando <= Date.now() ? '<span class="mkt-pass vence">enviar hoje</span>' : `<span class="mkt-pass">${mktQuandoTxt(quando)}</span>`;
+        : quando <= Date.now() ? mktNaoCabe(l, quando) ? '<span class="mkt-pass pulado">não precisa</span>' : '<span class="mkt-pass vence">enviar hoje</span>' : `<span class="mkt-pass">${mktQuandoTxt(quando)}</span>`;
       return `<div class="fx-msgline"><span>${escapeHtml(p.titulo)}</span>${st}
         <button onclick="mktEnviarPasso('${l.id}','${p.id}');setTimeout(()=>mktAbrirLead('${l.id}'),300)" style="${PF_BTN_SEC}padding:5px 9px;font-size:9px;" title="${escapeHtml(mktTexto(l, p))}">${e && e !== 'pulado' ? 'Enviar de novo' : 'Enviar agora'}</button></div>`;
     }).join('') : `<div class="form-hint">${l.etapa === 'confirmado' ? 'As confirmações saem pela agenda (2 dias antes e véspera).' : 'Esta etapa não tem mensagens automáticas.'}</div>`}
@@ -23310,7 +23338,7 @@ function mktHtmlEnviar() {
       <button onclick="mktEnviarPasso('${l.id}','${s.vencido.id}')" style="${PF_BTN_PRI}padding:7px 12px;">Enviar no WhatsApp</button>
     </div>`).join('') || '<div class="fx-vazio" style="padding:10px 0;">Nada para enviar agora.</div>'}
   </div>
-  <div class="form-hint">O botão abre a conversa no WhatsApp com o texto pronto: confira e toque em enviar. Se o lead responder, mova o cartão de etapa no Funil e a régua daquela etapa para sozinha.
+  <div class="form-hint">Antes de aparecer aqui, cada contato tem a última conversa conferida. Ficam de fora: quem combinou um dia, quem disse que volta, quem já conversou com você depois, quem não quer mais e quem já recebe os lembretes automáticos. Ao tocar em enviar, a conversa é lida de novo.
   Fotos e vídeos: o link (YouTube, Instagram, Drive) vai no fim do texto; na Fase 2 o vídeo vai como arquivo.</div>`;
 }
 
@@ -25524,6 +25552,7 @@ function mktAgendaMudou() {
 
 </script>
 <script src="/confirmacao.js"></script>
+<script src="/lib/retorno.js"></script>
 <script src="/fases.js"></script>
 <script src="/sua-vez.js"></script>
 <script src="/corretor.js"></script>
