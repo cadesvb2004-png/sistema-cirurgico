@@ -12,10 +12,10 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, PLANO } = require('../lib/madrugada.js');
+const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
 const { desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
-const { diaDe, retornoDito, retornoEm, retornoComo } = require('../lib/retorno.js');
+const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilEscolher, dddFora, perfilPularPrazo, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilAntes, perfilResposta, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
@@ -23,7 +23,7 @@ const { roteiroReceber, roteiroComPergunta } = require('../lib/roteiro.js');
 const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, panPerguntou, panEscolha, panDaIA, panQuandoLembrar, panDecidir, panPedido } = require('../lib/panoramica.js');
-const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
+const { NOSSAS, despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { maoDecidir } = require('../lib/mao.js');
 const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, deAjuda, sumiuAjudaResposta } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
@@ -1941,6 +1941,8 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     if (r.identidade === 'sala' && !jaTemEndereco(conv)) await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: 'local' }, soOEndereco(n)).catch(e => console.error('ia', e.message));
     return;
   }
+  // Cinto de segurança: a pessoa recusou ou se despediu de um jeito que a regra não conhece e a resposta ia falar de preço. Vai a despedida (Dr. Cádes, 30/12/2026)
+  if (!r?.desfecho && !noMotivo && pareceRecusa(conv.msgs.find(x => x.id === msgId)?.texto) && !FALA_DE_PRECO.test(semAcento(conv.msgs.find(x => x.id === msgId).texto).toLowerCase()) && (r?.partes || []).some(p => /R\$|parcel|boleto/i.test(p.texto || p.interativo?.texto || ''))) r = { id: 'semint', desfecho: { motivo: 'Não tem interesse' }, partes: noiteMensagem(n, 'semint', [], dia) };
   if (r?.desfecho) r.desfecho = comMotivo(conv, r.desfecho);
   if (r?.nada) { // não pede resposta, mas também não diz se quer continuar: daqui a pouco o sistema pergunta
     conv = await atualizarConv(ck, c => { if (!valeAinda(c)) return false; c.noite = { ...(c.noite || {}), nada: msgId }; });
@@ -2151,7 +2153,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false, pedeMotivo = false, voltou = false, fora = false;
+    let filtroManda = false, recusou = false, dispensa = '', pedeMotivo = false, voltou = false, fora = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -2180,11 +2182,28 @@ async function receber(value) {
       pedeMotivo = aCfg.ativo && !conv.filtro && querMotivo(conv, l, conv.msgs.find(x => x.id === m.id), cfg);
       if (pedeMotivo && (caroAchou(conv, conv.msgs.find(x => x.id === m.id)) || caroEscolha(conv, conv.msgs.find(x => x.id === m.id)) === 'caroencerrar')) pedeMotivo = false; // já disse que é o preço, ou encerrou depois do orçamento
       fora = semPerfil(conv, l);
+      // "Por enquanto não. Obrigado": uma despedida curta e mais nada (recusaDita, em lib/retorno.js). Vale para as nossas mensagens de retorno, mesmo se a clínica assumiu a conversa, e para o atendimento automático
+      if (!fora && aCfg.ativo && !conv.filtro && !l.pid && !l.optout) {
+        const dita = conv.msgs.find(x => x.id === m.id), antes = conv.msgs.filter(x => x !== dita && x.status !== 'failed' && x.tipo !== 'reaction'), nossa = antes.filter(x => x.de === 'clinica').pop();
+        const como = recusaDita(conv, dita), doRetorno = !!nossa?.auto && !nossa.noite && !!nossa.passo;
+        if (como && (doRetorno || (madrugada || botaoAuto || conv.noite?.ligado) && (noiteAtende(conv, l) || l.etapa === 'perdido' && !noiteAssumida(conv)))) {
+          const dele = antes.slice(antes.indexOf(nossa) + 1).filter(x => x.de === 'paciente');
+          dispensa = nossa.passo === 'recusa' || NOSSAS.includes(nossa.noite) || dele.some(x => recusaDita(conv, x)) ? 'calado' : como; // já nos despedimos: não repete
+          pedeMotivo = false;
+        }
+      }
       if (fora) {
         pedeMotivo = false;
         const dito = semAcento(String(r.texto || '')).toLowerCase();
         aviso.mudo = !MUDOU_CONDICAO.test(dito) || /\bnao\b/.test(dito);
         if (!aviso.mudo) aviso.texto = `Tinha restrição e não tinha avalista. Agora escreveu: ${String(r.texto).slice(0, 200)}`;
+      } else if (dispensa) {
+        aviso.mudo = true;
+        if (dispensa === 'fim' && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'qualificado', 'pan_solicitada'].includes(l.etapa)) {
+          l.motivoPerda = 'Não tem interesse';
+          setEtapa(l, 'perdido', `Perdido: escreveu "${String(r.texto).slice(0, 200)}". Conversa arquivada`);
+          l.arquivadoEm = l.etapaEm;
+        }
       } else if (!pedeMotivo && ['modelo|nao', 'interesse|nao', 'seguir|fim'].includes(r.botao) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'qualificado', 'pan_solicitada', 'perdido'].includes(l.etapa)) { // tocou em "Não, obrigado" ou "Não tenho interesse"
         recusou = ['interesse|nao', 'seguir|fim'].includes(r.botao) && l.etapa !== 'perdido';
         l.motivoPerda = 'Não tem interesse';
@@ -2215,7 +2234,7 @@ async function receber(value) {
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
       const nunca = !conv.noite && !conv.msgs.some(x => x.de === 'clinica'), faz = quando - conversaram;
-      if (aCfg.ativo && (madrugada || botaoAuto) && !conv.filtro && !conv.noite?.manual && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
+      if (aCfg.ativo && (madrugada || botaoAuto) && !dispensa && !conv.filtro && !conv.noite?.manual && !voltou && !l.pid && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) && (nunca || conversaram && aCfg.recomecar > 0 && faz > aCfg.recomecar * DIA)) {
         leadNovo = true;
         if (!nunca) conv.recomeco = quando;
         aviso.titulo = '🆕 Voltou a chamar: ' + (l.nome || conv.nome || foneBonito(wa));
@@ -2256,19 +2275,19 @@ async function receber(value) {
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
     const recebida = conv.msgs.find(x => x.id === m.id), deLembrete = sumiuAjudaResposta(conv, recebida), msgNova = panEncerra(conv, recebida) ? { ...recebida, botao: 'n|fimpan' } : deLembrete ? { ...recebida, botao: deLembrete } : recebida, toque = /^[np]\|/.test(msgNova?.botao || '');
     const manual = !!conv.noite?.manual, peloBotao = botaoAuto || !!conv.noite?.ligado && aCfg.ativo; // quem uma pessoa já atende fica de fora em noiteAtende
-    const volta = !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
+    const volta = !dispensa && !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
     // Recebeu o pedido da panorâmica e respondeu que dia vai fazer, ou se já fez. O celular só toca quando já fez
     const noFim = panFechou(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()), tocouFim = ['pan|duvida', 'pan|tchau'].includes(msgNova.botao);
     const daRegua = l.pan?.enviadoEm && (/^pan\|(feito|naofiz)$/.test(msgNova.botao || '') || !msgNova.botao && panPerguntou(conv)); // régua 4: vale também se a clínica assumiu a conversa ou mudou a etapa
-    let pan = aCfg.ativo && !leadNovo && !l.optout && (daRegua || (!manual || tocouFim) && l.etapa === 'pan_solicitada') ? panEscolha(conv, msgNova, panVagaDe(l, nCfg), Date.now()) : null;
+    let pan = !dispensa && aCfg.ativo && !leadNovo && !l.optout && (daRegua || (!manual || tocouFim) && l.etapa === 'pan_solicitada') ? panEscolha(conv, msgNova, panVagaDe(l, nCfg), Date.now()) : null;
     if (pan?.duvida && !iaLigada(cfg)) pan = null;
     if (pan?.duvida) aviso.mudo = true; // a IA lê depois de gravar (panLerComIA)
     else if (pan) { aviso.texto = panAnotar(l, pan); aviso.mudo = !pan.feito && !(pan.pergunta && manual); }
     // Perguntamos se ainda tem dúvida: a que ele escrever é o automático que responde, mesmo se o pedido saiu pela mão da clínica
     if (!manual && !l.pid && !l.optout && l.etapa === 'pan_solicitada' && (pan?.pergunta || !pan && msgNova.tipo === 'text' && (noFim && !soCortesia(msgNova) || recebeuPedido(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()) && (noiteValorExame(conv, msgNova.texto) || noiteQual(conv, msgNova.texto) === 'fenelonplano')))) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 };
     // Respondeu ao convite para um dia certo (lib/convite.js)
-    const disse = aCfg.ativo && !leadNovo && !pan && !pedeMotivo && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
+    const disse = !dispensa && aCfg.ativo && !leadNovo && !pan && !pedeMotivo && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
     const convite = disse ? conviteSeguir(conv.noite.convite, disse, l.nome || conv.nome) : null;
     if (convite) {
       const d = conv.noite.convite.d;
@@ -2283,10 +2302,12 @@ async function receber(value) {
     const acabou = !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && semSaidaAgora(conv, msgNova);
     // Já escolheu como pagar e tocou em Encerrar: só a despedida, e daqui a 24 horas a pergunta (lib/despedida.js)
     const despede = !acabou && !convite && !pan && !volta && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) && despediu(conv, msgNova) && caroEscolha(conv, msgNova) !== 'caroencerrar';
+    if (dispensa === 'calado') pedeMotivo = false;
+    else if (dispensa) { recusou = true; hist(l, dispensa === 'duvida' ? 'Disse que não tem mais dúvidas: o sistema se despediu' : `Não quer agora: "${String(r.texto).slice(0, 200)}". O sistema se despediu`); if (dispensa !== 'duvida') await semLembretes(digitos(wa)); }
     const naoAgora = msgNova.botao === 'seguir|nao' && aCfg.ativo; // "Agora não" numa mensagem de follow-up (lib/seguir.js): só agradece
     if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
     const semInteresse = msgNova.botao === 'seguir|fim' && aCfg.ativo; // "Não tenho interesse": agradece, e já foi para Perdido acima
-    const quieto = naoAgora || semInteresse || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
+    const quieto = !!dispensa || naoAgora || semInteresse || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     if (acabou || despede || quieto) pedeMotivo = false;
     // O roteiro não pula perguntas e trata de um tratamento por vez (lib/roteiro.js e lib/tratamento.js)
     const rot = !acabou && !despede && !quieto && !convite && !pan && !volta && !pedeMotivo && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
@@ -2467,8 +2488,8 @@ async function receber(value) {
     const temPlano = conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type);
     const tarefa = f => iaTarefas.push(Object.assign(f, m.type === 'reaction' ? {} : { de: m.id })); // o que sair daqui responde a esta mensagem
     if (recusou || volta || convite || pan || noiteMsg || temPlano || perfil?.ddd) tarefa(async () => {
-      if (recusou && !l.optout && aCfg.recusa) {
-        try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(aCfg.recusa, conv.nome, cfg, aCfg)); }
+      if (recusou && !l.optout && aCfg.recusa) { // 'duvida': "Alguma dúvida?", "Por enquanto não, obrigado"
+        try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(dispensa === 'duvida' ? aCfg.semDuvida || aCfg.recusa : aCfg.recusa, conv.nome, cfg, aCfg)); }
         catch (e) { console.error('recusa', e.message); }
       }
       if (volta) {
