@@ -171,7 +171,7 @@
     {
       "id": "pfentendi",
       "titulo": "Perguntas iniciais: escreveu algo da pergunta anterior (\"unitário\"). Mostra que entendeu e repete a pergunta",
-      "texto": "Entendi que você {entendido}\n\nAgora eu preciso que você aperte um dos botões abaixo"
+      "texto": "Entendi que você {entendido}"
     },
     {
       "id": "pfconfirma",
