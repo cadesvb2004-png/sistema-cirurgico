@@ -624,6 +624,22 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
       continue;
     }
+    if (p.maoVer) { // só lê: por que o lembrete de quem não respondeu à clínica saiu ou não. Sem nome, telefone nem texto
+      const n = { casos: [] };
+      try {
+        const a = autoCfg(await lerCfg()), F = require('../fases.js'), { maoEspera } = require('../lib/mao.js'), { combinado } = require('../lib/retorno.js');
+        const linhas = (await supa(`/images?select=key&key=like.${encodeURIComponent('auto:')}%25&limit=1000`) || []).map(r => r.key), convs = await lerPrefixo('wa:conv:');
+        for (const c of convs) {
+          const x = leads.find(y => y.id === c.leadId), ms = (c.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], minha = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
+          if (!x || !minha || minha.em < p.maoVer || p.nome && ![x.nome, c.nome].some(t => p.nome.test(t))) continue;
+          const t = String(minha.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), h = e => e ? new Date(e - 3 * 3600000).toISOString().slice(5, 16) : null, d = maoDecidir(c, x, a, agora, horaBrasilia), s = seguirDecidir(x, c, agora);
+          n.casos.push({ etapa: x.etapa, fase: F.faseDe(x, c), minha: h(minha.em), tipo: minha.tipo, status: minha.status, passo: minha.passo || '', dele: h(c.ultimaRecebidaEm), ultDe: ult.de, ultAuto: !!ult.auto, ultLembrete: ult.lembrete || '', assumida: noiteAssumida(c), pid: !!x.pid, filtro: !!c.filtro, retorno: x.retorno ? (x.retorno.avisado ? 'avisado' : 'marcado') : '', combinado: Object.keys(combinado(c) || {}).join(),
+            pergunta: /\?/.test(t), fico: /disposicao|aguard|por nada|de nada|obrigad|qualquer duvida|so chamar|so me chamar/.test(t), tchau: /boas festas|feliz|boa viagem|bom descanso|ate (mais|logo|breve|amanha)|tchau|nos procure|combinado/.test(t), espera: maoEspera(c, x, agora) || 'nada', decide: d.fim ? 'fim' : d.espera ? 'espera' : 'manda', regua: s?.passo?.id || s?.perdido || '', linhas: linhas.filter(k => k.endsWith(digitos(c.wa))).map(k => k.split(':').slice(0, -1).join(':')) });
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: 'conferido', em: agora, n }, agora);
+      continue;
+    }
     if (p.chaveNova) { // só conta: o que chegou e saiu no WhatsApp desde a troca da chave
       const n = { recebidas: 0, enviadas: {} };
       for (const c of await lerPrefixo('wa:conv:')) for (const x of c.msgs || []) if (x.em >= p.chaveNova) { if (x.de === 'paciente') n.recebidas++; else n.enviadas[x.status || 'enviada'] = (n.enviadas[x.status || 'enviada'] || 0) + 1; }
