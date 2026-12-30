@@ -932,13 +932,8 @@
     },
     {
       "id": "carotchau",
-      "titulo": "Achou caro e tocou em Encerrar depois do convite para pesquisar (vai para Perdido)",
+      "titulo": "Achou caro e, depois da comparação, tocou em Encerrar (vai para Perdido) ou disse que vai pesquisar (não vai)",
       "texto": "Obrigado pelo seu contato{nome}! Ficamos à disposição"
-    },
-    {
-      "id": "caropesquisar",
-      "titulo": "Achou caro, ouviu a comparação e respondeu: convida a pesquisar os materiais",
-      "texto": "Fique à vontade para pesquisar e fazer outros orçamentos\n\nSó peço uma coisa: antes de fechar, pesquise quais materiais serão utilizados no seu tratamento. Se encontrar um valor menor, desconfie"
     },
     {
       "id": "caro",
