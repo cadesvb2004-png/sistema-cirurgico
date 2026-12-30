@@ -60,6 +60,15 @@
       60
     ],
     "negociacao": 60,
+    "mao": {
+      "min": [30, 30],
+      "maximoPorDia": 4,
+      "textos": {
+        "pergunta": "Conseguiu ver a minha pergunta?",
+        "mensagem": "Conseguiu ver a minha mensagem?",
+        "segundo": "Quando puder, me responda por aqui\n\nSe for mais fácil, pode mandar um áudio"
+      }
+    },
     "perder": 10,
     "motivo": 60,
     "textos": {

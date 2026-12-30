@@ -24,6 +24,7 @@ const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, panPerguntou, panEscolha, panDaIA, panQuandoLembrar, panDecidir, panPedido } = require('../lib/panoramica.js');
 const { despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
+const { maoDecidir } = require('../lib/mao.js');
 const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, deAjuda, sumiuAjudaResposta } = require('../lib/sumiu.js');
 const { conviteBotoes, conviteResposta, conviteSeguir, primeiro } = require('../lib/convite.js');
 const { maisVezesAte, caroMaisVezes, abrirMaisVezes, entradaParcelada, caroEntrada, caroAbrirEntrada, caroInicio, caroAchou, caroAbrir, caroEscolha, caroSeguir, caroPedido, caroOpcoes, caroUltimoCaso, caroBotoes } = require('../lib/caro.js');
@@ -909,7 +910,7 @@ async function pontuaisRodar(agora) {
           setEtapa(l, 'perdido', `Perdido: ${p.perder}. Conversa arquivada`);
           l.arquivadoEm = l.etapaEm;
           await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-          for (const k of ['', 'sumiu:', 'volta:', 'pan:', 'desp:']) await supa(`/images?key=eq.${encodeURIComponent(`auto:${k}${digitos(l.wa)}`)}`, { method: 'DELETE' });
+          for (const k of ['', 'sumiu:', 'volta:', 'pan:', 'desp:', 'mao:']) await supa(`/images?key=eq.${encodeURIComponent(`auto:${k}${digitos(l.wa)}`)}`, { method: 'DELETE' });
           st = 'perdido';
         } else if (agora - (conv.ultimaRecebidaEm || 0) > DIA - 60000) st = 'passou das 24 h';
         else {
@@ -1227,6 +1228,7 @@ async function soEsperando(rows, a, agora) {
     if (!conv) continue;
     let espera;
     if (key.startsWith('auto:sumiu:')) espera = sumiuDecidir(st, conv, a, agora, t => autoNaJanela(a, t), horaBrasilia).espera;
+    else if (st.mao) espera = maoDecidir(conv, l, a, agora, horaBrasilia).espera;
     else if (st.volta) espera = voltaDecidir(st, conv, agora).espera;
     else if (st.pan === 'falta') espera = agora < st.em;
     else if (st.pan) { const d = panDecidir(st, conv, l, agora, a); espera = d.espera || !d.fim && !panNaJanela(st, a, agora); }
@@ -1349,17 +1351,39 @@ function aplicarDesfecho(l, d) {
 async function sumiuMarcar(conv, leadId) {
   if (leadId && sumiuOnde(conv)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
 }
+// ---------- A clínica escreveu à mão e ele não respondeu (lib/mao.js): 30 minutos e mais 30. Linha auto:mao:<numero>, refeita a cada mensagem da clínica ----------
+const maoMarcar = conv => gravar(`auto:mao:${digitos(conv.wa)}`, { mao: true, wa: digitos(conv.wa), leadId: conv.leadId });
+async function maoLinha(row, st, a, agora) {
+  const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, ck = `wa:conv:${st.wa}`, conv = await ler(ck), l = await ler(`lead:${st.leadId}`);
+  const d = maoDecidir(conv, l, a, agora, horaBrasilia);
+  if (d.espera) return false;
+  if (d.fim) { await supa(versao, { method: 'DELETE' }); return false; }
+  // Reserva antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
+  const reservou = await supa(versao, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify(st), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
+  if (!reservou?.length) return false;
+  let falha = '';
+  try { await enviar({ para: st.wa, leadId: st.leadId, auto: true, lembrete: 'h' + (d.vez + 1), texto: d.texto }); }
+  catch (e) { falha = e.message; await supa(`/images?key=eq.${encodeURIComponent(row.key)}`, { method: 'DELETE' }).catch(() => {}); } // não fica tentando de novo
+  const x = await ler(`lead:${st.leadId}`);
+  if (x) { hist(x, falha ? `O lembrete da sua mensagem não saiu: ${falha}` : `Não respondeu a sua mensagem: ${d.vez + 1}º lembrete`); await gravar(`lead:${x.id}`, x, x.criadoEmMs); }
+  return !falha;
+}
 // Uma vez por hora: quem parou nas últimas 3 horas e ficou sem a linha (a gravação falhou, ou parou antes de isto existir)
 async function sumiuVarrer(rows, a, agora) {
   const K = 'config:varredura-sumiu', hora = Math.floor(agora / 3600000), novas = [];
   if (!a.sumiu.ligado || horaFeita[K] === hora) return novas;
   const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
-  const v = 2; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
+  const v = 3; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
   if (row && parse(row.data)?.hora === hora && parse(row.data).v === v) { horaFeita[K] = hora; return novas; }
   const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora, v }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
     : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora, v }), created_at: agora }) });
   if (!reservou?.length) return novas;
-  const olhar = (await lerPrefixo('lead:')).filter(x => digitos(x.wa) && sumiuEtapa(x) && agora - (x.ultimaMsgEm || 0) <= 3 * 3600000 && !rows.some(r => r.key === `auto:sumiu:${digitos(x.wa)}`));
+  const recentes = (await lerPrefixo('lead:')).filter(x => digitos(x.wa) && agora - (x.ultimaMsgEm || 0) <= 3 * 3600000), olhar = recentes.filter(x => sumiuEtapa(x) && !rows.some(r => r.key === `auto:sumiu:${digitos(x.wa)}`));
+  const aMao = recentes.filter(x => !rows.some(r => r.key === `auto:mao:${digitos(x.wa)}`)), convsMao = await lerVarias(aMao.map(x => `wa:conv:${digitos(x.wa)}`));
+  for (const x of aMao) {
+    const conv = parse(convsMao.get(`wa:conv:${digitos(x.wa)}`) ?? null);
+    if (conv?.leadId === x.id && maoDecidir(conv, x, a, agora, horaBrasilia).fim !== true) await maoMarcar(conv).catch(e => console.error('mao', e.message)); // entra no próximo minuto
+  }
   const vistasAgora = await lerVarias(olhar.map(x => `wa:conv:${digitos(x.wa)}`));
   for (const x of olhar) {
     const wa = digitos(x.wa), key = `auto:sumiu:${wa}`, conv = parse(vistasAgora.get(`wa:conv:${wa}`) ?? null);
@@ -1705,6 +1729,7 @@ const soRecomeco = conv => conv?.recomeco ? { ...conv, msgs: conv.msgs.filter(x 
 async function autoLinha(row, cfg, a) {
   const st = parse(row.data), agora = Date.now();
   if (!st) return false;
+  if (st.mao) return maoLinha(row, st, a, agora);
   if (st.volta) return voltaLinha(row, st, cfg, a, agora);
   if (st.pan) return panLinha(row, st, cfg, a, agora);
   if (st.desp) return despedidaLinha(row, st, cfg, agora);
@@ -2661,6 +2686,7 @@ async function enviar(b) {
     return conv;
   });
   if (b.noite && !b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
+  if (b.auto !== true && conv.leadId) await maoMarcar(conv).catch(e => console.error('mao', e.message));
   if (b.auto !== true) await naoLidasApagar(conv.wa, em);
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
