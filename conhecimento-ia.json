@@ -3,7 +3,7 @@
   "maximoPorDia": 30,
   "lerRoteiro": true,
   "pessoa": "Recebi sua mensagem! Vou confirmar com o doutor e te respondo por aqui",
-  "taxasCartao": { "2": 7.18, "3": 8.56, "4": 9.44, "5": 10.52, "6": 11.17, "7": 12.08, "8": 12.14, "9": 12.19, "10": 12.23, "11": 12.29, "12": 12.35 },
+  "taxasCartao": { "2": 11.09, "3": 12.47, "4": 13.83, "5": 15.16, "6": 16.46, "7": 17.74, "8": 19, "9": 20.23, "10": 21.43, "11": 22.62, "12": 23.78 },
   "taxaBoleto": 2.15,
   "valores": {
     "implante": 700,

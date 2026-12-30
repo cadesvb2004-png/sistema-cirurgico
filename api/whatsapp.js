@@ -501,6 +501,13 @@ async function pontuaisRodar(agora) {
     try { await supa('/images', { method: 'POST', prefer: 'return=minimal', body: JSON.stringify({ key: K, data: JSON.stringify({ st: 'rodando', em: agora }), created_at: agora }) }); }
     catch { continue; } // outra chamada já pegou
     let st, id = '', ck = '', n;
+    if (p.precoVer) { // parcelas no cartão que a clínica mandou desde essa hora: só os valores
+      const ditas = [];
+      for (const c of await lerPrefixo('wa:conv:')) for (const x of c.msgs || []) if (x.de === 'clinica' && x.em >= p.precoVer)
+        for (const y of String(x.texto || '').matchAll(/\b\d{1,2}\s*(?:x|vezes) de R\$\s*[\d.,]*\d/g)) ditas.push([new Date(x.em).toISOString().slice(11, 19), y[0]]);
+      await gravar(K, { st: 'conferido', em: agora, n: { ditas: ditas.slice(0, 80), total: ditas.length } }, agora);
+      continue;
+    }
     if (p.preco) { // um preço da Tabela de valores (lib/taxas-cartao.js)
       const n = await trocarPreco(supa, p.preco).catch(e => ({ erro: e.message.slice(0, 120) }));
       await gravar(K, { st: n.trocou === 1 ? 'trocado' : 'falhou', em: agora, n }, agora);
