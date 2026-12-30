@@ -2127,6 +2127,7 @@ async function receber(value) {
   const iaTarefas = [];
   for (const m of value.messages || []) {
     const wa = m.from;
+    if (await bloqueio.descartar(wa)) continue; // contato bloqueado (lib/bloqueio.js)
     const nomePerfil = contatos.find(c => c.wa_id === wa)?.profile?.name || '';
     const quando = Number(m.timestamp) * 1000 || Date.now();
     const r = resumoMsg(m);
@@ -2753,6 +2754,7 @@ async function enviar(b) {
   const para = digitos(b.para);
   if (para.length < 10) throw new Error('Número inválido');
   const wa = para.length <= 11 ? '55' + para : para;
+  if (await bloqueio.bloqueado(wa)) throw new Error('Contato bloqueado. Para escrever, desbloqueie na ficha do lead');
   let corpo, resumo;
   if (b.template && b.template.nome) {
     const params = Array.isArray(b.template.params) ? b.template.params : [];
@@ -3016,6 +3018,11 @@ async function mandarPush(sub, dados) {
 }
 const pushChave = endpoint => 'push:sub:' + crypto.createHash('sha256').update(String(endpoint)).digest('hex').slice(0, 24);
 // Manda para todos os aparelhos cadastrados; aparelho que saiu (404/410) é apagado
+// Bloquear e desbloquear um contato, pela ficha do lead
+const bloqueio = require('../lib/bloqueio.js')({ supa, ler, gravar, atualizarConv, leadsDoFone, setEtapa, hist, avisarTelas, erroMeta, naoLidasApagar,
+  semLembretes: async wa => { await semLembretes(wa); await supa(`/images?key=eq.${encodeURIComponent(panChave(wa))}`, { method: 'DELETE' }); },
+  graphUrl: `${GRAPH}/${WA_PHONE_ID}/block_users`, token: WA_TOKEN });
+
 const telegram = require('../lib/telegram.js')({ ler, gravar });
 // naTela: é para a clínica chamar alguém. Além da notificação, fica um cartão na tela de quem está com o sistema aberto, em qualquer aparelho,
 // até alguém fechar ou abrir a conversa (Dr. Cádes, 28/12/2026). Linhas aviso:<tag>, lidas por mktAvisosConferir no index.html; valem 24 horas
@@ -3216,6 +3223,7 @@ module.exports = async (req, res) => {
         const x = await conversaAutomatico(digitos(b.automatico.wa), !!b.automatico.ligar);
         return res.status(x.erro ? 400 : 200).json(x);
       }
+      if (b.bloqueio) return res.status(200).json({ ok: true, ...(await bloqueio.trocar(b.bloqueio)) });
       if (b.perfil) return res.status(200).json({ ok: true, ...(await salvarPerfil(b.perfil)) });
       if (b.push) {
         const p = b.push;

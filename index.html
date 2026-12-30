@@ -14752,7 +14752,7 @@ async function fluxoConfirmar(a, mudou, manual) {
   if (!c) return falhou('ainda não há conversa com este número aqui no sistema.');
   if (!mktWaJanelaAberta(c)) return falhou('faz mais de 24 horas que ele não escreve, e a Meta cobraria pela mensagem.');
   const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-  if (l?.optout) return falhou('este paciente pediu para não receber mensagens.');
+  if (l?.optout) return falhou(l.bloqueado ? 'este contato está bloqueado.' : 'este paciente pediu para não receber mensagens.');
   let foi = 0;
   try {
     for (const texto of Confirmacao.partes(a, mudou)) {
@@ -22838,7 +22838,7 @@ function mktNumeroWa(f) { let d = String(f || '').replace(/\D/g, ''); if (!d) re
 // Esta mensagem ainda faz sentido depois da última conversa? '' = sim; senão, o motivo (Dr. Cádes, 29/12/2026: não mandar nada a quem já conversou ou combinou um dia)
 function mktNaoCabe(l, quando) {
   const c = mktConvDe(l), agora = Date.now();
-  if (l.optout) return 'Pediu para não receber mensagens';
+  if (l.optout) return l.bloqueado ? 'Contato bloqueado' : 'Pediu para não receber mensagens';
   if (l.retorno?.em > agora && !l.retorno.avisado) return `Combinou falar em ${mktRetornoDia(l)}`;
   if (!c) return l.wa && !mktWa.convs.length ? 'A conversa ainda não foi lida' : '';
   const msgs = (c.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = msgs[msgs.length - 1], ac = Retorno.combinado(c);
@@ -22993,7 +22993,7 @@ function mktHtmlFunil() {
         const s = mktPassoAtual(l, agora), v = mktVer(l), t = MKT_TEMP[v.cor];
         const reg = s.vencido ? mktNaoCabe(l, s.vencido.quando) ? '' : `<div class="mkt-card-reg vence">Enviar hoje: ${escapeHtml(s.vencido.titulo)}</div>`
           : s.proximo ? `<div class="mkt-card-reg">Próxima: ${escapeHtml(s.proximo.titulo)} ${mktQuandoTxt(s.proximo.quando)}</div>`
-          : s.optout ? `<div class="mkt-card-reg fim">Pediu para não receber mensagens</div>` : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
+          : s.optout ? `<div class="mkt-card-reg fim">${l.bloqueado ? 'Contato bloqueado' : 'Pediu para não receber mensagens'}</div>` : s.terminou ? `<div class="mkt-card-reg fim">Régua terminou · mover para Perdido?</div>` : '';
         const nota = e.id === 'perdido' ? l.motivoPerda ? `<div class="mkt-card-reg">${escapeHtml(l.motivoPerda)}</div>` : ''
           : l.etapa === 'proposta' && l.contraproposta ? `<div class="mkt-card-reg vence">Pediu ${escapeHtml(l.contraproposta.texto)}</div>`
           : l.retorno ? `<div class="mkt-card-reg${l.retorno.em <= agora ? ' vence' : ''}">${l.retorno.em <= agora ? 'Combinou falar em' : 'Chamar de novo em'} ${mktRetornoDia(l)}</div>` : reg;
@@ -23151,7 +23151,7 @@ function mktAbrirLead(id) {
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
-    ${l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
+    ${l.bloqueado ? `<div class="fx-aviso" style="margin-top:10px;">Contato bloqueado em <b>${new Date(l.bloqueado.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>. As mensagens dele não chegam, e o sistema não manda nada para ele.</div>` : l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${l.retorno && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.retorno.dito ? 'Pediu para falar depois' : 'Pediu para falar depois, sem dizer quando'}: chamar de novo em <b>${mktRetornoDia(l)}</b></div>` : ''}
     ${l.contraproposta && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.contraproposta.forma ? 'Quer outra forma de pagamento.' : 'Achou caro.'} Ficaria bom para ele: <b>${escapeHtml(l.contraproposta.texto)}</b></div>` : ''}
@@ -23165,6 +23165,7 @@ function mktAbrirLead(id) {
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
       ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
       ${B('Abrir cadastro', `mktCadastrarPaciente('${l.id}')`)}
+      ${!mktWaChave() ? '' : l.bloqueado ? B('Desbloquear contato', `mktBloquear('${l.id}',false)`) : B('Bloquear contato', `mktBloquear('${l.id}',true)`, false, 'background:var(--danger);border-color:var(--danger);color:#fff;')}
     </div>
     ${l.orcAvulso ? `<div style="${ORC_SEC}">Orçamento gerado</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
@@ -23317,8 +23318,39 @@ async function mktSolicitarPan(id) {
   const item = l.agendaId && (fluxo.itens || []).find(x => x.id === l.agendaId);
   await fluxoPedidoPan(item ? item.id : null, { pid: l.pid || null, nome: l.nome, fone: l.fone, nascimento: l.nascimento || '', leadId: l.id });
 }
+// Bloquear ou desbloquear o contato, pela ficha do lead ou pela barra da conversa (Dr. Cádes, 30/12/2026). Quem faz é o servidor (lib/bloqueio.js)
+let _mktBloqIndo = false;
+async function mktBloquear(id, bloquear) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l || _mktBloqIndo) return;
+  const nome = l.nome || l.fone;
+  const ok = await ovConfirmar(bloquear
+    ? `${nome} não vai mais conseguir mandar mensagem para o WhatsApp da clínica, e o sistema para de mandar qualquer mensagem para ele.${l.pid || mktTemAgendamento(l) ? '\n\nEste contato é paciente ou tem horário na agenda: as confirmações de consulta pelo sistema também não saem.' : ''}\n\nA conversa fica guardada em Arquivadas. Dá para desbloquear quando você quiser.`
+    : `${nome} volta a conseguir escrever para a clínica, e o contato volta para a etapa em que estava.\n\nO que ele escreveu enquanto estava bloqueado não aparece.`,
+    { titulo: bloquear ? 'Bloquear contato' : 'Desbloquear contato', ok: bloquear ? 'Bloquear' : 'Desbloquear', perigo: bloquear });
+  if (!ok) return;
+  _mktBloqIndo = true;
+  try {
+    const c = mktWaConvDoLead(l), j = await SaveOverlay.durante(bloquear ? 'Bloqueando...' : 'Desbloqueando...', async () => {
+      const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ bloqueio: { leadId: id, wa: c?.wa, bloquear } }) });
+      const x = await r.json().catch(() => ({})); if (!r.ok) throw new Error(x.erro || `Erro ${r.status}`);
+      return x;
+    });
+    for (const n of j.leads) { const i = mkt.leads.findIndex(x => x.id === n.id); if (i >= 0) mkt.leads[i] = n; }
+    if (c) { if (bloquear) c.bloqueado = Date.now(); else delete c.bloqueado; }
+    document.getElementById('mktLead')?.remove();
+    toast(bloquear ? 'Contato bloqueado' : 'Contato desbloqueado');
+    if (mktAtivo()) mktRender();
+    // Mais de 24 horas sem escrever: a Meta ainda não aceita o bloqueio dela
+    if (bloquear && !j.meta) await ovAviso(/131047/.test(j.erro)
+      ? 'Contato bloqueado no sistema: nada do que ele escrever aparece aqui, e nada sai para ele.\n\nComo ele não escreve há mais de 24 horas, o WhatsApp só aceita o bloqueio quando ele mandar a próxima mensagem. O sistema faz isso sozinho nessa hora.'
+      : `Contato bloqueado no sistema: nada do que ele escrever aparece aqui, e nada sai para ele.\n\nO WhatsApp ainda não aceitou o bloqueio (${j.erro}). O sistema tenta de novo quando ele escrever.`);
+  } catch (e) { toast((bloquear ? 'Não bloqueou: ' : 'Não desbloqueou: ') + e.message, 'danger'); }
+  finally { _mktBloqIndo = false; }
+}
 async function mktExcluir(id) {
   const l = mkt.leads.find(x => x.id === id);
+  if (l?.bloqueado) { toast('Este contato está bloqueado. Desbloqueie antes de excluir, senão não dá mais para desbloquear', 'warning'); return; }
   if (!l || !await ovConfirmar(`Excluir o lead ${l.nome || l.fone}? Para quem desistiu use "Perdido", que conta no relatório.`)) return;
   try { await MktDB.excluir(id); } catch (e) { toast('Erro ao excluir: ' + e.message, 'danger'); return; }
   document.getElementById('mktLead')?.remove();
@@ -23816,7 +23848,7 @@ function mktNumeroIcone(espera = 1500) {
     } catch (_) {}
   }, espera);
 }
-const mktWaJanelaAberta = c => !!c && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
+const mktWaJanelaAberta = c => !!c && !c.bloqueado && !!c.ultimaRecebidaEm && Date.now() - c.ultimaRecebidaEm < 24 * 3600000;
 async function mktWaCarregar() {
   tfCarregar(); // tarefas ditadas (tarefa-ditada.js), sem segurar as conversas
   const tudo = await supaImagens('conversas', 'wa:conv:', 'wa:lida:'), rows = tudo.filter(r => r.key.startsWith('wa:conv:'));
@@ -24176,7 +24208,7 @@ function mktHtmlConversas() {
   </div>`;
 }
 // Lead perdido por falta de resposta sai da lista principal; se ele escrever de novo, a etapa muda e a conversa volta
-const mktWaArquivada = l => !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
+const mktWaArquivada = l => !!l?.bloqueado || !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
 // Filtro por etapa do funil ("et:perdido"): inclui as arquivadas, porque o perdido por falta de resposta fica lá
 const mktWaFiltroEtapa = () => mktWa.filtro.startsWith('et:') ? mktWa.filtro.slice(3) : '';
 // Quantas conversas há em cada etapa, para o número ao lado do nome no filtro
@@ -24236,7 +24268,7 @@ function mktHtmlWaItens() {
       <div class="mkt-wa-icorpo">
         <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando ${u ? 'nl' : ''}">${ult ? mktWaQuando(ult.em, true) : ''}</span></div>
         <div class="mkt-wa-l2"><span class="mkt-wa-prev">${ult && ult.de === 'clinica' ? mktWaTick(ult) : ''}${prev}</span>${u ? `<span class="mkt-wa-nlidas">${u}</span>` : ''}</div>
-        ${l ? `<div class="mkt-wa-etqs"><span class="mkt-wa-etq sujo" style="background:${MKT_TEMP[v.cor].cor}">${escapeHtml(Fases.nomeFase(v.fase))}</span>${v.tags.map(x => `<span class="mkt-wa-etq" style="background:${MKT_TEMP[mktEtapa(x).temp].cor}">${escapeHtml(mktEtapa(x).nome)}</span>`).join('')}</div>` : ''}
+        ${l ? `<div class="mkt-wa-etqs">${l.bloqueado ? '<span class="mkt-wa-etq sujo" style="background:#111">Bloqueado</span>' : ''}<span class="mkt-wa-etq sujo" style="background:${MKT_TEMP[v.cor].cor}">${escapeHtml(Fases.nomeFase(v.fase))}</span>${v.tags.map(x => `<span class="mkt-wa-etq" style="background:${MKT_TEMP[mktEtapa(x).temp].cor}">${escapeHtml(mktEtapa(x).nome)}</span>`).join('')}</div>` : ''}
       </div>
     </div>`;
   }).join('') + achadas;
@@ -24574,7 +24606,7 @@ function mktHtmlWaChat(c) {
     </div>
     <div id="mktWaTarefa">${tfFaixa(c)}</div>
     <div id="mktWaPan">${mktWaHtmlPanPronta(l)}</div>
-    <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, a conversa só reabre com uma mensagem aprovada ou quando ele escrever.</div>`}</div>
+    <div class="mkt-wa-msgs" id="mktWaMsgs" data-wa="${escapeHtml(c.wa)}">${msgs}${aberta ? '' : c.bloqueado ? '<div class="mkt-wa-sis">Contato bloqueado. As mensagens dele não chegam, e o sistema não manda nada para ele.</div>' : `<div class="mkt-wa-sis">${c.ultimaRecebidaEm ? "Passaram 24 horas da última mensagem dele" : "Essa pessoa ainda não escreveu para o consultório"}. Pela regra da Meta, a conversa só reabre com uma mensagem aprovada ou quando ele escrever.</div>`}</div>
     <div id="mktWaRespBar">${aberta ? mktWaHtmlRespBar(c, l) : ''}</div>
     <div class="mkt-wa-envio ${aberta ? '' : 'fechada'}" id="mktWaEnvio" data-aberta="${aberta ? 1 : ''}">
       ${aberta ? '' : mktChamarHtml(c, l)}
@@ -24684,6 +24716,7 @@ async function mktWaRoboTrocar(btn) {
 const mktChamarGratis = c => c?.gratisAte > Date.now() + 5 * 60000;
 const mktChamarAte = c => new Date(c.gratisAte).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 function mktChamarHtml(c, l) {
+  if (c.bloqueado) return `<div class="mkt-wa-chamar">${l ? `<button type="button" onclick="mktBloquear('${l.id}',false)">Desbloquear</button>` : ''}<span>Contato bloqueado</span></div>`;
   const pode = mktChamarGratis(c) && !l?.optout;
   const txt = l?.optout ? 'Este lead pediu para não receber mensagens.' : pode ? `Grátis até ${mktChamarAte(c)}` : c.gratisAte ? `O prazo grátis acabou em ${mktChamarAte(c)}.` : 'Sem prazo grátis informado pela Meta: a mensagem seria cobrada.';
   return `<div class="mkt-wa-chamar"><button type="button" onclick="mktChamarAbrir()" ${pode ? '' : 'disabled'}>Chamar de novo</button><span>${txt}</span></div>`;
@@ -25400,7 +25433,7 @@ async function mktWaAtualizarConversa(wa = mktWa.aberta) {
   mktWaVersao[wa] = rows[0].xmin;
   let c; try { c = typeof d === 'string' ? JSON.parse(d) : d; } catch (_) { return; }
   const i = mktWa.convs.findIndex(x => x.wa === wa);
-  const sig = x => x ? [x.noite?.manual, x.noite?.livre, x.noite?.ligado].join() + (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
+  const sig = x => x ? [x.bloqueado, x.noite?.manual, x.noite?.livre, x.noite?.ligado].join() + (x.msgs || []).map(m => m.id + (m.status || '') + (m.apagada ? 'x' : '')).join() : '';
   if (i >= 0 && sig(mktWa.convs[i]) === sig(c)) return;
   if (i >= 0) mktWa.convs[i] = c; else mktWa.convs.unshift(c);
   mktWa.convs.sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
