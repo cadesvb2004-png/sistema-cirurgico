@@ -21,7 +21,7 @@ function odAbrirLead(id) { const l = mkt.leads.find(x => x.id === id); if (l) od
 function odAbrirPaciente() { const p = state.currentPatient; if (p?.id) odAbrir({ pid: p.id, nome: p.name, fone: p.particular?.whatsapp || p.conditions?.whatsapp || '' }); }
 function odAbrirConversa(wa, texto = '') {
   const c = mktWa.convs.find(x => x.wa === wa), l = c && mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
-  if (c) odAbrir({ leadId: l?.id, pid: l?.pid, fone: c.wa, nome: toUpperNoAccent(l?.nome || c.nome || ''), conversa: wa, texto });
+  if (c) return odAbrir({ leadId: l?.id, pid: l?.pid, fone: c.wa, nome: toUpperNoAccent(l?.nome || c.nome || ''), conversa: wa, texto });
 }
 async function odReabrir(id) {
   document.getElementById('mktLead')?.remove();
@@ -100,7 +100,8 @@ function odHtmlOpcao(r, n) {
     <div id="odSoma_${n}">${odHtmlSoma(r, n)}</div>${r.itens.map((i, x) => i.de === n ? odHtmlItem(r, n, i, x) : '').join('')}
     ${r.observacao ? `<div class="form-hint" style="margin-top:6px;">Observação: ${escapeHtml(r.observacao)}</div>` : ''}
     <div id="odPag_${n}">${odHtmlPag(r)}</div>
-    <div class="od-aj">${forma('pix', 'Pix')}${forma('cartao', 'Cartão')}${forma('boleto', 'Boleto')}${campo('Vezes no cartão', 'cartao')}${campo('Boletos', 'boletos')}${campo('Entrada', 'entrada', true)}${campo('Fechar no Pix por', 'total_pix', true)}</div>
+    <div class="od-aj">${forma('pix', 'Pix')}${forma('cartao', 'Cartão')}${forma('boleto', 'Boleto')}${campo('Vezes no cartão', 'cartao')}${campo('Boletos', 'boletos')}${campo('Entrada', 'entrada', true)}${campo('Fechar no Pix por', 'total_pix', true)}
+      <label><input type="checkbox" ${op.programado ? 'checked' : ''} onchange="odProgramado(${n},this.checked)"> Tratamento programado</label>${op.programado ? `${campo('Começa com', 'minimo', true)}<label><input type="checkbox" ${op.completar ? 'checked' : ''} onchange="od.opcoes[${n}].completar=this.checked;odRecalcular()"> Mais boletos, para não receber menos</label>` : ''}</div>
     <div id="odAv_${n}">${odHtmlAvisos(r)}</div></div>`;
 }
 // Procedimentos que vêm dos orçamentos somados: só leitura
@@ -122,6 +123,7 @@ function odHtmlPag(r) {
       ${r.formas.includes('pix') ? `<div><span>À vista no Pix</span><b>${orcFmtBRL(r.pix)}</b></div>` : ''}
       ${r.cartao.map(c => `<div><span>Cartão de crédito</span><b>${c.n}x de ${orcFmtBRL(c.parcela)}</b></div>`).join('')}
       ${r.boletos.map(b => `<div><span>Boleto</span><b>entrada de ${orcFmtBRL(r.entrada)} + ${b.k}x de ${orcFmtBRL(b.parcela)}</b></div>`).join('')}
+      ${r.programado && r.boletos.length ? `<div class="od-sem"><span>Tratamento programado</span><em>${escapeHtml(OrcConta.textoProgramado(r))}</em></div>` : ''}
       ${r.semBoleto ? `<div class="od-sem"><span>Boleto</span><em>${escapeHtml(r.semBoleto)}</em></div>` : ''}</div>
       ${r.cartao.length + r.boletos.length ? `<details class="od-tot"><summary>Se o paciente perguntar o total</summary>${[...r.cartao.map(c => `Cartão em ${c.n}x: ${orcFmtBRL(c.total)}`), ...r.boletos.map(b => `Boleto em ${b.k}x: ${orcFmtBRL(b.total)}`)].join('<br>')}</details>` : ''}`;
 }
@@ -177,9 +179,17 @@ function odForma(n, f, el) {
   o.formas = l;
   odRecalcular();
 }
+// Entrada menor, mesmas parcelas, e o tratamento só começa quando os pagamentos completam o mínimo (a conta fica em orcamento-conta.js)
+function odProgramado(n, sim) {
+  const o = od.opcoes[n];
+  o.programado = sim;
+  if (sim && !o.formas.includes('boleto')) o.formas = [...o.formas, 'boleto'];
+  if (!sim) { o.minimo = 0; o.completar = false; }
+  odRefazer();
+}
 function odCampo(n, campo, v) {
   const max = campo === 'cartao' ? 18 : 36;
-  od.opcoes[n][campo] = ['entrada', 'total_pix'].includes(campo) ? orcParseValor(v)
+  od.opcoes[n][campo] = ['entrada', 'total_pix', 'minimo'].includes(campo) ? orcParseValor(v)
     : [...new Set((v.match(/\d+/g) || []).map(Number).filter(x => x >= 1 && x <= max))].sort((a, b) => a - b).slice(0, 6);
   odRecalcular();
 }
@@ -342,7 +352,8 @@ function odTextoZap() {
     ...odLista(o, n).map(t => `- ${t}`), ...(o.observacao ? [o.observacao] : []), '',
     o.formas.includes('pix') ? `Valor total à vista no Pix: ${orcFmtBRL(o.pix)}` : '',
     ...o.cartao.map(c => `Cartão: ${c.n}x de ${orcFmtBRL(c.parcela)}`),
-    ...o.boletos.map(b => `Boleto: entrada de ${orcFmtBRL(o.entrada)} + ${b.k} boletos de ${orcFmtBRL(b.parcela)}`)].filter((x, k, l) => x || (k && l[k - 1] && l[k - 1].startsWith('- ')) || (o.observacao && l[k - 1] === o.observacao)).join('\n')).join('\n\n')
+    ...o.boletos.map(b => `Boleto: entrada de ${orcFmtBRL(o.entrada)} + ${b.k} boletos de ${orcFmtBRL(b.parcela)}`),
+    ...(OrcConta.textoProgramado(o) ? ['', `*Tratamento programado:* ${OrcConta.textoProgramado(o)}`] : [])].filter((x, k, l) => x || (k && l[k - 1] && l[k - 1].startsWith('- ')) || (o.observacao && l[k - 1] === o.observacao) || (k && /^\*Tratamento programado/.test(l[k + 1] || ''))).join('\n')).join('\n\n')
     + `\n\n${r.some(o => o.boletos.length) ? 'Boleto sujeito a análise de crédito.\n' : ''}Orçamento prévio, válido por 7 dias. Pode mudar após a avaliação.`;
 }
 async function odCopiar() {
@@ -363,6 +374,7 @@ function odHtmlPdf(hoje) {
   <h2>Formas de pagamento</h2>
   <table><thead><tr><th>Forma</th><th class="r">Entrada</th><th class="r">Valor</th></tr></thead><tbody>
   ${r.map((o, n) => (varios ? `<tr><td colspan="3" class="op">${n + 1} · ${e(o.titulo)}</td></tr>` : '') + linhas(o)).join('')}</tbody></table>
+  ${r.map((o, n) => OrcConta.textoProgramado(o) ? `<p style="margin-top:12px;"><b>Tratamento programado${varios ? ` (${n + 1} · ${e(o.titulo)})` : ''}.</b> ${e(OrcConta.textoProgramado(o))}</p>` : '').join('')}
   ${r.some(o => o.boletos.length) ? '<p class="nota">Boleto sujeito a análise de crédito.</p>' : ''}
   <p style="margin-top:16px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${odValidade(hoje)}).</p>
   <p style="font-size:12px;">Este é um orçamento prévio e pode sofrer alterações após a avaliação presencial.</p>
@@ -406,7 +418,8 @@ async function odEnviar() {
   b.disabled = true;
   try {
     const c = mktWa.convs.find(i => i.wa === x.wa);
-    const texto = `Segue o seu orçamento prévio${od.enviadoEm ? ' atualizado' : ''}. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${odValidade(x.hoje)}).`;
+    const rs = odCalcular().filter(o => OrcConta.textoProgramado(o)), prog = rs.length === 1 ? OrcConta.textoProgramado(rs[0]) : rs.length ? 'a explicação de cada opção está no PDF.' : '';
+    const texto = `Segue o seu orçamento prévio${od.enviadoEm ? ' atualizado' : ''}. Ele pode sofrer alterações após a avaliação presencial e é válido por 7 dias (até ${odValidade(x.hoje)}).${prog ? `\n\n*Tratamento programado:* ${prog}` : ''}`;
     const j = await SaveOverlay.durante('Enviando o orçamento...', async () => {
       const b64 = await new Promise((ok, erro) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => erro(new Error('não foi possível ler o PDF')); fr.readAsDataURL(x.blob); });
       return mktWaEnviar({ para: x.wa, documento: { b64, nome: x.nome }, texto, leadId: od.leadId || c?.leadId, nome: c?.nome });

@@ -65,6 +65,8 @@ async function rcMontar() {
   try {
     const { recado } = await SaveOverlay.durante('Montando a mensagem...', () => rcPedir({ interpretar: { wa: rc.wa, texto } }));
     if (rc !== este || !document.getElementById('rcOverlay')) return;
+    // Ditou um orçamento na aba errada: segue na aba Orçamento, com o mesmo texto
+    if (recado.orcamento) { const { wa } = rc; rcFechar(); await odAbrirConversa(wa, texto); if (document.getElementById('odMontarBt')) await odMontar(); return; }
     if (!recado.mensagem) return toast(recado.duvida || 'Não entendi. Tente ditar de outro jeito.', 'warning');
     Object.assign(rc, { texto: recado.mensagem, segue: recado.segue, quantos: recado.quantos, duvida: recado.duvida });
     rcConferir();
