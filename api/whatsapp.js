@@ -624,6 +624,12 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
       continue;
     }
+    if (p.chaveNova) { // só conta: o que chegou e saiu no WhatsApp desde a troca da chave
+      const n = { recebidas: 0, enviadas: {} };
+      for (const c of await lerPrefixo('wa:conv:')) for (const x of c.msgs || []) if (x.em >= p.chaveNova) { if (x.de === 'paciente') n.recebidas++; else n.enviadas[x.status || 'enviada'] = (n.enviadas[x.status || 'enviada'] || 0) + 1; }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
+      continue;
+    }
     if (p.metaEvento) { // só lê: o que a chave do WhatsApp pode fazer, o conjunto de dados ligado à conta e os avisos já enviados
       const n = {};
       try { n.permissoes = ((await graph('/me/permissions')).data || []).filter(x => x.status === 'granted').map(x => x.permission); } catch (e) { n.erroPermissoes = e.message.slice(0, 160); }
@@ -3004,6 +3010,7 @@ module.exports = async (req, res) => {
         const depois = p.seguirTomo && x?.ck ? ((await ler(x.ck))?.msgs || []).filter(y => y.passo === 'panquando').map(y => y.status) : null;
         saida[p.id] = x ? { ...(depois ? { depois } : {}), st: x.st.replace(/\d{5,}/g, '#').slice(0, 120), em: x.em, ...(x.n && !(p.levantar && Date.now() > p.ate) ? { n: x.n } : {}), ...(msg ? { entrega: msg.status } : {}) } : null;
       }
+      saida.metaEventos = (await supa(`/images?select=data&key=like.${encodeURIComponent('meta:evento:')}%25&order=created_at.desc&limit=5`) || []).map(r => parse(r.data)); // os últimos avisos à Meta: hora e resposta
       return res.status(200).json(saida);
     }
     // Prova da IA com perguntas inventadas: uma vez por versão da IA, não por publicação (a linha gravada antes de rodar segura as repetições)
