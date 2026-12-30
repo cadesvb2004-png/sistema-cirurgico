@@ -18673,7 +18673,7 @@ async function abrirTabelaTaxas() {
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;">${linhasCredito('taxaCred', t.credito)}</div>
     <div style="${ORC_SEC}">Crédito outras bandeiras: Elo, Amex, Hipercard... (%)</div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px;">${linhasCredito('taxaOutras', t.creditoOutras)}</div>
-    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:10px;line-height:1.6;">Os preços do cartão nos orçamentos e no atendimento usam as taxas de Visa e Mastercard.</div>`,
+    <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);margin-top:10px;line-height:1.6;">Os preços do cartão nos orçamentos e no atendimento usam as taxas das outras bandeiras, para um preço só cobrir qualquer cartão.</div>`,
     `<button onclick="salvarTabelaTaxas()" style="${PF_BTN_PRI}">Salvar taxas</button>`);
 }
 
@@ -19774,11 +19774,13 @@ function orcAvulsoPrecificar(f) {
       const Ea = Math.min(P, M > 1500 ? E : Math.max(0, E - M)); // valor digitado à mão não leva acréscimo; o pequeno entra na entrada
       let novo = P;
       if (P - Ea > 0.004 && cred.length) {
-        const n = Math.max(...cred.map(pt => pt.parcelas || 1)), taxa = window._taxas.credito[n];
+        const n = Math.max(...cred.map(pt => pt.parcelas || 1)), taxa = window._taxas.creditoOutras[n], antigas = odAntigas({ leadId: window._avulso?.leadId });
         if (taxa == null) msg = `Não tenho a taxa do cartão em ${n} vezes.`;
         else {
-          const prot = autos.filter(orcAvulsoProtCartao), arc = prot.reduce((s, it) => s + (it.un || 1), 0), resto = P - prot.reduce((s, it) => s + it.base, 0), f1 = 1 - Ea / P;
-          novo = Ea + n * (Math.ceil(f1 * resto / (1 - taxa / 100) / n - 1e-6) + (arc ? Math.ceil(f1 * arc * OrcConta.parcelaProtocolo(mktInfo().valores, window._taxas.credito, n) - 1e-6) : 0));
+          const prot = autos.filter(orcAvulsoProtCartao), arc = prot.reduce((s, it) => s + (it.un || 1), 0), f1 = 1 - Ea / P;
+          const taxaDe = it => (it.tipo === 'implante_unitario' ? antigas?.i : it.tipo === 'protocolo_convencional' ? antigas?.e : null)?.[n] ?? taxa;
+          const passar = autos.filter(it => !prot.includes(it)).reduce((s, it) => s + it.base / (1 - taxaDe(it) / 100), 0);
+          novo = Ea + n * (Math.ceil(f1 * passar / n - 1e-6) + (arc ? Math.ceil(f1 * arc * OrcConta.parcelaProtocolo(mktInfo().valores, window._taxas.creditoOutras, n) - 1e-6) : 0));
         }
       } else if (P - Ea > 0.004) {
         const r = orcAvulsoBoleto(autos, Ea || 0.01, Math.max(...bol.map(pt => pt.qtd || 0))), b = r.boletos[0];
@@ -24061,7 +24063,7 @@ function mktInfo() {
   return p ? { valores: { ...p.valores, ...(i.valores || {}) }, texto: i.texto ?? p.informacoes, agenda: i.agenda || p.agenda || [], em: Number(i.em) || 0 } : null;
 }
 // Parcela do pacote completo no cartão, com a taxa da maquininha por cima e arredondada para o real inteiro de cima (mesma conta do lib/madrugada.js)
-const mktParcela = (avista, n) => Math.ceil(avista / (1 - ((window._taxas || FIN_TAXAS_PADRAO).credito[n] || 0) / 100) / n - 1e-6);
+const mktParcela = (avista, n) => Math.ceil(avista / (1 - ((window._taxas || FIN_TAXAS_PADRAO).creditoOutras[n] || 0) / 100) / n - 1e-6);
 // Boleto por quantidade de implantes: entrada única e o resto em boletos de real inteiro (mesma conta do lib/madrugada.js)
 // Tratamento por partes: mesma conta do boletoParte, no lib/madrugada.js. c: só a cirurgia; p: com o provisório; d: a coroa depois
 function mktParte(v, c, q) {

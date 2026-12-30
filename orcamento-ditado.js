@@ -58,8 +58,14 @@ function odTela(corpo) {
 function odFechar() { if (_odEspera && od?.opcoes.length && document.getElementById('odPag_0')) odGuardar(); odVozParar(); document.getElementById('odOverlay')?.remove(); }
 
 /* ---------- Tela ---------- */
-const odCtx = () => { const t = window._taxas || FIN_TAXAS_PADRAO; return { valores: mktInfo().valores, taxas: t.credito, tarifa: t.boleto || 0, precos: odPrecos }; };
-const odCalcular = () => OrcConta.calcular(od.opcoes, odCtx());
+// Quem já ouviu o preço de antes no cartão continua com ele (OrcConta.taxasDoLead)
+function odAntigas(quem) {
+  if (!quem?.leadId && !quem?.fone) return null;
+  const c = mktConvDe({ id: quem.leadId || '-', fone: quem.fone || '' }), v = mktInfo().valores, t = window._taxas || FIN_TAXAS_PADRAO;
+  return c?.msgs ? OrcConta.taxasDoLead(c.msgs, v, t.creditoOutras, c.msgs.some(m => (mkt.infoPadrao.anunciosParcela || []).includes(String(m.anuncio?.id || ''))) ? v.parcelaAnuncio : 0) : null;
+}
+const odCtx = quem => { const t = window._taxas || FIN_TAXAS_PADRAO; return { valores: mktInfo().valores, taxas: t.creditoOutras, antigas: odAntigas(quem), tarifa: t.boleto || 0, precos: odPrecos }; };
+const odCalcular = () => OrcConta.calcular(od.opcoes, odCtx(od));
 function odPintar() {
   odVozParar();
   const tem = od.opcoes.length > 0;

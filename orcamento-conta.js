@@ -61,7 +61,29 @@
     return n === base ? p : teto(p * base * (1 - taxas[base] / 100) / (1 - taxas[n] / 100) / n);
   }
 
-  // ctx: { valores (quadro do Marketing), taxas: { 1: 0.58, ... }, tarifa, precos (config:orcamento) }
+  // Preço no cartão que o lead já ouviu continua valendo para ele (Dr. Cádes, 30/12/2026). As taxas de antes, da mais antiga para a mais nova:
+  // a promoção da PagBank (até 30/12, 9h) e a de Visa e Master, que valeu nessa manhã, antes do preço único para todas as bandeiras
+  const TAXAS_ANTIGAS = [
+    { 1: 0.58, 2: 3.98, 3: 3.98, 4: 4.98, 5: 5.98, 6: 6.98, 7: 7.98, 8: 7.98, 9: 7.98, 10: 7.98, 11: 7.98, 12: 7.98, 13: 13.39, 14: 13.39, 15: 13.39, 16: 13.39, 17: 13.39, 18: 13.39 },
+    { 1: 4.99, 2: 9.9, 3: 11.28, 4: 12.64, 5: 13.97, 6: 15.27, 7: 16.55, 8: 17.81, 9: 19.04, 10: 20.24, 11: 21.43, 12: 22.59, 13: 23.73, 14: 24.85, 15: 25.95, 16: 27.02, 17: 28.08, 18: 29.12 }
+  ];
+  // msgs: a conversa; v: o quadro de valores; atuais: as taxas de hoje; anuncio: a parcela do anúncio de onde ele veio, se for o caso.
+  // Devolve { i: taxas dos implantes, e: taxas das etapas do protocolo }: a tabela antiga se a clínica já passou uma parcela dela, senão a de hoje.
+  // Parcela que também existe na conta de hoje não prova nada (3 cirurgias em 10x na promoção = 1 implante em 10x hoje)
+  function taxasDoLead(msgs, v, atuais, anuncio) {
+    const ditas = new Set();
+    for (const m of msgs || []) if (m.de === 'clinica' && m.status !== 'failed' && m.texto)
+      for (const x of String(m.texto).matchAll(/\b(\d{1,2})\s*(?:x|vezes)\s*(?:de\s*)?(?:R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?!\d)/gi)) ditas.add(Number(x[1]) + '|' + Math.ceil(Number(x[2].replace(/\./g, '') + '.' + (x[3] || 0))));
+    const dez = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], acha = bases => {
+      const parcelas = (t, k) => t[k] == null ? [] : bases.map(b => k + '|' + teto(b / (1 - t[k] / 100) / k));
+      return TAXAS_ANTIGAS.find(t => Object.keys(t).some(k => { if (k < 2) return false; const hoje = parcelas(atuais, k); return parcelas(t, k).some(p => ditas.has(p) && !hoje.includes(p)); }));
+    };
+    const implantes = ditas.size && ([v.completo, v.implante, v.cirprov, v.coroadepois].filter(x => x > 0).flatMap(x => dez.map(q => x * q)));
+    return { i: implantes && (acha(implantes) || anuncio > 0 && dez.some(q => ditas.has('12|' + anuncio * q)) && TAXAS_ANTIGAS[0]) || atuais,
+      e: ditas.size && acha([v.protParte1, v.protParte2].filter(x => x > 0)) || atuais };
+  }
+
+  // ctx: { valores (quadro do Marketing), taxas: { 1: 0.58, ... }, antigas (taxasDoLead, se ele já ouviu preço), tarifa, precos (config:orcamento) }
   function calcularOpcao(op, todas, ctx) {
     // A soma acompanha a entrada e o preço fechado que ele mudou nos orçamentos somados, se ela não tiver os seus
     const filhos = op.junta.map(n => todas[n - 1]).filter(Boolean);
@@ -126,12 +148,15 @@
     // No cartão, o protocolo completo tem parcela fechada em 12 e em 18 vezes. Preço à vista fechado pelo doutor vale para tudo.
     const fechado = op.total_pix > 0, soProt = !fechado && itens.every(i => i.noCartao), outros = fechado ? pix : cent(itens.reduce((s, i) => s + (i.noCartao ? 0 : i.pix), 0));
     const arcadas = fechado ? 0 : itens.reduce((s, i) => s + (i.noCartao || 0), 0), maxCartao = soProt ? 18 : 12;
+    // O que passar no cartão para ele receber "outros"; quem já ouviu preço antes fica com a taxa daquela época
+    const taxaDe = (i, n, taxa) => { const t = TIPOS[i.item.tipo], a = t.modo ? ctx.antigas?.i : t.parte ? ctx.antigas?.e : null; return a?.[n] ?? taxa; };
+    const noCartao = (n, taxa) => { const l = itens.filter(i => fechado || !i.noCartao), s = l.reduce((x, i) => x + i.pix, 0); return s > 0 ? outros * l.reduce((x, i) => x + i.pix / (1 - taxaDe(i, n, taxa) / 100), 0) / s : outros / (1 - taxa / 100); };
     const semCartao = !(op.total_pix > 0) && itens.some(i => i.fonte === 'quadro' && TIPOS[i.item.tipo].arcada && !i.noCartao);
     if (semCartao && op.formas.includes('cartao')) avisos.push('O protocolo está sem preço no cartão até você definir o valor novo. Este orçamento sai sem o cartão.');
     else if (op.formas.includes('cartao')) for (const n of op.cartao.length ? op.cartao : soProt ? [12, 18] : [12]) {
       const taxa = ctx.taxas[n];
       if (taxa == null) { avisos.push(`Não tenho a taxa do cartão em ${n} vezes.`); continue; }
-      const parcela = teto(outros / (1 - taxa / 100) / n) + arcadas * (arcadas ? parcelaProtocolo(v, ctx.taxas, n) : 0);
+      const parcela = teto(noCartao(n, taxa) / n) + arcadas * (arcadas ? parcelaProtocolo(v, ctx.taxas, n) : 0);
       r.cartao.push({ n, parcela, total: parcela * n });
       if (n > maxCartao) avisos.push(`Cartão em ${n} vezes passa do seu limite de ${maxCartao}.`);
     }
@@ -179,5 +204,5 @@
   }
   const calcular = (opcoes, ctx) => opcoes.map(o => calcularOpcao(o, opcoes, ctx));
   const brl = x => 'R$ ' + (Number.isInteger(x) ? String(x) : Number(x).toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return { TIPOS, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, ehOrcamento, textoItem, chaveDe, brl };
+  return { TIPOS, TAXAS_ANTIGAS, taxasDoLead, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, ehOrcamento, textoItem, chaveDe, brl };
 });

@@ -85,7 +85,7 @@ async function lerCfg() {
     try {
       const rows = await supa('/counters?select=key,value&key=like.taxa_%25');
       const l = Array.isArray(rows) ? rows : [], b = l.find(r => r.key === 'taxa_boleto');
-      taxasGuardadas = { em: Date.now(), boleto: b ? Number(b.value) / 100 : undefined, credito: Object.fromEntries(l.filter(r => /^taxa_credito_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(13), Number(r.value) / 100])) };
+      taxasGuardadas = { em: Date.now(), boleto: b ? Number(b.value) / 100 : undefined, credito: Object.fromEntries(l.filter(r => /^taxa_outras_\d+$/.test(r.key) && Number(r.value) >= 0).map(r => [r.key.slice(12), Number(r.value) / 100])) };
     } catch (e) { console.error('taxas', e.message); }
   }
   return { ...(cfg || {}), taxasCredito: taxasGuardadas.credito, tarifaBoleto: taxasGuardadas.boleto };
@@ -989,7 +989,7 @@ async function pontuaisRodar(agora) {
             hist(l, `Quer o protocolo em ${p.maisVezes} vezes: ${p.agradecer ? 'não pode dar uma entrada maior. O sistema agradeceu e ficou à disposição' : 'o sistema pergunta quanto pode dar de entrada'}`); await gravar(`lead:${l.id}`, l, l.criadoEmMs);
             await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: x.id }, x.partes);
           } else if (p.caro) { // começa as perguntas da contraproposta (lib/caro.js)
-            const nCaro = noiteCfg(await lerCfg()), x = caroAbrir(nCaro, sumiuNome(l.dadosLidos?.nome || conv.nome), agora, caroInicio(conv, nCaro));
+            const nCaro = noiteCfg(await lerCfg(), conv), x = caroAbrir(nCaro, sumiuNome(l.dadosLidos?.nome || conv.nome), agora, caroInicio(conv, nCaro));
             await atualizarConv(ck, c => { c.noite = { vistos: [], ...(c.noite || {}), em: c.noite?.em || agora, livre: agora, caro: x.estado }; });
             hist(l, 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs);
             await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: x.id }, x.partes); // a resposta dela segue sozinha pelas próximas perguntas
