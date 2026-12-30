@@ -13,29 +13,31 @@
     },
     {
       "id": "a1",
-      "titulo": "Sem resposta 1",
+      "titulo": "Sem resposta 1 (5 minutos)",
       "min": 5,
       "texto": "Oi... alguém aí interessado em implantes?"
     },
     {
+      "id": "a2h",
+      "titulo": "Sem resposta 2 (2 horas)",
+      "min": 115,
+      "manha": 8,
+      "texto": "Ainda dá tempo de ver a simulação do seu implante. São só 2 perguntas rápidas. Quer continuar?",
+      "botoes": [
+        "Quero continuar",
+        "Não tenho interesse"
+      ]
+    },
+    {
       "id": "a3",
-      "titulo": "Sem resposta 2 (última)",
-      "min": 300,
+      "titulo": "Sem resposta 3 (5 horas)",
+      "min": 180,
       "manha": 8,
       "texto": "Você chegou a ver nosso anúncio de implante ou clicou sem querer?",
       "botoes": [
         "Tenho interesse",
         "Não tenho interesse"
-      ],
-      "teste": {
-        "id": "a3b",
-        "titulo": "Sem resposta 2 (última), texto novo em teste",
-        "texto": "Ainda dá tempo de ver a simulação do seu implante. São só 2 perguntas rápidas. Quer continuar?",
-        "botoes": [
-          "Quero continuar",
-          "Não tenho interesse"
-        ]
-      }
+      ]
     }
   ],
   "volta": {
@@ -44,17 +46,13 @@
   },
   "sumiu": {
     "ligado": true,
-    "min": [
-      30,
-      1080
-    ],
+    "min": [30],
     "madrugada": 1,
     "manha": 8,
-    "desistir": 7,
     "orcamento": [3, 120],
     "agradeceu": 1,
-    "local": [4, 1080],
-    "precisa": [4, 1080],
+    "local": [4],
+    "precisa": [4],
     "preco": [4],
     "calar": 60,
     "maximoPorDia": 2,
@@ -94,7 +92,6 @@
     }
   },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
-  "desistir": 7,
   "semModelo": [
     "2026-12-25"
   ],

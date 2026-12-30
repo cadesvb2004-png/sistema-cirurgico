@@ -22460,7 +22460,7 @@ const MKT_PERFIL = {
   nome: { limpo: 'Sem restrição', restricao: 'Com restrição', avalista: 'Com restrição, tem avalista', semavalista: 'Com restrição, sem avalista' }
 };
 const MKT_FILTRO_ROTULO = { entrada_cartao: 'Dá a entrada', entrada_boleto: 'Dá a entrada', restricao: 'Restrição no nome', avalista: 'Avalista' };
-const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
+const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Sem resposta', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
 const MKT_ORIGENS_PADRAO = [
   { id: 'meta', nome: 'Anúncio Meta (Instagram/Facebook)', frase: 'Olá! Vi o anúncio de implantes e quero saber mais.' },
   { id: 'instagram', nome: 'Instagram (orgânico)', frase: 'Olá! Vim pelo Instagram e quero saber mais sobre implantes.' },
@@ -22622,6 +22622,7 @@ const MktDB = {
     mkt.leads = mkt.leads.filter(x => x.id !== id);
   },
   async carregarCfg() {
+    if (!mkt.reguas) fetch('/seguir-leads.json').then(r => r.ok ? r.json() : null).then(x => { if (x) mkt.reguas = x; }).catch(() => {}); // só para mostrar na tela da Régua
     if (!mkt.autoPadrao) { try { const r = await fetch('/regua-auto.json'); if (r.ok) mkt.autoPadrao = await r.json(); } catch (_) { /* sem o padrão, o bloco automático aparece desligado */ } }
     if (!mkt.filtroPadrao) { try { const r = await fetch('/filtro-leads.json'); if (r.ok) mkt.filtroPadrao = await r.json(); } catch (_) { /* sem o arquivo, o bloco do filtro não aparece */ } }
     if (!mkt.noitePadrao) { try { const r = await fetch('/atendimento-madrugada.json'); if (r.ok) mkt.noitePadrao = await r.json(); } catch (_) { /* sem o arquivo, o bloco da madrugada não aparece */ } }
@@ -23439,6 +23440,7 @@ function mktHtmlRegua() {
   </div>
   ${mktHtmlFiltro(c.filtro, c.auto)}
   ${mktHtmlAuto(c.auto, c.filtro)}
+  ${mktHtmlReguas()}
   ${mktHtmlSumiu(c.auto)}
   ${mktHtmlNoite(c.madrugada, c.auto)}
   <div class="mkt-bloco" data-keep-case>
@@ -23513,14 +23515,13 @@ function mktHtmlAuto(a, f) {
       <div class="fx-sub">Mensagens automáticas · ${a.ativo ? '<span style="color:#2e7d32;">ligadas</span>' : '<span style="color:var(--text-dim);">desligadas</span>'}</div>
       <button onclick="mktAutoLigar(${!a.ligado})" style="${a.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${a.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
-    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h ${a.fim === 24 ? 'à meia-noite' : `às ${a.fim}h`}. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta ou entra no atendimento da madrugada, se ele estiver ligado; quem chega e para de responder de madrugada recebe os lembretes nos tempos normais.'}${a.desistir ? ` Quem não responder nada em ${a.desistir} dias vai para <b>Perdido</b> e a conversa fica em Arquivadas.` : ''} Use <code>{nome}</code> onde quiser o nome. Uma linha em branco divide o texto em mais de uma mensagem.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem sozinhas para cada lead novo, das ${a.ini}h ${a.fim === 24 ? 'à meia-noite' : `às ${a.fim}h`}. Param quando ele responde. ${a.noturno ? `Quem chamar fora desse horário recebe a primeira mensagem às ${a.ini}h, se você não responder antes.` : 'Quem chamar fora desse horário espera a sua resposta ou entra no atendimento da madrugada, se ele estiver ligado; quem chega e para de responder de madrugada recebe os lembretes nos tempos normais.'} Depois do 1º dia, seguem as 4 réguas. Use <code>{nome}</code> onde quiser o nome. Uma linha em branco divide o texto em mais de uma mensagem.${f?.ativo ? ' <b>Com o filtro ligado, a pergunta 1 entra no lugar da primeira resposta.</b>' : ''}</div>
     ${a.passos.map((p, i) => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b style="flex:1;">${escapeHtml(p.titulo)}</b>
         ${i === 0 ? '<span class="mkt-horas">assim que ele chama</span>'
       : `<label class="mkt-horas">${i === 1 ? 'depois de' : 'mais'} <input class="form-input" type="number" min="0.5" step="0.5" value="${p.min / 60}" onchange="mktAutoCampo(${i},'min',this.value)"> h sem resposta${p.manha ? `; se passar da meia-noite, às ${p.manha}h (quem chamou de madrugada recebe na hora)` : ''}</label>`}</div>
       <textarea class="form-input" rows="3" onchange="mktAutoCampo(${i},'texto',this.value)">${escapeHtml(p.texto)}</textarea>
       ${p.botoes?.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${p.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b)}</span>`).join('')}</div>` : ''}
-      ${(t => t ? `<div class="form-hint" style="margin:10px 0 4px;">Em teste até 10/01/2027: metade dos leads recebe este outro texto, com os botões <b>${escapeHtml(t.botoes.join(' e '))}</b>:</div><div style="overflow-wrap:anywhere;">${escapeHtml(t.texto)}</div>` : '')(mkt.autoPadrao?.passos?.find(x => x.id === p.id)?.teste)}
       ${p.depois ? `<div class="form-hint" style="margin:10px 0 4px;">Logo em seguida, com o botão <b>${escapeHtml(p.depois.botoes.join(', '))}</b>:</div>
       <textarea class="form-input" rows="2" onchange="mktAutoDepois(${i},this.value)">${escapeHtml(p.depois.texto)}</textarea>
       <div class="form-hint" style="margin:10px 0 4px;">Quando ele toca em "Não tenho interesse", vai para Perdido, a conversa é arquivada e ele recebe:</div>
@@ -23529,6 +23530,20 @@ function mktHtmlAuto(a, f) {
       <textarea class="form-input" rows="2" onchange="mktAutoVolta('confirma',this.value)">${escapeHtml(a.volta.confirma)}</textarea>
       <div class="form-hint" style="margin:10px 0 4px;">E no período escolhido (9h, 14h ou 19h; se já estiver nele, 1 hora depois), se vocês ainda não tiverem conversado:</div>
       <textarea class="form-input" rows="4" onchange="mktAutoVolta('texto',this.value)">${escapeHtml(a.volta.texto)}</textarea>` : ''}</div>`).join('')}
+  </div>`;
+}
+// As 4 réguas (lib/seguir.js): só para ver. Os textos estão em /seguir-leads.json, porque cada um precisa da aprovação da Meta
+function mktHtmlReguas() {
+  const passos = (mkt.reguas || []).filter(p => p.regua);
+  if (!passos.length) return '';
+  const nomes = { 1: ['Régua 1: não viu o preço', 'Depois das mensagens do 1º dia. No 4º dia vai para Perdido.'], 2: ['Régua 2: viu o preço e parou', 'No 7º dia vai para Perdido.'], 3: ['Régua 3: recebeu o seu orçamento', 'No dia seguinte à última vai para Perdido.'], 4: ['Régua 4: recebeu o pedido de exame', 'No 7º dia vai para Perdido.'] };
+  return `<div class="mkt-bloco" id="mktReguas" data-keep-case>
+    <div class="fx-sub">As 4 réguas, do 2º dia em diante</div>
+    <div class="form-hint" style="margin-bottom:10px;">Saem das 9h às 20h, no máximo uma por dia, e nunca são pagas: se o prazo grátis da Meta acabar antes, a última é adiantada. Respondeu, a régua para. Se parar de novo, ela recomeça. Para mudar um texto, peça ao Claude: a Meta precisa aprovar.</div>
+    ${[1, 2, 3, 4].map(r => `<details class="mkt-passo"><summary style="cursor:pointer;font-weight:600;min-height:32px;">${nomes[r][0]}</summary>
+      <div class="form-hint" style="margin:4px 0 8px;">${nomes[r][1]}</div>
+      ${passos.filter(p => p.regua === r).map(p => `<div style="margin:0 0 12px;overflow-wrap:anywhere;"><div class="form-hint">${escapeHtml(p.titulo)}</div><div>${escapeHtml(p.curto || p.texto)}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${p.botoes.map(b => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(b)}</span>`).join('')}</div></div>`).join('')}</details>`).join('')}
   </div>`;
 }
 function mktHtmlNoite(n, a) {
@@ -23565,7 +23580,7 @@ function mktHtmlSumiu(a) {
       <button onclick="mktSumiuLigar(${!s.ligado})" style="${s.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${s.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">${s.min.map((m, i) => `<label class="mkt-horas">${i + 1}ª: ${i ? 'mais' : 'depois de'} <input class="form-input" type="number" min="1" step="1" value="${m}" onchange="mktSumiuMin(${i},this.value)"> min</label>`).join('')}</div>
-    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça, mas nunca passa de 2 mensagens em 24 horas. Quem para na pergunta do que precisa (um implante, mais de um, boca toda), no endereço ou num preço é chamado em até 5 minutos. Quem recebe um orçamento e não responde ganha em 3 minutos a pergunta se quer continuar, com os botões Falar com atendente, Só pesquisando e Encerrar atendimento, e outra 2 horas depois; quem agradece recebe a mesma pergunta em 1 minuto; sem resposta em mais 1 hora, vai para Perdido e recebe as mensagens do 3º e do 6º dia. Quem agradece e para, ou toca em Encerrar, recebe só uma pergunta. Se ninguém responder, o sistema não manda mais nada e, 1 hora depois da última mensagem, a etapa passa para Não respondeu; se a pessoa escrever, o atendimento continua. Quem para na negociação do preço recebe só um lembrete, com os botões Continuar e Encerrar, e vai para Perdido se não responder em 1 hora. De madrugada só sai a 1ª; a outra espera as 8h.</div>
+    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça, mas nunca passa de 2 mensagens em 24 horas. Quem para na pergunta do que precisa (um implante, mais de um, boca toda), no endereço ou num preço é chamado em até 5 minutos. Quem recebe um orçamento e não responde ganha em 3 minutos a pergunta se quer continuar, com os botões Falar com atendente, Só pesquisando e Encerrar atendimento, e outra 2 horas depois; quem agradece recebe a mesma pergunta em 1 minuto; sem resposta, segue a régua 2. Quem agradece e para, ou toca em Encerrar, recebe só uma pergunta. Se ninguém responder, o sistema não manda mais nada e, 1 hora depois da última mensagem, a etapa passa para Não respondeu; se a pessoa escrever, o atendimento continua. Quem para na negociação do preço recebe só um lembrete, com os botões Continuar e Encerrar, e depois segue a régua 2.</div>
   </div>`;
 }
 const mktSumiuLigar = v => mktAutoSalvar(a => { a.sumiu = { ...a.sumiu, ligado: v }; });

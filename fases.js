@@ -107,6 +107,7 @@
     const exame = Math.max(0, ...msgs.filter(m => m.de === 'paciente' && m.exame === 'exame').map(m => m.em));
     const orc = Math.max(ms(l.orcEnviadoEm), ms(l.orcAvulso?.enviado && l.orcAvulso.em));
     if (exame > orc && novo(exame)) return vez(3, 'Mandou o exame e espera o orçamento', exame);
+    if (novo(ms(l.pan?.feito))) return vez(3, 'Disse que já fez o exame', ms(l.pan.feito));
     if (EXAME.includes(nossa?.noite) && novo(dele)) return vez(3, 'Mandou um arquivo e espera você', dele);
     if (['pfboca', 'pffimboca'].includes(nossa?.noite) && novo(dele)) return vez(3, 'Boca toda: espera a sua simulação', dele);
     if (nossa?.noite === 'dadosplano' && !l.pan?.enviadoEm && novo(dele)) return vez(3, 'Espera o pedido do raio-X assinado', dele);
@@ -137,5 +138,5 @@
   }
   // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
   const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
-  return { FASES, FIXAS, natural, faseDe, nomeFase, disse, calorDe, vezDe, gratisAte };
+  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, vezDe, gratisAte };
 });
