@@ -652,6 +652,19 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: 'conferido', em: agora, n }, agora);
       continue;
     }
+    if (p.seguirHoje) { // só conta: as mensagens das 4 réguas que saíram hoje, por passo e situação, e as que ainda faltam
+      const n = { saiu: {}, falta: {}, erros: {} };
+      try {
+        const ids = SEGUIR.map(x => x.id);
+        for (const { l, conv } of await seguirLista()) {
+          for (const x of conv.msgs || []) if (x.em >= p.seguirHoje && ids.includes(x.passo)) { const k = x.passo + ' ' + (x.status || 'enviada'); n.saiu[k] = (n.saiu[k] || 0) + 1; if (x.status === 'failed') { const e = String(x.erro?.codigo || x.erro || '').replace(/\d{8,}/g, '#').slice(0, 60); n.erros[e] = (n.erros[e] || 0) + 1; } }
+          const d = seguirDecidir(l, conv, agora), k = d?.passo?.id || (d?.perdido && 'perdido');
+          if (k) n.falta[k] = (n.falta[k] || 0) + 1;
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: 'conferido', em: agora, n }, agora);
+      continue;
+    }
     if (p.chaveNova) { // só conta: o que chegou e saiu no WhatsApp desde a troca da chave
       const n = { recebidas: 0, enviadas: {} };
       for (const c of await lerPrefixo('wa:conv:')) for (const x of c.msgs || []) if (x.em >= p.chaveNova) { if (x.de === 'paciente') n.recebidas++; else n.enviadas[x.status || 'enviada'] = (n.enviadas[x.status || 'enviada'] || 0) + 1; }
