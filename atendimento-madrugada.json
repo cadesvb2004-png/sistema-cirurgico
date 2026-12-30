@@ -209,8 +209,13 @@
     },
     {
       "id": "pfforma",
-      "titulo": "Fim da simulação: qual forma de pagamento (botões À vista no Pix, Cartão em 12x e Boleto; no protocolo, À vista no Pix, Boleto e Encerrar atendimento)",
+      "titulo": "Fim da simulação: qual forma de pagamento (botões Pix, Cartão e Boleto)",
       "texto": "Como prefere pagar?"
+    },
+    {
+      "id": "pfopcoes",
+      "titulo": "Fim da simulação: vai logo abaixo do preço (botões Tirar dúvidas e Encerrar atendimento)",
+      "texto": "Ou, se preferir:"
     },
     {
       "id": "pffimrecebido",
