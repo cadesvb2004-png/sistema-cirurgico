@@ -141,12 +141,17 @@ function odRecalcular() {
   });
   const b = document.getElementById('odPdfBt');
   if (b) b.disabled = odFalta(l);
+  const m = document.getElementById('odMsgBt');
+  if (m) m.disabled = !l.every(OrcConta.ehProgramado);
   clearTimeout(_odEspera);
   _odEspera = setTimeout(odGuardar, 800);
 }
 function odHtmlFim() {
+  // Tratamento programado: o que vai para o paciente é a mensagem que o doutor aprovou; o PDF fica como segunda opção
+  const l = odCalcular(), prog = od.opcoes.every(o => o.programado) || l.every(OrcConta.ehProgramado);
   return `<div class="od-fim">${odB('Começar de novo', 'odDeNovo()', false, 'border-color:var(--border);color:var(--text-dim);')}${odB('Copiar texto', 'odCopiar()', false)}
-      <button id="odPdfBt" ${odFalta(odCalcular()) ? 'disabled' : ''} onclick="odPdf()" style="${PF_BTN_PRI}">Está certo, gerar PDF</button></div>
+      <button id="odPdfBt" ${odFalta(l) ? 'disabled' : ''} onclick="odPdf()" style="${prog ? PF_BTN_SEC : PF_BTN_PRI}">${prog ? 'Gerar PDF' : 'Está certo, gerar PDF'}</button>
+      ${prog ? `<button id="odMsgBt" ${l.every(OrcConta.ehProgramado) ? '' : 'disabled'} onclick="odMsg()" style="${PF_BTN_PRI}">Está certo, ver mensagem</button>` : ''}</div>
     ${od.usd ? `<div class="form-hint" style="text-align:right;margin-top:8px;">IA usada neste orçamento: US$ ${od.usd.toFixed(4).replace('.', ',')}</div>` : ''}`;
 }
 const odAltura = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
@@ -211,7 +216,7 @@ function odGuardarPreco(n, k) {
   const entrada = od.opcoes[n].entrada && od.opcoes[n].itens.length === 1 && !od.opcoes[n].junta.length ? orcR2(od.opcoes[n].entrada / i.qtd) : 0;
   return odGravarPreco(OrcConta.chaveDe(i), { nome, pix: um, ...(entrada ? { entrada } : {}) }, () => { i.valor = 0; i.valor_por = 'nao_disse'; if (entrada) od.opcoes[n].entrada = 0; });
 }
-function odDeNovo() { od.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); od.opcoes = []; od.duvida = ''; od.usd = 0; delete od.enviadoEm; delete od.pdfEm; odLerQuem(); odPintar(); }
+function odDeNovo() { od.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); od.opcoes = []; od.duvida = ''; od.trato = ''; od.usd = 0; delete od.enviadoEm; delete od.pdfEm; odLerQuem(); odPintar(); }
 
 /* ---------- Para quem é ---------- */
 function odLerQuem() {
@@ -307,6 +312,7 @@ async function odMontar() {
     od.usd = (od.usd || 0) + (j.usd || 0);
     od.texto = correcao ? `${od.texto}\n${texto}` : texto;
     od.duvida = j.orcamento.duvida;
+    od.trato = j.orcamento.trato || (correcao ? od.trato : '') || '';
     if (j.orcamento.opcoes.length) od.opcoes = j.orcamento.opcoes;
     else { toast(od.duvida || 'Não entendi os procedimentos. Tente ditar de outro jeito.', 'warning'); return; }
     odPintar();
@@ -348,6 +354,7 @@ function odValidade(hoje) { const d = new Date(hoje + 'T12:00:00'); d.setDate(d.
 const odLista = (o, n) => { const x = od.opcoes[n]; return x.junta.length && !x.itens.length ? [`Todos os procedimentos dos orçamentos ${x.junta.join(' e ')}`] : o.itens.map(i => i.texto); };
 function odTextoZap() {
   const varios = od.opcoes.length > 1, r = odCalcular();
+  if (r.length && r.every(OrcConta.ehProgramado)) return OrcConta.mensagemProgramado(r, od);
   return r.map((o, n) => [`*${varios ? `ORÇAMENTO ${n + 1}: ` : 'ORÇAMENTO: '}${o.titulo.toUpperCase()}*`,
     ...odLista(o, n).map(t => `- ${t}`), ...(o.observacao ? [o.observacao] : []), '',
     o.formas.includes('pix') ? `Valor total à vista no Pix: ${orcFmtBRL(o.pix)}` : '',
@@ -379,6 +386,42 @@ function odHtmlPdf(hoje) {
   <p style="margin-top:16px;font-size:12px;"><b>Orçamento válido por 7 dias</b> (até ${odValidade(hoje)}).</p>
   <p style="font-size:12px;">Este é um orçamento prévio e pode sofrer alterações após a avaliação presencial.</p>
   <div class="footer">Orçamento emitido em ${orcDataBR(hoje)} — Sistema Dr. Cádes Viana</div></div></body></html>`;
+}
+// Mensagem do tratamento programado: ele confere, ajusta e envia como texto na conversa
+let odMsgWa = null;
+async function odMsg() {
+  odLerQuem();
+  const c = mktDig(od.fone).length >= 10 ? await SaveOverlay.durante('Abrindo a mensagem...', () => fluxoConversaDe(od.fone)).catch(() => null) : null;
+  odMsgWa = mktWaJanelaAberta(c) ? c.wa : null;
+  const aviso = odMsgWa ? '' : `<div class="fx-aviso" style="margin-bottom:12px;">${c ? 'Passaram 24 h da última mensagem desta pessoa e a Meta não deixa enviar por aqui.' : 'Não achei conversa com esta pessoa no WhatsApp do sistema.'} Copie o texto e mande pelo seu celular.</div>`;
+  const ov = finOverlay('odPrevia', 'Confira a mensagem', `${aviso}<div class="od-aj" style="margin:0 0 10px;padding:0;border:0;">Chamar de ${[['senhor', 'Sr.'], ['senhora', 'Sra.'], ['', 'Você']].map(([k, t]) => `<label><input type="radio" name="odTrato" style="accent-color:var(--champagne);width:16px;height:16px;" ${(od.trato || '') === k ? 'checked' : ''} onchange="odTrato('${k}')"> ${t}</label>`).join('')}</div>
+    <div data-keep-case><textarea class="form-input" id="odMsgTx" rows="17" maxlength="4000" aria-label="Mensagem" style="font-size:16px;line-height:1.45;">${escapeHtml(odTextoZap())}</textarea></div>
+    ${odMsgWa ? `<div class="form-hint" style="margin-top:10px;">Vai para a conversa de <b>${escapeHtml(c.nome || od.nome)}</b>, ${escapeHtml(c.fone || c.wa)}. O texto entre asteriscos chega em negrito.</div>` : ''}`,
+    `${odB('Copiar', 'odMsgCopiar()', !odMsgWa)}${odMsgWa ? odB('Enviar pelo WhatsApp', 'odMsgEnviar()', true, '', 'odMsgEnviarBt') : ''}`);
+  const pe = ov.firstElementChild.lastElementChild;
+  pe.style.flexWrap = 'wrap';
+  pe.firstElementChild.textContent = 'Voltar e corrigir';
+}
+function odTrato(k) { od.trato = k; document.getElementById('odMsgTx').value = odTextoZap(); odGuardar(); }
+async function odMsgCopiar() {
+  try { await navigator.clipboard.writeText(document.getElementById('odMsgTx').value); toast('Texto copiado'); } catch (_) { toast('Este navegador não deixou copiar', 'danger'); }
+}
+async function odMsgEnviar() {
+  const b = document.getElementById('odMsgEnviarBt'), wa = odMsgWa, texto = document.getElementById('odMsgTx').value.trim();
+  if (!wa || b.disabled) return;
+  if (!texto) return toast('Escreva a mensagem', 'warning');
+  b.disabled = true;
+  try {
+    const c = mktWa.convs.find(i => i.wa === wa);
+    const j = await SaveOverlay.durante('Enviando o orçamento...', () => mktWaEnviar({ para: wa, texto, leadId: od.leadId || c?.leadId, nome: c?.nome }));
+    mktWa.pendentes.push({ id: 'tmp_' + Date.now(), realId: j.id, wa, de: 'clinica', em: Date.now(), tipo: 'text', texto, status: 'sent' });
+    od.enviadoEm = Date.now();
+    await odGuardar();
+    document.getElementById('odPrevia')?.remove();
+    odFechar();
+    toast('Orçamento enviado');
+    await mktAbrirConversaDoAviso(wa);
+  } catch (e) { console.error('orçamento ditado:', e); b.disabled = false; toast('Orçamento não enviado: ' + e.message, 'danger'); }
 }
 let odArq = null; // PDF pronto para conferir: { blob, url, nome, wa }
 async function odPdf() {

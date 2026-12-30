@@ -202,7 +202,7 @@
       avisos.push(`As parcelas já incluem os ${brl(falta)} que faltam da entrada, com os juros de ${String(v.boletoJuros).replace('.', ',')}% ao mês: você não recebe menos que no plano normal.`);
       if (op.boletos.some(k => k > MAX_PROGRAMADO)) avisos.push(`O tratamento programado vai até ${MAX_PROGRAMADO} boletos, pela sua regra.`);
     }
-    const prazos = op.boletos.length ? op.boletos : financiadas.every(l => l.tabela) ? [6, 12] : prog && max >= MAX_PROGRAMADO ? [12, MAX_PROGRAMADO] : [max];
+    const prazos = op.boletos.length ? op.boletos : prog ? [12, MAX_PROGRAMADO] : financiadas.every(l => l.tabela) ? [6, 12] : [max]; // programado: 12 e 18 sempre que ele não disser outro prazo
     for (const k of prog ? [...new Set(prazos.map(k => Math.min(k, MAX_PROGRAMADO)))] : prazos) {
       let p = financiadas.reduce((s, l) => s + parcela(l, k), 0);
       if (prog) p = teto(p + falta / fator(j, k));
@@ -212,12 +212,41 @@
     }
     return r;
   }
-  // Explicação do tratamento programado para o paciente, na mensagem e no PDF. '' se o orçamento não é programado
+  // Tratamento programado, para o paciente. O texto é o que o Dr. Cádes aprovou em 30/12/2026, "exatamente como ficou": só mudam nome, tratamento,
+  // valores, a parcela do início e o senhor/a senhora/você. Prazo maior primeiro, como no texto dele.
+  const prazosProg = r => [...r.boletos].sort((a, b) => b.k - a.k);
+  const minimoProg = r => `O tratamento é iniciado quando os pagamentos, somando a entrada e as parcelas, atingirem o valor mínimo de ${brl(r.minimo)}`;
+  const ehProgramado = r => !!(r.programado && r.boletos.length);
+  // Versão corrida, para o PDF e a tela. '' se o orçamento não é programado
   function textoProgramado(r) {
-    if (!r.programado || !r.boletos.length) return '';
-    const b = r.boletos, quando = b.every(x => x.inicio === b[0].inicio) ? `Isso acontece com o pagamento do ${b[0].inicio}º boleto.`
-      : `Isso acontece ${b.map(x => `com o pagamento do ${x.inicio}º boleto, no plano de ${x.k} boletos`).join(', ou ')}.`;
-    return `Você fecha agora com uma entrada menor, de ${brl(r.entrada)}, e paga os boletos todo mês. O tratamento só pode começar quando a entrada e os boletos pagos completarem o valor mínimo de ${brl(r.minimo)}. ${quando} Depois disso, você continua pagando os outros boletos normalmente, no mesmo valor.`;
+    if (!ehProgramado(r)) return '';
+    return `${minimoProg(r)}: ${prazosProg(r).map(b => `em ${b.k} vezes, após o pagamento da ${b.inicio}ª parcela`).join('; ')}. Depois do início, as parcelas continuam normalmente, até a última.`;
+  }
+  // "protocolo superior", como ele fala; os outros procedimentos usam o texto do orçamento
+  function nomeCurto({ item, texto }) {
+    if (item.tipo === 'protocolo' && !item.texto) {
+      const l = semAcento(item.local), s = /superior|cima/.test(l), i = /inferior|baixo/.test(l);
+      return 'protocolo' + (s && i || item.qtd > 1 ? ' superior e inferior' : s ? ' superior' : i ? ' inferior' : '');
+    }
+    return texto.charAt(0).toLowerCase() + texto.slice(1);
+  }
+  // rs: o que o calcular devolveu (todas as opções programadas). trato: 'senhor', 'senhora' ou '' (você)
+  function mensagemProgramado(rs, { nome, trato } = {}) {
+    const p = String(nome || '').trim().split(/\s+/)[0], quem = p && p.charAt(0).toUpperCase() + p.slice(1).toLowerCase();
+    const voce = trato === 'senhor' ? 'o senhor' : trato === 'senhora' ? 'a senhora' : 'você', titulo = quem && (trato === 'senhor' ? 'Sr. ' : trato === 'senhora' ? 'Sra. ' : '');
+    const bloco = (r, n) => {
+      const b = prazosProg(r), nomes = r.itens.map(nomeCurto);
+      const outras = [r.formas.includes('pix') ? `• À vista no Pix: ${brl(r.pix)}` : '', ...r.cartao.map(c => `• Cartão: ${c.n} parcelas de ${brl(c.parcela)}`)].filter(Boolean);
+      return [rs.length > 1 ? `*OPÇÃO ${n + 1}*` : '', nomes.length > 1 ? `*Tratamento:*\n${nomes.map(x => '• ' + x).join('\n')}` : `*Tratamento:* ${nomes[0]}`, `*Entrada:* ${brl(r.entrada)}`,
+        `*Restante no boleto${b.length > 1 ? ', à sua escolha' : ''}:*\n${b.map(x => `• ${x.k} parcelas de ${brl(x.parcela)}`).join('\n')}`,
+        outras.length ? `*Outras formas de pagamento:*\n${outras.join('\n')}` : '',
+        `*Como funciona:*\n${minimoProg(r)}:\n${b.map(x => `• Em ${x.k} vezes, após o pagamento da ${x.inicio}ª parcela`).join('\n')}`, r.observacao].filter(Boolean).join('\n\n');
+    };
+    const quantas = rs.length > 1 ? 0 : rs[0].boletos.length + (rs[0].formas.includes('pix') ? 1 : 0) + rs[0].cartao.length;
+    return [`Olá${quem ? `, ${titulo}${quem}` : ''}! Conforme conversamos, preparei o seu orçamento na modalidade *Tratamento Programado*.`, ...rs.map(bloco),
+      `Assim, ${voce} já garante o seu tratamento hoje, com uma entrada menor. Depois do início, as parcelas continuam normalmente, até a última.`,
+      'Como a entrada ficou menor, a diferença foi distribuída nas parcelas.',
+      quantas === 1 ? `Essa opção fica boa para ${voce}?` : `Qual das ${quantas === 2 ? 'duas ' : ''}opções fica melhor para ${voce}?`].join('\n\n');
   }
   // A mensagem que a clínica mandou é um orçamento? PDF, texto do orçamento ditado ou escrito à mão: um valor com a forma de pagamento.
   // Usada para levar o lead à etapa "Em negociação" (index.html e api/whatsapp.js)
@@ -229,5 +258,5 @@
   }
   const calcular = (opcoes, ctx) => opcoes.map(o => calcularOpcao(o, opcoes, ctx));
   const brl = x => 'R$ ' + (Number.isInteger(x) ? String(x) : Number(x).toFixed(2).replace('.', ',')).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-  return { TIPOS, TAXAS_ANTIGAS, taxasDoLead, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, textoProgramado, ehOrcamento, textoItem, chaveDe, brl };
+  return { TIPOS, TAXAS_ANTIGAS, taxasDoLead, temCartao, parcelaProtocolo, PRECOS_PADRAO, calcular, textoProgramado, mensagemProgramado, ehProgramado, ehOrcamento, textoItem, chaveDe, brl };
 });
