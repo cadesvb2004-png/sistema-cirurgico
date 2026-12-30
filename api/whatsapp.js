@@ -1959,12 +1959,14 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
   await espera(Math.max(3000, (reserva.em || Date.now()) + IA_ESPERA - Date.now()));
   let conv = await ler(ck);
   if (!valeAinda(conv)) return;
-  let r = null;
+  let r = null, demais = '';
   const noMotivo = conv.noite?.motivo && !conv.noite.motivo.m; // respondeu por que não tem interesse: tenta contornar uma vez
   const doAnuncio = noMotivo ? '' : noiteDoAnuncio(conv, conv.msgs.find(x => x.id === msgId)?.texto); // resposta certa, sem gastar IA
   if (doAnuncio) { r = { id: 'anuncio', partes: noiteMensagem(n, 'anuncio', conv.noite?.vistos || [], dia) }; if (doAnuncio === 'reclama') r.partes = [{ texto: 'Desculpe a confusão, vou explicar melhor' }, ...r.partes]; }
-  else if (!noMotivo && !precoEstranho(conv, conv.msgs.find(x => x.id === msgId)?.texto) && !aLer(n, conv) && !reserva.insiste && noiteFalaDemais(conv)) { const id = noiteFalaDemais(conv); r = { id, partes: noiteMensagem(n, id, [], dia) }; }
+  else if (!noMotivo && !precoEstranho(conv, conv.msgs.find(x => x.id === msgId)?.texto) && (demais = noiteFalaDemais(conv)) && !(BASE_IA.lerRoteiro && demais === 'naocompreende')) { const id = demais; r = { id, partes: noiteMensagem(n, id, [], dia) }; }
   else try { r = noMotivo ? await iaContornar(conv, n, dia) : await iaResponder(conv, n, dia); } catch (e) { console.error('ia', e.message); }
+  // Escreve muito: quem passa para o atendente é quem a IA também não entendeu (Dr. Cádes, 30/12/2026)
+  if (demais === 'naocompreende' && r?.id !== demais && (!r || r.pessoa || /^n[aã]o (compreendi|entendi)/i.test(r.partes?.[0]?.texto || ''))) r = { id: demais, partes: noiteMensagem(n, demais, [], dia) };
   if (r?.identidade) {
     let vale = false;
     await atualizarConv(ck, c => { vale = valeAinda(c); if (!vale) return false; const { ligado, ...noite } = c.noite || {}; c.noite = { ...noite, manual: Date.now() }; });
