@@ -2615,6 +2615,49 @@ async function subirPdf(d) {
   return { id: j.id, nome };
 }
 
+// Arquivo do computador ou do celular, anexado na conversa (arquivo-conversa.js): foto, vídeo ou documento.
+// A Vercel recusa pedido acima de 4,5 MB: o arquivo grande chega em pedaços, que ficam no banco só até o envio
+const ARQ_MAX = 16 * 1024 * 1024, ARQ_PEDACOS = 10, ARQ_ID = /^[a-z0-9]{10,40}$/;
+const ARQ_TIPOS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'application/pdf': 'pdf', 'text/plain': 'txt', 'application/msword': 'doc', 'application/vnd.ms-excel': 'xls', 'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx' };
+const arqChave = (id, i) => `arq:tmp:${id}:${i}`;
+const arqApagar = filtro => supa(`/images?${filtro}`, { method: 'DELETE' }).catch(e => console.error('arquivo', e.message));
+async function arqPedaco({ id, i, b64 }) {
+  if (!ARQ_ID.test(String(id || '')) || !Number.isInteger(i) || i < 0 || i >= ARQ_PEDACOS || typeof b64 !== 'string' || !b64) throw new Error('Arquivo inválido');
+  if (!i) await arqApagar(`key=like.${encodeURIComponent('arq:tmp:')}%25&created_at=lt.${Date.now() - 3600000}`); // sobras de um envio interrompido
+  await gravar(arqChave(id, i), b64);
+}
+async function arqJuntar(a) {
+  if (a.b64) return Buffer.from(String(a.b64), 'base64');
+  if (!ARQ_ID.test(String(a.id || '')) || !Number.isInteger(a.partes) || a.partes < 1 || a.partes > ARQ_PEDACOS) throw new Error('Arquivo inválido');
+  const chaves = Array.from({ length: a.partes }, (_, i) => arqChave(a.id, i));
+  try {
+    const bufs = [];
+    for (const k of chaves) { const x = await ler(k); if (!x) throw new Error('O arquivo não chegou inteiro. Tente de novo.'); bufs.push(Buffer.from(x, 'base64')); }
+    return Buffer.concat(bufs);
+  } finally { for (const k of chaves) await arqApagar(`key=eq.${encodeURIComponent(k)}`); }
+}
+// Os primeiros bytes têm de combinar com o tipo: a Meta aceita o envio de um arquivo trocado e só depois avisa que falhou
+const arqConfere = (buf, mime) => mime === 'application/pdf' ? buf.subarray(0, 1024).includes('%PDF-') : mime === 'image/jpeg' ? buf[0] === 0xff && buf[1] === 0xd8 : mime === 'image/png' ? buf.readUInt32BE(0) === 0x89504e47
+  : mime.startsWith('video/') ? buf.toString('latin1', 4, 8) === 'ftyp' : mime.includes('openxml') ? buf.toString('latin1', 0, 2) === 'PK' : true;
+async function subirArquivo(a) {
+  const mime = String(a.mime || '').toLowerCase(), ext = ARQ_TIPOS[mime], buf = await arqJuntar(a);
+  if (!ext) throw new Error('O WhatsApp não aceita este tipo de arquivo');
+  if (buf.length < 8 || !arqConfere(buf, mime)) throw new Error('O arquivo está vazio ou danificado');
+  if (buf.length > ARQ_MAX) throw new Error('Arquivo grande demais (máximo 16 MB)');
+  const tipo = a.tipo === 'document' ? 'document' : mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'document';
+  if (tipo === 'image' && buf.length > 5 * 1024 * 1024) throw new Error('Foto grande demais (máximo 5 MB). Envie como documento.');
+  const nome = String(a.nome || '').replace(/[\\/:*?"<>|\r\n]/g, '').slice(-120) || 'arquivo.' + ext;
+  const fd = new FormData();
+  fd.append('messaging_product', 'whatsapp');
+  fd.append('type', mime);
+  fd.append('file', new Blob([buf], { type: mime }), 'arquivo.' + ext);
+  const r = await fetch(`${GRAPH}/${WA_PHONE_ID}/media`, { method: 'POST', headers: { Authorization: `Bearer ${WA_TOKEN}` }, body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id) throw new Error(erroMeta(j, r.status));
+  return { id: j.id, tipo, mime, nome };
+}
+
 // Tocou duas vezes no mesmo botão, trocou de botão logo em seguida ou continuou escrevendo: só a última resposta sai (Dr. Cádes, 28/12/2026).
 // Vale para botões e para as perguntas do orçamento (pf...), que voltam junto da resposta seguinte. Se a mais nova ficar sem resposta, esta sai
 // Fez uma pergunta enquanto as partes da nossa resposta ainda saíam: a IA responde quando elas terminarem. Antes ficava sem resposta (28/12/2026)
@@ -2734,6 +2777,10 @@ async function enviar(b) {
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'interactive', interactive: { type: 'button', body: { text: String(b.interativo.texto).slice(0, 1024) },
       action: { buttons: botoes.map(x => ({ type: 'reply', reply: { id: x.id, title: String(x.t).slice(0, 20) } })) } } };
     resumo = { texto: b.interativo.texto, botoes: botoes.map(x => x.t), ids: botoes.map(x => x.id) };
+  } else if (b.arquivo) {
+    const m = await subirArquivo(b.arquivo), legenda = String(b.texto || '').trim().slice(0, 1024);
+    corpo = { messaging_product: 'whatsapp', to: wa, type: m.tipo, [m.tipo]: { id: m.id, ...(m.tipo === 'document' ? { filename: m.nome } : {}), ...(legenda ? { caption: legenda } : {}) } };
+    resumo = { texto: legenda, midia: m, anexo: true };
   } else if (b.documento && b.documento.b64) {
     const m = await subirPdf(b.documento), legenda = String(b.texto || '').trim().slice(0, 1024);
     corpo = { messaging_product: 'whatsapp', to: wa, type: 'document', document: { id: m.id, filename: m.nome, ...(legenda ? { caption: legenda } : {}) } };
@@ -3186,6 +3233,7 @@ module.exports = async (req, res) => {
         if (p.testar) return res.status(200).json({ ok: true, ...(await avisarAparelhos({ titulo: '🔔 Teste de aviso', texto: 'Assim você vai saber quando chegar mensagem ou lead novo.', tag: 'teste', som: 'caixa' })) });
         return res.status(400).json({ erro: 'Pedido inválido' });
       }
+      if (b.pedaco) { await arqPedaco(b.pedaco); return res.status(200).json({ ok: true }); }
       if (b.chamar) return res.status(200).json({ ok: true, ...(await chamarDeNovo(b)) });
       const enviada = await enviar(b);
       // Pedido da panorâmica enviado: em 1 minuto o sistema pergunta que dia ele vai fazer (lib/panoramica.js)

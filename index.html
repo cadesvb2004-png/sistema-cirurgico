@@ -23837,12 +23837,12 @@ async function mktWaVerStatus(forcar) {
   mktWa._statusEm = Date.now();
   return mktWa.status;
 }
-async function mktWaEnviar({ para, texto, template, audio, documento, leadId, nome, passo, semFunil, responder }) {
+async function mktWaEnviar({ para, texto, template, audio, documento, arquivo, leadId, nome, passo, semFunil, responder }) {
   const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() },
-    body: JSON.stringify({ para, texto, template, audio, documento, leadId, nome, passo, semFunil, responder }) });
+    body: JSON.stringify({ para, texto, template, audio, documento, arquivo, leadId, nome, passo, semFunil, responder }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.erro || `Erro ${r.status}`);
-  if (!semFunil && !passo && !template && !audio) await mktOrcEnviado({ leadId, para, texto, nome: documento?.nome });
+  if (!semFunil && !passo && !template && !audio) await mktOrcEnviado({ leadId, para, texto, nome: documento?.nome || arquivo?.nome });
   return j;
 }
 // Mandou um orçamento (PDF, texto do ditado ou valor escrito à mão): o lead vai sozinho para "Em negociação" (Dr. Cádes, 25/12/2026).
@@ -24530,6 +24530,8 @@ function mktHtmlWaChat(c) {
   const midia = m => {
     if (m.localUrl && m.tipo === 'audio') return mktWaHtmlAudio(m, m.localUrl, c, l);
     if (m.localUrl && m.tipo === 'document') return mktWaHtmlArquivo(m.localUrl, m.nomeArq, 'application/pdf');
+    if (m.localUrl && m.tipo === 'image') return `<img src="${m.localUrl}" class="mkt-wa-img" alt="foto">`;
+    if (m.localUrl && m.tipo === 'video') return `<video controls preload="metadata" src="${m.localUrl}" class="mkt-wa-img"></video>`;
     if (!m.midia?.id) return '';
     const src = `${MKT_WA_API}?midia=${encodeURIComponent(m.midia.id)}&k=${encodeURIComponent(mktWaChave())}`;
     if (m.midia.tipo === 'image' || m.midia.tipo === 'sticker') return `<a href="${src}" target="_blank"><img src="${src}" class="mkt-wa-img" alt="foto" loading="lazy"></a>`;
@@ -24578,6 +24580,7 @@ function mktHtmlWaChat(c) {
       ${aberta ? '' : mktChamarHtml(c, l)}
       <div class="mkt-wa-mais" title="Mensagens prontas"><button class="mkt-wa-icbtn" tabindex="-1">${MKT_WA_IC.mais}</button>
         <select id="mktWaMaisSel" onpointerdown="this.selectedIndex=-1" onfocus="this.selectedIndex=-1" aria-label="Mensagens prontas" onchange="const v=this.value;this.selectedIndex=-1;mktWaMaisEscolher('${l ? l.id : ''}',v)">${mktWaMaisOpcoes(l, aberta)}</select></div>
+      <button class="mkt-wa-icbtn mkt-wa-clipe" id="mktWaClipe" onclick="arqMenu(this)" title="Anexar foto ou documento" aria-label="Anexar foto ou documento" aria-haspopup="menu">${ARQ_IC.clipe}</button>
       <div class="mkt-wa-caixa"><textarea id="mktWaTexto" data-frase data-corrige lang="pt-BR" spellcheck="true" autocorrect="on" autocapitalize="sentences" rows="1" placeholder="${aberta ? 'Digite uma mensagem' : 'Janela de 24 h fechada'}" ${aberta ? '' : 'disabled'}
         onfocus="mktWaAquecer();mktWaCorretorNomes()" oninput="mktWaAutoAltura(this);mktWaTrocarBotao(this)" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!matchMedia('(pointer:coarse)').matches){event.preventDefault();mktWaEnviarTexto();}else if(event.key==='Escape'&&mktWa.resp)mktWaResponder(null)"></textarea></div>
       <button class="mkt-wa-icbtn mkt-wa-enviar" id="mktWaBtnMic" onclick="mktWaGravar()" title="Gravar áudio" ${aberta ? '' : 'disabled'}>${MKT_WA_IC.mic}</button>
@@ -25585,6 +25588,7 @@ function mktAgendaMudou() {
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>
 <script src="/recado-ditado.js"></script>
+<script src="/arquivo-conversa.js"></script>
 <script src="/custos-protocolo.js"></script>
 </body>
 </html>
