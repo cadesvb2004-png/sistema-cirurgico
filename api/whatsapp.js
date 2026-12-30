@@ -1057,7 +1057,7 @@ async function seguirVarrer(a, agora) {
       const conv = await ler(`wa:conv:${digitos(x.l.wa)}`), l = await ler(`lead:${x.l.id}`), d = l && conv && decide(l, conv);
       if (d?.perdido) {
         l.motivoPerda = d.perdido;
-        setEtapa(l, 'perdido', `Perdido: ${d.perdido.replace(/^./, c => c.toLowerCase())}${d.regua ? `, fim da régua ${d.regua}` : ', 7 dias'}. Conversa arquivada`);
+        setEtapa(l, 'perdido', `Perdido: ${d.perdido.replace(/^./, c => c.toLowerCase())}${d.porque ? ` (${d.porque})` : d.regua ? `, fim da régua ${d.regua}` : ', 7 dias'}. Conversa arquivada`);
         l.arquivadoEm = l.etapaEm; delete l.perde7;
         await gravar(`lead:${l.id}`, l, l.criadoEmMs);
         continue;
