@@ -101,7 +101,7 @@ function odHtmlOpcao(r, n) {
     ${r.observacao ? `<div class="form-hint" style="margin-top:6px;">Observação: ${escapeHtml(r.observacao)}</div>` : ''}
     <div id="odPag_${n}">${odHtmlPag(r)}</div>
     <div class="od-aj">${forma('pix', 'Pix')}${forma('cartao', 'Cartão')}${forma('boleto', 'Boleto')}${campo('Vezes no cartão', 'cartao')}${campo('Boletos', 'boletos')}${campo('Entrada', 'entrada', true)}${campo('Fechar no Pix por', 'total_pix', true)}
-      <label><input type="checkbox" ${op.programado ? 'checked' : ''} onchange="odProgramado(${n},this.checked)"> Tratamento programado</label>${op.programado ? `${campo('Começa com', 'minimo', true)}<label><input type="checkbox" ${op.completar ? 'checked' : ''} onchange="od.opcoes[${n}].completar=this.checked;odRecalcular()"> Mais boletos, para não receber menos</label>` : ''}</div>
+      <label><input type="checkbox" ${op.programado ? 'checked' : ''} onchange="odProgramado(${n},this.checked)"> Tratamento programado</label>${op.programado ? `${campo('Começa com', 'minimo', true)}` : ''}</div>
     <div id="odAv_${n}">${odHtmlAvisos(r)}</div></div>`;
 }
 // Procedimentos que vêm dos orçamentos somados: só leitura
@@ -179,12 +179,12 @@ function odForma(n, f, el) {
   o.formas = l;
   odRecalcular();
 }
-// Entrada menor, mesmas parcelas, e o tratamento só começa quando os pagamentos completam o mínimo (a conta fica em orcamento-conta.js)
+// Entrada menor, e o tratamento só começa quando os pagamentos completam o mínimo (a conta fica em orcamento-conta.js)
 function odProgramado(n, sim) {
   const o = od.opcoes[n];
   o.programado = sim;
   if (sim && !o.formas.includes('boleto')) o.formas = [...o.formas, 'boleto'];
-  if (!sim) { o.minimo = 0; o.completar = false; }
+  if (!sim) o.minimo = 0;
   odRefazer();
 }
 function odCampo(n, campo, v) {

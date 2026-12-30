@@ -21,6 +21,7 @@
   };
   // Preço que já vale sem ninguém guardar nada: o seio, dito pelo doutor em 24/12/2026
   const PRECOS_PADRAO = { seio: { pix: 850 } };
+  const MAX_PROGRAMADO = 18; // boletos do tratamento programado (Dr. Cádes, 30/12/2026)
   const PEQUENO = 1500; // até aqui, sem entrada definida, o procedimento entra inteiro na entrada do boleto
 
   const plural = (q, um, varios) => `${q} ${q > 1 ? varios : um}`;
@@ -91,7 +92,7 @@
       const rs = filhos.map(o => calcularOpcao(o, todas, ctx));
       if (rs.every(r => r.pix > 0 && !r.faltas.length)) op = { ...op, entrada: op.entrada || (filhos.some(o => o.entrada > 0) && rs.every(r => r.entrada > 0) ? cent(rs.reduce((s, r) => s + r.entrada, 0)) : 0),
         total_pix: op.total_pix || (filhos.some(o => o.total_pix > 0) ? cent(rs.reduce((s, r) => s + r.pix, 0)) : 0),
-        ...(filhos.some(o => o.programado) ? { programado: true, completar: op.completar || filhos.some(o => o.completar), minimo: op.minimo || (rs.every(r => (r.minimo || r.entrada) > 0) ? cent(rs.reduce((s, r) => s + (r.minimo || r.entrada), 0)) : 0) } : {}) };
+        ...(filhos.some(o => o.programado) ? { programado: true, minimo: op.minimo || (rs.every(r => (r.minimo || r.entrada) > 0) ? cent(rs.reduce((s, r) => s + (r.minimo || r.entrada), 0)) : 0) } : {}) };
     }
     const v = ctx.valores, j = v.boletoJuros / 100, precos = { ...PRECOS_PADRAO, ...(ctx.precos || {}) };
     const origem = [...op.junta.flatMap(n => (todas[n - 1]?.itens || []).map((item, k) => ({ item, de: n - 1, k }))), ...op.itens.map((item, k) => ({ item, de: todas.indexOf(op), k }))];
@@ -167,8 +168,8 @@
     // Entrada diferente da normal, ou preço fechado: a diferença sai do que ia para os boletos (ou entra nele)
     let normal = linhas.reduce((s, l) => s + l.ent, 0);
     r.entradaNormal = normal;
-    // Tratamento programado (Dr. Cádes, 30/12/2026): entrada menor e as mesmas parcelas de quem dá a entrada mínima; o tratamento só começa
-    // quando a entrada e os boletos pagos completam esse mínimo. A conta das parcelas usa o mínimo, e a entrada do paciente entra no fim.
+    // Tratamento programado (Dr. Cádes, 30/12/2026): entrada menor, e o tratamento só começa quando a entrada e os boletos pagos completam
+    // a entrada mínima. Ele não recebe nem um centavo a menos: o que falta da entrada é financiado no mesmo prazo, com os juros, e somado à parcela do plano normal.
     let prog = !!op.programado;
     if (prog) {
       if (!(op.minimo > 0) && linhas.some(l => l.semEntrada)) { r.semBoleto = 'Tratamento programado: diga com quanto pago o tratamento pode começar.'; return r; }
@@ -195,30 +196,20 @@
       const base = teto(l.resta / n0);
       return k <= n0 ? teto(l.resta / k) : teto((base - ctx.tarifa) * fator(j, n0) / fator(j, k) + ctx.tarifa);
     };
-    const etapas = financiadas.some(l => l.tabela), falta = prog ? cent(r.entrada - op.entrada) : 0, perdas = [];
-    if (prog) { r.programado = true; r.minimo = r.entrada; r.entrada = op.entrada; }
-    // Boletos além do limite completam a entrada, no valor da parcela do limite (1.000 + 21x 499 = 2.500 + 18x 499). "completar" faz isso em qualquer prazo
-    const programar = (k, p) => {
-      const pMax = financiadas.reduce((s, l) => s + parcela(l, max), 0), alem = k > max && k <= max + Math.ceil(falta / pMax);
-      const par = alem ? pMax : p, mais = Math.max(1, Math.round(falta / par)), n = op.completar && !alem ? k + mais : k;
-      const perda = cent(falta - (n - (alem ? max : k)) * par);
-      // Diferença de centavos ou poucos reais no mínimo não atrasa um mês: 1.000 + 3x 499 = 2.497 vale como 2.500
-      const inicio = Math.min(n, Math.ceil((falta - r.minimo * 0.005) / par));
-      r.boletos.push({ k: n, parcela: par, total: cent(r.entrada + par * n), inicio });
-      if (!op.completar && perda > r.minimo * 0.05) perdas.push({ n, perda, plano: `${k + mais}x de ${brl(par)}` });
-      if (k > max && !alem) avisos.push(`${k} boletos passa do seu limite de ${max} para este tratamento.`);
-      else if (etapas && !alem && k !== 6 && k !== 12) avisos.push(`Nas etapas do protocolo você só oferece 6 ou 12 boletos; em ${k} a parcela é calculada com os juros.`);
-    };
-    for (const k of op.boletos.length ? op.boletos : financiadas.every(l => l.tabela) ? [6, 12] : [max]) {
-      const p = financiadas.reduce((s, l) => s + parcela(l, k), 0);
-      if (prog) { programar(k, p); continue; }
-      r.boletos.push({ k, parcela: p, total: cent(r.entrada + p * k) });
+    const etapas = financiadas.some(l => l.tabela), falta = prog ? cent(r.entrada - op.entrada) : 0;
+    if (prog) {
+      r.programado = true; r.minimo = r.entrada; r.entrada = op.entrada;
+      avisos.push(`As parcelas já incluem os ${brl(falta)} que faltam da entrada, com os juros de ${String(v.boletoJuros).replace('.', ',')}% ao mês: você não recebe menos que no plano normal.`);
+      if (op.boletos.some(k => k > MAX_PROGRAMADO)) avisos.push(`O tratamento programado vai até ${MAX_PROGRAMADO} boletos, pela sua regra.`);
+    }
+    const prazos = op.boletos.length ? op.boletos : financiadas.every(l => l.tabela) ? [6, 12] : prog && max >= MAX_PROGRAMADO ? [12, MAX_PROGRAMADO] : [max];
+    for (const k of prog ? [...new Set(prazos.map(k => Math.min(k, MAX_PROGRAMADO)))] : prazos) {
+      let p = financiadas.reduce((s, l) => s + parcela(l, k), 0);
+      if (prog) p = teto(p + falta / fator(j, k));
+      r.boletos.push({ k, parcela: p, total: cent(r.entrada + p * k), ...(prog ? { inicio: Math.min(k, Math.ceil(falta / p)) } : {}) });
       if (etapas && k !== 6 && k !== 12) avisos.push(`Nas etapas do protocolo você só oferece 6 ou 12 boletos; em ${k} a parcela é calculada com os juros.`);
       else if (k > max) avisos.push(`${k} boletos passa do seu limite de ${max} para este tratamento.`);
     }
-    if (perdas.length) avisos.push(perdas.every(x => x.perda === perdas[0].perda)
-      ? `Com a entrada menor e as mesmas parcelas, você recebe ${brl(perdas[0].perda)} a menos que no plano normal. Para compensar: ${perdas.map(x => x.plano).join(' ou ')}.`
-      : perdas.map(x => `Em ${x.n} boletos você recebe ${brl(x.perda)} a menos que no plano normal; para compensar, ${x.plano}.`).join(' '));
     return r;
   }
   // Explicação do tratamento programado para o paciente, na mensagem e no PDF. '' se o orçamento não é programado
