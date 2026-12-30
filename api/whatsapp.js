@@ -32,6 +32,7 @@ const { perguntouIdentidade, perguntouSala, jaTemEndereco } = require('../lib/id
 const { podeContatar, semComoPagar, nomeSujoDe, marcarNomeSujo, semSaidaAgora } = require('../lib/restricao.js');
 const { temExameDe, marcarTemExame } = require('../lib/tem-exame.js');
 const { marcarSinais } = require('../lib/sinais.js');
+const { metaEvento } = require('../lib/meta-evento.js');
 const { PONTUAIS } = require('../lib/pontuais.js');
 const Confirmacao = require('../confirmacao.js');
 const { PASSOS: SEGUIR, INI: SEGUIR_INI, FIM: SEGUIR_FIM, reguaDe, seguirDecidir, seguirVia, seguirTexto, seguirAviso } = require('../lib/seguir.js');
@@ -621,6 +622,13 @@ async function pontuaisRodar(agora) {
         if (linhas.length) await supa('/images', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: JSON.stringify(linhas) });
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
+      continue;
+    }
+    if (p.metaEvento) { // só lê: o que a chave do WhatsApp pode fazer, o conjunto de dados ligado à conta e os avisos já enviados
+      const n = {};
+      try { n.permissoes = ((await graph('/me/permissions')).data || []).filter(x => x.status === 'granted').map(x => x.permission); } catch (e) { n.erroPermissoes = e.message.slice(0, 160); }
+      try { const r = await graph(`/${WABA_ID}/dataset`); n.conjunto = r.id || r.dataset_id || r.data?.[0]?.id || 'nenhum'; } catch (e) { n.erroConjunto = e.message.slice(0, 160); }
+      await gravar(K, { st: 'feito', em: agora, n }, agora);
       continue;
     }
     if (p.sinais) { // pente-fino dos sinais de lead quente (lib/sinais.js): só marca as fichas e conta
@@ -1797,6 +1805,28 @@ function depoisDeResponder(tarefa) {
 }
 
 // Igual, mas sem o waitUntil da Vercel faz na hora: esta tarefa não pode se perder
+// Aviso à Meta (lib/meta-evento.js), sempre depois de responder ao lead: se falhar, só fica anotado. A linha meta:evento:<clique>, criada antes de enviar, garante um aviso por clique
+const META_EVENTO = AUTO_PADRAO.metaEvento || {};
+async function metaAvisar(ficha) {
+  if (!META_EVENTO.ligado || !META_EVENTO.conjunto || !ficha.escolheuPagarEm || ficha.metaEvento) return;
+  await depoisOuAgora(async () => {
+    await espera(20000); // as mensagens dele saem primeiro
+    const l = await ler(`lead:${ficha.id}`), ev = l && !l.metaEvento && metaEvento(l, await ler(`wa:conv:${digitos(l.wa)}`), WABA_ID, Date.now());
+    if (!ev) return;
+    const criou = await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: ev.chave, data: JSON.stringify({ st: 'enviando', em: Date.now() }), created_at: Date.now() }) });
+    if (!criou?.length) return;
+    let st;
+    for (let vez = 0; vez < 2; vez++) {
+      if (vez) await espera(5000);
+      try { const r = await graph(`/${META_EVENTO.conjunto}/events`, ev.corpo); st = { ok: r.events_received === 1, recebidos: r.events_received, rastreio: r.fbtrace_id || '' }; break; }
+      catch (e) { st = { ok: false, erro: e.message.slice(0, 200) }; }
+    }
+    st.em = Date.now();
+    await gravar(ev.chave, st, st.em);
+    const agora = await ler(`lead:${l.id}`); // a ficha pode ter mudado enquanto a Meta respondia
+    if (agora) { agora.metaEvento = st; await gravar(`lead:${l.id}`, agora, agora.criadoEmMs); }
+  });
+}
 async function depoisOuAgora(tarefa) {
   if (globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil) depoisDeResponder(tarefa);
   else await tarefa().catch(e => console.error('depois', e.message));
@@ -1896,7 +1926,7 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
     const em = retornoEm(r.desfecho.dia), a = autoCfg(await lerCfg().catch(() => null));
     if (a.retorno.pago || em < conv.ultimaRecebidaEm + DIA || em < (conv.gratisAte || 0) - 10 * 60000) partes = noiteMensagem(n, 'voltadia', [], dia).map(p => ({ texto: p.texto.replace('{diavolta}', r.desfecho.dia.slice(5).split('-').reverse().join('/')) }));
   }
-  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) { hist(l, sujo); for (const x of marcarSinais(l, conv)) hist(l, x); } await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
+  if (perfilPagamento(id)) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, perfilPagamento(id)); if (linha) hist(l, linha); const sujo = !l.pid && marcarNomeSujo(l, conv); if (sujo) { hist(l, sujo); for (const x of marcarSinais(l, conv)) hist(l, x); } await gravar(`lead:${l.id}`, l, l.criadoEmMs); await metaAvisar(l); } }
   if (r?.hist) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.hist); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (semExame) { const l = await ler(`lead:${leadId}`); if (l) { const linha = perfilNaFicha(l, { exame: 'sem' }); if (linha) hist(l, linha); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
   if (caro && !noMotivo) { const l = await ler(`lead:${leadId}`); if (l) { hist(l, r.menor ? 'Quer uma entrada menor: o sistema pergunta a entrada e a parcela boas para ele' : 'Achou o orçamento caro: o sistema pergunta que condição ficaria boa'); await gravar(`lead:${l.id}`, l, l.criadoEmMs); } }
@@ -2375,6 +2405,7 @@ async function receber(value) {
     if (!noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano) recebida.muda = true; // ver cedeVez
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
+    await metaAvisar(l);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     // As mensagens saem depois de responder à Meta: com a pausa entre elas, a Meta desistiria de esperar e mandaria tudo de novo
     const naoSaiu = texto => avisarAparelhos({ ...aviso, mudo: false, texto }).catch(e => console.error('push', e.message));

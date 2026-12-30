@@ -1,4 +1,5 @@
 {
+  "metaEvento": { "ligado": false, "conjunto": "" },
   "ligado": true,
   "ini": 6,
   "fim": 24,
