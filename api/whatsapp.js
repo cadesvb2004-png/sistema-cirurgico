@@ -632,9 +632,9 @@ async function pontuaisRodar(agora) {
         for (const c of convs) {
           const x = leads.find(y => y.id === c.leadId), ms = (c.msgs || []).filter(m => m.status !== 'failed' && m.tipo !== 'reaction' && !m.apagada), ult = ms[ms.length - 1], minha = ms.filter(m => m.de === 'clinica' && !m.auto).pop();
           if (!x || !minha || minha.em < p.maoVer || p.nome && ![x.nome, c.nome].some(t => p.nome.test(t))) continue;
-          const t = String(minha.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), h = e => e ? new Date(e - 3 * 3600000).toISOString().slice(5, 16) : null, d = maoDecidir(c, x, a, agora, horaBrasilia), s = seguirDecidir(x, c, agora);
+          const t = String(minha.texto || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), h = e => e ? new Date(e - 3 * 3600000).toISOString().slice(5, 16) : null, d = maoDecidir(c, x, a, agora, horaBrasilia), s = seguirDecidir(x, c, agora), amanha = [0, 1, 2, 3, 4, 5, 6].map(k => { const t = Math.ceil(agora / DIA) * DIA + 13 * 3600000 + k * DIA, r = seguirDecidir(x, c, t); return (r?.passo?.id || r?.perdido || '-') + ':' + (seguirVia(c, t) || 'sem via'); });
           n.casos.push({ etapa: x.etapa, fase: F.faseDe(x, c), minha: h(minha.em), tipo: minha.tipo, status: minha.status, passo: minha.passo || '', dele: h(c.ultimaRecebidaEm), ultDe: ult.de, ultAuto: !!ult.auto, ultLembrete: ult.lembrete || '', assumida: noiteAssumida(c), pid: !!x.pid, filtro: !!c.filtro, retorno: x.retorno ? (x.retorno.avisado ? 'avisado' : 'marcado') : '', combinado: Object.keys(combinado(c) || {}).join(),
-            pergunta: /\?/.test(t), fico: /disposicao|aguard|por nada|de nada|obrigad|qualquer duvida|so chamar|so me chamar/.test(t), tchau: /boas festas|feliz|boa viagem|bom descanso|ate (mais|logo|breve|amanha)|tchau|nos procure|combinado/.test(t), espera: maoEspera(c, x, agora) || 'nada', decide: d.fim ? 'fim' : d.espera ? 'espera' : 'manda', regua: s?.passo?.id || s?.perdido || '', linhas: linhas.filter(k => k.endsWith(digitos(c.wa))).map(k => k.split(':').slice(0, -1).join(':')) });
+            pergunta: /\?/.test(t), fico: /disposicao|aguard|por nada|de nada|obrigad|qualquer duvida|so chamar|so me chamar/.test(t), tchau: /boas festas|feliz|boa viagem|bom descanso|ate (mais|logo|breve|amanha)|tchau|nos procure|combinado/.test(t), espera: maoEspera(c, x, agora) || 'nada', decide: d.fim ? 'fim' : d.espera ? 'espera' : 'manda', regua: s?.passo?.id || s?.perdido || '', amanha, linhas: linhas.filter(k => k.endsWith(digitos(c.wa))).map(k => k.split(':').slice(0, -1).join(':')) });
         }
       } catch (e) { n.erro = e.message.slice(0, 80); }
       await gravar(K, { st: 'conferido', em: agora, n }, agora);
@@ -1409,16 +1409,17 @@ async function sumiuVarrer(rows, a, agora) {
   const K = 'config:varredura-sumiu', hora = Math.floor(agora / 3600000), novas = [];
   if (!a.sumiu.ligado || horaFeita[K] === hora) return novas;
   const row = (await supa(`/images?select=data,created_at&key=eq.${encodeURIComponent(K)}&limit=1`))?.[0];
-  const v = 3; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
+  const v = 4; // mudou quem entra na varredura: passa uma vez a mais na hora em que publica
   if (row && parse(row.data)?.hora === hora && parse(row.data).v === v) { horaFeita[K] = hora; return novas; }
   const reservou = row ? await supa(`/images?key=eq.${encodeURIComponent(K)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation', body: JSON.stringify({ data: JSON.stringify({ hora, v }), created_at: Math.max(agora, Number(row.created_at) + 1) }) })
     : await supa('/images', { method: 'POST', prefer: 'resolution=ignore-duplicates,return=representation', body: JSON.stringify({ key: K, data: JSON.stringify({ hora, v }), created_at: agora }) });
   if (!reservou?.length) return novas;
-  const recentes = (await lerPrefixo('lead:')).filter(x => digitos(x.wa) && agora - (x.ultimaMsgEm || 0) <= 3 * 3600000), olhar = recentes.filter(x => sumiuEtapa(x) && !rows.some(r => r.key === `auto:sumiu:${digitos(x.wa)}`));
-  const aMao = recentes.filter(x => !rows.some(r => r.key === `auto:mao:${digitos(x.wa)}`)), convsMao = await lerVarias(aMao.map(x => `wa:conv:${digitos(x.wa)}`));
+  const doDia = (await lerPrefixo('lead:')).filter(x => digitos(x.wa) && agora - (x.ultimaMsgEm || 0) <= DIA), recentes = doDia.filter(x => agora - x.ultimaMsgEm <= 3 * 3600000), olhar = recentes.filter(x => sumiuEtapa(x) && !rows.some(r => r.key === `auto:sumiu:${digitos(x.wa)}`));
+  const aMao = doDia.filter(x => !rows.some(r => r.key === `auto:mao:${digitos(x.wa)}`)), convsMao = await lerVarias(aMao.map(x => `wa:conv:${digitos(x.wa)}`));
   for (const x of aMao) {
     const conv = parse(convsMao.get(`wa:conv:${digitos(x.wa)}`) ?? null);
-    if (conv?.leadId === x.id && maoDecidir(conv, x, a, agora, horaBrasilia).fim !== true) await maoMarcar(conv).catch(e => console.error('mao', e.message)); // entra no próximo minuto
+    if (!conv?.msgs?.some(m => m.de === 'clinica' && !m.auto && agora - m.em <= 3 * 3600000)) continue; // a mensagem à mão é de agora há pouco, mesmo que ele tenha escrito horas antes
+    if (conv.leadId === x.id && maoDecidir(conv, x, a, agora, horaBrasilia).fim !== true) await maoMarcar(conv).catch(e => console.error('mao', e.message)); // entra no próximo minuto
   }
   const vistasAgora = await lerVarias(olhar.map(x => `wa:conv:${digitos(x.wa)}`));
   for (const x of olhar) {
