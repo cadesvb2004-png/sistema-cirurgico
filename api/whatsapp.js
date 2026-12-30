@@ -421,7 +421,7 @@ let modelosVistos = null, modelosCriados = false;
 async function modelosStatus() {
   if (modelosVistos && Date.now() - modelosVistos.em < 60000) return modelosVistos.lista;
   const j = await graph(`/${WABA_ID}/message_templates?fields=name,status,category,rejected_reason&limit=200`);
-  const lista = Object.fromEntries((j.data || []).filter(t => MODELOS.some(m => m.nome === t.name || m.antes?.nome === t.name || m.reserva?.some(x => x.nome === t.name))).map(t => [t.name, { st: t.status, cat: t.category, ...(t.rejected_reason && t.rejected_reason !== 'NONE' ? { motivo: t.rejected_reason } : {}) }]));
+  const lista = Object.fromEntries((j.data || []).filter(t => MODELOS.some(m => m.nome === t.name || m.antes?.nome === t.name || m.antigos?.some(x => x.nome === t.name))).map(t => [t.name, { st: t.status, cat: t.category, ...(t.rejected_reason && t.rejected_reason !== 'NONE' ? { motivo: t.rejected_reason } : {}) }]));
   modelosVistos = { em: Date.now(), lista };
   return lista;
 }
@@ -431,13 +431,13 @@ async function modeloEmUso(m) {
   const st = await modelosStatus().catch(e => { console.error('modelos', e.message); return {}; });
   return st[m.nome]?.st === 'APPROVED' ? m : { ...m, ...m.antes };
 }
-// O agendador manda para aprovação o que ainda não existe na Meta. Se der erro, tenta de novo 1 hora depois, até 5 vezes
+// O agendador manda para aprovação o que ainda não existe na Meta. Se der erro, tenta de novo 10 minutos depois, até 5 vezes
 async function modelosCriar(agora) {
   if (modelosCriados) return;
   const K = 'config:modelos_chamar', feito = await ler(K) || {};
   const faltam = MODELOS.filter(m => !feito[m.nome]?.ok);
   if (!faltam.length) { modelosCriados = true; return; }
-  const vez = faltam.filter(m => !feito[m.nome] || feito[m.nome].n < 5 && agora - feito[m.nome].em > 3600000);
+  const vez = faltam.filter(m => !feito[m.nome] || feito[m.nome].n < 5 && agora - feito[m.nome].em > 600000);
   if (!vez.length) return;
   for (const m of vez) feito[m.nome] = { em: agora, n: (feito[m.nome]?.n || 0) + 1 };
   await gravar(K, feito); // marca antes: a próxima chamada não repete
