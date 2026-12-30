@@ -208,6 +208,16 @@
       "texto": "Seus dentes fixos (protocolo), por arcada, a de cima ou a de baixo:\nPix: {total}\nCartão: {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "pfsimprotpix",
+      "titulo": "Simulação do protocolo para quem veio do anúncio de Pix e cartão (sem boleto)",
+      "texto": "Seus dentes fixos (protocolo), por arcada, a de cima ou a de baixo:\nPix: {total}\nCartão: {parcela}"
+    },
+    {
+      "id": "pfsimprotentrada",
+      "titulo": "Simulação do protocolo para quem veio do anúncio de entrada e boleto (sem cartão)",
+      "texto": "Seus dentes fixos (protocolo), por arcada, a de cima ou a de baixo:\nBoleto: entrada de {entrada} + {boletos}\nPix: {total}"
+    },
+    {
       "id": "pfforma",
       "titulo": "Fim da simulação: qual forma de pagamento (botões Pix, Cartão e Boleto)",
       "texto": "Como prefere pagar?"
