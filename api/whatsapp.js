@@ -15,7 +15,7 @@ const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
 const { pesquisaDita, encerrouPesquisa, tocouDoutor, doutorDito, planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
 const { aLer, desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarLeitura, LEITURAS, iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
-const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
+const { diaDe, retornoDito, retornoEm, retornoComo, doDoutor, recusaDita, pareceRecusa } = require('../lib/retorno.js');
 const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o que for editado na Régua fica em config:marketing.filtro
 const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilEscolher, dddFora, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilResposta, faltaToque, partesComPreco, perfilCotou, perfilPedirToque, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
@@ -366,6 +366,7 @@ const CALMA_MS = 15000, CALMA_MAX = 45000;
 const calmaAte = (conv, desde) => Math.min(Math.max(desde, conv?.ultimaRecebidaEm || 0) + CALMA_MS, desde + CALMA_MAX);
 function autoDecidir(st, conv, a, agora) {
   if (!conv) return { fim: 'conversa apagada' };
+  if (!st.filtro && doDoutor(conv)) return { fim: 'uma pessoa assumiu' };
   const daClinica = (conv.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed');
   if (st.filtro) {
     if (!conv.filtro || filtroAssumido(conv) || ['manual', 'duvida', 'erro'].includes(conv.filtro.st)) return { fim: 'uma pessoa assumiu' };
@@ -1527,7 +1528,7 @@ function aplicarDesfecho(l, d) {
 async function sumiuMarcar(conv, leadId) {
   if (leadId && sumiuOnde(conv)) await gravar(`auto:sumiu:${digitos(conv.wa)}`, { sumiu: true, wa: digitos(conv.wa), leadId });
 }
-// ---------- A clínica escreveu à mão e ele não respondeu (lib/mao.js): 30 minutos e mais 30. Linha auto:mao:<numero>, refeita a cada mensagem da clínica ----------
+// ---------- A clínica escreveu à mão e ele não respondeu (lib/mao.js): 30 minutos e mais 30, só se o automático for ligado de novo. Linha auto:mao:<numero>, criada ao ligar ----------
 const maoMarcar = conv => gravar(`auto:mao:${digitos(conv.wa)}`, { mao: true, wa: digitos(conv.wa), leadId: conv.leadId });
 async function maoLinha(row, st, a, agora) {
   const versao = `/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, ck = `wa:conv:${st.wa}`, conv = await ler(ck), l = await ler(`lead:${st.leadId}`);
@@ -3032,7 +3033,6 @@ async function enviar(b) {
     return conv;
   });
   if (b.noite && !b.segue && !b.lembrete) await sumiuMarcar(conv, b.leadId || conv.leadId).catch(e => console.error('sumiu', e.message));
-  if (b.auto !== true && conv.leadId) await maoMarcar(conv).catch(e => console.error('mao', e.message));
   if (b.auto !== true) await naoLidasApagar(conv.wa, em);
   avisarTelas([conv.wa]).catch(() => {});
   return { id, wa: conv.wa, msMeta };
@@ -3056,6 +3056,7 @@ async function conversaAutomatico(wa, ligar) {
     }
   });
   if (!ligar) await semLembretes(wa);
+  else if (maoDecidir(conv, l, autoCfg(await lerCfg()), agora, horaBrasilia).espera) await maoMarcar(conv).catch(e => console.error('mao', e.message));
   if (l) {
     hist(l, ligar ? 'Automático ligado nesta conversa' : 'Automático desligado nesta conversa');
     // A etapa acompanha o botão (Dr. Cádes, 25/12/2026). "Em negociação" e as seguintes ficam onde estão
