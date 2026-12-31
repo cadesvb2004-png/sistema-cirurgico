@@ -1,6 +1,7 @@
 // Grava no sistema um cadastro que o Dr. Cádes mandou pronto (ex.: laboratório com a tabela em PDF), sem expor os preços no código aberto.
 // O arquivo /importar/<id>.bin vai CIFRADO (AES-256-GCM). Só quem tem a chave consegue gravar, e só o que está dentro dele: nunca troca nem apaga o que já existe.
 // Uma linha { key, ob } só preenche a observação da tabela de um laboratório já cadastrado, e só se ela ainda estiver vazia.
+// Uma linha { key, de, n } troca o nome do laboratório de "de" para "n", e só se ele ainda se chamar "de".
 const { createDecipheriv, createHash } = require('crypto');
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
 const KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -31,7 +32,7 @@ module.exports = async (req, res) => {
     linhas = JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'));
   } catch { return res.status(404).json({ erro: 'Não encontrado.' }); }
   try {
-    if (!linhas.every(l => PODE.test(l.key) && (typeof l.data === 'string' || (l.key.startsWith('prot:lab:') && typeof l.ob === 'string')))) return res.status(400).json({ erro: 'Conteúdo não permitido.' });
+    if (!linhas.every(l => PODE.test(l.key) && (typeof l.data === 'string' || (l.key.startsWith('prot:lab:') && (typeof l.ob === 'string' || (l.de && typeof l.n === 'string' && l.n)))))) return res.status(400).json({ erro: 'Conteúdo não permitido.' });
     const labs = await (await banco('?select=key,data&key=like.prot:lab:*')).json();
     for (const l of linhas.filter(l => l.data && l.key.startsWith('prot:lab:'))) {
       const n = norm(JSON.parse(l.data).n);
@@ -41,10 +42,10 @@ module.exports = async (req, res) => {
     for (const l of linhas) {
       if (l.data === undefined) {
         const q = `key=eq.${encodeURIComponent(l.key)}`, a = (await (await banco(`?select=data,xmin&${q}&limit=1`)).json())[0], x = a && JSON.parse(a.data);
-        const vazia = x && !x.ob;
-        if (vazia) await banco(`?${q}&xmin=eq.${a.xmin}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ data: JSON.stringify({ ...x, ob: l.ob }) }) });
+        const pode = x && (l.n ? x.n === l.de : !x.ob), novo = { ...x, ...(l.n ? { n: l.n } : { ob: l.ob }) };
+        if (pode) await banco(`?${q}&xmin=eq.${a.xmin}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ data: JSON.stringify(novo) }) });
         const g = (await (await banco(`?select=data&${q}&limit=1`)).json())[0]?.data;
-        saida.push({ key: l.key, situacao: !x ? 'não existe' : vazia ? 'gravado' : 'já tinha observação', confere: !!g && g === JSON.stringify({ ...x, ob: l.ob }) });
+        saida.push({ key: l.key, situacao: !x ? 'não existe' : pode ? 'gravado' : 'já tinha sido mudado', confere: !!g && g === JSON.stringify(novo) });
         continue;
       }
       const r = await banco('', { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ key: l.key, data: l.data, created_at: Date.now() }) });
