@@ -22587,7 +22587,7 @@ const mkt = { leads: [], carregado: false, cfg: null, aba: 'vez', busca: '', per
 
 // Etapa que esta tela não conhece (aba aberta antes de uma atualização) mostra o próprio nome, nunca "Novo contato"
 const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || (id ? { id, nome: String(id).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), temp: 'morno' } : MKT_ETAPAS[0]);
-// O que o doutor vê (fases.js, 28/12/2026): uma etapa, das 9, uma cor e até duas etiquetas. As etapas de MKT_ETAPAS continuam por dentro, comandando o automático e a régua
+// O que o doutor vê (fases.js, 28/12/2026): uma etapa, das 10, uma cor e até duas etiquetas. As etapas de MKT_ETAPAS continuam por dentro, comandando o automático e a régua
 let _mktConvIdx = null;
 function mktConvDe(l) {
   const t = mktWa.convs;
@@ -22597,7 +22597,7 @@ function mktConvDe(l) {
 }
 const _mktVer = new WeakMap();
 function mktVer(l) {
-  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
+  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, l.orcEnviadoEm, l.orcAvulso?.em, c?.noite?.livre, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
   if (v?.k === k) return v;
   const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)), etqs: mktEtqsLista(l, c) };
   n.cor = n.fase === 'perdido' ? 'arquivo' : n.fase === 'fechou' ? 'paciente' : n.calor.cor;
@@ -22742,7 +22742,7 @@ function mktMarcarEtiquetas(l, ids) {
   }
   return mudou;
 }
-// Etapa escolhida à mão, entre as 9. As três primeiras saem da conversa: a escolha vale até a conversa andar para outra (l.faseMao)
+// Etapa escolhida à mão, entre as 10. As quatro primeiras saem da conversa: a escolha vale até a conversa andar para outra (l.faseMao)
 const MKT_FASE_ETAPA = { raiox: 'pan_solicitada', agendado: 'agendado', compareceu: 'pensando', faltou: 'faltou', fechou: 'fechou' };
 function mktSetFase(l, fase) {
   const c = mktConvDe(l);
@@ -22753,7 +22753,7 @@ function mktSetFase(l, fase) {
     const alvo = MKT_FASE_ETAPA[fase] || (Fases.FIXAS[l.etapa] ? l.orcEnviadoEm ? 'negociacao' : 'conversa' : '');
     if (alvo) mktSetEtapa(l, alvo, nome); else mktHist(l, nome);
     const nat = Fases.natural(l, c);
-    if (nat !== fase) l.faseMao = { id: fase, nat };
+    if (nat !== fase) l.faseMao = { id: fase, nat, v: 2 };
   } else mktHist(l, nome);
   return true;
 }
@@ -22906,7 +22906,7 @@ function mktNaoCabe(l, quando) {
   if (ac?.ate > agora) return `Disse que volta a falar. Espere até ${new Date(ac.ate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`;
   if (ult?.de === 'paciente') return 'Escreveu por último: responda pela conversa';
   if (ult && ult.em > (quando || 0)) return 'Vocês já conversaram depois que esta mensagem foi marcada';
-  if (['novo', 'conversando', 'valor', 'raiox'].includes(mktVer(l).fase)) return 'O lembrete deste contato já sai sozinho pelas réguas';
+  if (['semresposta', 'novo', 'conversando', 'valor', 'raiox'].includes(mktVer(l).fase)) return 'O lembrete deste contato já sai sozinho pelas réguas';
   return '';
 }
 const _mktInsiste = {};
@@ -23147,7 +23147,7 @@ function mktAbrirNovo() {
       <div><label class="form-label" for="mktNovoOrig">Origem <span class="required">*</span></label>
         <select class="form-select" id="mktNovoOrig" onchange="document.getElementById('mktNovoIndBox').style.display=this.value==='indicacao'?'':'none'"><option value="">Escolha...</option>${c.origens.map(o => `<option value="${o.id}">${escapeHtml(o.nome)}</option>`).join('')}</select></div>
       <div><label class="form-label" for="mktNovoEt">Etapa</label>
-        <select class="form-select" id="mktNovoEt">${['novo', 'conversa'].map(e => `<option value="${e}">${e === 'novo' ? 'Novo' : 'Conversando'}</option>`).join('')}</select></div>
+        <select class="form-select" id="mktNovoEt">${[['novo', 'Sem resposta'], ['conversa', 'Novo'], ['manual', 'Conversando']].map(([e, n]) => `<option value="${e}">${n}</option>`).join('')}</select></div>
     </div>
     <div id="mktNovoIndBox" style="display:none;margin-top:12px;">${orcCampo('Indicado por', 'mktNovoInd', '')}</div>`,
     `<button onclick="mktSalvarNovo()" style="${PF_BTN_PRI}">Adicionar</button>`);
