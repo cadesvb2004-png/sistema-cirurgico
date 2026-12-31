@@ -24726,7 +24726,7 @@ function mktWaRobo(c, l) {
   if (!pode.includes(l.etapa)) return { nao: 'na etapa ' + mktEtapa(l.etapa).nome + ' só você responde' };
   const humana = (c.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && !(m.em <= n.livre)) || mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro');
   const geral = Number(mkt.cfg?.madrugada?.agora?.em) > 0;
-  const fim = ((c.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.botoes || []).includes('Tirar dúvida') && l.etapa === 'pan_solicitada'; // perguntamos se tem dúvida: o sistema responde
+  const fim = ((c.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.botoes || []).some(b => ['Falar com o doutor', 'Tirar dúvida'].includes(b)) && l.etapa === 'pan_solicitada'; // perguntamos se tem dúvida: o sistema responde
   if (fim && !n.manual && geral && mktCfg().auto.ativo && !mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro')) return { on: true };
   return { on: !n.manual && !humana && mktCfg().auto.ativo && (n.ligado ? true : geral && (n.livre ? [...base, 'pan_solicitada'] : base).includes(l.etapa)) };
 }

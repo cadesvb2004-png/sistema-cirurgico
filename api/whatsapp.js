@@ -12,7 +12,7 @@
 // O token da Meta fica só aqui, nunca no navegador.
 const crypto = require('crypto');
 const { dadosDaConversa, nomeServe } = require('../lib/dados-paciente.js');
-const { planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
+const { tocouDoutor, doutorDito, planoDepois, noiteQual, encerraCoroa, noiteMaisDeUm, nasPartes, noiteAnuncioProtocolo, noiteDoAnuncio, noiteFalaDemais, noiteCfg, noiteNaHora, noiteAtende, noiteDecidir, noiteMensagem, noiteValorExame, recebeuPedido, precoEstranho, noiteQuantos, noiteQuanto, noiteGuardar, noiteInforma, noiteAssumida, noiteEscreveuAntes, noitePrimeira, emPartes, noiteDados, noiteLembrarDados, noiteEntender, foraDoRoteiro, FALA_DE_PRECO, PLANO } = require('../lib/madrugada.js');
 const { aLer, desfechoDe, iaLigada, iaAtende, iaResponder, iaContornar, iaPanoramica, iaImagem, iaRetomar } = require('../lib/ia.js');
 const { iaProvarLeitura, LEITURAS, iaProvarProtocolo, iaProvaVersao, iaAquecer, iaProvarRetomar, iaProvar, iaSimular, CONVERSA2, CONVERSA3 } = require('../lib/ia-teste.js');
 const { diaDe, retornoDito, retornoEm, retornoComo, recusaDita, pareceRecusa } = require('../lib/retorno.js');
@@ -2369,7 +2369,7 @@ async function receber(value) {
     if (['SAIR', 'PARAR', 'STOP', 'CANCELAR MENSAGENS'].includes(cmd) && !l.optout) { l.optout = new Date().toISOString(); hist(l, 'Pediu para não receber mais mensagens (régua parada)'); }
     // Atendimento da madrugada: responde na hora a quem nenhuma pessoa atendeu ainda. Depois das 6h só o toque num botão
     // que já foi mandado ainda recebe a resposta, até a clínica escrever
-    const recebida = conv.msgs.find(x => x.id === m.id), deLembrete = sumiuAjudaResposta(conv, recebida), msgNova = panEncerra(conv, recebida) ? { ...recebida, botao: 'n|fimpan' } : deLembrete ? { ...recebida, botao: deLembrete } : recebida, toque = /^[np]\|/.test(msgNova?.botao || '');
+    const recebida = conv.msgs.find(x => x.id === m.id), deLembrete = sumiuAjudaResposta(conv, recebida) || doutorDito(conv, recebida) || (tocouDoutor(recebida) && aCfg.ativo && noiteAtende(conv, l) ? 'n|duvida' : ''), msgNova = panEncerra(conv, recebida) ? { ...recebida, botao: 'n|fimpan' } : deLembrete ? { ...recebida, botao: deLembrete } : recebida, toque = /^[np]\|/.test(msgNova?.botao || '');
     const manual = !!conv.noite?.manual, peloBotao = botaoAuto || !!conv.noite?.ligado && aCfg.ativo; // quem uma pessoa já atende fica de fora em noiteAtende
     const volta = !dispensa && !manual && aCfg.ativo && aCfg.volta && !leadNovo && !conv.filtro && !l.optout && ['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao'].includes(l.etapa) ? voltaEscolha(conv, msgNova) : null;
     if (volta) hist(l, `Prefere conversar ${PERIODOS[volta].nome}: o sistema volta a chamar nesse período`);
@@ -2564,7 +2564,7 @@ async function receber(value) {
       const dia = retornoDito(msgNova.texto, quando);
       if (dia) marcarRetorno(l, dia);
     }
-    if (msgNova.botao === 'seguir|sim') { hist(l, `Tocou em "${r.texto}"`); chamarAtendente(aviso, l, `Tocou em "${r.texto}"`); } // quer agendar, fechar, remarcar ou tirar dúvida: quem responde é a clínica
+    if (recebida.botao === 'seguir|sim') { hist(l, `Tocou em "${r.texto}"`); chamarAtendente(aviso, l, `Tocou em "${r.texto}"`); } // quer agendar, fechar, remarcar ou tirar dúvida: quem responde é a clínica
     l.ultimaMsgEm = quando;
     if (m.referral?.ctwa_clid) l.clique = { id: m.referral.source_id || '', ctwaClid: m.referral.ctwa_clid, em: quando }; // o clique mais novo num anúncio, também de quem volta a escrever; l.anuncio é sempre o primeiro
     conv.leadId = l.id;
@@ -2575,7 +2575,9 @@ async function receber(value) {
     const primeiro = !!l.primeiro;
     for (const x of marcarSinais(l, conv)) hist(l, x);
     if (l.primeiro && !primeiro && !leadNovo) avisos.push({ naTela: true, titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
-    if (!noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano && !saiu) recebida.muda = true; // ver cedeVez
+    const calado = !noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano && !saiu;
+    const doutor = calado && aCfg.ativo && !l.optout && tocouDoutor(msgNova); // conversa que a clínica assumiu: só pede para escrever a dúvida, e quem responde é ela
+    if (calado && !doutor) recebida.muda = true; // ver cedeVez
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     await metaAvisar(l);
@@ -2584,6 +2586,10 @@ async function receber(value) {
     const naoSaiu = texto => avisarAparelhos({ ...aviso, mudo: false, texto }).catch(e => console.error('push', e.message));
     const temPlano = conv.noite?.plano && !leadNovo && ['text', 'interactive', 'button'].includes(m.type);
     const tarefa = f => iaTarefas.push(Object.assign(f, m.type === 'reaction' ? {} : { de: m.id })); // o que sair daqui responde a esta mensagem
+    if (doutor) tarefa(async () => {
+      try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'falardoutor' }, emPartes(nCfg.mensagens.find(x => x.id === 'duvida').texto).map(texto => ({ texto }))); }
+      catch (e) { console.error('doutor', e.message); await naoSaiu('Quer falar com o doutor. A resposta automática não saiu.'); }
+    });
     if (recusou || volta || convite || pan || noiteMsg || temPlano || perfil?.ddd) tarefa(async () => {
       if (recusou && !l.optout && aCfg.recusa) { // 'duvida': "Alguma dúvida?", "Por enquanto não, obrigado"
         try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(dispensa === 'duvida' ? aCfg.semDuvida || aCfg.recusa : aCfg.recusa, conv.nome, cfg, aCfg)); }

@@ -31,7 +31,7 @@
     "depois": "Agora não",
     "complano": "Tenho plano",
     "semplano": "Particular",
-    "duvida": "Tenho uma dúvida",
+    "duvida": "Falar com o doutor",
     "qualfenelon": "Clínica Fenelon",
     "qualclinica": "Consultório",
     "sopesquisa": "Só pesquisando",
@@ -67,7 +67,7 @@
     },
     {
       "id": "pflocal",
-      "titulo": "Pediu o local na primeira pergunta: vai depois do endereço (botões: Orçamento e Tirar dúvida)",
+      "titulo": "Pediu o local na primeira pergunta: vai depois do endereço (botões: Orçamento e Falar com o doutor)",
       "texto": "Quer fazer um orçamento ou tirar alguma dúvida?"
     },
     {
@@ -92,12 +92,12 @@
     },
     {
       "id": "pfimplante",
-      "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Tirar dúvida)",
+      "titulo": "Pergunta 1: o que precisa (um, mais de um, boca toda, já tenho e Falar com o doutor)",
       "texto": "Para fazer uma simulação do seu orçamento, toque em uma opção:"
     },
     {
       "id": "pfoutras",
-      "titulo": "Pergunta 1: segunda mensagem, com Já tenho o implante e Tirar dúvida (no WhatsApp cabem 3 botões por mensagem)",
+      "titulo": "Pergunta 1: segunda mensagem, com Já tenho o implante e Falar com o doutor (no WhatsApp cabem 3 botões por mensagem)",
       "texto": "Ou escolha uma destas opções"
     },
     {
@@ -225,7 +225,7 @@
     },
     {
       "id": "pfopcoes",
-      "titulo": "Fim da simulação: vai logo abaixo do preço (botões Tirar dúvidas e Encerrar atendimento)",
+      "titulo": "Fim da simulação: vai logo abaixo do preço (botões Falar com o doutor e Encerrar atendimento)",
       "texto": "Ou, se preferir:"
     },
     {
@@ -237,23 +237,23 @@
       "id": "pgpix",
       "titulo": "Forma de pagamento: escolheu à vista no Pix",
       "opcoes": ["proximos", "duvida", "fimja"],
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
-      "id": "proximos", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
+      "id": "proximos", "rotulos": {"duvida": "Falar com o doutor", "fimja": "Encerrar"},
       "titulo": "Como funciona / próximos passos: ainda não tem o exame",
       "opcoes": ["comecar", "duvida", "fimja"],
       "texto": "Funciona assim:\n1. Você faz um raio-X da boca toda\n2. O doutor te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
     },
     {
-      "id": "proximostem", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
+      "id": "proximostem", "rotulos": {"duvida": "Falar com o doutor", "fimja": "Encerrar"},
       "titulo": "Próximos passos: disse que tem o exame, mas ainda não enviou",
       "opcoes": ["comecar", "duvida", "fimja"],
       "texto": "Funciona assim:\n1. O doutor conversa com você sobre o exame que você já tem\n2. Ele te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
     },
     {
-      "id": "proximosrecebido", "rotulos": {"duvida": "Tirar dúvida", "fimja": "Encerrar"},
+      "id": "proximosrecebido", "rotulos": {"duvida": "Falar com o doutor", "fimja": "Encerrar"},
       "titulo": "Próximos passos: já enviou o exame",
       "opcoes": ["comecar", "duvida", "fimja"],
       "texto": "Funciona assim:\n1. O doutor analisa o exame que você enviou\n2. Ele te avalia, sem custo\n3. Se quiser, já faz a cirurgia no mesmo dia"
@@ -267,7 +267,7 @@
       "id": "pgcartao",
       "titulo": "Forma de pagamento: escolheu o cartão",
       "opcoes": ["proximos", "duvida", "fimja"],
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
@@ -280,21 +280,21 @@
       "id": "pgboletook",
       "titulo": "Boleto depois do orçamento: não tem restrição",
       "opcoes": ["proximos", "duvida", "fimja"],
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
       "id": "pgavalista",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
       "opcoes": ["proximos", "duvida", "fimja"],
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nQuer ver os próximos passos?"
     },
     {
       "id": "pgposso",
       "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
       "opcoes": ["proximos", "duvida", "fimja"],
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "texto": "Ótimo! Quer ver os próximos passos?"
     },
     {
@@ -442,7 +442,7 @@
       ],
       "rotulos": {
         "total": "Ver valor completo",
-        "duvida": "Tirar dúvida"
+        "duvida": "Falar com o doutor"
       },
       "texto": "Se o seu caso for de implante unitário, o implante custa {implante}, só a parte da cirurgia. Quer ver o valor completo, com o implante todo pronto?"
     },
@@ -684,7 +684,7 @@
     },
     {
       "id": "socoroa",
-      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "rotulos": { "duvida": "Falar com o doutor", "fimja": "Encerrar" },
       "opcoes": ["duvida", "fimja"],
       "titulo": "Quer só a coroa ou só o provisório",
       "texto": "Não fazemos apenas a coroa nem apenas o provisório\n\nNesse caso você precisa procurar um especialista em prótese, que é o profissional que faz isso\n\nInfelizmente não podemos te ajudar nisso\n\nPosso te ajudar em algo mais?"
@@ -762,7 +762,7 @@
     {
       "id": "depois",
       "titulo": "Panorâmica: tocou em Agora não",
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "opcoes": [
         "fimpan",
         "duvida",
@@ -816,12 +816,12 @@
     },
     {"id": "precoestranho", "titulo": "Achou o preço estranho ou barato demais: pergunta a dúvida", "opcoes": ["total", "falaratendente"], "texto": "Compreendo{nome}! Qual é a sua dúvida em relação ao preço? O que você achou estranho?\n\nPode escrever aqui que eu te explico. Se preferir, também posso te passar para o atendente"},
     {"id": "enxerto", "titulo": "Perguntou se faz enxerto ósseo", "opcoes": ["orcamento", "falaratendente", "fimja"], "rotulos": {"fimja": "Encerrar", "orcamento": "Continuar orçamento"}, "texto": "Fazemos sim! Somos uma clínica especializada em implantes dentários\n\nFazemos os procedimentos necessários para o implante, como o enxerto ósseo, a prótese provisória e a prótese definitiva\n\nComo você prefere continuar?"},
-    {"id": "enxertoprecisa", "titulo": "Perguntou se é necessário fazer enxerto ou se o caso dele vai precisar", "opcoes": ["querpedido", "duvida", "fimja"], "rotulos": {"querpedido": "Pedir raio-X", "duvida": "Tirar dúvida", "fimja": "Encerrar", "orcamento": "Continuar orçamento"}, "texto": "O enxerto é necessário quando a pessoa não tem osso suficiente para suportar o implante\n\nSó conseguimos saber se você precisa ou não depois de ver o raio-X. Por isso pedimos o raio-X antes"},
+    {"id": "enxertoprecisa", "titulo": "Perguntou se é necessário fazer enxerto ou se o caso dele vai precisar", "opcoes": ["querpedido", "duvida", "fimja"], "rotulos": {"querpedido": "Pedir raio-X", "duvida": "Falar com o doutor", "fimja": "Encerrar", "orcamento": "Continuar orçamento"}, "texto": "O enxerto é necessário quando a pessoa não tem osso suficiente para suportar o implante\n\nSó conseguimos saber se você precisa ou não depois de ver o raio-X. Por isso pedimos o raio-X antes"},
     {"id": "iavalor", "titulo": "Perguntou o valor junto com outra coisa, antes de dizer quantos implantes: convida para o orçamento", "texto": "Se você quiser saber o valor do implante, é só tocar em Orçamento"},
-    {"id": "enttotal", "titulo": "Entrada no Pix e o restante no cartão: perguntou os juros ou o total", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "Parcelando uma parte no cartão tem um acréscimo: {ecentrada} de entrada + {ecparcela} dá {ectotal} no total\n\nQuer ver os próximos passos?"},
-    {"id": "entcartao", "titulo": "Entrada no Pix e o restante no cartão (conta pelo valor de cartão)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada no Pix, {ecoque} {ecficam} com o restante em {ecparcela} no cartão\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
+    {"id": "enttotal", "titulo": "Entrada no Pix e o restante no cartão: perguntou os juros ou o total", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Falar com o doutor"}, "texto": "Parcelando uma parte no cartão tem um acréscimo: {ecentrada} de entrada + {ecparcela} dá {ectotal} no total\n\nQuer ver os próximos passos?"},
+    {"id": "entcartao", "titulo": "Entrada no Pix e o restante no cartão (conta pelo valor de cartão)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Falar com o doutor"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada no Pix, {ecoque} {ecficam} com o restante em {ecparcela} no cartão\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
     {"id": "entqual", "titulo": "Quer dar uma entrada e não disse como paga o restante", "opcoes": ["entcartao", "entboleto"], "texto": "Pode sim! O restante você prefere parcelar no cartão ou no boleto?"},
-    {"id": "entboletook", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Tirar dúvida"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
+    {"id": "entboletook", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto)", "opcoes": ["proximos", "duvida", "fimja"], "rotulos": {"duvida": "Falar com o doutor"}, "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nQuer ver os próximos passos?"},
     {"id": "entboletonome", "titulo": "Entrada maior e o restante no boleto (conta pelo valor de boleto), com a pergunta da restrição", "opcoes": ["comrestricao", "semrestricao"], "texto": "{eclimite}\n\n{ecsim}Com {ecentrada} de entrada, {ecoque} {ecficam} com o restante em {ecparcela}\n\n{ecmaior}\n\nPara o boleto, preciso só confirmar uma coisa: você tem alguma restrição no seu nome?"},
     {"id": "entvalor", "titulo": "Quer dar uma entrada maior e não disse o valor", "texto": "Pode sim! Uma entrada maior deixa as parcelas menores\n\nQual valor você quer dar de entrada?"},
     {"id": "orcatendente", "titulo": "Não deu para entender a entrada que ele quer, mesmo perguntando de novo: o atendente faz o orçamento, o celular da clínica avisa e o automático para nesta conversa", "texto": "Entendi! Vou chamar um atendente para fazer um orçamento personalizado para você\n\nAssim que possível, ele continua a conversa com você por aqui"},
@@ -869,8 +869,8 @@
     },
     {
       "id": "duvida",
-      "titulo": "Tenho uma dúvida",
-      "texto": "Pode escrever sua dúvida aqui. De manhã eu te respondo"
+      "titulo": "Tocou em Falar com o doutor",
+      "texto": "Por favor, escreva sua dúvida abaixo, que já iremos passar o seu caso para o dentista especialista em implantes"
     },
     {
       "id": "continuar",
@@ -902,7 +902,7 @@
       "titulo": "24 horas depois da despedida (sai um pouco antes, por causa do limite do WhatsApp): pergunta se analisou o orçamento",
       "opcoes": ["duvida", "desistir", "falaratendente"],
       "rotulos": {
-        "duvida": "Tirar dúvida"
+        "duvida": "Falar com o doutor"
       },
       "texto": "Olá, {nome}! Tudo bom?\n\nVocê teve tempo para analisar o nosso orçamento? Ficou alguma dúvida, ou podemos te ajudar em mais alguma coisa?"
     },
@@ -1183,7 +1183,7 @@
     {
       "id": "especialidade",
       "titulo": "Pergunta se fazemos outros tratamentos ou todas as especialidades",
-      "rotulos": { "duvida": "Tirar outra dúvida", "fimja": "Encerrar" },
+      "rotulos": { "duvida": "Falar com o doutor", "fimja": "Encerrar" },
       "opcoes": ["duvida", "orcamento", "fimja"],
       "texto": "Infelizmente, nossa única especialidade é implantes dentários. Não atendemos outros tipos de tratamento"
     },
@@ -1196,14 +1196,14 @@
     {
       "id": "sotratamento",
       "titulo": "Pergunta 1: tocou em \"Já tenho o implante\"",
-      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "rotulos": { "duvida": "Falar com o doutor", "fimja": "Encerrar" },
       "opcoes": ["orcamento", "duvida", "fimja"],
       "texto": "Não fazemos somente a prótese nem a coroa. Fazemos apenas o tratamento completo, que é o implante mais a coroa ou a prótese"
     },
     {
       "id": "maisajuda",
       "titulo": "Concordou com a resposta (👍, ok, entendi): oferece mais ajuda, uma vez só",
-      "rotulos": { "duvida": "Tirar dúvida", "fimja": "Encerrar" },
+      "rotulos": { "duvida": "Falar com o doutor", "fimja": "Encerrar" },
       "opcoes": ["duvida", "orcamento", "fimja"],
       "texto": "Precisa de mais alguma ajuda?"
     },
@@ -1224,7 +1224,7 @@
     {
       "id": "audio",
       "titulo": "Mandou áudio",
-      "rotulos": { "duvida": "Tirar dúvida" },
+      "rotulos": { "duvida": "Falar com o doutor" },
       "opcoes": ["orcamento", "local", "duvida"],
       "texto": "Infelizmente, não consigo ouvir áudio. Toque em um dos botões abaixo"
     },
@@ -1245,8 +1245,8 @@
     },
     {
       "id": "panduvida",
-      "titulo": "Panorâmica: tocou em Tirar dúvida",
-      "texto": "Pode escrever sua dúvida"
+      "titulo": "Panorâmica: tocou em Falar com o doutor",
+      "texto": "Por favor, escreva sua dúvida abaixo, que já iremos passar o seu caso para o dentista especialista em implantes"
     },
     {
       "id": "pantchau",

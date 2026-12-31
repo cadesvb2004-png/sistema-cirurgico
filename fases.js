@@ -98,7 +98,8 @@
     const todas = validas(conv), antes = ult?.de === 'paciente' ? todas.slice(0, todas.indexOf(ult)).filter(m => m.de === 'clinica').pop() : null;
     const respondeu = /^h\d$/.test(antes?.lembrete || '') || antes && humana(antes) && /\?/.test(antes.texto || '') && /^(sim|quero|pode)( sim)?$/.test(norm(ult.texto));
     // 1. Pediu atendente, ou escreveu e ninguém respondeu
-    const chamou = l.etapa === 'atendente' || mais.includes('atendente');
+    const toque = msgs.filter(m => m.de === 'paciente').pop(), doutor = /^(seguir|chamar)\|/.test(toque?.botao || '') && /^(falar com o doutor|tirar duvidas?|tenho uma duvida)$/.test(norm(toque.texto)); // o sistema pediu para escrever a dúvida, e a vez continua sendo do doutor
+    const chamou = l.etapa === 'atendente' || mais.includes('atendente') || doutor;
     if ((chamou || ATENDENTE.includes(nossa?.noite)) && novo(dele)) return vez(1, nossa?.noite === 'naocompreende' ? 'O automático não entendeu: fale com ele logo' : 'Pediu para falar com você', dele);
     if (ult?.de === 'paciente' && agora - ult.em > 5 * 60000 && novo(ult.em) && !(!respondeu && ult.tipo === 'text' && CORTESIA.test(norm(ult.texto))) && ult.tipo !== 'sticker' && (!conv?.noite?.nada || conv.noite.nada !== ult.id))
       return vez(1, 'Escreveu e está sem resposta', ult.em);
