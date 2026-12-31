@@ -199,6 +199,11 @@
       "texto": "Seu implante completo, já com a coroa de porcelana:\nPix: {total}\nCartão: Até {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
     },
     {
+      "id": "pfsimulacaonaosei",
+      "titulo": "Perguntas iniciais: precisa de mais de um implante e não sabe quantos (preço de um)",
+      "texto": "Como você ainda não sabe quantos implantes precisa, este é o valor de 1 implante completo, já com a coroa de porcelana:\nPix: {total}\nCartão: Até {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
+    },
+    {
       "id": "pfsimulacao",
       "titulo": "Perguntas iniciais: terminou e disse quantos implantes (simulação)",
       "texto": "Seus {quantos} implantes completos, já com a coroa de porcelana:\nPix: {total}\nCartão: Até {parcela}\nBoleto: entrada de {entrada} + {boletos}\n\nQuer saber mais alguma coisa?"
