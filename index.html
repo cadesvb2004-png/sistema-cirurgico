@@ -1172,6 +1172,8 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-item:last-child .mkt-wa-icorpo { border-bottom:0; }
 .mkt-wa-l1 { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
 .mkt-wa-nome { font-size:17px; line-height:21px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mkt-wa-nome.on { color:#0b7a34; font-weight:500; } .mkt-wa-nome.off { color:#c62828; font-weight:500; }
+.mkt-wa-quem { flex:1; min-width:0; display:flex; align-items:center; gap:7px; } .mkt-wa-quem .mkt-wa-nome { min-width:0; } .mkt-wa-quem .mkt-wa-etq { flex:none; margin-top:0; white-space:nowrap; align-self:center; }
 .mkt-wa-quando { font-size:12px; color:var(--wa-sec); white-space:nowrap; }
 .mkt-wa-quando.nl { color:#1fa855; font-weight:500; }
 .mkt-wa-l2 { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:2px; }
@@ -1181,7 +1183,6 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .mkt-wa-vazia { padding:30px 20px; text-align:center; color:var(--wa-sec); font-size:14px; line-height:1.5; }
 .mkt-wa-chat { display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--wa-fundo); }
 .mkt-wa-cab { display:flex; align-items:center; gap:13px; padding:10px 16px; height:60px; background:var(--wa-cab); border-left:1px solid var(--wa-borda); flex:0 0 auto; }
-.mkt-wa-etqs .mkt-wa-etq.sujo { flex:none; }
 .mkt-wa-etqs { display:flex; flex-wrap:wrap; column-gap:4px; overflow:hidden; } .mkt-wa-etqs .mkt-wa-etq { white-space:nowrap; flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; min-width:24px; }
 .mkt-wa-etapa { flex:0 0 auto; border:0; font-family:inherit; display:flex; align-items:center; gap:5px; max-width:190px; height:30px; padding:0 10px; border-radius:15px; color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
 .mkt-wa-etapa b { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -22596,14 +22597,29 @@ function mktConvDe(l) {
 }
 const _mktVer = new WeakMap();
 function mktVer(l) {
-  const c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
+  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
   if (v?.k === k) return v;
-  const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)) };
+  const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)), etqs: mktEtqsLista(l, c) };
   n.cor = n.fase === 'perdido' ? 'arquivo' : n.fase === 'fechou' ? 'paciente' : n.calor.cor;
   _mktVer.set(l, n);
   return n;
 }
 const mktTemp = l => MKT_TEMP[mktVer(l).cor];
+// Etiquetas da lista de contatos (Dr. Cádes, 31/12/2026), sempre nesta ordem: o que quer, exame, quando, pagamento e, só no boleto, a restrição.
+// Quem tem avalista leva só "Tem avalista": já diz que é boleto e que há restrição. Saem do que o lead tocou ou disse e do que está na ficha
+const MKT_ETQ = {
+  um: ['Um implante', '#455a64'], mais: ['Mais de um implante', '#455a64'], alguns: ['Mais de um implante', '#455a64'], boca: ['Protocolo', '#455a64'],
+  exame: ['Já tem exame', '#1b5e20'],
+  logo: ['O quanto antes', '#c2185b'], ummes: ['Até 1 mês', '#b45309'], pesquisa: ['Pesquisando', '#6b6560'],
+  pix: ['Pix', '#00796b'], cartao: ['Cartão', '#1565c0'], boleto: ['Boleto', '#6a1b9a'],
+  restricao: ['Restrição', '#111111'], semavalista: ['Restrição, sem avalista', '#111111'], avalista: ['Tem avalista', '#283593']
+};
+function mktEtqsLista(l, c) {
+  const p = l.perfil || {}, d = Fases.disse(l, c), nome = d.nome === 'limpo' ? '' : d.nome;
+  const paga = p.pagamento || (['pix', 'cartao'].includes(d.paga) ? d.paga : '');
+  const pagar = ['pix', 'cartao'].includes(paga) ? [paga] : nome === 'avalista' ? ['avalista'] : [paga, nome];
+  return [p.implante, l.temExame || ['pan', 'tomo'].includes(p.exame) ? 'exame' : '', p.prazo, ...pagar].map(x => MKT_ETQ[x]).filter(Boolean);
+}
 const MKT_TAGS = ['nome_sujo', 'tem_exame'];
 const MKT_CORES = ['quente', 'morno', 'frio'];
 // Em que grupos do filtro o lead entra. A cor não conta para quem saiu do funil
@@ -24289,6 +24305,8 @@ function mktWaPassaFiltro(c, l) {
   if (mktWa.filtro.startsWith('robo:')) return !mktWaArquivada(l) && mktWaRoboDe(c, l) === mktWa.filtro.slice(5);
   return et ? !!l && mktGrupos(l).includes(et) : mktWa.filtro !== 'nl' || mktWaNaoLidas(c) > 0;
 }
+// Nome verde: automático ligado nessa conversa. Vermelho: desligado (a mesma regra dos filtros Auto ligado e Auto desligado)
+const mktWaNomeHtml = (c, l) => { const r = mktWaRoboDe(c, l); return `<span class="mkt-wa-nome ${r}" title="Automático ${r === 'on' ? 'ligado' : 'desligado'}">${escapeHtml(l?.nome || c.nome || c.fone)}</span>`; };
 function mktHtmlWaItens() {
   const q = mktWaBuscaNorm(mktWa.busca).trim(), dig = (mktWa.busca || '').replace(/\D/g, '');
   const lista = mktWa.convs.filter(c => {
@@ -24305,12 +24323,12 @@ function mktHtmlWaItens() {
     const u = mktWaNaoLidas(c), ult = (c.msgs || [])[c.msgs.length - 1];
     const prev = ult ? escapeHtml((ult.texto || (ult.apagada ? 'Mensagem apagada' : '') || (ult.midia ? { image: '📷 Foto', audio: '🎤 Áudio', video: '🎥 Vídeo', sticker: 'Figurinha', document: '📄 Documento' }[ult.midia.tipo] || '📎 Arquivo' : '')).replace(/\s+/g, ' ').slice(0, 80)) : '';
     const v = l && mktVer(l);
-    return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''} ${v?.tags.length > 1 ? 'achada' : ''}" onclick="mktWaAbrir('${c.wa}')">
+    return `<div class="mkt-wa-item ${c.wa === mktWa.aberta ? 'ativa' : ''} ${v?.etqs.length || l?.bloqueado ? 'achada' : ''}" onclick="mktWaAbrir('${c.wa}')">
       ${mktWaAvatarConv(c, l)}
       <div class="mkt-wa-icorpo">
-        <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando ${u ? 'nl' : ''}">${ult ? mktWaQuando(ult.em, true) : ''}</span></div>
+        <div class="mkt-wa-l1"><span class="mkt-wa-quem">${mktWaNomeHtml(c, l)}${v ? `<span class="mkt-wa-etq" style="background:${MKT_TEMP[v.cor].cor}">${escapeHtml(Fases.nomeFase(v.fase))}</span>` : ''}</span><span class="mkt-wa-quando ${u ? 'nl' : ''}">${ult ? mktWaQuando(ult.em, true) : ''}</span></div>
         <div class="mkt-wa-l2"><span class="mkt-wa-prev">${ult && ult.de === 'clinica' ? mktWaTick(ult) : ''}${prev}</span>${u ? `<span class="mkt-wa-nlidas">${u}</span>` : ''}</div>
-        ${l ? `<div class="mkt-wa-etqs">${l.bloqueado ? '<span class="mkt-wa-etq sujo" style="background:#111">Bloqueado</span>' : ''}<span class="mkt-wa-etq sujo" style="background:${MKT_TEMP[v.cor].cor}">${escapeHtml(Fases.nomeFase(v.fase))}</span>${v.tags.map(x => `<span class="mkt-wa-etq" style="background:${MKT_TEMP[mktEtapa(x).temp].cor}">${escapeHtml(mktEtapa(x).nome)}</span>`).join('')}</div>` : ''}
+        ${v?.etqs.length || l?.bloqueado ? `<div class="mkt-wa-etqs">${[...(l.bloqueado ? [['Bloqueado', '#111']] : []), ...v.etqs].map(([t, cor]) => `<span class="mkt-wa-etq" style="background:${cor}">${t}</span>`).join('')}</div>` : ''}
       </div>
     </div>`;
   }).join('') + achadas;
@@ -24332,7 +24350,7 @@ function mktWaHtmlAchadas(q) {
     const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
     return `<div class="mkt-wa-item achada" data-wa="${escapeHtml(c.wa)}" data-msg="${escapeHtml(m.id || '')}" onclick="mktWaAbrirNaMsg(this.dataset.wa,this.dataset.msg)">
       <div class="mkt-wa-icorpo">
-        <div class="mkt-wa-l1"><span class="mkt-wa-nome">${escapeHtml(l?.nome || c.nome || c.fone)}</span><span class="mkt-wa-quando">${mktWaQuando(m.em, true)}</span></div>
+        <div class="mkt-wa-l1">${mktWaNomeHtml(c, l)}<span class="mkt-wa-quando">${mktWaQuando(m.em, true)}</span></div>
         <div class="mkt-wa-trecho">${m.de === 'clinica' ? 'Você: ' : ''}${mktWaTrecho(mktWaMsgTexto(m), q)}</div>
       </div>
     </div>`;
