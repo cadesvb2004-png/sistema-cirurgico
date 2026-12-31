@@ -22483,7 +22483,7 @@ const MKT_ETAPAS = [
   { id: 'qualificado', nome: 'Qualificado', temp: 'quente' }, // passou nas perguntas do filtro (api/whatsapp.js)
   { id: 'conversa', nome: 'Em conversa', temp: 'morno' },
   { id: 'manual', nome: 'Conversa manual', temp: 'manual' }, // a clínica assumiu a conversa: escreveu à mão ou desligou o automático; ligar de novo devolve para "Em conversa"
-  { id: 'atendente', nome: 'Aguardando atendimento', temp: 'atendente' }, // pediu para falar com atendente: o automático parou e espera a clínica escrever
+  { id: 'atendente', nome: 'Aguardando atendimento', temp: 'atendente' }, // pediu para falar com o doutor: o automático parou e espera a clínica escrever
   { id: 'tem_exame', nome: 'Já tem exame', temp: 'exame' }, // etiqueta (l.temExame), como nome_sujo: disse que já tem panorâmica ou tomografia. Vai junto com qualquer etapa
   { id: 'pediu_exame', nome: 'Solicitou exame', temp: 'pediu' }, // sinais do sistema (lib/sinais.js): entram na cor, não aparecem como etiqueta
   { id: 'quis_agendar', nome: 'Agendou', temp: 'agendou' },
@@ -22627,7 +22627,7 @@ function mktNoiteCfg(c = {}) {
   const p = mkt.noitePadrao;
   if (!p) return null;
   const t = c.textos || {};
-  return { ...p, ligado: !!(c.ligado ?? p.ligado), mensagens: p.mensagens.map(m => ({ ...m, texto: t[m.id] || m.texto })) };
+  return { ...p, ligado: !!(c.ligado ?? p.ligado), mensagens: p.mensagens.map(m => ({ ...m, texto: t[m.chave || m.id] || m.texto })) };
 }
 function mktCfg() {
   const c = mkt.cfg || {};
@@ -23684,7 +23684,7 @@ function mktHtmlNoite(n, a) {
     <div class="form-hint" style="margin-bottom:10px;">Da meia-noite às ${n.fim}h, quem você ainda não atendeu é respondido com botões, e o seu celular toca normalmente. Os assuntos que ele já viu saem dos botões. Para dividir um texto em mais de uma mensagem, deixe uma linha em branco entre as partes; os botões vão na última. <code>{implante}</code>, <code>{total}</code>, <code>{parcela}</code> e <code>{totalcartao}</code> são trocados pelos valores do quadro "Valores e informações", em Conversas. <code>{diavaga}</code> é o próximo dia do doutor e <code>{prazoexame}</code>, dois dias antes, o limite para a panorâmica chegar. Depois das ${n.fim}h volta o modelo normal; quem tocar num botão antigo ainda recebe a resposta, até você escrever para ele.</div>
     ${n.mensagens.map(m => `<div class="mkt-passo">
       <div class="mkt-passo-cab"><b>${escapeHtml(m.titulo)}</b></div>
-      <textarea class="form-input" rows="${Math.min(14, m.texto.split('\n').length + 1)}" maxlength="3000" onchange="mktNoiteTexto('${m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
+      <textarea class="form-input" rows="${Math.min(14, m.texto.split('\n').length + 1)}" maxlength="3000" onchange="mktNoiteTexto('${m.chave || m.id}', this.value)">${escapeHtml(m.texto)}</textarea>
       ${m.opcoes || m.assuntos ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">${(m.opcoes || (m.agendarPrimeiro ? ['comecar', ...m.assuntos.slice(0, 2)] : [...m.assuntos.slice(0, 2), 'comecar'])).map(o => `<span class="fx-chip" style="--c:var(--champagne)">${escapeHtml(n.botoes[o])}</span>`).join('')}</div>` : ''}</div>`).join('')}
   </div>`;
 }
@@ -23706,7 +23706,7 @@ function mktHtmlSumiu(a) {
       <button onclick="mktSumiuLigar(${!s.ligado})" style="${s.ligado ? PF_BTN_SEC : PF_BTN_PRI}padding:7px 12px;">${s.ligado ? 'Desligar' : 'Ligar'}</button>
     </div>
     <div style="display:flex;gap:14px;flex-wrap:wrap;margin:10px 0;">${s.min.map((m, i) => `<label class="mkt-horas">${i + 1}ª: ${i ? 'mais' : 'depois de'} <input class="form-input" type="number" min="1" step="1" value="${m}" onchange="mktSumiuMin(${i},this.value)"> min</label>`).join('')}</div>
-    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. A 1ª é sobre a última pergunta que ele não respondeu; a 2ª, 2 horas depois, pergunta se ficou com alguma dúvida ou dificuldade. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça, mas nunca passa de 2 mensagens em 24 horas. Quem para na pergunta do que precisa (um implante, mais de um, boca toda), no endereço ou num preço é chamado em até 5 minutos. Quem recebe um orçamento e não responde ganha em 3 minutos a pergunta se quer continuar, com os botões Falar com atendente, Só pesquisando e Encerrar atendimento, e outra 2 horas depois; quem agradece recebe a mesma pergunta em 1 minuto; sem resposta, segue a régua 2. Quem agradece e para, ou toca em Encerrar, recebe só uma pergunta. Se ninguém responder, o sistema não manda mais nada e, 1 hora depois da última mensagem, a etapa passa para Não respondeu; se a pessoa escrever, o atendimento continua. Quem para na negociação do preço recebe só um lembrete, com os botões Continuar e Encerrar, e depois segue a régua 2.</div>
+    <div class="form-hint">Vale para quem já tocou em um botão ou escreveu, recebeu a resposta e parou. A IA lê a conversa e escreve a mensagem de acordo com o ponto em que ele parou. A 1ª é sobre a última pergunta que ele não respondeu; a 2ª, 2 horas depois, pergunta se ficou com alguma dúvida ou dificuldade. Para quando ele responde ou quando você escreve para ele; se ele parar de novo, a conta recomeça, mas nunca passa de 2 mensagens em 24 horas. Quem para na pergunta do que precisa (um implante, mais de um, boca toda), no endereço ou num preço é chamado em até 5 minutos. Quem recebe um orçamento e não responde ganha em 5 minutos a pergunta se quer continuar, com os botões Falar com o doutor e Só pesquisando, e outra 2 horas depois; quem agradece recebe a mesma pergunta em 1 minuto; sem resposta, segue a régua 2. Quem agradece e para, ou toca em Encerrar, recebe só uma pergunta. Se ninguém responder, o sistema não manda mais nada e, 1 hora depois da última mensagem, a etapa passa para Não respondeu; se a pessoa escrever, o atendimento continua. Quem para na negociação do preço recebe só um lembrete, com os botões Continuar e Encerrar, e depois segue a régua 2.</div>
     ${s.mao ? `<div class="fx-sub" style="margin-top:14px;">Quando você escreve à mão e ele não responde</div>
     <div class="form-hint">Com o automático desligado: <b>${s.mao.min[0]} minutos</b> depois da sua última mensagem, “${escapeHtml(s.mao.textos.pergunta)}” (se não foi uma pergunta, “${escapeHtml(s.mao.textos.mensagem)}”). Mais <b>${s.mao.min[1]} minutos</b>, “${escapeHtml(s.mao.textos.segundo.replace(/\n+/g, '. '))}”. No dia seguinte começa a régua. Não sai depois de despedida, dia combinado ou recusa. Se ele responder, para, e a conversa vai para Sua vez. Entre meia-noite e 8h, espera as 8h.</div>` : ''}
   </div>`;

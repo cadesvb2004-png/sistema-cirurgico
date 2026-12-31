@@ -50,7 +50,7 @@
     "min": [30, 120],
     "madrugada": 1,
     "manha": 8,
-    "orcamento": [3, 120],
+    "orcamento": [5, 120],
     "agradeceu": 1,
     "local": [4, 120],
     "precisa": [4, 120],
