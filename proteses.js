@@ -364,6 +364,7 @@ const PR_CSS = `
   .doc-a4 .pr-tit { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
   .doc-a4 .pr-tit .doc-title { font-size:20px; font-weight:400; margin:0; } .doc-a4 .pr-tit b { font-size:17px; }
   .doc-a4 .pr-folha .info-grid { gap:3px 14px; padding:9px 12px; margin-bottom:8px; line-height:1.45; }
+  .doc-a4 .pr-cons { grid-column:1/-1; } .doc-a4 .pr-cons.tem, .doc-a4 .pr-cons.tem * { color:#c00000; font-weight:700; font-size:14px; }
   .doc-a4 .pr-l { padding:4px 0; border-bottom:1px solid #eee; overflow-wrap:anywhere; } .doc-a4 .pr-l > b { color:#555; font-weight:600; }
   .doc-a4 .pr-gv { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.1em; color:#94733a; margin-bottom:3px; }
   .doc-a4 table.pr-hi { width:100%; border-collapse:collapse; font-size:12px; }
@@ -378,7 +379,7 @@ function prFolha(o) {
   const grade = [['Laboratório', prLabNome(o)], ['Paciente', o.p], ['Trabalho solicitado', o.t], ['Caso', o.k], ['Material enviado', o.m], ['Enviado por', o.por], ['Saída', formatDate(o.s) + (o.h || o.hp ? ', ' + prQd(o.h, o.hp) : '')], ['Volta até', formatDate(o.z) + (o.zp || o.zh ? ', ' + prQd(o.zh, o.zp) : '')]];
   return `<div class="pr-folha"><div class="pr-cima">${solCabecalho(formatDate(o.s))}
     <div class="pr-tit"><div class="doc-title">Ordem de serviço${o.canc ? ' (cancelada)' : ''}</div><b>Nº ${o.n}</b></div>
-    <div class="info-grid">${grade.map(([a, b]) => `<div><span class="label">${a}:</span> <b>${prE(b)}</b></div>`).join('')}<div style="grid-column:1/-1"><span class="label">Próxima consulta do paciente:</span> <b>${c.c ? `${prDS(c.c)}, ${formatDate(c.c)}${c.ch ? ', às ' + prE(c.ch) : ''}` : 'não marcada'}</b></div></div>
+    <div class="info-grid">${grade.map(([a, b]) => `<div><span class="label">${a}:</span> <b>${prE(b)}</b></div>`).join('')}<div class="pr-cons${c.c ? ' tem' : ''}"><span class="label">Próxima consulta do paciente:</span> <b>${c.c ? `${prDS(c.c)}, ${formatDate(c.c)}${c.ch ? ', às ' + prE(c.ch) : ''}` : 'não marcada'}</b></div></div>
     ${o.dt ? `<div class="pr-l"><b>Dentes${o.forn === 'c' ? ', placas enviadas pela clínica' : ', fornecidos pelo laboratório'}:</b> ${o.dt.map(d => `${d.pos.toLowerCase()} ${prE(d.ma)} ${prE(d.mo)}, cor ${prE(d.co)}, ${prPl(+d.q, 'placa', 'placas')}`).join('; ')}</div>` : ''}
     ${o.gen ? `<div class="pr-l"><b>Cor da gengiva STG:</b> ${prE(o.gen === 'OUTRA' ? 'ver observações' : o.gen)}${PR_STG.find(x => x[0] === o.gen) ? ' · ' + PR_STG.find(x => x[0] === o.gen)[1] : ''}</div>` : ''}
     <div class="pr-l"><b>Indo junto:</b> ${junto || 'nada'}</div>${o.o ? `<div class="pr-l"><b>Observações:</b> ${prE(o.o)}</div>` : ''}</div>
