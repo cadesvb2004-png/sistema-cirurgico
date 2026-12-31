@@ -4,7 +4,8 @@
 // O laboratório vê as fotos pelo link /fotos.html?t=<código> (api/fotos.js), que vence em PR_LINK_DIAS dias.
 const PR_LINK_DIAS = 30, PR_MAX_FOTOS = 20;
 const PR_TIPOS = ['Plano de cera', 'Montagem dos dentes', 'Barra', 'Acrilização', 'Prótese provisória', 'Prótese definitiva', 'Ajuste', 'Conserto'];
-const PR_COM_DENTES = ['MONTAGEM DOS DENTES', 'PROTESE PROVISORIA', 'PROTESE DEFINITIVA'], PR_COM_GENGIVA = ['ACRILIZACAO'];
+// Cada laboratório dá um nome ao mesmo trabalho ("Montagem protocolo", "Acrilização prótese total"): vale o começo do nome
+const PR_COM_DENTES = /^(MONTAGEM|PROTESE (PROVISORIA|DEFINITIVA|TOTAL|OVER ?DENTURE)|PROTOCOLO BRANEMARK)\b/, PR_COM_GENGIVA = /^ACRILIZACAO\b/;
 const PR_ITENS = {
   a: ['Análogo', 'Transferente', 'Parafuso de trabalho', 'UCLA calcinável', 'Cilindro', 'Modelo do arco oposto', 'Registro de mordida', 'Prótese ou dentadura do paciente'],
   d: ['Base de titânio', 'Parafuso da base', 'Análogo digital', 'Scan body', 'Arquivo do escaneamento (STL)', 'Modelo impresso', 'Prótese ou dentadura do paciente'] };
@@ -37,6 +38,8 @@ const prNumOk = w => /^\d{12,13}$/.test(prNum(w));
 const prWa = (w, texto) => (docNoCelular() ? `https://wa.me/${prNum(w)}${texto ? '?text=' : ''}` : `https://web.whatsapp.com/send?phone=${prNum(w)}${texto ? '&text=' : ''}`) + (texto ? encodeURIComponent(texto) : '');
 const prLab = id => pr.labs.find(l => l.id === id);
 const prLabNome = o => prLab(o.lab)?.n || o.labN || '--';
+// Tabela grande vem separada pelos grupos do próprio laboratório (x.g); quem não tem grupo fica em "Outros" quando há grupos
+const prGrupo = (l, x) => x.g || (l.some(y => y.g) ? 'Outros' : '');
 const prAcha = n => pr.os.find(o => o.n === n);
 const prVivas = () => pr.os.filter(o => !o.canc);
 const prLabsAtivos = () => pr.labs.filter(l => !l.arq).sort((a, b) => a.n.localeCompare(b.n));
@@ -203,11 +206,15 @@ function prFormNovo() {
   return { id: uid(), pid: '', p: '', k: '', kn: '', l: labs.length === 1 ? labs[0].id : '', t: '', m: '', tp: 'a', por: eq.length === 1 ? prPessoa(eq[0]) : '', s, h, hp: prPerDe(h), z: d ? prMais(s, d) : '', zh: '', zp: '', c: '', ch: '', ag: '', i: {}, wf: false, wq: 0,
     mold: [], dt: [0, 1].map(i => ({ pos: PR_PLACAS[i], ma: '', mo: '', co: '', q: 1 })), forn: 'c', gen: '', ou: '', o: '', des: false };
 }
-const prTemDentes = t => PR_COM_DENTES.includes(prNorm(t)), prTemGengiva = t => PR_COM_GENGIVA.includes(prNorm(t));
+const prTemDentes = t => PR_COM_DENTES.test(prNorm(t)), prTemGengiva = t => PR_COM_GENGIVA.test(prNorm(t));
 const prContatos = l => l ? [...(l.ct || []), ...(l.w && !(l.ct || []).some(c => prNum(c.w) === prNum(l.w)) ? [{ n: 'WHATSAPP DO LABORATORIO', w: l.w }] : [])] : [];
 const prCasos = pid => pid ? [...new Set(prVivas().filter(o => o.pid === pid).sort(prOrdem).map(o => o.k))] : [];
 const prCampo = (k, rot, v, tipo = 'text', extra = '', cls = '') => `<label class="pr-c ${cls}"><span>${rot}</span><input class="form-input" type="${tipo}" data-pf="${k}" value="${prE(v)}" autocomplete="off" ${extra}></label>`;
 const prSel = (k, rot, ops, v, cls = '') => `<label class="pr-c ${cls}"><span>${rot}</span><select class="form-select" data-pf="${k}">${ops.map(([a, b]) => prOp(a, b, v)).join('')}</select></label>`;
+function prSelTrabalho(lab, tipos) {
+  const f = pr.form, l = lab ? lab.t : tipos.map(n => ({ n })), gs = [...new Set(l.map(x => prGrupo(l, x)))], ops = g => l.filter(x => prGrupo(l, x) === g).map(x => prOp(x.n, x.n, f.t)).join('');
+  return `<label class="pr-c c2"><span>Trabalho solicitado</span><select class="form-select" data-pf="t">${f.t ? '' : prOp('', 'Escolha', '')}${gs.map(g => g ? `<optgroup label="${prE(g)}">${ops(g)}</optgroup>` : ops(g)).join('')}</select></label>`;
+}
 const prSelGente = (k, rot, v, cls) => prSel(k, rot, [['', 'Escolha'], ...prEquipe().map(x => [prPessoa(x), prPessoa(x)]), ['+', '+ Adicionar pessoa']], v, cls);
 const prTira = (k, i) => `<button type="button" class="pr-x" aria-label="Tirar esta linha" onclick="pr.form.${k}.splice(${i},1);prPintar()">×</button>`;
 function prHtmlCaso() {
@@ -224,9 +231,9 @@ function prHtmlNova() {
   if (f.t && !tipos.includes(f.t)) f.t = '';
   return `<div class="pr-form">
     <div class="pr-c c2" style="position:relative"><span>Paciente</span><input class="form-input" id="prPac" aria-label="Paciente" placeholder="Busca no cadastro" autocomplete="off" value="${prE(f.p)}" onfocus="prPacBusca()" oninput="pr.form.pid='';pr.form.p=toUpperNoAccent(this.value);prPacBusca()"><div id="prPacSug" class="pr-sug" hidden></div></div>
-    ${prSel('l', 'Laboratório', [...(f.l ? [] : [['', 'Escolha']]), ...labs.map(x => [x.id, x.n])], f.l, 'c2')}
+    ${prSel('l', 'Laboratório', [...(f.l ? [] : [['', 'Escolha']]), ...labs.map(x => [x.id, x.n])], f.l, 'c2')}${lab?.av ? `<p class="pr-peq pr-av c4">${prE(lab.av)}</p>` : ''}
     <div class="c4 pr-form" id="prCaso">${prHtmlCaso()}</div>
-    ${prCampo('m', 'O que está sendo enviado', f.m, 'text', 'placeholder="Ex.: moldagem superior"', 'c2')}${prSel('t', 'Trabalho solicitado', [...(f.t ? [] : [['', 'Escolha']]), ...tipos.map(x => [x, x])], f.t, 'c2')}
+    ${prCampo('m', 'O que está sendo enviado', f.m, 'text', 'placeholder="Ex.: moldagem superior"', 'c2')}${prSelTrabalho(lab, tipos)}
     ${prSelGente('por', 'Quem está enviando', f.por, 'c2')}${prCampo('c', 'Próxima consulta', f.c, 'date')}${prCampo('ch', 'Hora da consulta', f.ch, 'time')}
     <h3>Saída e volta</h3>
     ${prCampo('s', 'Data de saída', f.s, 'date')}${prSel('hp', 'Período da saída', [['', 'Escolha'], ...PR_PER.map(x => [x, x])], f.hp)}${prCampo('h', 'Hora da saída', f.h, 'time')}<i></i>
@@ -585,11 +592,12 @@ function prHtmlLabs() {
   const zap = w => `${prE(w)} ${prNumOk(w) ? `<a class="pr-link" href="${prE(prWa(w))}" target="_blank" rel="noopener">Abrir WhatsApp</a>` : ''}`;
   const site = x.site ? 'https://' + x.site.replace(/^\s*https?:\/\//i, '').trim() : '', ig = normalizeInstagram((x.ig || '').replace(/^.*instagram\.com\//i, '').replace(/[/?].*$/, ''));
   return `${cab}<div class="pr-topo"><h2 class="pr-nome">${prE(x.n)}</h2><div class="pr-ac">${odB('Editar', `prLabEditar('${x.id}')`, true)}${odB(x.arq ? 'Desarquivar' : 'Arquivar', `prLabArquivar('${x.id}')`)}</div></div>
-    <div class="pr-duas"><div><h3>Contato</h3>${dl([['WhatsApp', x.w && zap(x.w)], ['Telefone', prE(x.tel)], ['Endereço', prE(x.end)], ['Site', site && `<a class="pr-link" href="${prE(site)}" target="_blank" rel="noopener">${prE(x.site)}</a>`], ['Instagram', ig && `<a class="pr-link" href="https://instagram.com/${prE(encodeURIComponent(ig))}" target="_blank" rel="noopener">@${prE(ig)}</a>`], ['Prazo comum', x.d ? prPl(+x.d, 'dia', 'dias') : '']])}
+    <div class="pr-duas"><div><h3>Contato</h3>${dl([['WhatsApp', x.w && zap(x.w)], ['Telefone', prE(x.tel)], ['E-mail', x.mail && `<a class="pr-link" href="mailto:${prE(x.mail)}">${prE(x.mail)}</a>`], ['Endereço', prE(x.end)], ['Site', site && `<a class="pr-link" href="${prE(site)}" target="_blank" rel="noopener">${prE(x.site)}</a>`], ['Instagram', ig && `<a class="pr-link" href="https://instagram.com/${prE(encodeURIComponent(ig))}" target="_blank" rel="noopener">@${prE(ig)}</a>`], ['Prazo comum', x.d ? prPl(+x.d, 'dia', 'dias') : '']])}
       <h3>WhatsApp para receber fotos</h3>${(x.ct || []).length ? dl(x.ct.map(c => [prE(c.n), zap(c.w)])) : `<p class="pr-peq">${x.w ? 'Nenhum contato separado. As fotos vão para o WhatsApp do laboratório.' : 'Nenhum contato ainda.'}</p>`}
-      <h3>Pagamento</h3>${dl([['Razão social', prE(x.rs)], ['CNPJ ou CPF', prE(x.cnpj)], ['Banco', prE(x.banco)], ['Agência', prE(x.ag)], ['Conta corrente', prE(x.cc)], ['Pix', prE(x.pix)]])}
+      ${x.av ? `<h3>Agendamento e coletas</h3><p class="pr-av">${prE(x.av)}</p>` : ''}
+      <h3>Pagamento</h3>${dl([['Financeiro', x.fw ? `${x.fn ? prE(x.fn) + '<br>' : ''}${zap(x.fw)}` : prE(x.fn)], ['Razão social', prE(x.rs)], ['CNPJ ou CPF', prE(x.cnpj)], ['Banco', prE(x.banco)], ['Agência', prE(x.ag)], ['Conta corrente', prE(x.cc)], ['Pix', prE(x.pix)]])}
       <h3>Acordo de pagamento</h3>${x.pg?.a ? `${dl([['Combinado', PR_ACORDO[x.pg.a]], ['Data de pagamento', x.pg.a === 'e' ? '' : x.pg.a === 'q' ? `Dia ${x.pg.d1} e dia ${x.pg.d2}` : `Dia ${x.pg.d1}`], ['Observação', prE(x.pg.o)]])}<p class="pr-prox">${prAcordo(x.pg)}</p>` : '<p class="pr-peq">Ainda não preenchido.</p>'}</div>
-    <div><h3>Tabela de trabalhos</h3><table class="pr-tab"><thead><tr><th>Trabalho</th><th>Valor</th></tr></thead><tbody>${x.t.map(a => `<tr><td>${prE(a.n)}</td><td>${a.v == null ? '<span class="pr-peq">sem valor</span>' : orcFmtBRL(a.v)}</td></tr>`).join('')}</tbody></table>
+    <div><h3>Tabela de trabalhos</h3><table class="pr-tab"><thead><tr><th>Trabalho</th><th>Valor</th></tr></thead><tbody>${x.t.map((a, i) => `${i && prGrupo(x.t, a) === prGrupo(x.t, x.t[i - 1]) || !prGrupo(x.t, a) ? '' : `<tr><th colspan="2" class="pr-gr">${prE(prGrupo(x.t, a))}</th></tr>`}<tr><td>${prE(a.n)}</td><td>${a.v == null ? '<span class="pr-peq">sem valor</span>' : orcFmtBRL(a.v)}</td></tr>`).join('')}</tbody></table>
       <p class="pr-peq">Se o preço mudar, as ordens antigas mantêm o valor do dia.</p><h3>Tabela em PDF</h3>${x.pdf ? `<p>${prE(x.pdf.nome)} <small class="pr-peq">anexado em ${formatDate(prISO(new Date(x.pdf.em)))}</small></p>${odB('Abrir', `prPdfLab('${x.id}')`)}` : '<p class="pr-peq">Nenhum arquivo. Toque em Editar para anexar.</p>'}</div></div>`;
 }
 function prLabNovo() { pr.lf = { id: uid(), novo: true, n: '', d: '', t: PR_TIPOS.map(n => ({ n, v: null })), ct: [], pg: { a: '', d1: 5, d2: 20, o: '' } }; setView('proteses'); prIr('labs'); }
@@ -600,10 +608,11 @@ function prHtmlLabForm() {
   return `<div class="pr-topo"><h2 class="pr-nome">${f.novo ? 'Novo laboratório' : 'Editar laboratório'}</h2></div><div class="pr-form">
     ${prLC('n', 'Nome do laboratório', '', 'c2')}${prLC('w', 'WhatsApp', 'type="tel" placeholder="(61) 90000-0000"')}${prLC('tel', 'Telefone', 'type="tel"')}
     ${prLC('end', 'Endereço completo', '', 'c4')}${prLC('site', 'Site', 'data-keep-case autocapitalize="off"', 'c2')}${prLC('ig', 'Instagram', 'data-keep-case autocapitalize="off"')}${prLC('d', 'Prazo comum (dias)', 'type="number" min="1" inputmode="numeric"')}
+    ${prLC('mail', 'E-mail', 'type="email" data-keep-case autocapitalize="off"', 'c2')}<label class="pr-c c4"><span>Agendamento e coletas (avisos do laboratório)</span><textarea class="form-textarea" rows="3" data-pl="av">${prE(f.av)}</textarea></label>
     <h3>WhatsApp para receber fotos</h3><div class="c4">${f.ct.map((c, i) => `<div class="pr-ln cn">${prLC(`ct.${i}.n`, 'Nome ou função', 'placeholder="Ex.: técnico"')}${prLC(`ct.${i}.w`, 'WhatsApp', 'type="tel" placeholder="(61) 90000-0000"')}<button type="button" class="pr-x" aria-label="Tirar contato" onclick="pr.lf.ct.splice(${i},1);prPintar()">×</button></div>`).join('')}${odB('+ Adicionar contato', "pr.lf.ct.push({n:'',w:''});prPintar()")}</div>
-    <h3>Pagamento</h3>${prLC('rs', 'Razão social', '', 'c2')}${prLC('cnpj', 'CNPJ ou CPF', 'inputmode="numeric"')}${prLC('banco', 'Banco')}${prLC('ag', 'Agência')}${prLC('cc', 'Conta corrente')}${prLC('pix', 'Chave Pix', 'data-keep-case autocapitalize="off"', 'c2')}
+    <h3>Pagamento</h3>${prLC('fn', 'Contato do financeiro', '', 'c2')}${prLC('fw', 'WhatsApp do financeiro', 'type="tel" placeholder="(61) 90000-0000"', 'c2')}${prLC('rs', 'Razão social', '', 'c2')}${prLC('cnpj', 'CNPJ ou CPF', 'inputmode="numeric"')}${prLC('banco', 'Banco')}${prLC('ag', 'Agência')}${prLC('cc', 'Conta corrente')}${prLC('pix', 'Chave Pix', 'data-keep-case autocapitalize="off"', 'c2')}
     <h3>Acordo de pagamento</h3>${sel('pg.a', 'Como foi combinado', [['', 'Escolha'], ...Object.entries(PR_ACORDO)], f.pg.a, 'c2')}${['q', 'm'].includes(f.pg.a) ? sel('pg.d1', f.pg.a === 'q' ? 'Data de pagamento, 1ª quinzena' : 'Data de pagamento', dias, f.pg.d1) : ''}${f.pg.a === 'q' ? sel('pg.d2', 'Data de pagamento, 2ª quinzena', dias, f.pg.d2) : ''}${prLC('pg.o', 'Observação do acordo', 'placeholder="Ex.: desconto, nota fiscal"', 'c4')}
-    <h3>Tabela de trabalhos</h3><div class="c4">${f.t.map((x, i) => `<div class="pr-ln tn">${prLC(`t.${i}.n`, 'Trabalho')}<label class="pr-c"><span>Valor</span><input class="form-input campo-reais" data-pl="t.${i}.v" inputmode="decimal" autocomplete="off" placeholder="R$" value="${x.v == null ? '' : orcValorInput(x.v)}"></label><button type="button" class="pr-x" aria-label="Tirar trabalho" onclick="pr.lf.t.splice(${i},1);prPintar()">×</button></div>`).join('')}${odB('+ Adicionar tipo de trabalho', "pr.lf.t.push({n:'',v:null});prPintar();document.querySelector('#prContent .tn:last-of-type input')?.focus()")}</div>
+    <h3>Tabela de trabalhos</h3><div class="c4">${f.t.map((x, i) => `${i && prGrupo(f.t, x) === prGrupo(f.t, f.t[i - 1]) || !prGrupo(f.t, x) ? '' : `<div class="pr-gr">${prE(prGrupo(f.t, x))}</div>`}<div class="pr-ln tn">${prLC(`t.${i}.n`, 'Trabalho')}<label class="pr-c"><span>Valor</span><input class="form-input campo-reais" data-pl="t.${i}.v" inputmode="decimal" autocomplete="off" placeholder="R$" value="${x.v == null ? '' : orcValorInput(x.v)}"></label><button type="button" class="pr-x" aria-label="Tirar trabalho" onclick="pr.lf.t.splice(${i},1);prPintar()">×</button></div>`).join('')}${odB('+ Adicionar tipo de trabalho', "pr.lf.t.push({n:'',v:null});prPintar();document.querySelector('#prContent .tn:last-of-type input')?.focus()")}</div>
     <h3>Tabela em PDF</h3><div class="c4"><p class="pr-peq">${f.arquivo ? prE(f.arquivo.name) + ', será guardado ao salvar' : f.pdf ? prE(f.pdf.nome) : 'Nenhum arquivo anexado'}</p><label class="pr-arq" style="${PF_BTN_SEC}">${f.pdf || f.arquivo ? 'Trocar o arquivo' : 'Anexar o PDF'}<input type="file" accept="application/pdf,image/*" onchange="prPdfEscolher(this)"></label></div>
     <div class="c4 pr-fim"><span class="pr-mau" id="prErro" role="alert"></span>${odB('Cancelar', 'prLabSair()')}${odB('Salvar laboratório', 'prLabSalvar()', true)}</div></div>`;
 }
@@ -624,17 +633,18 @@ function prPdfEscolher(input) {
 }
 async function prLabSalvar() {
   const f = pr.lf, erro = t => { document.getElementById('prErro').textContent = t; }, s = x => String(x ?? '').trim();
-  const t = f.t.map(x => ({ n: s(x.n), v: x.v })).filter(x => x.n), ct = f.ct.map(x => ({ n: s(x.n), w: prFone(x.w) })).filter(x => x.n || x.w);
+  const t = f.t.map(x => ({ n: s(x.n), v: x.v, ...(x.g ? { g: x.g } : {}) })).filter(x => x.n), ct = f.ct.map(x => ({ n: s(x.n), w: prFone(x.w) })).filter(x => x.n || x.w);
   if (!s(f.n)) return erro('Falta o nome do laboratório.');
   if (pr.labs.some(l => l.id !== f.id && prNorm(l.n) === prNorm(f.n))) return erro('Já existe um laboratório com esse nome.');
   if (s(f.w) && !prNumOk(f.w)) return erro('Confira o WhatsApp do laboratório: precisa do DDD.');
+  if (s(f.fw) && !prNumOk(f.fw)) return erro('Confira o WhatsApp do financeiro: precisa do DDD.');
   if (ct.some(x => !x.n || !prNumOk(x.w))) return erro('Confira os contatos das fotos: nome e WhatsApp com DDD.');
   if (s(f.d) && !(+f.d >= 1)) return erro('O prazo comum precisa ser de 1 dia ou mais.');
   if (f.pg.a === 'q' && +f.pg.d1 === +f.pg.d2) return erro('As duas datas da quinzena estão iguais.');
   if (!t.length) return erro('Deixe pelo menos um tipo de trabalho.');
   if (new Set(t.map(x => prNorm(x.n))).size < t.length) return erro('Há um tipo de trabalho repetido.');
   const { arquivo, novo, ...resto } = f, antigo = f.pdf?.ref, x = { ...resto, n: s(f.n), d: Math.round(+f.d) || '', t, ct };
-  for (const k of ['w', 'tel', 'end', 'site', 'ig', 'rs', 'cnpj', 'banco', 'ag', 'cc', 'pix']) x[k] = k === 'w' || k === 'tel' ? prFone(f[k]) : s(f[k]);
+  for (const k of ['w', 'tel', 'fw', 'fn', 'mail', 'av', 'end', 'site', 'ig', 'rs', 'cnpj', 'banco', 'ag', 'cc', 'pix']) x[k] = ['w', 'tel', 'fw'].includes(k) ? prFone(f[k]) : s(f[k]);
   const ok = await prSalvar(async () => {
     if (arquivo) {
       const d = await new Promise((r, e) => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.onerror = () => e(new Error('não consegui ler o arquivo')); fr.readAsDataURL(arquivo); });
