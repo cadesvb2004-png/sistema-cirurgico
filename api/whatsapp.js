@@ -911,6 +911,21 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st, em: agora, n }, agora);
       continue;
     }
+    if (p.fecharamVer) { // só leitura: como ficou quem tocou em algum botão de encerrar. Sem nome, telefone nem texto
+      const n = { total: {}, casos: [] };
+      try {
+        for (const conv of await lerPrefixo('wa:conv:')) {
+          const ms = (conv.msgs || []).filter(y => y.status !== 'failed' && y.tipo !== 'reaction'), i = ms.findLastIndex(y => y.de === 'paciente' && y.em >= p.fecharamVer && (querSair(y) || ['pan|tchau', 'n|pesqfim'].includes(y.botao) || y.botao && /^encerrar/i.test(y.texto || '')));
+          const x = i >= 0 && leads.find(y => y.id === conv.leadId);
+          if (!x) continue;
+          const auto = noiteAssumida(conv) ? 'desligado' : 'ligado', k = `${ms[i].botao || 'escreveu'} ${x.etapa} ${auto}`; n.total[k] = (n.total[k] || 0) + 1;
+          const depois = ms.slice(i + 1).map(y => y.de === 'paciente' ? 'ele:' + (y.botao || (/ano novo|feliz|natal|deus|festas/i.test(y.texto || '') ? 'votos' : y.tipo)) : (y.auto ? 'robo:' : 'mao:') + (y.noite || y.passo || y.tipo));
+          if (depois.some(y => /^ele/.test(y)) || x.etapa !== 'perdido') n.casos.push([new Date(ms[i].em).toISOString().slice(5, 16), k, x.motivoPerda || '', x.pan?.enviadoEm ? 'pan' : '', ...depois.slice(0, 12)].join(' | '));
+        }
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'conferido', em: agora, n }, agora);
+      continue;
+    }
     if (p.sairam) { // já tinha tocado em Encerrar ou Desistir antes da regra de 30/12/2026: Perdido em silêncio
       const n = [];
       for (const x of leads.filter(x => x.wa && p.sairam.some(f => String(x.id).endsWith(f)))) {
