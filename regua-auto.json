@@ -105,6 +105,12 @@
   },
   "recusa": "Tudo bem, obrigado por avisar! Se mudar de ideia, é só me chamar por aqui",
   "encerrou": "Obrigado pelo seu contato, {nome}! Se mudar de ideia, é só mandar uma mensagem por aqui. Estamos à disposição",
+  "votos": {
+    "ano": "Feliz Ano Novo para você também, {nome}! Muita saúde e paz para você e sua família",
+    "natal": "Feliz Natal para você também, {nome}! Muita saúde e paz para você e sua família",
+    "festas": "Boas festas para você também, {nome}! Muita saúde e paz para você e sua família",
+    "geral": "Muito obrigado, {nome}! Tudo de bom para você também"
+  },
   "semDuvida": "Tudo bem! Qualquer dúvida, é só me chamar por aqui",
   "semModelo": [
     "2026-12-25"

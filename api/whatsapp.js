@@ -43,6 +43,7 @@ const { ehOrcamento } = require('../orcamento-conta.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { iaRecado, recadoSegue, recadoNome, recadoLimpo, recadoProvar, recadoVersao } = require('../lib/recado.js');
+const { cortesia, votosDe, desligar, religar } = require('../lib/cortesia.js');
 const BASE_IA = require('../conhecimento-ia.json'), { pessoa: FALA_PESSOA } = BASE_IA;
 const CHAMAR = require('../chamar-de-novo.json'); // modelos que a clínica escolhe para reabrir uma conversa depois das 24 h
 const AUTO_PADRAO = require('../regua-auto.json'); // textos e tempos padrão; o que for editado na Régua fica em config:marketing.auto
@@ -926,6 +927,23 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: n.erro ? 'falhou' : 'conferido', em: agora, n }, agora);
       continue;
     }
+    if (p.fecharam) { // já tinha encerrado antes da correção de 31/12/2026: o automático desliga, e quem voltou para o funil só por mandar votos volta para Perdido. Não manda nada a ninguém
+      const n = { desligados: 0, perdidos: 0 };
+      try {
+        for (const c0 of await lerPrefixo('wa:conv:')) {
+          const ms = (c0.msgs || []).filter(y => y.status !== 'failed' && y.tipo !== 'reaction'), i = ms.findLastIndex(y => querSair(y) && y.em >= p.fecharam), x = i >= 0 && leads.find(y => y.id === c0.leadId);
+          if (!x || x.pid || ms.slice(i + 1).some(y => y.de === 'clinica' && !y.auto)) continue;
+          const depois = ms.slice(i + 1).filter(y => y.de === 'paciente'), soVotos = depois.length > 0 && depois.every(votosDe) && ['conversa', 'manual', 'atendente'].includes(x.etapa);
+          if (x.etapa !== 'perdido' && !soVotos) continue;
+          const l = await ler(`lead:${x.id}`);
+          if (l.etapa !== x.etapa) continue;
+          await atualizarConv(`wa:conv:${digitos(c0.wa)}`, c => { if (soVotos && c.noite) delete c.noite.manual; if (c.noite?.manual) return false; desligar(c, ms[i].em); n.desligados++; });
+          if (soVotos) { await sairDeVez({ wa: c0.wa }, l, ms[i]); l.etapasMais = (l.etapasMais || []).filter(y => !['manual', 'atendente'].includes(y)); await gravar(`lead:${l.id}`, l, l.criadoEmMs); n.perdidos++; }
+        }
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'feito', em: agora, n }, agora);
+      continue;
+    }
     if (p.sairam) { // já tinha tocado em Encerrar ou Desistir antes da regra de 30/12/2026: Perdido em silêncio
       const n = [];
       for (const x of leads.filter(x => x.wa && p.sairam.some(f => String(x.id).endsWith(f)))) {
@@ -1488,6 +1506,7 @@ const AINDA_NO_FUNIL = ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente
 async function sairDeVez(conv, l, msg) {
   conv.saiuEm = msg.em;
   if (conv.noite) { const { motivo, plano, convite, ...noite } = conv.noite; conv.noite = noite; }
+  if (AINDA_NO_FUNIL.includes(l.etapa) || l.etapa === 'perdido') desligar(conv, msg.em); // o automático desliga nesta conversa (Dr. Cádes, 31/12/2026)
   if (!AINDA_NO_FUNIL.includes(l.etapa)) return;
   if (msg.botao === 'n|encerrar') perderNomeSujo(l, `tocou em "${msg.texto}"`);
   else aplicarDesfecho(l, { motivo: 'Não tem interesse', porque: `${msg.botao ? 'tocou em' : 'escreveu'} "${String(msg.texto || '').slice(0, 60)}"` });
@@ -2272,7 +2291,8 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false, dispensa = '', saiu = false, tchau = false, voltou = false, fora = false;
+    let filtroManda = false, recusou = false, dispensa = '', saiu = false, tchau = false, votos = '', avisaCortesia = false, voltou = false, fora = false;
+    const encerrada = religar(conv); // ele tinha encerrado: a trava volta antes de gravar, se continuar em Perdido
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -2303,6 +2323,14 @@ async function receber(value) {
       { const dita = conv.msgs.find(x => x.id === m.id); saiu = querSair(dita) && !encerrouPesquisa(conv, dita) && !(!dita.botao && l.pan?.enviadoEm && !l.pan.feito); } // quem já recebeu o pedido da panorâmica e escreve "encerrar" só não tem mais dúvidas: continua esperando o exame
       const jaAgradecemos = conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()?.noite === 'pesqfim' && agradeceu(conv, conv.msgs.find(x => x.id === m.id)); // encerrou depois do orçamento, nós agradecemos e ele disse "obrigado"
       if (jaAgradecemos) dispensa = 'calado';
+      // "Feliz Ano Novo" e outras cortesias: responde no mesmo tom, uma vez, ou fica em silêncio. A etapa não muda (lib/cortesia.js; Dr. Cádes, 31/12/2026)
+      const dela = conv.msgs.find(x => x.id === m.id), gentil = !saiu && !fora && aCfg.ativo && !conv.filtro && !l.pid && !l.optout && !conv.noite?.manual ? cortesia(conv.msgs.filter(x => x !== dela && x.status !== 'failed' && x.tipo !== 'reaction'), dela, l.etapa === 'perdido') : null;
+      if (encerrada && l.etapa !== 'perdido') desligar(conv, encerrada); // encerrou depois de "Só pesquisando", ou o doutor mudou a etapa: o automático só volta pelo botão
+      if (gentil) {
+        dispensa = 'calado'; votos = gentil.votos || '';
+        if (gentil.avisa) { avisaCortesia = true; hist(l, 'Escreveu depois de encerrar, sem pedir nada: o sistema não respondeu'); }
+        if (votos) hist(l, 'Mandou votos: o sistema respondeu no mesmo tom');
+      }
       if (l.etapa === 'perdido' && /^\s*(n[aã]o|nn?)( quero| precisa| obrigad[oa])*( mais)?[\s.!]*$/i.test(r.texto || '') && !r.botao) dispensa = 'calado'; // um "não" depois da despedida: não voltou a conversar
       if (!dispensa && !saiu && !fora && aCfg.ativo && !conv.filtro && !l.pid && !l.optout) {
         const dita = conv.msgs.find(x => x.id === m.id), antes = conv.msgs.filter(x => x !== dita && x.status !== 'failed' && x.tipo !== 'reaction'), nossa = antes.filter(x => x.de === 'clinica').pop();
@@ -2324,7 +2352,8 @@ async function receber(value) {
         aviso.mudo = !MUDOU_CONDICAO.test(dito) || /\bnao\b/.test(dito);
         if (!aviso.mudo) aviso.texto = `Tinha restrição e não tinha avalista. Agora escreveu: ${String(r.texto).slice(0, 200)}`;
       } else if (dispensa) {
-        aviso.mudo = true;
+        aviso.mudo = !avisaCortesia;
+        if (dispensa === 'fim') desligar(conv, quando);
         if (dispensa === 'fim' && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'qualificado', 'pan_solicitada'].includes(l.etapa)) {
           l.motivoPerda = 'Não tem interesse';
           setEtapa(l, 'perdido', `Perdido: escreveu "${String(r.texto).slice(0, 200)}". Conversa arquivada`);
@@ -2354,7 +2383,7 @@ async function receber(value) {
       }
       else if (l.etapa === 'sem_resposta' || l.etapa === 'contatar' && !soGentil(conv.msgs.find(x => x.id === m.id) || {}) || (!noFiltro && l.etapa === 'novo')) setEtapa(l, l.orcEnviadoEm && l.etapa === 'contatar' ? 'negociacao' : noiteAssumida(conv) ? 'manual' : 'conversa', 'Respondeu no WhatsApp'); // quem já tem orçamento volta para a negociação
       // Voltou a falar antes do dia combinado. O dia marcado pelo doutor (tarefa) continua: só ele cancela, e na hora a tarefa confere a conversa
-      if (l.retorno && !l.retorno.sempre && (!l.retorno.tarefa || /^pan\d{10}/.test(l.retorno.tarefa)) && !soGentil(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno;
+      if (l.retorno && !l.retorno.sempre && (!l.retorno.tarefa || /^pan\d{10}/.test(l.retorno.tarefa)) && !votos && !soGentil(conv.msgs.find(x => x.id === m.id) || {})) delete l.retorno;
       if (!l.nome && nomePerfil) l.nome = semAcento(nomePerfil).toUpperCase();
       // Já tinha ficha, mas nunca foi atendido nesta conversa (ela foi apagada, ou ficou sem resposta): começa do zero, como um contato novo
       // Muito tempo sem conversar (recomecar, em dias, no regua-auto.json; 0 desliga): também, guardando o histórico. Perdido que volta fica de fora, acima
@@ -2583,7 +2612,7 @@ async function receber(value) {
       if (noiteId === 'pesqfim') { // recebeu o orçamento, está só pesquisando e encerrou: agradece, fica na etapa de quem recebeu o valor e o automático para. Só a régua continua (Dr. Cádes, 31/12/2026)
         hist(l, 'Recebeu o orçamento, está só pesquisando e encerrou: o sistema agradeceu. Só a régua continua');
         if (['novo', 'conversa'].includes(l.etapa)) setEtapa(l, 'sem_resposta', 'Etapa: Não respondeu (recebeu o valor)');
-        conv.noite.manual = Date.now(); aviso.mudo = true;
+        desligar(conv, quando); aviso.mudo = true;
         await semLembretes(digitos(wa));
       }
       if (noiteId === 'fimpan') { hist(l, 'Não quis o pedido da panorâmica agora e encerrou'); noiteMsg = comNome(noiteMsg, sumiuNome(l.dadosLidos?.nome || conv.nome)); aviso.mudo = true; }
@@ -2618,10 +2647,11 @@ async function receber(value) {
     const primeiro = !!l.primeiro;
     for (const x of marcarSinais(l, conv)) hist(l, x);
     if (l.primeiro && !primeiro && !leadNovo) avisos.push({ naTela: true, titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
-    const calado = !noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano && !saiu;
+    const calado = !noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano && !saiu && !votos;
     const doutor = calado && aCfg.ativo && !l.optout && tocouDoutor(msgNova); // conversa que a clínica assumiu: só pede para escrever a dúvida, e quem responde é ela
     if (doutor) passarAoDoutor(aviso, l, conv);
     if (calado && !doutor) recebida.muda = true; // ver cedeVez
+    if (encerrada && l.etapa === 'perdido') desligar(conv, encerrada);
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     await metaAvisar(l);
@@ -2637,6 +2667,10 @@ async function receber(value) {
     if (tchau) tarefa(async () => {
       try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(aCfg.encerrou, conv.nome, cfg, aCfg)); }
       catch (e) { console.error('encerrou', e.message); }
+    });
+    if (votos && aCfg.votos?.[votos]) tarefa(async () => {
+      try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'votos' }, autoPartes(aCfg.votos[votos], conv.nome, cfg, aCfg)); }
+      catch (e) { console.error('votos', e.message); }
     });
     if (recusou || volta || convite || pan || noiteMsg || temPlano || perfil?.ddd) tarefa(async () => {
       if (recusou && !l.optout && aCfg.recusa) { // 'duvida': "Alguma dúvida?", "Por enquanto não, obrigado"
