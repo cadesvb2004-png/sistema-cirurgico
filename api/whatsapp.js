@@ -1966,12 +1966,18 @@ const PERGUNTOU = o => o === 'sala' ? 'Perguntou a sala, o andar ou o endereço 
 // Quer uma pessoa: o aviso do celular diz isso no título
 // 'orcatendente': quer outra entrada no boleto, e uma pessoa faz o orçamento personalizado (Dr. Cádes, 26/12/2026). Nos dois casos o automático para
 // 'naocompreende': ignora os botões e escreve muito, ou insiste no áudio: o sistema avisa que não compreendeu e passa para o atendente (Dr. Cádes, 29/12/2026)
-const COM_ATENDENTE = ['falaratendente', 'orcatendente', 'naocompreende'];
+// 'duvida': tocou em Falar com o doutor. Pedimos para escrever a dúvida, e quem responde é o doutor (Dr. Cádes, 31/12/2026)
+const COM_ATENDENTE = ['falaratendente', 'orcatendente', 'naocompreende', 'duvida'], QUER_DOUTOR = 'Quer falar com o doutor. O automático parou nesta conversa: responda pelo sistema.';
 // Já respondeu as perguntas e disse que tem o exame: não pedimos o arquivo, é a clínica que chama (Dr. Cádes, 28/12/2026)
 const JA_TEM = 'Já tem o exame e espera o contato da clínica';
-const querAtendente = (id, dito) => id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : id === 'naocompreende' ? `O automático não conseguiu entender e parou. Fale com ele o quanto antes${dito ? `. Ele escreveu: "${String(dito).slice(0, 120)}"` : ': está mandando áudio'}` : QUER_ATENDENTE;
+const querAtendente = (id, dito) => id === 'duvida' ? QUER_DOUTOR : id === 'orcatendente' ? `Quer outra entrada no boleto: "${String(dito || '').slice(0, 120)}". O automático parou nesta conversa: faça o orçamento personalizado.` : id === 'naocompreende' ? `O automático não conseguiu entender e parou. Fale com ele o quanto antes${dito ? `. Ele escreveu: "${String(dito).slice(0, 120)}"` : ': está mandando áudio'}` : QUER_ATENDENTE;
 function chamarAtendente(aviso, l, texto = QUER_ATENDENTE) {
   Object.assign(aviso, { naTela: true, titulo: '🙋 Aguardando atendimento: ' + (l.nome || foneBonito(l.wa)), texto, mudo: false });
+}
+// O mesmo, fora do atendimento com botões: no fim do pedido da panorâmica e nas mensagens da régua
+function passarAoDoutor(aviso, l, conv) {
+  hist(l, QUER_DOUTOR); marcarAtendente(l); chamarAtendente(aviso, l, QUER_DOUTOR);
+  conv.noite = { ...(conv.noite || {}), em: conv.noite?.em || Date.now(), vistos: conv.noite?.vistos || [], manual: Date.now() };
 }
 function identidadeNoLead(l, conv, o, dito) {
   hist(l, `Perguntou ${o === 'sala' ? 'a sala, o andar ou o endereço completo' : `o ${o || 'nome ou CRO'} do dentista`}: "${String(dito || '').slice(0, 200)}". Automático desligado nesta conversa`);
@@ -2382,6 +2388,7 @@ async function receber(value) {
     else if (pan) { aviso.texto = panAnotar(l, pan); aviso.mudo = !pan.feito && !(pan.pergunta && manual); }
     // Perguntamos se ainda tem dúvida: a que ele escrever é o automático que responde, mesmo se o pedido saiu pela mão da clínica
     if (!manual && !l.pid && !l.optout && l.etapa === 'pan_solicitada' && (pan?.pergunta || !pan && msgNova.tipo === 'text' && (noFim && !soCortesia(msgNova) || recebeuPedido(conv.msgs.filter(x => x.de === 'clinica' && x.status !== 'failed').pop()) && (noiteValorExame(conv, msgNova.texto) || noiteQual(conv, msgNova.texto) === 'fenelonplano')))) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 };
+    if (pan?.pergunta) passarAoDoutor(aviso, l, conv);
     // Respondeu ao convite para um dia certo (lib/convite.js)
     const disse = !dispensa && aCfg.ativo && !leadNovo && !pan && noiteAtende(conv, l) ? conviteResposta(conv, msgNova) : null;
     const convite = disse ? conviteSeguir(conv.noite.convite, disse, l.nome || conv.nome) : null;
@@ -2564,7 +2571,7 @@ async function receber(value) {
       const dia = retornoDito(msgNova.texto, quando);
       if (dia) marcarRetorno(l, dia);
     }
-    if (recebida.botao === 'seguir|sim') { hist(l, `Tocou em "${r.texto}"`); chamarAtendente(aviso, l, `Tocou em "${r.texto}"`); } // quer agendar, fechar, remarcar ou tirar dúvida: quem responde é a clínica
+    if (recebida.botao === 'seguir|sim' && !tocouDoutor(recebida)) { hist(l, `Tocou em "${r.texto}"`); chamarAtendente(aviso, l, `Tocou em "${r.texto}"`); } // quer agendar, fechar, remarcar ou tirar dúvida: quem responde é a clínica
     l.ultimaMsgEm = quando;
     if (m.referral?.ctwa_clid) l.clique = { id: m.referral.source_id || '', ctwaClid: m.referral.ctwa_clid, em: quando }; // o clique mais novo num anúncio, também de quem volta a escrever; l.anuncio é sempre o primeiro
     conv.leadId = l.id;
@@ -2577,6 +2584,7 @@ async function receber(value) {
     if (l.primeiro && !primeiro && !leadNovo) avisos.push({ naTela: true, titulo: '🔥 Chamar primeiro: ' + l.nome, texto: 'Já tem exame e quer fazer o quanto antes.', wa: conv.wa, tag: 'wa-' + digitos(conv.wa) + '-primeiro', grupo: 'wa-' + digitos(conv.wa) });
     const calado = !noiteMsg?.length && !iaReserva && !pan && !volta && !convite && !recusou && !foto && !perfil?.ddd && !conv.noite?.plano && !saiu;
     const doutor = calado && aCfg.ativo && !l.optout && tocouDoutor(msgNova); // conversa que a clínica assumiu: só pede para escrever a dúvida, e quem responde é ela
+    if (doutor) passarAoDoutor(aviso, l, conv);
     if (calado && !doutor) recebida.muda = true; // ver cedeVez
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
