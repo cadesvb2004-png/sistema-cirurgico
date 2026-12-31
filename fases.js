@@ -30,7 +30,9 @@
     return i < 0 ? m.length > 1 : m.slice(i).some(x => x.de === 'paciente');
   }
   // A etapa que sai da conversa, sem olhar o que foi escolhido à mão
-  const natural = (l, conv) => FIXAS[l.etapa] || (viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'conversando' : 'novo');
+  // l.voltou: estava em Perdido e escreveu de novo. Por dentro a conversa anda (andando), mas para o doutor continua Perdido
+  const andando = (l, conv) => FIXAS[l.etapa] || (viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'conversando' : 'novo');
+  const natural = (l, conv) => l.voltou ? 'perdido' : andando(l, conv);
   function faseDe(l, conv) { const n = natural(l, conv); return l.faseMao && l.faseMao.nat === n && FASES.some(f => f.id === l.faseMao.id) ? l.faseMao.id : n; }
   const nomeFase = id => FASES.find(f => f.id === id)?.nome || id;
 
@@ -89,7 +91,7 @@
   const EXAME = ['pfjafoto', 'pfjafotodia', 'arquivo', 'pffimrecebido'];
   function vezDe(l, conv, agora = Date.now()) {
     if (!l || l.optout) return null;
-    const fase = faseDe(l, conv), msgs = validas(conv).filter(m => !m.lembrete), ult = msgs[msgs.length - 1];
+    const fase = l.voltou && l.etapa !== 'perdido' ? andando(l, conv) : faseDe(l, conv), msgs = validas(conv).filter(m => !m.lembrete), ult = msgs[msgs.length - 1];
     if (['perdido', 'fechou'].includes(fase)) return null;
     const minha = msgs.filter(humana).pop()?.em || 0, dele = msgs.filter(m => m.de === 'paciente').pop()?.em || 0, visto = Math.max(l.vezEm || 0, minha);
     const novo = t => t > visto, vez = (ordem, motivo, desde) => ({ ordem, motivo, desde });
@@ -127,6 +129,7 @@
       if (l.retorno.em > agora) return null; // combinou um dia que ainda não chegou
       if (novo(l.retorno.em) && !msgs.some(m => m.em > l.retorno.em)) return agora - l.retorno.em > 15 * 60000 ? vez(5, 'Chegou o dia que ele combinou', l.retorno.em) : null;
     }
+    if (l.voltou) return null; // continua Perdido: só entra na lista quando é a vez da clínica
     // 6. Está com o pedido do raio-X: espera o dia que ele disse, ou 5 dias
     const semVoltar = ult?.de === 'clinica';
     if (!semVoltar) return null;

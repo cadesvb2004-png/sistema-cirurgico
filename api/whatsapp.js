@@ -40,6 +40,7 @@ const Confirmacao = require('../confirmacao.js');
 const { PASSOS: SEGUIR, INI: SEGUIR_INI, FIM: SEGUIR_FIM, reguaDe, seguirDecidir, seguirVia, seguirTexto, seguirAviso } = require('../lib/seguir.js');
 const { PARTES: PROPOSTA, impede, disseMil, iniciais, conferir } = require('../lib/proposta-programada.js');
 const { ehOrcamento } = require('../orcamento-conta.js');
+const Fases = require('../fases.js');
 const { levantar, depoisDoPreco, ritmo } = require('../lib/levantamento.js');
 const { RECADO, iaTarefa, tarefaPartes, tarefaTexto, tarefaVia, tarefaNova, tarefaDecidir, tarefaProvar, tarefaVersao } = require('../lib/tarefa.js');
 const { iaRecado, recadoSegue, recadoNome, recadoLimpo, recadoProvar, recadoVersao } = require('../lib/recado.js');
@@ -180,8 +181,12 @@ function marcarAtendente(l) {
   if (['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'contatar'].includes(l.etapa)) setEtapa(l, 'atendente', 'Etapa: Aguardando atendimento');
   else if (l.etapa !== 'perdido') l.etapasMais = [...new Set([...(l.etapasMais || []), 'atendente'])];
 }
+// l.voltou = { em, motivo }: estava em Perdido (arquivado) e escreveu de novo. A conversa volta para a lista, mas o doutor continua vendo Perdido e nenhum lembrete sai (Dr. Cádes, 31/12/2026).
+// Por dentro a etapa anda como a de qualquer lead, para o automático responder. A marca sai quando ele encerra de novo, recebe o pedido do exame, agenda, ou o doutor muda a etapa
+const TIRA_VOLTOU = ['perdido', 'pan_solicitada', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'], VOLTOU_DIAS = 7;
 function setEtapa(l, etapa, txt) {
   if (l.etapa === etapa) return;
+  if (TIRA_VOLTOU.includes(etapa)) delete l.voltou;
   const negocia = etapa === 'pan_solicitada' && (l.etapa === 'negociacao' || l.orcEnviadoEm && !['novo', 'sem_resposta', 'fora_perfil', 'perdido'].includes(l.etapa));
   l.etapa = etapa; l.etapaEm = Date.now();
   if (l.etapasMais) l.etapasMais = ['novo', 'fechou', 'perdido'].includes(etapa) ? [] : l.etapasMais.filter(x => x !== etapa); // as outras etapas marcadas na tela (mktSetEtapa)
@@ -567,6 +572,23 @@ async function pontuaisRodar(agora) {
         n.modelos = Object.fromEntries(Object.entries(await modelosStatus()).filter(([k]) => /^seguir_/.test(k)).map(([k, v]) => [k, v.st]));
       } catch (e) { n.erro = e.message.slice(0, 100); }
       await gravar(K, { st: n.erro ? 'falhou' : 'conferida', em: agora, n }, agora);
+      continue;
+    }
+    if (p.perdidosVer) { // só conta: quantos Perdidos estavam arquivados e quantos não, por qual caminho, e o que o sistema mandou entre o Perdido e a mensagem seguinte da pessoa
+      const n = { arquivados: {}, naLista: {}, depois: {}, conferidos: 0 };
+      try {
+        const convs = new Map((await lerPrefixo('wa:conv:')).map(c => [c.leadId, c])), soma = (o, k) => { o[k] = (o[k] || 0) + 1; };
+        for (const x of leads) {
+          const c = convs.get(x.id), hs = (x.hist || []).filter(h => /^Perdido: /.test(h.txt)), mao = h => !/Conversa arquivada|\(.+\)$/.test(h?.txt || '');
+          if (c && ['perdido', 'fora_perfil'].includes(x.etapa)) soma(x.arquivadoEm >= (x.etapaEm || 0) ? n.arquivados : n.naLista, `${mao(hs[hs.length - 1]) ? 'à mão' : 'sistema'}: ${String(x.motivoPerda || '').split(' · ')[0]}`);
+          for (const h of c ? hs : []) {
+            const de = Date.parse(h.em), volta = Math.min(...c.msgs.filter(y => y.de === 'paciente' && y.em > de).map(y => y.em), Infinity);
+            n.conferidos++;
+            for (const y of c.msgs) if (y.de === 'clinica' && y.auto && y.status !== 'failed' && y.em > de + 60000 && y.em < volta) soma(n.depois, `${mao(h) ? 'à mão' : 'sistema'}: ${y.lembrete || y.passo || y.noite || 'outra'}`);
+          }
+        }
+      } catch (e) { n.erro = e.message.slice(0, 100); }
+      await gravar(K, { st: n.erro ? 'falhou' : 'conferido', em: agora, n }, agora);
       continue;
     }
     if (p.encerrou) { // confere se a mensagem de 24 horas de quem encerrou está agendada; se não estiver, agenda
@@ -1137,6 +1159,15 @@ function marcarPartes(l, conv, n) {
 // O lead quer que o doutor veja as condições que ele disse (lib/caro.js): guarda na ficha e o celular da clínica toca
 const caroAviso = (l, conv, c, n) => ({ naTela: true, titulo: '💬 Quer negociar: ' + (l.nome || conv.nome || l.fone), texto: `Pediu ${caroPedido(c)}. ${caroOpcoes(n, noiteQuanto(conv), c)}`, wa: conv.wa, tag: `wa-${digitos(conv.wa)}-caro`, grupo: 'wa-' + digitos(conv.wa) });
 const horaFeita = {}; // varreduras de hora em hora: depois de feita, não pergunta ao banco a cada minuto
+// Voltou, foi atendido e parou de novo: depois de 7 dias sem conversa a conversa volta para os arquivados, sem mensagem. Quem espera a clínica, ou combinou um dia, continua na lista
+async function arquivarDeNovo(id, agora) {
+  const l = await ler(`lead:${id}`), conv = l?.voltou && await ler(`wa:conv:${digitos(l.wa)}`);
+  if (!conv || l.retorno && !l.retorno.avisado || Fases.vezDe(l, conv, agora) || (conv.msgs || []).some(m => m.de === 'clinica' && !m.auto && agora - m.em < VOLTOU_DIAS * DIA)) return;
+  const { motivo } = l.voltou;
+  if (l.etapa === 'perdido') { delete l.voltou; hist(l, 'Parou de responder: a conversa voltou para os arquivados'); }
+  else { l.motivoPerda = motivo || l.motivoPerda || 'Sem resposta'; setEtapa(l, 'perdido', `Perdido: ${l.motivoPerda} (voltou a escrever e parou de responder). Conversa arquivada`); l.arquivadoEm = l.etapaEm; }
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+}
 async function varrerSilencio(a, agora) {
   const K = 'config:varredura', hora = Math.floor(agora / 3600000);
   if (horaFeita[K] === hora) return;
@@ -1152,6 +1183,7 @@ async function varrerSilencio(a, agora) {
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.avisarManha;
       if (av) { delete l.avisarManha; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
     }
+    if (x.voltou && agora - Math.max(x.voltou.em || 0, x.ultimaMsgEm || 0) > VOLTOU_DIAS * DIA) await arquivarDeNovo(x.id, agora).catch(e => console.error('arquivar', x.id, e.message));
     if (x.contraproposta?.avisar) {
       const l = await ler(`lead:${x.id}`).catch(() => null), av = l?.contraproposta?.avisar;
       if (av) { delete l.contraproposta.avisar; await gravar(`lead:${l.id}`, l, l.criadoEmMs); await avisarAparelhos(av).catch(e => console.error('push', e.message)); }
@@ -1490,7 +1522,7 @@ function perderNomeSujo(l, porque) {
   l.motivoPerda = NOME_SUJO; l.nomeSujo = true;
   setEtapa(l, 'perdido', `Perdido: ${NOME_SUJO} (${porque})`);
 }
-const sumiuEtapa = l => l && !l.optout && !l.pid && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa);
+const sumiuEtapa = l => l && !l.optout && !l.pid && !l.voltou && ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao'].includes(l.etapa);
 function marcarRetorno(l, dia) {
   if (l.retorno?.sempre && !l.retorno.avisado) return; // o doutor já deixou uma tarefa que sai de qualquer jeito
   const x = dia || diaDe(Date.now() + RETORNO_DIAS * DIA);
@@ -1907,7 +1939,7 @@ async function autoLinha(row, cfg, a) {
   if (d.espera) { await autoNaoRespondeu(row, st, conv, agora); return false; }
   const l = await ler(`lead:${st.leadId}`);
   if (!l && novinha) return false;
-  if (!l || l.optout || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
+  if (!l || l.optout || l.voltou && d.passo > 0 || !['novo', 'sem_resposta', 'conversa', 'manual', 'contatar', 'negociacao', ...(d.pend ? ['qualificado', 'fora_perfil'] : [])].includes(l.etapa)) { await apagar(); return false; }
   // Reserva o passo antes de mandar: created_at serve de versão, então duas chamadas juntas não mandam duas vezes
   const reservou = await supa(`/images?key=eq.${encodeURIComponent(row.key)}&created_at=eq.${row.created_at}`, { method: 'PATCH', prefer: 'return=representation',
     body: JSON.stringify({ data: JSON.stringify({ ...st, passo: d.pend ? 1 : d.passo + 1, pend: false, tentou: agora }), created_at: Math.max(agora, Number(row.created_at) + 1) }) });
@@ -2304,6 +2336,10 @@ async function receber(value) {
     else if (!leads.some(x => mesmoFone(x.fone, wa))) leads.push(...await leadsDoFone(wa));
     let l = leads.find(x => mesmoFone(x.fone, wa));
     let leadNovo = !l;
+    // Perdido (fora do perfil também aparece como Perdido): o automático fica ligado nos arquivados. O que o doutor desligou ou escreveu antes do Perdido não conta mais; o que fez depois, conta
+    const arquivado = !!l && ['perdido', 'fora_perfil'].includes(l.etapa), dePerdido = l?.voltou ? { ...l.voltou } : arquivado ? { motivo: l.motivoPerda || '' } : null, etapaDesde = l?.etapaEm;
+    const comDoutor = !!l && l.etapa === 'perdido' && conv.msgs.some(x => x.de === 'clinica' && !x.auto && x.status !== 'failed' && x.em > l.etapaEm && quando - x.em < DIA);
+    if (l?.etapa === 'perdido' && conv.noite?.manual && conv.noite.manual <= l.etapaEm) delete conv.noite.manual;
     if (!l) {
       const agora = Date.now();
       const origem = origemDoLead(cfg, m, r.texto);
@@ -2371,9 +2407,10 @@ async function receber(value) {
         delete l.desfecho;
         const antiga = conv.msgs.some(x => x.de === 'clinica');
         const noExame = antiga && l.pan?.enviadoEm && !l.pan.feito; // foi para Perdido no fim da régua 4: volta para o pedido do exame
-        setEtapa(l, !antiga ? 'novo' : noExame ? 'pan_solicitada' : conv.noite?.manual ? 'manual' : 'conversa', 'Voltou a chamar no WhatsApp');
+        setEtapa(l, !antiga ? 'novo' : noExame ? 'pan_solicitada' : conv.noite?.manual || comDoutor ? 'manual' : 'conversa', 'Voltou a chamar no WhatsApp');
+        if (noExame && !conv.filtro && !conv.noite?.manual && !comDoutor) conv.noite = { vistos: [], ...(conv.noite || {}), em: conv.noite?.em || quando, livre: quando - 1 }; // o automático responde também a quem está com o pedido do exame
         // Perdido que volta não recebe as boas-vindas: o sistema continua a conversa, mesmo que antes uma pessoa atendesse
-        if (antiga && !noExame && !conv.filtro && !conv.noite?.manual && !l.pid && !l.optout) {
+        if (antiga && !noExame && !conv.filtro && !conv.noite?.manual && !comDoutor && !l.pid && !l.optout) {
           voltou = true;
           const { motivo, nada, plano, convite, ...noite } = conv.noite || {};
           const respondeMotivo = conv.msgs.filter(x => x.de === 'clinica').pop()?.noite === 'motivo' && !cumprimentou(r.texto); // demorou, mas é a resposta do que pesou na decisão
@@ -2653,6 +2690,11 @@ async function receber(value) {
     if (doutor) passarAoDoutor(aviso, l, conv);
     if (calado && !doutor) recebida.muda = true; // ver cedeVez
     if (encerrada && l.etapa === 'perdido') desligar(conv, encerrada);
+    // Estava arquivado e escreveu: a conversa volta para a lista e ele continua Perdido. Encerrou de novo agora: fica nos arquivados
+    if (dePerdido && m.type !== 'reaction') {
+      if (saiu || dispensa === 'fim' || r.botao === 'modelo|nao' || l.etapa === 'perdido' && l.etapaEm !== etapaDesde) delete l.voltou;
+      else if (arquivado || l.voltou) l.voltou = { em: quando, motivo: dePerdido.motivo };
+    }
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await gravarConvComMsg(ck, conv, m.id, quando);
     await metaAvisar(l);
@@ -3109,6 +3151,7 @@ async function recadoPedido(b) {
     hist(l, `Mensagem ditada: "${texto.slice(0, 200)}"${segue ? `. O automático segue como ${recadoNome(segue)}` : ''}`);
     if (r) perfilNaFicha(l, r.grava);
     if (l.etapa === 'perdido') { delete l.desfecho; delete l.arquivadoEm; setEtapa(l, l.orcEnviadoEm ? 'negociacao' : 'conversa', 'A clínica retomou a conversa'); }
+    delete l.voltou; // o doutor retomou: sai de Perdido
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
     await esperarVez(ck);
     await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, noite: r?.id || 'recado' }, [{ texto }, ...(r?.partes || [])]);

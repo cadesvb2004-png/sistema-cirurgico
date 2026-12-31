@@ -22597,7 +22597,7 @@ function mktConvDe(l) {
 }
 const _mktVer = new WeakMap();
 function mktVer(l) {
-  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
+  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
   if (v?.k === k) return v;
   const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)), etqs: mktEtqsLista(l, c) };
   n.cor = n.fase === 'perdido' ? 'arquivo' : n.fase === 'fechou' ? 'paciente' : n.calor.cor;
@@ -22748,7 +22748,7 @@ function mktSetFase(l, fase) {
   const c = mktConvDe(l);
   if (Fases.faseDe(l, c) === fase) return false;
   const nome = `Etapa: ${Fases.nomeFase(fase)}`;
-  delete l.faseMao; l.motivoPerda = null;
+  delete l.faseMao; delete l.voltou; l.motivoPerda = null;
   if (Fases.natural(l, c) !== fase) {
     const alvo = MKT_FASE_ETAPA[fase] || (Fases.FIXAS[l.etapa] ? l.orcEnviadoEm ? 'negociacao' : 'conversa' : '');
     if (alvo) mktSetEtapa(l, alvo, nome); else mktHist(l, nome);
@@ -22760,6 +22760,7 @@ function mktSetFase(l, fase) {
 // Muda a etapa e registra os marcos usados no relatório
 function mktSetEtapa(l, etapa, txt, quando) {
   if (l.etapa === etapa) return false;
+  if (['novo', 'perdido', 'pan_solicitada', 'agendado', 'confirmado', 'faltou', 'pensando', 'fechou'].includes(etapa)) delete l.voltou; // a mesma regra do servidor (TIRA_VOLTOU)
   const negocia = etapa === 'pan_solicitada' && (l.etapa === 'negociacao' || l.orcEnviadoEm && !['novo', 'sem_resposta', 'fora_perfil', 'perdido'].includes(l.etapa));
   l.etapa = etapa; l.etapaEm = quando || Date.now();
   if (l.etapasMais) l.etapasMais = ['novo', 'fechou', 'perdido'].includes(etapa) ? [] : l.etapasMais.filter(x => x !== etapa);
@@ -22846,6 +22847,7 @@ async function mktVincularAgendamento(a) {
 
 /* ---------- Régua ---------- */
 function mktPassos(l) {
+  if (l.voltou) return []; // continua Perdido: nenhum lembrete
   if (l.etapa === 'sem_resposta' && mktCfg().auto.ativo) return []; // estes saem sozinhos (api/whatsapp.js)
   return (mktCfg().regua[l.etapa] || []).filter(p => p && p.texto);
 }
@@ -23092,6 +23094,17 @@ function mktPerder(id) {
     <div style="margin-top:10px;" data-keep-case><label class="form-label" for="mktMotivoObs">Detalhe (opcional)</label><input class="form-input" id="mktMotivoObs"></div>`,
     `<button onclick="mktConfirmarPerda('${l.id}')" style="${PF_BTN_PRI}">Mover para Perdido</button>`);
 }
+// Perdido que voltou a escrever: guarda de novo nos arquivados, com o mesmo motivo
+async function mktArquivar(id) {
+  const l = mkt.leads.find(x => x.id === id);
+  if (!l?.voltou) return;
+  l.motivoPerda = l.voltou.motivo || l.motivoPerda;
+  delete l.voltou; delete l.faseMao;
+  if (!mktSetEtapa(l, 'perdido', `Perdido: ${l.motivoPerda || 'sem motivo'}. Conversa arquivada`)) mktHist(l, 'Conversa arquivada');
+  try { await MktDB.salvar(l); toast('Conversa arquivada'); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  document.getElementById('mktLead')?.remove();
+  if (mkt.aba === 'conversas' && document.getElementById('mktWaMsgs')) mktWaEtapaMostrar(); else mktRender();
+}
 async function mktConfirmarPerda(id) {
   const l = mkt.leads.find(x => x.id === id);
   const m = document.querySelector('input[name="mktMotivo"]:checked')?.value;
@@ -23101,7 +23114,7 @@ async function mktConfirmarPerda(id) {
   l.motivoPerda = m + (obs ? ' · ' + obs : '');
   delete l.faseMao;
   mktSetEtapa(l, 'perdido', `Perdido: ${l.motivoPerda}`);
-  try { await MktDB.salvar(l); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
+  try { await MktDB.salvar(l); toast('Perdido. A conversa foi para Arquivadas'); } catch (e) { toast('Erro ao salvar: ' + e.message, 'danger'); return; }
   document.getElementById('mktPerda')?.remove();
   document.getElementById('mktLead')?.remove();
   if (mkt.aba === 'conversas' && document.getElementById('mktWaMsgs')) mktWaEtapaMostrar(); else mktRender();
@@ -23209,7 +23222,7 @@ function mktAbrirLead(id) {
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
-    ${l.bloqueado ? `<div class="fx-aviso" style="margin-top:10px;">Contato bloqueado em <b>${new Date(l.bloqueado.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>. As mensagens dele não chegam, e o sistema não manda nada para ele.</div>` : l.etapa === 'perdido' && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
+    ${l.bloqueado ? `<div class="fx-aviso" style="margin-top:10px;">Contato bloqueado em <b>${new Date(l.bloqueado.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>. As mensagens dele não chegam, e o sistema não manda nada para ele.</div>` : (l.etapa === 'perdido' || l.voltou) && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${l.retorno && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.retorno.dito ? 'Pediu para falar depois' : 'Pediu para falar depois, sem dizer quando'}: chamar de novo em <b>${mktRetornoDia(l)}</b></div>` : ''}
     ${l.contraproposta && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.contraproposta.forma ? 'Quer outra forma de pagamento.' : 'Achou caro.'} Ficaria bom para ele: <b>${escapeHtml(l.contraproposta.texto)}</b></div>` : ''}
@@ -23221,7 +23234,7 @@ function mktAbrirLead(id) {
       ${['novo', 'sem_resposta', 'qualificado', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'pan_solicitada', 'faltou', 'fora_perfil', 'perdido'].includes(l.etapa) || !a ? B('Agendar avaliação', `mktAgendar('${l.id}')`, true) : ''}
       ${B('🎤 Ditar orçamento', `odAbrirLead('${l.id}')`)}
       ${l.orcAvulso ? '' : B('Orçamento avulso', `orcAvulsoIniciar('${l.id}')`)}
-      ${l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
+      ${l.voltou ? B('Arquivar', `mktArquivar('${l.id}')`) : l.etapa !== 'perdido' ? B('Perdido', `mktPerder('${l.id}')`, false, 'border-color:var(--danger);color:var(--danger);') : ''}
       ${B('Abrir cadastro', `mktCadastrarPaciente('${l.id}')`)}
       ${!mktWaChave() ? '' : l.bloqueado ? B('Desbloquear contato', `mktBloquear('${l.id}',false)`) : B('Bloquear contato', `mktBloquear('${l.id}',true)`, false, 'background:var(--danger);border-color:var(--danger);color:#fff;')}
     </div>
@@ -23814,7 +23827,7 @@ function mktHtmlRelatorio() {
   }).filter(r => r.leads || (r.gasto));
   const tot = linhas.reduce((t, r) => { ['leads', 'resp', 'ag', 'comp', 'fech'].forEach(k => t[k] += r[k]); t.gasto += r.gasto || 0; return t; }, { leads: 0, resp: 0, ag: 0, comp: 0, fech: 0, gasto: 0 });
   const motivos = {};
-  leads.filter(l => l.etapa === 'perdido' && l.motivoPerda).forEach(l => { const m = l.motivoPerda.split(' · ')[0]; motivos[m] = (motivos[m] || 0) + 1; });
+  leads.filter(l => (l.etapa === 'perdido' || l.voltou) && l.motivoPerda).forEach(l => { const m = l.motivoPerda.split(' · ')[0]; motivos[m] = (motivos[m] || 0) + 1; });
   const linha = (r, total) => `<tr${total ? ' class="mkt-tot"' : ''}><td>${total ? 'Total' : escapeHtml(r.nome)}</td><td>${r.leads}</td><td>${r.ag} <small>${pct(r.ag, r.leads)}</small></td><td>${r.comp} <small>${pct(r.comp, r.ag)}</small></td><td>${r.fech} <small>${pct(r.fech, r.comp)}</small></td>
     ${gastos ? `<td>${total ? brl(r.gasto) : `<input class="form-input campo-reais mkt-gasto" data-orig="${escapeHtml(r.id)}" value="${r.gasto ? r.gasto.toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : ''}" placeholder="0,00" onchange="mktSalvarGasto(this)">`}</td>
       <td>${r.gasto && r.leads ? brl(r.gasto / r.leads) : '—'}</td><td>${r.gasto && r.ag ? brl(r.gasto / r.ag) : '—'}</td><td>${r.gasto && r.fech ? brl(r.gasto / r.fech) : '—'}</td>` : ''}</tr>`;
@@ -24265,9 +24278,9 @@ function mktHtmlConversas() {
       <h3>Conversas do consultório</h3><p>Toda mensagem que chega no ${escapeHtml(mktCfg().numero || 'WhatsApp')} aparece aqui e vira lead no funil. Escolha uma conversa à esquerda para responder.</p></div>`}</div>
   </div>`;
 }
-// Lead perdido por falta de resposta sai da lista principal; se ele escrever de novo, a etapa muda e a conversa volta
-const mktWaArquivada = l => !!l?.bloqueado || !!l && l.etapa === 'perdido' && !!l.arquivadoEm && l.arquivadoEm >= (l.etapaEm || 0);
-// Filtro por etapa do funil ("et:perdido"): inclui as arquivadas, porque o perdido por falta de resposta fica lá
+// Todo Perdido sai da lista principal, marcado à mão ou pelo sistema. Se escrever de novo, volta para a lista e continua Perdido (l.voltou, em api/whatsapp.js; Dr. Cádes, 31/12/2026)
+const mktWaArquivada = l => !!l?.bloqueado || !!l && !l.voltou && ['perdido', 'fora_perfil'].includes(l.etapa);
+// Filtro por etapa do funil ("et:perdido"): inclui as arquivadas, porque o Perdido fica lá
 const mktWaFiltroEtapa = () => mktWa.filtro.startsWith('et:') ? mktWa.filtro.slice(3) : '';
 // Quantas conversas há em cada etapa, para o número ao lado do nome no filtro
 function mktWaContarEtapas() {
@@ -24742,6 +24755,9 @@ function mktWaRobo(c, l) {
   const n = c.noite || {}, base = ['novo', 'sem_resposta', 'conversa', 'contatar', 'negociacao', 'perdido'];
   const pode = [...base, 'manual', 'atendente', 'pan_solicitada', 'qualificado', 'proposta', 'fora_perfil'];
   if (!pode.includes(l.etapa)) return { nao: 'na etapa ' + mktEtapa(l.etapa).nome + ' só você responde' };
+  // Perdido: o automático fica ligado e responde se ele escrever de novo. Só não responde se o doutor desligou depois, ou escreveu depois há menos de 24 horas (comDoutor, em api/whatsapp.js)
+  if (l.etapa === 'perdido') return { on: mktCfg().auto.ativo && (!!n.ligado || Number(mkt.cfg?.madrugada?.agora?.em) > 0) && !(n.manual > l.etapaEm && n.manual !== n.saiu)
+    && !(c.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && m.em > l.etapaEm && Date.now() - m.em < 86400000) };
   const humana = (c.msgs || []).some(m => m.de === 'clinica' && !m.auto && m.status !== 'failed' && !(m.em <= n.livre)) || mktWa.pendentes.some(p => p.wa === c.wa && p.status !== 'erro');
   const geral = Number(mkt.cfg?.madrugada?.agora?.em) > 0;
   const fim = ((c.msgs || []).filter(m => m.de === 'clinica' && m.status !== 'failed').pop()?.botoes || []).some(b => ['Falar com o doutor', 'Tirar dúvida'].includes(b)) && l.etapa === 'pan_solicitada'; // perguntamos se tem dúvida: o sistema responde
