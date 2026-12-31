@@ -1216,8 +1216,37 @@ select.mkt-wa-filtro { flex:1 1 130px; min-width:0; max-width:230px; padding-rig
 .cp-linha{display:grid;grid-template-columns:minmax(0,1fr) 130px 130px auto;gap:14px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);} .cp-quem{cursor:pointer;min-width:0;font-size:14px;} .cp-quem small{display:block;font-size:12px;color:var(--text-dim);margin-top:3px;} .cp-num{font-size:14px;}
 .cp-bts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;}
 .cp-medias{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px;} .cp-media{flex:1 1 240px;border:1px solid var(--border);padding:14px;font-size:13px;line-height:1.7;}
-#cpAviso{padding:0 24px;} #cpAviso>div{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--champagne);background:var(--bg-card);padding:12px 16px;margin-bottom:12px;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--text);} #cpAviso button{flex-shrink:0;}
+#cpAviso,#prAviso{padding:0 24px;} #cpAviso>div,#prAviso>div{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--champagne);background:var(--bg-card);padding:12px 16px;margin-bottom:12px;font-family:var(--sans);font-size:13px;line-height:1.5;color:var(--text);} #cpAviso button,#prAviso button{flex-shrink:0;}
 @media(max-width:700px){.cp-gasto{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr) auto;} .cp-gasto .cp-rot{grid-column:1/-1;padding:0;} .cp-gasto>i{display:none;} .cp-gasto>i+.cp-campo{grid-column:1/3;} .cp-gasto>b{grid-column:3;min-width:88px;} .cp-linha{grid-template-columns:1fr 1fr;} .cp-quem,.cp-linha .cp-bts{grid-column:1/-1;} .cp-gr{grid-template-columns:repeat(2,minmax(0,1fr));} .cp-largo{grid-column:1/-1;}}
+/* Gestão de próteses (proteses.js) */
+.pr,.pr-jan,.pr-pac{font-family:var(--sans);color:var(--text);font-size:14px;line-height:1.5;} .pr button,.pr-pac button,.pr-arq{min-height:40px;} .pr h3,.pr-pac h3{font-size:15px;font-weight:700;margin:20px 0 8px;}
+.pr-abas{display:flex;gap:4px;border-bottom:1px solid var(--border);margin-bottom:16px;} .pr-abas button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 12px;font:600 13px var(--sans);color:var(--text-dim);cursor:pointer;} .pr-abas [aria-selected=true]{color:var(--text);border-color:var(--champagne);}
+.pr-topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px;} .pr-nome{font-size:20px;font-weight:700;}
+.pr-fil{display:flex;flex-wrap:wrap;gap:8px;} .pr-fil button{font:600 12px var(--sans);padding:0 14px;background:var(--bg-card);border:1px solid var(--border-strong);color:var(--text);cursor:pointer;} .pr-fil [aria-pressed=true]{background:var(--text);color:#fff;border-color:var(--text);}
+.pr-c{display:block;min-width:0;} .pr-c>span{display:block;font-size:12px;line-height:1.35;color:var(--text-dim);margin-bottom:5px;} .pr-c input,.pr-c select,.pr-c textarea,.pr-it .form-input{box-sizing:border-box;min-width:0;max-width:100%;min-height:44px;font-weight:500;}
+.pr-form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:end;} .pr-form .c2{grid-column:span 2;} .pr-form .c4{grid-column:1/-1;} .pr-form h3{grid-column:1/-1;margin:8px 0 0;padding-top:14px;border-top:1px solid var(--border);} .pr-avprazo{align-self:center;font-size:13px;}
+.pr-g{display:flex;justify-content:space-between;font-size:15px;font-weight:700;padding:18px 0 6px;border-bottom:2px solid var(--text);} .pr-g.a{color:#b23c38;border-color:#b23c38;} .pr-g.h{color:#b75c00;border-color:#b75c00;}
+.pr-os{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) 290px;gap:20px;align-items:center;padding:14px 0;border-bottom:1px solid var(--border);} .pr-so{grid-template-columns:minmax(0,1fr);} .pr-so>.pr-quem,.pr-so>.pr-ac{display:none;}
+.pr-quem b{display:block;font-size:15px;} .pr-os small,.pr-quem small,.pr-lin small,.pr-pes small{display:block;font-size:13px;color:var(--text-dim);} .pr-peq{font-size:13px;color:var(--text-dim);} .pr small.pr-peq{display:inline;}
+.pr-ac{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;} .pr-esq{justify-content:flex-start;margin:10px 0;}
+.pr-pts{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--text-dim);} .pr-pts span:last-child{text-align:right;}
+.pr-reg{height:10px;background:var(--bg-input);margin:6px 0 8px;} .pr-reg i{display:block;height:100%;background:var(--champagne);} .pr-reg.a i{background:#b23c38;} .pr-reg.h i{background:#b75c00;} .pr-reg.ok i{background:var(--success);}
+.pr-mau,.pr-os small.pr-mau,.pr-lin small.pr-mau{color:#b23c38;font-weight:600;font-size:13px;} .pr-bom{color:var(--success);font-weight:600;} .pr-lar{color:#b75c00;font-weight:600;}
+.pr-its{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;} .pr-it{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center;border-bottom:1px solid var(--border);min-height:54px;} .pr-it label,.pr-chk{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer;} .pr-conf{grid-template-columns:minmax(0,1fr) 72px 40px;}
+.pr-it input[type=checkbox],.pr-chk input{-webkit-appearance:auto;appearance:auto;width:20px;height:20px;flex:none;margin:0;accent-color:var(--champagne);}
+.pr-ln{display:grid;gap:10px;align-items:end;margin-bottom:12px;} .pr-ln.dn{grid-template-columns:1.5fr 1.2fr 1fr 1fr 76px 44px;} .pr-ln.mn{grid-template-columns:1fr 1.4fr 1fr 76px 44px;} .pr-ln.cn,.pr-ln.tn{grid-template-columns:minmax(0,1fr) minmax(0,220px) 44px;max-width:760px;} .pr-x{height:44px;background:transparent;border:1px solid var(--border-strong);color:var(--text-dim);font-size:20px;cursor:pointer;}
+.pr-fim{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap;padding:8px 0 24px;} .pr-fim>span{flex:1 1 200px;}
+.pr-sug{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--bg-card);border:1px solid var(--champagne);box-shadow:0 8px 24px rgba(0,0,0,.12);} .pr-sug>*{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);padding:10px 14px;font:400 13px var(--sans);color:var(--text);} .pr-sug button{cursor:pointer;} .pr-sug button:hover{background:var(--bg-input);} .pr-sug small{display:block;color:var(--text-dim);}
+.pr-arq{display:inline-flex !important;align-items:center;position:relative;} .pr-arq input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:0;} .pr-arq:focus-within{outline:2px solid var(--text);outline-offset:2px;}
+.pr-fts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;} .pr-fts>div{position:relative;} .pr-fts img{width:88px;height:88px;object-fit:cover;border:1px solid var(--border);display:block;} .pr-fts button{position:absolute;top:0;right:0;width:32px;height:32px;min-height:0;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:18px;cursor:pointer;} .pr-foto{display:block;width:100%;margin-bottom:10px;}
+.pr-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 40px;} .pr dl{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:6px 14px;} .pr dt{color:var(--text-dim);} .pr dd{font-weight:500;overflow-wrap:anywhere;} .pr-link{color:#7d5f24;text-decoration:underline;font-weight:600;} .pr-prox{margin-top:8px;}
+.pr-tab{width:100%;border-collapse:collapse;} .pr-tab th{text-align:left;font-size:12px;color:var(--text-dim);border-bottom:2px solid var(--text);padding:6px 0;} .pr-tab td{padding:9px 0;border-bottom:1px solid var(--border);} .pr-tab th:last-child,.pr-tab td:last-child{text-align:right;white-space:nowrap;}
+.pr-vazio{padding:36px 16px;text-align:center;color:var(--text-dim);} .pr-vazio button{margin-top:14px;} .pr-pes{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);}
+.pr-papel{background:#fff;border:1px solid var(--border-strong);padding:40px;max-width:740px;margin:12px auto;overflow:hidden;}
+.pr-jan{display:grid;gap:14px;} .pr-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.pr-lin{list-style:none;padding-left:22px;margin-left:7px;border-left:3px solid var(--champagne);} .pr-lin li{position:relative;padding-bottom:14px;} .pr-lin li::before{content:"";position:absolute;left:-31px;top:4px;width:15px;height:15px;border-radius:50%;background:var(--champagne);} .pr-lin .f::before{background:var(--bg-card);border:3px solid var(--border-strong);}
+@media(max-width:900px){.pr-form{grid-template-columns:repeat(2,minmax(0,1fr));} .pr-form>i{display:none;} .pr-avprazo,.pr-form .pr-c:has([data-pf="s"]),.pr-form .pr-c:has([data-pf="z"]){grid-column:1/-1;} .pr-os{grid-template-columns:minmax(0,1fr);gap:8px;} .pr-ac{justify-content:flex-start;}}
+@media(max-width:600px){.pr-abas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));} .pr-abas button{padding:10px 2px;font-size:12px;} .pr-duas,.pr-its{grid-template-columns:minmax(0,1fr);} .pr-ln.dn,.pr-ln.mn{grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:14px;border-bottom:1px solid var(--border);} .pr-ln.dn .pr-c:first-child{grid-column:1/-1;} .pr-ln.dn .pr-x{grid-column:2;justify-self:end;width:44px;} .pr-ln.mn .pr-x{grid-column:2;justify-self:end;width:44px;} .pr-ln.cn{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;} .pr-ln.tn{grid-template-columns:minmax(0,1fr) 112px 44px;} .pr-os .pr-ac button{flex:1 1 auto;} .pr-papel{padding:10px;} .pr-fim button{flex:1 1 100%;}}
 
 /* Tarefa ditada (tarefa-ditada.js) */
 .tf-linha { display:flex; align-items:center; gap:8px; padding:8px 16px; background:#e7f3ff; border-bottom:1px solid #bcd7f0; color:#1a1a1a; font-size:13px; line-height:1.4; } .tf-linha.ver { background:#fff1d6; border-color:#e6c98a; }
@@ -2093,6 +2122,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       Olá, <span style="color:var(--champagne);" id="homeGreetingName">Dr. Cádes</span>. <span id="homeGreetingPeriod">Boa tarde!</span>
     </div>
     <div id="cpAviso"></div>
+    <div id="prAviso"></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(max(220px,22%),1fr));gap:16px;padding:0 24px 24px;">
       <div onclick="abrirFluxo()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/></svg></div>
@@ -2124,6 +2154,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></div>
         <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Custos do protocolo</div>
         <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">O que cada protocolo custou de verdade e quanto sobrou.</div>
+      </div>
+      <div onclick="prAbrir('regua')" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
+        <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3C4.5 3 3 5 3 7.5c0 2.6 1.2 4 1.7 6.5.6 3 .8 7 2.6 7 2 0 1.7-6 4.7-6s2.7 6 4.7 6c1.8 0 2-4 2.6-7 .5-2.5 1.7-3.9 1.7-6.5C21 5 19.5 3 17 3c-2 0-3 1.2-5 1.2S9 3 7 3z"/></svg></div>
+        <div style="font-family:var(--sans);font-size:16px;font-weight:700;color:var(--text);margin-bottom:8px;">Gestão de próteses</div>
+        <div style="font-family:var(--sans);font-size:11px;color:var(--text-dim);line-height:1.6;">Trabalhos no laboratório: o que sai, o que volta e quando.</div>
       </div>
       <div onclick="abrirAlmoxarifado()" style="background:var(--bg-card);border:1px solid var(--border);padding:28px 24px;cursor:pointer;transition:all 0.2s;position:relative;" onmouseover="this.style.borderColor='var(--champagne)'" onmouseout="this.style.borderColor='var(--border)'">
         <div style="color:var(--champagne);margin-bottom:16px;"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div>
@@ -2237,6 +2272,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
       <button class="pf-tab" onclick="pfTrocarAba('atendimentos',this)">Prontuário</button>
       <!-- Aba Cirurgias Planejadas oculta a pedido do usuário (pode voltar): <button class="pf-tab" onclick="pfTrocarAba('cirurgias-plan',this)">Cirurgias Planejadas</button> -->
       <button class="pf-tab" onclick="pfTrocarAba('cirurgias-exec',this)">Cirurgias</button>
+      <button class="pf-tab" onclick="pfTrocarAba('proteses',this)">Próteses</button>
       <button class="pf-tab" onclick="pfTrocarAba('documentos-aba',this)">Documentos</button>
       <button class="pf-tab" onclick="pfTrocarAba('fotos',this)">Fotos</button>
       <button class="pf-tab" onclick="pfTrocarAba('solicitacoes',this)">Solicitações</button>
@@ -4012,6 +4048,11 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
   <!-- CUSTOS DO PROTOCOLO (custos-protocolo.js) -->
   <section class="view" id="view-custos">
     <div id="cpContent" class="cp"></div>
+  </section>
+
+  <!-- GESTÃO DE PRÓTESES (proteses.js) -->
+  <section class="view" id="view-proteses">
+    <div id="prContent" class="pr"></div>
   </section>
 
   <!-- FLUXO NA CLÍNICA -->
@@ -13387,7 +13428,7 @@ function telaAtual() {
   if (lista && getComputedStyle(lista).display !== 'none') return { v: 'pacientes' };
   const v = document.querySelector('section.view.active')?.id;
   if (v === 'view-marketing') return { v: 'marketing', aba: mkt.aba, wa: mkt.aba === 'conversas' ? mktWa.aberta : null };
-  return { 'view-fluxo': { v: 'fluxo' }, 'view-almox': { v: 'almox' }, 'view-financeiro': { v: 'financeiro' }, 'view-custos': { v: 'custos', key: cp.aberto } }[v] || null;
+  return { 'view-fluxo': { v: 'fluxo' }, 'view-almox': { v: 'almox' }, 'view-financeiro': { v: 'financeiro' }, 'view-custos': { v: 'custos', key: cp.aberto }, 'view-proteses': { v: 'proteses', aba: pr.aba, os: pr.ver } }[v] || null;
 }
 window.addEventListener('pagehide', () => {
   if (!authCurrentUser) return;
@@ -13411,6 +13452,7 @@ async function telaRetomar(t) {
   else if (t.v === 'almox') await abrirAlmoxarifado();
   else if (t.v === 'financeiro') await abrirFinanceiroGeral();
   else if (t.v === 'custos') await cpAbrir(t.key);
+  else if (t.v === 'proteses') await prAbrir(t.aba, t.os);
   else if (t.v === 'marketing') { await abrirMarketing(t.aba); if (t.wa && mktAtivo() && mktWa.convs.some(c => c.wa === t.wa)) mktWaAbrir(t.wa); }
 }
 // ── Setinha de voltar (pedido do usuário, 25/12/2026): volta para a tela anterior, de qualquer tela ──
@@ -13468,7 +13510,7 @@ async function telaVoltar() {
   const abertas = [...document.querySelectorAll('[data-esc="1"], #mktLead, #tfOverlay, #fluxoPanOverlay')].filter(e => e.getClientRects().length), jan = abertas[abertas.length - 1];
   if (jan) { const x = jan.querySelector('.docver-x'); if (x) x.click(); else jan.remove(); return; }
   const de = voltas.atual, k = JSON.stringify(telaVer());
-  const digitou = [...camposMexidos].some(c => c.isConnected && c.offsetParent && String(c.value || '').trim() && !/busca|search/i.test(c.id) && !c.closest('#view-financeiro, #view-fluxo, #view-custos'));
+  const digitou = [...camposMexidos].some(c => c.isConnected && c.offsetParent && String(c.value || '').trim() && !/busca|search/i.test(c.id) && !c.closest('#view-financeiro, #view-fluxo, #view-custos, #view-proteses'));
   const saiDaCirurgia = telaEhExec(de) && de.id !== 'exec-pre' && !telaEhExec(voltas.pilha[voltas.pilha.length - 1]);
   if ((digitou && !telaEhExec(de) || saiDaCirurgia) && !await ovConfirmar(saiDaCirurgia ? 'Esta cirurgia ainda não foi salva. Sair dela e voltar?' : 'Há algo digitado que ainda não foi salvo. Voltar mesmo assim?')) return;
   voltas.indo = true;
@@ -13927,6 +13969,7 @@ function abrirAbaPaciente(aba, btn) {
   if (aba === 'cadastro') el.innerHTML = renderAbaCadastro(p);
   else if (aba === 'cirurgias-plan') renderAbaCirurgiasPlanejadas(p, el);
   else if (aba === 'cirurgias-exec') renderAbaCirurgiasExecutadas(p, el);
+  else if (aba === 'proteses') renderAbaProteses(p, el);
   else if (aba === 'fotos') el.innerHTML = renderAbaFotos(p);
   else if (aba === 'pre-cirurgicas') el.innerHTML = renderAbaPreCirurgicas(p);
   else if (aba === 'diagnostico') el.innerHTML = renderAbaDiagnostico(p);
@@ -15252,6 +15295,7 @@ async function fluxoAoEntrar() {
   renderFilaLateral();
   mktAoEntrar();
   cpAoEntrar();
+  prAoEntrar();
 }
 
 /* ---------- Aba Agendamentos do paciente ---------- */
@@ -20298,7 +20342,7 @@ async function gerarPdfDocA4(html, opts = {}) {
     // Ajuste automático: se a última folha ficaria quase vazia (ex.: só as assinaturas), diminui um pouco
     // a letra (desenhando numa largura maior) até tudo caber em uma folha a menos. Máx. ~15% menor.
     // Pedido de imagem com o quadro do convênio: sempre em uma folha só, diminuindo o quanto for preciso
-    const umaFolha = trechos.length === 1 && !!raiz.querySelector('.convenio');
+    const umaFolha = trechos.length === 1 && (!!opts.umaFolha || !!raiz.querySelector('.convenio'));
     if (trechos.length === 1 && !opts.semAjuste) {
       const planejar = async (larg) => {
         ifr.style.width = larg + 'px';
@@ -25626,5 +25670,6 @@ function mktAgendaMudou() {
 <script src="/recado-ditado.js"></script>
 <script src="/arquivo-conversa.js"></script>
 <script src="/custos-protocolo.js"></script>
+<script src="/proteses.js"></script>
 </body>
 </html>

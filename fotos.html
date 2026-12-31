@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Fotos para o laboratório">
+<title>Fotos para o laboratório</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:Montserrat,Arial,sans-serif;background:#f5f3ef;color:#1a1a1a;font-size:15px;line-height:1.5;}
+  .topo{background:#111;color:#fff;padding:16px 18px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;}
+  .topo small{display:block;font-size:10px;letter-spacing:.16em;color:#c9a96e;margin-top:2px;}
+  main{max-width:900px;margin:0 auto;padding:18px 16px 40px;}
+  h1{font-size:18px;} p{color:#555;font-size:13px;margin-bottom:16px;}
+  figure{background:#fff;border:1px solid #e4dfd6;padding:10px;margin-bottom:16px;}
+  img{display:block;width:100%;height:auto;min-height:120px;background:#eee;}
+  figcaption{display:flex;justify-content:space-between;align-items:center;padding-top:8px;font-size:13px;}
+  a{color:#7d5f24;font-weight:700;padding:10px 4px;}
+</style>
+</head>
+<body>
+<div class="topo">Dr. Cádes Viana Barros<small>Implantodontista · CRO-DF 9547</small></div>
+<main id="app">Carregando...</main>
+<script>
+const t = encodeURIComponent(new URLSearchParams(location.search).get('t') || ''), app = document.getElementById('app');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+fetch('/api/fotos?t=' + t).then(async r => {
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.erro);
+  app.innerHTML = '<h1>Ordem de serviço ' + esc(d.os) + ' · ' + esc(d.trabalho) + '</h1><p>Toque na foto para ampliar. O link vale até ' + new Date(d.expira).toLocaleDateString('pt-BR') + '.</p>' +
+    Array.from({ length: d.quantas }, (_, i) => '<figure><a style="padding:0" href="/api/fotos?t=' + t + '&i=' + i + '" target="_blank"><img loading="lazy" src="/api/fotos?t=' + t + '&i=' + i + '" alt="Foto ' + (i + 1) + '"></a><figcaption>Foto ' + (i + 1) + ' de ' + d.quantas + '<a href="/api/fotos?t=' + t + '&i=' + i + '&baixar=1">Baixar</a></figcaption></figure>').join('');
+}).catch(e => { app.textContent = e.message || 'Não foi possível abrir agora. Tente de novo em instantes.'; });
+</script>
+</body>
+</html>
