@@ -20,7 +20,7 @@ const FILTRO_PADRAO = require('../filtro-leads.json'); // perguntas do filtro; o
 const { PERIODOS, voltaId, soCortesia, soGentil, voltaEscolha, voltaQuando, voltaDecidir } = require('../lib/volta.js');
 const { perfilEscolher, dddFora, perfilJuntar, continuarOrcamento, perfilNovo, perfilReceber, perfilResposta, faltaToque, partesComPreco, perfilCotou, perfilPedirToque, perfilNaFicha, perfilAbrir, perfilFechar, perfilPagamento, perfilTravado, cumprimentou } = require('../lib/perfil.js');
 const { roteiroReceber, roteiroComPergunta } = require('../lib/roteiro.js');
-const { escreveDemais, avisoToque, avisouToque, querContinuar, continuarAtendimento } = require('../lib/botoes.js');
+const { escreveuSemTocar, vezDoToque, querContinuar, continuarAtendimento } = require('../lib/botoes.js');
 const { tratTrocar } = require('../lib/tratamento.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, panPerguntou, panEscolha, panDaIA, panQuandoLembrar, panDecidir, panPedido } = require('../lib/panoramica.js');
@@ -2057,11 +2057,6 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
       if (p.nc > 1) { id = 'naocompreende'; partes = noiteMensagem(n, id, vistos, dia); } else partes = partes.filter(x => x.texto);
     } else if (r?.pessoa && vistos.includes('pessoa')) partes = null; // já dissemos que o doutor responde: não repete
     else if (!r) partes = id ? noiteMensagem(n, id, vistos, dia, noiteQuanto(c)) : null;
-    if (id === 'naocompreende') { // antes de passar para o doutor, pede uma vez para tocar nos botões (Dr. Cádes, 31/12/2026)
-      const v = avisoToque(c, reserva.em || Date.now());
-      if (!v) { mandar = false; return false; }
-      if (v !== id) { id = v; partes = noiteMensagem(n, id, vistos, dia); avisar = false; avisouToque(c.noite); }
-    }
     if (id === 'inicio' && jaSaudamos(c)) { partes = null; id = null; } // as boas-vindas já saíram
     if (caro) c.noite = { ...(c.noite || {}), caro: caro.estado };
     const lido = !!leu || ['sotoque', 'naocompreende'].includes(id) || !r && !!reserva.insiste || aberta && p.nc && /^n[aã]o (compreendi|entendi)/i.test(r?.partes?.[0]?.texto || '');
@@ -2420,16 +2415,13 @@ async function receber(value) {
     if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
     const quieto = !!dispensa || naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     // Ignora os botões e só escreve: pede para tocar (lib/botoes.js). Continuar traz de volta a pergunta que ficou sem resposta
-    if (/^[np]\|/.test(msgNova.botao || '') && conv.noite?.toq) conv.noite.toq = { ...conv.noite.toq, ok: true };
-    const naConversa = !saiu && !acabou && !despede && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && !conv.noite?.motivo && !conv.noite?.plano && (madrugada || peloBotao || toque) && noiteAtende(conv, l);
-    const continuou = naConversa && querContinuar(conv, msgNova);
-    if (continuou && conv.noite.toq) conv.noite.toq = { ...conv.noite.toq, ok: true };
-    const retoma = continuou ? continuarAtendimento(nCfg, conv, msgNova, !naHora) : null;
-    const calouToque = naConversa && !continuou && msgNova.tipo === 'text' && !msgNova.botao && !!conv.noite?.toq && !conv.noite.toq.ok && avisoToque(conv, quando) === '' && !foraDoRoteiro(msgNova.texto);
-    const soEscreve = naConversa && !continuou && !calouToque && (!conv.noite?.toq || conv.noite.toq.ok) && avisoToque(conv, quando) === 'sotoque' && escreveDemais(conv);
-    const daVez = continuou || calouToque || soEscreve;
-    // O roteiro não pula perguntas e trata de um tratamento por vez (lib/roteiro.js e lib/tratamento.js)
-    const rot = daVez ? { muda: {}, ...(retoma ? { id: retoma.id, partes: retoma.partes } : soEscreve ? { passo: 'sotoque' } : { partes: [] }) } : !acabou && !despede && !quieto && !convite && !pan && !volta && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
+    if (msgNova.botao && conv.noite?.toq) delete conv.noite.toq;
+    const naConversa = !saiu && !voltou && !acabou && !despede && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && !!conv.noite && !(conv.noite.motivo && !conv.noite.motivo.m) && !conv.noite.plano && l.etapa !== 'pan_solicitada' && (madrugada || peloBotao || toque) && noiteAtende(conv, l);
+    const continuou = naConversa && querContinuar(conv, msgNova), semTocar = naConversa && !continuou && escreveuSemTocar(conv, msgNova) ? vezDoToque(conv, quando) : null;
+    if (continuou) delete conv.noite.toq;
+    const retoma = continuou || semTocar === 'sotoque2' ? continuarAtendimento(nCfg, conv, msgNova, !naHora, continuou ? undefined : semTocar) : null;
+    if (semTocar) hist(l, semTocar === 'naocompreende' ? 'Terceira mensagem sem tocar nos botões: passou para o doutor' : 'Escreveu ou mandou áudio em vez de tocar: o sistema pediu para tocar nos botões');
+    const rot = continuou || semTocar !== null ? { muda: {}, ...(retoma ? { id: retoma.id, partes: retoma.partes } : semTocar ? { passo: semTocar } : { partes: [] }) } : !acabou && !despede && !quieto && !convite && !pan && !volta && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
     if (rot) {
       conv.noite = rot.noite || { ...conv.noite, ...rot.muda };
       if (rot.hist) hist(l, rot.hist);
@@ -2516,8 +2508,6 @@ async function receber(value) {
       } else noiteId = ent ? ent.id : msgNova.tipo === 'text' && !msgNova.botao && noiteDoAnuncio(conv, msgNova.texto) ? 'anuncio' : noiteDecidir(conv, msgNova);
       if ((madrugada || peloBotao) && noiteId && noiteInforma(noiteId)) aviso.mudo = true;
     }
-    if (noiteId === 'naocompreende') { const v = avisoToque(conv, quando); if (v !== noiteId) { noiteId = v || null; perfil = null; aviso.mudo = true; } } // áudio de novo, ou a IA está desligada
-    if (noiteId === 'sotoque') { avisouToque(conv.noite, quando); hist(l, 'Ignorou os botões: o sistema pediu para tocar neles'); }
     if (perfil?.insiste && lerIsto) { insiste = { id: perfil.id, partes: perfil.partes, passo: perfil.passo }; perfil = null; noiteId = null; }
     let noiteMsg = null, iaReserva = null, foto = null;
     // Escreveu com as próprias palavras: a IA responde depois de gravar tudo; se ela falhar, sai a resposta das regras
