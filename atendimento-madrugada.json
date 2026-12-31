@@ -32,6 +32,7 @@
     "complano": "Tenho plano",
     "semplano": "Particular",
     "duvida": "Falar com o doutor",
+    "seguiratend": "Continuar",
     "qualfenelon": "Clínica Fenelon",
     "qualclinica": "Consultório",
     "sopesquisa": "Só pesquisando",
@@ -1117,7 +1118,9 @@
     },
     {"id": "atendente", "titulo": "Escreveu muita coisa sem perguntar nada e a conversa ficou confusa: oferece uma pessoa ou encerrar", "rotulos": {"fimja": "Encerrar"}, "opcoes": ["duvida", "fimja"], "texto": "Precisa de mais alguma ajuda?"},
     {"id": "falaratendente", "chave": "falaratendente3112b", "titulo": "Pediu para falar com uma pessoa: o celular da clínica avisa e o automático para nesta conversa", "texto": "Certo! Vou passar para o doutor\n\nAssim que possível, ele continua a conversa com você por aqui"},
-    {"id": "naocompreende", "titulo": "Ignorou os botões e escreveu muito, ou insistiu no áudio: avisa e passa para o atendente", "texto": "Nós não estamos conseguindo compreender as suas respostas\n\nAguarde 1 segundo que vou passar para o doutor"},
+    {"id": "sotoque", "titulo": "Ignorou os botões e escreveu demais, ou insistiu no áudio: pede para tocar nos botões", "opcoes": ["duvida", "seguiratend"], "texto": "Este é um atendimento automático. Para ser atendido, toque nos botões e evite escrever ou mandar áudio"},
+    {"id": "seguiratend", "titulo": "Tocou em Continuar depois desse aviso: a pergunta que ele deixou sem resposta vem em seguida", "texto": "Perfeito! Para continuar o atendimento, não esqueça de tocar nos botões"},
+    {"id": "naocompreende", "titulo": "Continuou só escrevendo depois do aviso dos botões: avisa e passa para o doutor", "texto": "Nós não estamos conseguindo compreender as suas respostas\n\nAguarde 1 segundo que vou passar para o doutor"},
     {"id": "naocompreendenoite", "titulo": "Não deu para compreender, de madrugada: passa para o atendente de manhã", "texto": "Nós não estamos conseguindo compreender as suas respostas\n\nVou passar para o doutor. De manhã ele continua a conversa com você por aqui"},
     {
       "id": "audio",
