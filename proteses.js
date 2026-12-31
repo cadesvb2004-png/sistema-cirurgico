@@ -204,7 +204,7 @@ const prOrdem = (a, b) => a.s.localeCompare(b.s) || a.n.localeCompare(b.n, 'pt-B
 function prFormNovo() {
   const labs = prLabsAtivos(), eq = prEquipe(), h = prAgora(), s = orcHojeISO(), d = labs.length === 1 ? +labs[0].d : 0;
   return { id: uid(), pid: '', p: '', k: '', kn: '', l: labs.length === 1 ? labs[0].id : '', t: '', m: '', tp: 'a', por: eq.length === 1 ? prPessoa(eq[0]) : '', s, h, hp: prPerDe(h), z: d ? prMais(s, d) : '', zh: '', zp: '', c: '', ch: '', ag: '', i: {}, te: false, wf: false, wq: 0,
-    mold: [], dt: [0, 1].map(i => ({ pos: PR_PLACAS[i], ma: '', mo: '', co: '', q: 1 })), forn: 'c', gen: '', ou: '', o: '', des: false };
+    mold: [], dt: [0, 1].map(i => ({ pos: PR_PLACAS[i], ma: '', mo: '', co: '', q: 1 })), forn: 'c', gen: '', ou: '', o: '' };
 }
 const prTemDentes = t => PR_COM_DENTES.test(prNorm(t)), prTemGengiva = t => PR_COM_GENGIVA.test(prNorm(t));
 const prContatos = l => l ? [...(l.ct || []), ...(l.w && !(l.ct || []).some(c => prNum(c.w) === prNum(l.w)) ? [{ n: 'WHATSAPP DO LABORATORIO', w: l.w }] : [])] : [];
@@ -250,7 +250,6 @@ function prHtmlNova() {
     ${f.tp === 'a' ? `<h3>Moldeiras</h3><div class="c4">${f.mold.map((m, i) => `<div class="pr-ln mn">${prSel(`mold.${i}.t`, 'Tipo', PR_MOLD.map(x => [x, x]), m.t)}${prCampo(`mold.${i}.n`, 'Número ou modelo', m.n, 'text', 'placeholder="Ex.: 2"')}${prSel(`mold.${i}.a`, 'Arcada', [['Superior', 'Superior'], ['Inferior', 'Inferior']], m.a)}${prCampo(`mold.${i}.q`, 'Qtd.', m.q, 'number', 'min="1" inputmode="numeric"')}${prTira('mold', i)}</div>`).join('') || '<p class="pr-peq">Nenhuma moldeira nesta ordem.</p>'}${odB('+ Adicionar moldeira', "pr.form.mold.push({t:'ORTO',n:'',a:'Superior',q:1});prPintar()")}</div>` : ''}
     ${prCampo('ou', 'Outro item', f.ou, 'text', 'placeholder="Escreva o que mais vai"', 'c4')}
     <label class="pr-c c4"><span>Observações (cor, marca e plataforma do implante, dentes)</span><textarea class="form-textarea" rows="3" data-pf="o">${prE(f.o)}</textarea></label>
-    <label class="pr-chk c4"><input type="checkbox" data-pf="des" ${f.des ? 'checked' : ''}>Limpeza e desinfecção feitas antes do envio</label>
     <div class="c4 pr-fim"><span class="pr-mau" id="prErro" role="alert"></span>${odB('Gerar ordem de serviço', 'prGerar()', true)}</div></div>`;
 }
 function prTipo(tp) { const f = pr.form; if (f.tp === tp) return; f.tp = tp; f.i = {}; prPintar(); }
@@ -323,7 +322,6 @@ function prErroForm(f) {
   if (prTemGengiva(f.t) && f.gen === 'OUTRA' && !f.o.trim()) return 'Escreva a cor da gengiva nas observações.';
   if (f.tp === 'a' && f.mold.some(x => !x.n.trim())) return 'Falta o número ou modelo da moldeira.';
   if ([...f.mold, ...f.dt].some(x => !(+x.q >= 1))) return 'Confira as quantidades: o mínimo é 1.';
-  if (!f.des) return 'Confirme a desinfecção antes do envio.';
   return '';
 }
 async function prGerar() {
@@ -333,7 +331,7 @@ async function prGerar() {
   const lab = prLab(f.l), U = toUpperNoAccent, i = Object.entries(f.i).filter(x => x[1]);
   if (f.ou.trim()) i.push([U(f.ou.trim()), 1]);
   const o = { id: f.id, pid: f.pid, p: f.p, k: f.k === '+' ? U(f.kn.trim()) : f.k, lab: lab.id, labN: lab.n, t: f.te ? U(f.t.trim()) : f.t, valor: lab.t.find(x => prNorm(x.n) === prNorm(f.t))?.v ?? null, m: U(f.m.trim()), tp: f.tp, por: f.por, s: f.s, h: f.h, hp: f.hp, z: f.z, zh: f.zh, zp: f.zp, c: f.c, ch: f.ch, ag: f.ag,
-    i, mold: f.tp === 'a' ? f.mold.map(x => ({ ...x, n: U(x.n.trim()), q: +x.q })) : [], dt: prTemDentes(f.t) ? f.dt.map(x => ({ ...x, ma: U(x.ma.trim()), mo: U(x.mo.trim()), q: +x.q })) : null, forn: f.forn, gen: prTemGengiva(f.t) ? f.gen : '', o: U(f.o.trim()), des: true, wf: f.wf, wq: f.wf ? prContatos(lab)[f.wq]?.w || '' : '', criadoEm: new Date().toISOString() };
+    i, mold: f.tp === 'a' ? f.mold.map(x => ({ ...x, n: U(x.n.trim()), q: +x.q })) : [], dt: prTemDentes(f.t) ? f.dt.map(x => ({ ...x, ma: U(x.ma.trim()), mo: U(x.mo.trim()), q: +x.q })) : null, forn: f.forn, gen: prTemGengiva(f.t) ? f.gen : '', o: U(f.o.trim()), wf: f.wf, wq: f.wf ? prContatos(lab)[f.wq]?.w || '' : '', criadoEm: new Date().toISOString() };
   const n = await prSalvar(() => prNumerar(o));
   if (!n) return;
   const fotos = f.wf ? pr.fotos : [];
