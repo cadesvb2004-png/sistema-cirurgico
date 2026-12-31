@@ -798,7 +798,7 @@
       "texto": "Por favor, escreva sua dúvida abaixo, que já iremos passar o seu caso para o dentista especialista em implantes\n\nSe preferir, pode mandar um áudio também, para explicar melhor"
     },
     {"id": "continuar", "chave": "continuar3112b", "titulo": "Agradeceu (\"obrigado\", \"ok\"), ou recebeu o orçamento e ficou 5 minutos sem responder: pergunta se quer continuar (quem agradece ouve antes \"Por nada!\")", "opcoes": ["duvida", "sopesquisa"], "texto": "Você quer continuar com o atendimento? Se tiver alguma dúvida, é só escrever aqui. Também posso marcar uma consulta de avaliação (gratuita), para o doutor te explicar melhor todo o orçamento"},
-    {"id": "pesqfim", "titulo": "Recebeu o orçamento, disse que está só pesquisando (ou não respondeu) e tocou em Encerrar atendimento: só agradece. O automático desliga e ficam só as réguas", "texto": "Obrigado pelo seu interesse! Ficamos à disposição"},
+    {"id": "pesqfim", "titulo": "Recebeu o orçamento, disse que está só pesquisando (ou não respondeu) e tocou em Encerrar atendimento: só agradece. O automático desliga e ficam só as réguas", "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só mandar uma mensagem por aqui. Estamos à disposição"},
     {
       "id": "fimja",
       "titulo": "Tocou em \"Encerrar\" pela segunda vez, ou sem ter recebido preço: agradece (vai para Perdido)",

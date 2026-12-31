@@ -1468,7 +1468,7 @@ function marcarRetorno(l, dia) {
 function paraContatar(l) { if (podeContatar(l) && ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'negociacao'].includes(l.etapa)) setEtapa(l, 'contatar', 'Etapa: Entrar em contato'); }
 // Disse que não vai continuar (Perdido, com o motivo) ou que prefere depois (continua no funil, com o dia de chamar de novo)
 const RETORNO_DIAS = 5; // quando ele não diz quando volta
-// Tocou em Desistir, Encerrar ou "Não tenho interesse" (querSair, em lib/despedida.js): vai para Perdido na hora e não recebe mais nada, nem despedida, nem pergunta, nem lembrete (Dr. Cádes, 30/12/2026)
+// Tocou em Desistir, Encerrar ou "Não tenho interesse" (querSair, em lib/despedida.js): vai para Perdido na hora, sem pergunta nem lembrete (Dr. Cádes, 30/12/2026). Recebe só um agradecimento curto (tchau, em receber; texto encerrou, na regua-auto.json; Dr. Cádes, 31/12/2026)
 const AINDA_NO_FUNIL = ['novo', 'sem_resposta', 'conversa', 'manual', 'atendente', 'contatar', 'negociacao', 'proposta', 'qualificado', 'pan_solicitada'];
 async function sairDeVez(conv, l, msg) {
   conv.saiuEm = msg.em;
@@ -2257,7 +2257,7 @@ async function receber(value) {
     // Conversa aberta pelo "Nova conversa" sem funil: só guarda a mensagem, não cria lead
     if (conv.semFunil && !conv.leadId) { await gravarConvComMsg(ck, conv, m.id, quando); continue; }
     // Lead no funil
-    let filtroManda = false, recusou = false, dispensa = '', saiu = false, voltou = false, fora = false;
+    let filtroManda = false, recusou = false, dispensa = '', saiu = false, tchau = false, voltou = false, fora = false;
     // Madrugada: usa o mesmo agendador das mensagens automáticas, então só vale com elas ligadas
     const naHora = noiteNaHora(nCfg, horaBrasilia(Date.now()));
     const madrugada = nCfg.ligado && aCfg.ativo && naHora;
@@ -2299,7 +2299,10 @@ async function receber(value) {
       }
       if (saiu) {
         const noFunil = AINDA_NO_FUNIL.includes(l.etapa) || l.etapa === 'perdido';
-        await sairDeVez(conv, l, conv.msgs.find(x => x.id === m.id));
+        const dita = conv.msgs.find(x => x.id === m.id), antes = conv.msgs.filter(x => x !== dita && x.status !== 'failed' && x.tipo !== 'reaction'), i = antes.map(x => x.de).lastIndexOf('clinica');
+        // Agradece uma vez só: tocou de novo, ou já tínhamos nos despedido, fica em silêncio. Quem já é paciente ou agendou é com a clínica
+        tchau = noFunil && aCfg.ativo && !l.pid && !l.optout && antes[i]?.passo !== 'recusa' && !antes.slice(i + 1).some(querSair) && (!!dita.botao || !noiteAssumida(conv));
+        await sairDeVez(conv, l, dita);
         dispensa = 'calado'; filtroManda = false; aviso.mudo = noFunil; // quem já agendou: a clínica fica sabendo
       } else if (fora) {
         const dito = semAcento(String(r.texto || '')).toLowerCase();
@@ -2616,6 +2619,10 @@ async function receber(value) {
       try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'falardoutor' }, emPartes(nCfg.mensagens.find(x => x.id === 'duvida').texto).map(texto => ({ texto }))); }
       catch (e) { console.error('doutor', e.message); await naoSaiu('Quer falar com o doutor. A resposta automática não saiu.'); }
     });
+    if (tchau) tarefa(async () => {
+      try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(aCfg.encerrou, conv.nome, cfg, aCfg)); }
+      catch (e) { console.error('encerrou', e.message); }
+    });
     if (recusou || volta || convite || pan || noiteMsg || temPlano || perfil?.ddd) tarefa(async () => {
       if (recusou && !l.optout && aCfg.recusa) { // 'duvida': "Alguma dúvida?", "Por enquanto não, obrigado"
         try { await esperarVez(ck); await enviarPartes({ para: conv.wa, leadId: l.id, auto: true, passo: 'recusa' }, autoPartes(dispensa === 'duvida' ? aCfg.semDuvida || aCfg.recusa : aCfg.recusa, conv.nome, cfg, aCfg)); }
@@ -2901,7 +2908,7 @@ async function enviarPartes(base, partes, juntas = 0) {
       await espera((i === juntas ? PAUSA_PERGUNTA : PAUSA_PARTES) - 700);
     }
     if (jaPerguntou && await respondeuAgora(base.para)) return;
-    if (base.auto && await saiuAgora(base.para)) return soltarVez(base.para);
+    if (base.auto && base.passo !== 'recusa' && await saiuAgora(base.para)) return soltarVez(base.para);
     if (vale && partes[i].interativo && !await vale(partes[i])) return soltarVez(base.para);
     await enviar({ ...base, ...(i ? {} : { responder: cita }), ...partes[i], ...(i < partes.length - 1 ? { segue: true } : {}) });
   }
