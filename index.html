@@ -22597,7 +22597,7 @@ function mktConvDe(l) {
 }
 const _mktVer = new WeakMap();
 function mktVer(l) {
-  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, l.orcEnviadoEm, l.orcAvulso?.em, c?.noite?.livre, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
+  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, l.orcEnviadoEm, l.orcAvulso?.em, l.hist?.length, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
   if (v?.k === k) return v;
   const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)), etqs: mktEtqsLista(l, c) };
   n.cor = n.fase === 'perdido' ? 'arquivo' : n.fase === 'fechou' ? 'paciente' : n.calor.cor;

@@ -10,7 +10,7 @@
     { id: 'semresposta', nome: 'Sem resposta', quem: 'Só mandou a mensagem do anúncio' },
     { id: 'novo', nome: 'Novo', quem: 'Respondeu ao automático, ainda não viu o valor' },
     { id: 'valor', nome: 'Recebeu o valor', quem: 'Viu o valor pelo automático' },
-    { id: 'conversando', nome: 'Conversando', quem: 'Você está falando com ele' },
+    { id: 'conversando', nome: 'Conversando', quem: 'Você já falou com ele' },
     { id: 'raiox', nome: 'Fazendo o raio-X', quem: 'Recebeu o pedido do exame' },
     { id: 'agendado', nome: 'Agendado', quem: 'Tem dia e hora' },
     { id: 'compareceu', nome: 'Compareceu', quem: 'Veio e ainda não fechou' },
@@ -31,15 +31,16 @@
     if (!m.length) return !['novo', 'sem_resposta'].includes(l.etapa);
     return i < 0 ? m.length > 1 : m.slice(i).some(x => x.de === 'paciente');
   }
-  // Conversando: o doutor escreveu, mandou áudio ou orçamento, e não religou o automático depois (conv.noite.livre: quando religou).
-  // Só desligar o botão não conta, porque o automático também se desliga sozinho (pediu o doutor, encerrou)
-  function comDoutor(l, conv) {
-    const livre = conv?.noite?.livre || 0, orc = Math.max(ms(l.orcEnviadoEm), ms(l.orcAvulso?.enviado && l.orcAvulso.em));
-    return orc > livre || (validas(conv).length ? falou(l, conv) && validas(conv).some(m => humana(m) && m.em > livre) : l.etapa === 'manual');
+  // Conversando: o doutor já atendeu esta pessoa (escreveu, mandou áudio, ditou uma mensagem ou mandou orçamento). Continua assim mesmo se ele religar o
+  // automático, para ele achar fácil quem atendeu (Dr. Cádes, 31/12/2026, 19h50). Só desligar o botão não conta, porque o automático também se desliga sozinho
+  function doutorAtendeu(l, conv) {
+    if (l.orcEnviadoEm || l.orcAvulso?.enviado) return true;
+    if (!validas(conv).length) return l.etapa === 'manual';
+    return falou(l, conv) && (validas(conv).some(humana) || (l.hist || []).some(h => /^Mensagem ditada:/.test(h.txt || '')));
   }
   // A etapa que sai da conversa, sem olhar o que foi escolhido à mão
   // l.voltou: estava em Perdido e escreveu de novo. Por dentro a conversa anda (andando), mas para o doutor continua Perdido
-  const andando = (l, conv) => FIXAS[l.etapa] || (comDoutor(l, conv) ? 'conversando' : viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'novo' : 'semresposta');
+  const andando = (l, conv) => FIXAS[l.etapa] || (doutorAtendeu(l, conv) ? 'conversando' : viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'novo' : 'semresposta');
   const natural = (l, conv) => l.voltou ? 'perdido' : andando(l, conv);
   const ANTES = { novo: ['semresposta'], conversando: ['novo', 'conversando'], valor: ['valor', 'conversando'] };
   function faseMaoDe(l, n) {
