@@ -203,7 +203,7 @@ const prOrdem = (a, b) => a.s.localeCompare(b.s) || a.n.localeCompare(b.n, 'pt-B
 /* ---------- Nova ordem ---------- */
 function prFormNovo() {
   const labs = prLabsAtivos(), eq = prEquipe(), h = prAgora(), s = orcHojeISO(), d = labs.length === 1 ? +labs[0].d : 0;
-  return { id: uid(), pid: '', p: '', k: '', kn: '', l: labs.length === 1 ? labs[0].id : '', t: '', m: '', tp: 'a', por: eq.length === 1 ? prPessoa(eq[0]) : '', s, h, hp: prPerDe(h), z: d ? prMais(s, d) : '', zh: '', zp: '', c: '', ch: '', ag: '', i: {}, wf: false, wq: 0,
+  return { id: uid(), pid: '', p: '', k: '', kn: '', l: labs.length === 1 ? labs[0].id : '', t: '', m: '', tp: 'a', por: eq.length === 1 ? prPessoa(eq[0]) : '', s, h, hp: prPerDe(h), z: d ? prMais(s, d) : '', zh: '', zp: '', c: '', ch: '', ag: '', i: {}, te: false, wf: false, wq: 0,
     mold: [], dt: [0, 1].map(i => ({ pos: PR_PLACAS[i], ma: '', mo: '', co: '', q: 1 })), forn: 'c', gen: '', ou: '', o: '', des: false };
 }
 const prTemDentes = t => PR_COM_DENTES.test(prNorm(t)), prTemGengiva = t => PR_COM_GENGIVA.test(prNorm(t));
@@ -211,9 +211,10 @@ const prContatos = l => l ? [...(l.ct || []), ...(l.w && !(l.ct || []).some(c =>
 const prCasos = pid => pid ? [...new Set(prVivas().filter(o => o.pid === pid).sort(prOrdem).map(o => o.k))] : [];
 const prCampo = (k, rot, v, tipo = 'text', extra = '', cls = '') => `<label class="pr-c ${cls}"><span>${rot}</span><input class="form-input" type="${tipo}" data-pf="${k}" value="${prE(v)}" autocomplete="off" ${extra}></label>`;
 const prSel = (k, rot, ops, v, cls = '') => `<label class="pr-c ${cls}"><span>${rot}</span><select class="form-select" data-pf="${k}">${ops.map(([a, b]) => prOp(a, b, v)).join('')}</select></label>`;
+// A primeira opção deixa escrever um trabalho que não está na tabela do laboratório (f.te); ele fica sem valor na ordem
 function prSelTrabalho(lab, tipos) {
-  const f = pr.form, l = lab ? lab.t : tipos.map(n => ({ n })), gs = [...new Set(l.map(x => prGrupo(l, x)))], ops = g => l.filter(x => prGrupo(l, x) === g).map(x => prOp(x.n, x.n, f.t)).join('');
-  return `<label class="pr-c c2"><span>Trabalho solicitado</span><select class="form-select" data-pf="t">${f.t ? '' : prOp('', 'Escolha', '')}${gs.map(g => g ? `<optgroup label="${prE(g)}">${ops(g)}</optgroup>` : ops(g)).join('')}</select></label>`;
+  const f = pr.form, l = lab ? lab.t : tipos.map(n => ({ n })), gs = [...new Set(l.map(x => prGrupo(l, x)))], ops = g => l.filter(x => prGrupo(l, x) === g).map(x => prOp(x.n, x.n, f.te ? '' : f.t)).join('');
+  return `<div class="c2 pr-ini"><label class="pr-c"><span>Trabalho solicitado</span><select class="form-select" data-pf="ts">${f.t || f.te ? '' : '<option value="" hidden selected>Escolha</option>'}${prOp('+', 'Escrever o trabalho', f.te ? '+' : '')}${gs.map(g => g ? `<optgroup label="${prE(g)}">${ops(g)}</optgroup>` : ops(g)).join('')}</select></label>${f.te ? prCampo('t', 'Escreva o trabalho', f.t, 'text', 'placeholder="Ex.: plano de cera"') : ''}</div>`;
 }
 const prSelGente = (k, rot, v, cls) => prSel(k, rot, [['', 'Escolha'], ...prEquipe().map(x => [prPessoa(x), prPessoa(x)]), ['+', '+ Adicionar pessoa']], v, cls);
 const prTira = (k, i) => `<button type="button" class="pr-x" aria-label="Tirar esta linha" onclick="pr.form.${k}.splice(${i},1);prPintar()">×</button>`;
@@ -228,12 +229,12 @@ function prHtmlNova() {
   if (!labs.length) return `<div class="pr-vazio">Para criar uma ordem, primeiro cadastre um laboratório.<br>${odB('Cadastrar laboratório', 'prLabNovo()', true)}</div>`;
   if (!pr.pacs) DB.getAllPatients().then(l => { pr.pacs = l.map(p => ({ id: p.id, n: p.name || '', x: [p.prontuario ? 'Prontuário ' + p.prontuario : '', p.birthDate ? formatDate(p.birthDate) : ''].filter(Boolean).join(' · ') })); if (document.activeElement?.id === 'prPac') prPacBusca(); });
   const ct = prContatos(lab), tipos = lab ? lab.t.map(x => x.n) : PR_TIPOS;
-  if (f.t && !tipos.includes(f.t)) f.t = '';
+  if (!f.te && f.t && !tipos.includes(f.t)) f.t = '';
   return `<div class="pr-form">
     <div class="pr-c c2" style="position:relative"><span>Paciente</span><input class="form-input" id="prPac" aria-label="Paciente" placeholder="Busca no cadastro" autocomplete="off" value="${prE(f.p)}" onfocus="prPacBusca()" oninput="pr.form.pid='';pr.form.p=toUpperNoAccent(this.value);prPacBusca()"><div id="prPacSug" class="pr-sug" hidden></div></div>
     ${prSel('l', 'Laboratório', [...(f.l ? [] : [['', 'Escolha']]), ...labs.map(x => [x.id, x.n])], f.l, 'c2')}${lab?.av ? `<p class="pr-peq pr-av c4">${prE(lab.av)}</p>` : ''}${lab?.ob ? `<p class="pr-peq pr-av c4"><b>${prE(lab.ob)}</b></p>` : ''}
     <div class="c4 pr-form" id="prCaso">${prHtmlCaso()}</div>
-    ${prCampo('m', 'O que está sendo enviado', f.m, 'text', 'placeholder="Ex.: moldagem superior"', 'c2')}${prSelTrabalho(lab, tipos)}
+    ${prCampo('m', 'O que está sendo enviado', f.m, 'text', 'placeholder="Ex.: moldagem superior"', 'c2 pr-ini')}${prSelTrabalho(lab, tipos)}
     ${prSelGente('por', 'Quem está enviando', f.por, 'c2')}${prCampo('c', 'Próxima consulta', f.c, 'date')}${prCampo('ch', 'Hora da consulta', f.ch, 'time')}
     <h3>Saída e volta</h3>
     ${prCampo('s', 'Data de saída', f.s, 'date')}${prSel('hp', 'Período da saída', [['', 'Escolha'], ...PR_PER.map(x => [x, x])], f.hp)}${prCampo('h', 'Hora da saída', f.h, 'time')}<i></i>
@@ -282,6 +283,13 @@ document.addEventListener('input', e => {
   const [k, i, c] = pf.split('.');
   if (c) { f[k][i][c] = el.value; return; }
   const v = el.type === 'checkbox' ? el.checked : el.value, por = (campo, x) => { f[campo] = x; const y = document.querySelector(`#prContent [data-pf="${campo}"]`); if (y) y.value = x; };
+  if (k === 'ts') { f.te = v === '+'; f.t = f.te ? '' : v; prPintar(); if (f.te) document.querySelector('#prContent input[data-pf="t"]')?.focus(); return; }
+  if (k === 't') { // escrevendo: só redesenha quando o nome passa a pedir (ou deixa de pedir) dentes ou gengiva, e o cursor fica onde estava
+    const pede = t => `${prTemDentes(t)}${prTemGengiva(t)}`, antes = pede(f.t), ponto = el.selectionStart;
+    f.t = v;
+    if (pede(v) !== antes) { prPintar(); const y = document.querySelector('#prContent input[data-pf="t"]'); y?.focus(); y?.setSelectionRange(ponto, ponto); }
+    return;
+  }
   f[k] = v;
   if (k === 'por' && v === '+') { f.por = ''; prGente(n => { pr.form.por = n; prPintar(); }); el.value = ''; return; }
   if (k === 'h' && v) por('hp', prPerDe(v)); else if (k === 'zh' && v) por('zp', prPerDe(v));
@@ -289,7 +297,7 @@ document.addEventListener('input', e => {
   else if (k === 'c' || k === 'ch') f.ag = '';
   else if (k === 's' && v && +prLab(f.l)?.d) por('z', prMais(v, +prLab(f.l).d));
   else if (k === 'l') { f.wq = 0; if (f.s && +prLab(v)?.d) f.z = prMais(f.s, +prLab(v).d); prPintar(); }
-  else if (['t', 'wf', 'k'].includes(k)) { prPintar(); }
+  else if (['wf', 'k'].includes(k)) { prPintar(); }
   prAvisoPrazo();
 });
 function prAvisoPrazo() {
@@ -305,7 +313,7 @@ function prErroForm(f) {
   if (!prLab(f.l)) return 'Falta o laboratório.';
   if (f.k === '+' && !f.kn.trim()) return 'Falta o nome do caso.';
   if (!f.m.trim()) return 'Falta o que está sendo enviado.';
-  if (!f.t) return 'Falta o trabalho solicitado.';
+  if (!f.t.trim()) return 'Falta o trabalho solicitado.';
   if (!f.por) return 'Falta quem está enviando.';
   if (!f.s || !(f.h || f.hp)) return 'Falta a data e o período ou a hora da saída.';
   if (!f.z) return 'Falta o prazo de volta.';
@@ -324,7 +332,7 @@ async function prGerar() {
   if (er) return;
   const lab = prLab(f.l), U = toUpperNoAccent, i = Object.entries(f.i).filter(x => x[1]);
   if (f.ou.trim()) i.push([U(f.ou.trim()), 1]);
-  const o = { id: f.id, pid: f.pid, p: f.p, k: f.k === '+' ? U(f.kn.trim()) : f.k, lab: lab.id, labN: lab.n, t: f.t, valor: lab.t.find(x => x.n === f.t)?.v ?? null, m: U(f.m.trim()), tp: f.tp, por: f.por, s: f.s, h: f.h, hp: f.hp, z: f.z, zh: f.zh, zp: f.zp, c: f.c, ch: f.ch, ag: f.ag,
+  const o = { id: f.id, pid: f.pid, p: f.p, k: f.k === '+' ? U(f.kn.trim()) : f.k, lab: lab.id, labN: lab.n, t: f.te ? U(f.t.trim()) : f.t, valor: lab.t.find(x => prNorm(x.n) === prNorm(f.t))?.v ?? null, m: U(f.m.trim()), tp: f.tp, por: f.por, s: f.s, h: f.h, hp: f.hp, z: f.z, zh: f.zh, zp: f.zp, c: f.c, ch: f.ch, ag: f.ag,
     i, mold: f.tp === 'a' ? f.mold.map(x => ({ ...x, n: U(x.n.trim()), q: +x.q })) : [], dt: prTemDentes(f.t) ? f.dt.map(x => ({ ...x, ma: U(x.ma.trim()), mo: U(x.mo.trim()), q: +x.q })) : null, forn: f.forn, gen: prTemGengiva(f.t) ? f.gen : '', o: U(f.o.trim()), des: true, wf: f.wf, wq: f.wf ? prContatos(lab)[f.wq]?.w || '' : '', criadoEm: new Date().toISOString() };
   const n = await prSalvar(() => prNumerar(o));
   if (!n) return;
@@ -455,7 +463,7 @@ async function prCancelarOk(n) {
   prPintarTudo();
   if (!refazer) return;
   const o = prAcha(n), base = prFormNovo(), nomes = PR_ITENS[o.tp], ct = prContatos(prLab(o.lab)), tem = prCasos(o.pid).includes(o.k);
-  pr.form = { ...base, pid: o.pid, p: o.p, k: tem ? o.k : '+', kn: tem ? '' : o.k, l: prLab(o.lab)?.arq ? '' : o.lab, t: o.t, m: o.m, tp: o.tp, por: o.por, s: o.s, h: o.h, hp: o.hp, z: o.z, zh: o.zh, zp: o.zp, c: o.c, ch: o.ch, ag: o.ag, i: Object.fromEntries(o.i.filter(x => nomes.includes(x[0]))), ou: o.i.filter(x => !nomes.includes(x[0])).map(x => x[0]).join(', '),
+  pr.form = { ...base, pid: o.pid, p: o.p, k: tem ? o.k : '+', kn: tem ? '' : o.k, l: prLab(o.lab)?.arq ? '' : o.lab, t: o.t, te: !prLab(o.lab)?.t.some(x => x.n === o.t), m: o.m, tp: o.tp, por: o.por, s: o.s, h: o.h, hp: o.hp, z: o.z, zh: o.zh, zp: o.zp, c: o.c, ch: o.ch, ag: o.ag, i: Object.fromEntries(o.i.filter(x => nomes.includes(x[0]))), ou: o.i.filter(x => !nomes.includes(x[0])).map(x => x[0]).join(', '),
     mold: structuredClone(o.mold || []), dt: o.dt ? structuredClone(o.dt) : base.dt, forn: o.forn, gen: o.gen, o: o.o, wf: o.wf, wq: Math.max(0, ct.findIndex(c => c.w === o.wq)) };
   setView('proteses'); prIr('nova');
 }
