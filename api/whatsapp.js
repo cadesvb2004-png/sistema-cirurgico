@@ -697,6 +697,19 @@ async function pontuaisRodar(agora) {
       await gravar(K, { st: 'conferido', em: agora, n }, agora);
       continue;
     }
+    if (p.presosVer) { // só conta: a última mensagem da conversa é um toque nas perguntas, e nada saiu depois
+      const n = { conversas: 0, presos: [] };
+      try {
+        for (const c of await lerPrefixo('wa:conv:')) {
+          const x = (c.msgs || []).filter(y => y.status !== 'failed' && y.tipo !== 'reaction').pop();
+          if (!x || x.em < p.presosVer) continue;
+          n.conversas++;
+          if (x.de === 'paciente' && /^p\|/.test(x.botao || '') && agora - x.em > 5 * 60000) n.presos.push([new Date(x.em - 3 * 36e5).toISOString().slice(5, 16), x.botao, c.noite?.perfil?.q || '', c.noite?.manual ? 'manual' : 'auto', leads.find(l => l.id === c.leadId)?.etapa || '']);
+        }
+      } catch (e) { n.erro = e.message.slice(0, 80); }
+      await gravar(K, { st: 'conferido', em: agora, n }, agora);
+      continue;
+    }
     if (p.escreveVer) { // só conta: quem escreve em vez de tocar, e o que o automático respondeu
       const n = { dias: {}, grupos: {} }, SAIU = { anotar: /^Só para eu anotar certinho/i, orcamento: /^Para eu te passar o orçamento certo/i, antes: /^Vou te ajudar com isso! Antes/i, naoCompreendeu: /^Nós não estamos conseguindo/i, naoEntendi: /^Não (compreendi|entendi)/i, pessoa: /doutor.*responde|vou passar/i };
       try {
