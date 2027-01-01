@@ -1311,18 +1311,13 @@
       "texto": "Como você quer continuar?"
     },
     {
-      "id": "nvoutro",
-      "titulo": "Régua nova: outro orçamento, uma vez só, depois do preço",
-      "texto": "Você já fez algum outro orçamento para esse tratamento?"
-    },
-    {
       "id": "nvoutrosim",
-      "titulo": "Régua nova: já fez outro orçamento",
+      "titulo": "Régua nova: já fez outro orçamento (só quem recebeu essa pergunta em 01/01)",
       "texto": "Obrigado por responder! Se quiser, mande uma foto desse orçamento por aqui, para a gente ver o que podemos melhorar"
     },
     {
       "id": "nvoutronao",
-      "titulo": "Régua nova: ainda não fez outro orçamento",
+      "titulo": "Régua nova: ainda não fez outro orçamento (só quem recebeu essa pergunta em 01/01)",
       "texto": "Obrigado por responder! O doutor vai ver a sua simulação"
     },
     {
