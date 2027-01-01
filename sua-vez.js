@@ -132,6 +132,13 @@ function svDados(x) {
 }
 const svBt = (fn, txt, on) => `<button type="button" class="sv-op${on ? ' on' : ''}" aria-pressed="${!!on}" onclick="${fn}">${txt}</button>`;
 const svBtVer = `<button type="button" class="sv-ver" onclick="svConvVer(true)" style="${PF_BTN_SEC}">Ver conversa aqui</button>`; // só onde não cabem três colunas
+// A escolha da mensagem: a mesma em "Agora" e em "Próxima ação", nunca nos dois ao mesmo tempo
+function svMsg(x) {
+  const f = sv.f;
+  return `<div class="sv-rot">Qual mensagem</div><div class="sv-mods">${svModelos(x)}</div>
+    ${f.modelo === '' ? `<label class="sv-rot" for="svTexto">Mensagem</label><textarea class="form-input" id="svTexto" rows="2" maxlength="500" autocapitalize="sentences" placeholder="Ex.: conseguiu ver o melhor dia para a sua avaliação?" oninput="svPrevia()">${escapeHtml(f.texto)}</textarea>` : ''}
+    ${f.modelo !== null ? `<div class="sv-rot">Como vai chegar</div><div class="tf-previa"><span id="svPrevia">${escapeHtml(svTextoFinal(x))}</span>${svModelo() ? `<span class="tf-bts">${svModelo().botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : ''}</div>` : ''}`;
+}
 function svFicha(x) {
   if (!x) return '<div class="form-hint">Toque em uma pessoa da lista para abrir a ficha.</div>';
   const volta = '<button type="button" class="sv-volta" onclick="svVoltar()">‹ Voltar para a lista</button>', p = svPorque(x), f = sv.f;
@@ -141,9 +148,11 @@ function svFicha(x) {
   const hist = (x.l.follow || []).slice().reverse();
   return `${volta}
     <div class="sv-cab"><div><div class="sv-nome">${escapeHtml(x.l.nome || x.c.nome || '')}</div>${svEtqs(x)}<div class="sv-fone">${escapeHtml(x.l.fone || x.c.fone || x.c.wa)}</div></div>
-      <div class="sv-bts">${num ? `<a href="tel:+${num}" style="${PF_BTN_PRI}">Ligar</a>` : ''}${svBtVer}<button type="button" onclick="mktIrConversa('${x.l.id}')" style="${PF_BTN_SEC}">Abrir conversa</button>
+      <div class="sv-bts">${svBtVer}<button type="button" onclick="mktIrConversa('${x.l.id}')" style="${PF_BTN_SEC}">Abrir conversa</button>
       ${x.v || ['sim', 'mensagem'].includes(x.g?.quer) || x.t && x.t.st !== 'agendada' ? `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}" title="Sai daqui sem anotar nada e só volta se acontecer algo novo">Feito</button>` : ''}</div></div>
     <div class="sv-rec"><b>${escapeHtml(p.txt)}</b><br>${escapeHtml(x.a?.texto ? 'Mensagem: ' + x.a.texto : x.t ? x.t.texto : 'Última mensagem: ' + (svUltima(x.c) || 'nenhuma'))}</div>
+    <div class="sv-rot">Agora</div><div class="sv-ops">${num ? `<a class="sv-op" href="tel:+${num}" onclick="svMuda({canal:'lig'})">Ligar agora</a>` : ''}${svBt('svAgora()', 'Mandar WhatsApp agora', svJa())}</div>
+    ${svJa() ? `<div class="sv-agora">${svMsg(x)}${svAviso(x)}<button type="button" id="svEnviar" onclick="svSalvar(true)" style="${PF_BTN_PRI}width:100%;min-height:48px;margin-top:14px;">Enviar agora</button></div>` : ''}
     <div class="sv-dados">${svDados(x).map(([a, b]) => `<div><small>${a}</small>${escapeHtml(b)}</div>`).join('')}</div>
     <label class="sv-rot" for="svFalou">O que ele falou</label>
     <div class="sv-ops curtas sv-canal">${[['lig', 'Por ligação'], ['zap', 'Por WhatsApp']].map(([k, t]) => svBt(`svMuda({canal:'${k}'})`, t, svCanal(x) === k)).join('')}</div>
@@ -151,16 +160,14 @@ function svFicha(x) {
       <button type="button" class="od-mic" id="svMicBt" onclick="svMic()" title="Ditar" aria-label="Ditar">${odMic}</button></div>
     <div class="form-hint" id="svVozTxt"></div>
     <div class="sv-ops curtas">${['Não atendeu', 'Está sem tempo', 'Vai pensar'].map(t => svBt(`svRapido('${t}')`, t)).join('')}</div>
-    <div class="sv-rot">Próxima ação</div><div class="sv-ops">${Object.entries(SV_ACOES).map(([k, t]) => svBt(k === 'aval' ? 'svAvaliar()' : `svAcao('${k}')`, t, f.acao === k)).join('')}</div>
-    ${['ligar', 'zap'].includes(f.acao) ? `<div class="sv-rot">Quando</div><div class="sv-ops">${f.acao === 'zap' ? svBt("svMuda({dia:'agora',outra:false,pago:''})", 'Agora', svJa()) : ''}${dias.map(([d, t]) => svBt(`svDiaDe('${d}')`, t, !f.outra && f.dia === d)).join('')}${svBt('svMuda({outra:true})', 'Outra data', f.outra)}</div>
-      ${svJa() ? '' : `<div class="sv-dh">${f.outra ? `<input type="date" class="form-input" id="svDia" aria-label="Dia" min="${fluxoHoje()}" value="${f.dia === 'agora' ? '' : f.dia}" onchange="svMuda({pago:''})">` : ''}<input type="time" class="form-input" id="svHora" aria-label="Hora" value="${f.hora}" onchange="svMuda({pago:''})"></div>`}` : ''}
-    ${f.acao === 'zap' ? `<div class="sv-rot">Qual mensagem</div><div class="sv-mods">${svModelos(x)}</div>` : ''}
-    ${f.acao === 'zap' && f.modelo === '' ? `<label class="sv-rot" for="svTexto">Mensagem</label><textarea class="form-input" id="svTexto" rows="2" maxlength="500" autocapitalize="sentences" placeholder="Ex.: conseguiu ver o melhor dia para a sua avaliação?" oninput="svPrevia()">${escapeHtml(f.texto)}</textarea>` : ''}
-    ${f.acao === 'zap' && f.modelo !== null ? `<div class="sv-rot">Como vai chegar</div><div class="tf-previa"><span id="svPrevia">${escapeHtml(svTextoFinal(x))}</span>${svModelo() ? `<span class="tf-bts">${svModelo().botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : ''}</div>` : ''}
+    <div class="sv-rot">Próxima ação, para outro momento</div><div class="sv-ops">${Object.entries(SV_ACOES).map(([k, t]) => svBt(k === 'aval' ? 'svAvaliar()' : `svAcao('${k}')`, t, f.acao === k && !svJa())).join('')}</div>
+    ${['ligar', 'zap'].includes(f.acao) && !svJa() ? `<div class="sv-rot">Quando</div><div class="sv-ops">${dias.map(([d, t]) => svBt(`svDiaDe('${d}')`, t, !f.outra && f.dia === d)).join('')}${svBt('svMuda({outra:true})', 'Outra data', f.outra)}</div>
+      <div class="sv-dh">${f.outra ? `<input type="date" class="form-input" id="svDia" aria-label="Dia" min="${fluxoHoje()}" value="${f.dia}" onchange="svMuda({pago:''})">` : ''}<input type="time" class="form-input" id="svHora" aria-label="Hora" value="${f.hora}" onchange="svMuda({pago:''})"></div>` : ''}
+    ${f.acao === 'zap' && !svJa() ? svMsg(x) : ''}
     ${f.acao === 'fim' ? `<label class="sv-rot" for="svMotivo">Motivo</label><select class="form-select" id="svMotivo" onchange="svMuda()"><option value="">Escolha</option>${SV_MOTIVOS.map(t => `<option ${f.motivo === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="outro" ${f.motivo === 'outro' ? 'selected' : ''}>Escrever o meu motivo</option></select>
       ${f.motivo === 'outro' ? `<label class="sv-rot" for="svMeu">Meu motivo</label><input class="form-input" id="svMeu" maxlength="120" autocomplete="off" placeholder="Ex.: vai se mudar de cidade" value="${escapeHtml(f.meu)}">` : ''}` : ''}
-    ${svAviso(x)}
-    <button type="button" id="svSalvar" onclick="svSalvar()" style="${PF_BTN_PRI}width:100%;min-height:48px;margin-top:14px;">${f.acao === 'zap' ? svJa() ? 'Enviar agora' : 'Agendar mensagem' : f.acao ? 'Salvar' : 'Salvar no histórico'}</button>
+    ${svJa() ? '' : svAviso(x)}
+    <button type="button" id="svSalvar" onclick="svSalvar()" style="${PF_BTN_PRI}width:100%;min-height:48px;margin-top:14px;">${!f.acao || svJa() ? 'Salvar no histórico' : f.acao === 'zap' ? 'Agendar mensagem' : 'Salvar'}</button>
     <div class="sv-rot">Histórico</div>${hist.map(h => `<div class="sv-hist"><small>${tfQuando(h.em)}${h.c ? h.c === 'zap' ? ' · WhatsApp' : ' · Ligação' : ''}</small>${[h.f && escapeHtml(h.f), h.a && `<b>${escapeHtml(h.a)}</b>`].filter(Boolean).join('<br>')}</div>`).join('') || '<div class="form-hint">Nada anotado ainda.</div>'}`;
 }
 const svCanal = x => sv.f.canal || (x.l.ligar?.quer === 'mensagem' ? 'zap' : 'lig');
@@ -168,7 +175,8 @@ const svModelo = () => sv.f.modelo && tfMods?.modelos.find(m => m.id === sv.f.mo
 // "Hoje" já vem com a próxima meia hora cheia, a pelo menos 15 minutos daqui. '' depois das 23h
 function svHoraHoje() { const t = new Date(Math.ceil((Date.now() + 15 * 60000) / 1800000) * 1800000), d = new Date(t - 3 * 3600000).toISOString(); return d.slice(0, 10) === fluxoHoje() ? d.slice(11, 16) : ''; }
 function svDiaDe(d) { svLer(); const hoje = d === fluxoHoje(), passou = !(Date.parse(`${d}T${sv.f.hora || '00:00'}:00-03:00`) > Date.now()); svMuda({ dia: d, outra: false, pago: '', ...(hoje && passou ? { hora: svHoraHoje() } : {}) }); }
-function svAcao(k) { svMuda({ acao: k, pago: '', ...(k === 'zap' && !sv.f.dia ? { dia: 'agora' } : {}) }); if (k === 'zap') svLerModelos(); }
+function svAgora() { if (svJa()) return svMuda({ acao: '', dia: '', pago: '' }); svMuda({ acao: 'zap', dia: 'agora', outra: false, pago: '' }); svLerModelos(); }
+function svAcao(k) { svMuda({ acao: k, pago: '', ...(sv.f.dia === 'agora' ? { dia: '' } : {}) }); if (k === 'zap') svLerModelos(); }
 function svModelos(x) {
   const op = (id, tit, sub) => `<label class="tf-mod"><input type="radio" name="svMod" ${sv.f.modelo === id ? 'checked' : ''} onchange="svMuda({modelo:'${id}'})"><span><b>${tit}</b>${sub}</span></label>`;
   const ja = m => { const y = (x.c.msgs || []).filter(z => z.de === 'clinica' && z.status !== 'failed' && (z.modelo === m.nome || z.texto === m.texto)).pop(); return y ? `<small>Já enviada em ${tfQuando(y.em)}</small>` : ''; };
@@ -263,12 +271,14 @@ async function svNota(x) {
   } catch (e) { toast('Não salvou: ' + e.message, 'danger'); }
   finally { sv.salvando = false; }
 }
-async function svSalvar() {
+// agora: o botão "Enviar agora". O de baixo nunca envia o que está aberto em "Agora", só anota
+async function svSalvar(agora) {
   svCalar(); svLer();
   const x = svAtual(), f = sv.f, q = svQuando(), falta = t => toast(t, 'warning');
   if (!x?.l || sv.salvando) return;
-  if (!f.acao && !f.falou.trim()) return falta('Escreva o que ele falou ou escolha a próxima ação');
-  if (!f.acao) return svNota(x);
+  const nota = !f.acao || svJa() && !agora;
+  if (nota && !f.falou.trim()) return falta('Escreva o que ele falou ou escolha a próxima ação');
+  if (nota) return svNota(x);
   if (f.acao === 'zap' && f.modelo === null) return falta('Escolha a mensagem');
   if (f.acao !== 'fim' && !q) return falta('Escolha o dia e a hora');
   if (f.acao !== 'fim' && !svJa() && q <= Date.now()) return falta('Escolha um dia e uma hora que ainda não passaram');
@@ -282,7 +292,8 @@ async function svSalvar() {
     const { lead } = await SaveOverlay.durante('Salvando...', () => svPedir({ leadId: x.l.id, wa: x.c.wa, falou: f.falou, canal: svCanal(x), acao: f.acao, modelo: svModelo()?.id, em: q || undefined, agora: svJa() || undefined, texto: f.texto, nome: tfPrimeiro(x.l.nome || x.c.nome), pago: paga ? f.pago === 'sim' : undefined, motivo }));
     svTrocarLead(lead); await tfCarregar();
     toast(`${svNome(x)}: ${lead.follow.slice(-1)[0].a}`);
-    svProxima();
+    // Enviou agora: continua na mesma pessoa, para anotar ou marcar a próxima ação
+    if (agora) { sv.f = svVazio(); document.getElementById('svDitado')?.removeAttribute('id'); mktRender(); } else svProxima();
   } catch (e) { toast('Não salvou: ' + e.message, 'danger'); }
   finally { sv.salvando = false; }
 }
@@ -336,6 +347,7 @@ async function svFeito(b) {
   .sv-rec{background:var(--bg-input);border-radius:8px;padding:9px 12px;margin-top:12px;font-size:14px;overflow-wrap:anywhere} .sv-dados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;margin:12px 0;padding:12px 0;border:solid var(--border);border-width:1px 0;font-size:14px;font-weight:600} .sv-dados small{display:block;font-size:12px;font-weight:500;color:var(--text-dim)}
   .sv-rot{display:block;font-size:14px;font-weight:700;margin:14px 0 6px} .sv-ops{display:flex;flex-wrap:wrap;gap:7px} .sv-op{flex:1 1 auto;min-height:44px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;background:transparent;color:var(--text);font-family:var(--sans);font-size:14px;font-weight:600;cursor:pointer} .sv-op.on{background:var(--text);border-color:var(--text);color:var(--bg-card)}
   .sv-ops.curtas{margin-top:7px} .curtas .sv-op{flex:0 0 auto;border-radius:22px;font-size:13px;font-weight:500} .sv-dh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px} .sv-previa{white-space:pre-line;font-size:13px;color:var(--text-dim);border-left:3px solid var(--border-strong);padding-left:10px;margin-top:8px;overflow-wrap:anywhere}
+  a.sv-op{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box} .sv-agora{margin-top:8px;padding:2px 14px 14px;border:1px solid var(--champagne);border-radius:10px}
   .sv-canal{margin:0 0 8px!important} .sv-mods .tf-mod{min-height:44px;box-sizing:border-box} .sv-mods small{display:block;font-size:12px;color:var(--text-dim)} .sv-de-novo{border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;min-height:44px}
   .sv-av{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;background:var(--bg-input)} .sv-av.ok{background:#dcf3e4;color:#12492b} .sv-av.pg{background:#ffe3df;color:#7c1f1a} .sv-av label{display:flex;gap:8px;align-items:center;min-height:44px;color:#1a1814} .sv-av input{width:20px;height:20px;flex:none}
   .sv-hist{border-top:1px solid var(--border);padding:8px 0;font-size:14px;overflow-wrap:anywhere} .sv-hist small{display:block;font-size:12px;color:var(--text-dim)} .sv-volta{display:none;min-height:44px;margin-bottom:10px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-family:var(--sans);font-size:14px;cursor:pointer}
