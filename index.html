@@ -2266,6 +2266,7 @@ body:not(.fx-com-fila) .fx-fila-btn.tem { display:block; }
     </div>
     <div style="display:flex;border-bottom:1px solid var(--border);background:var(--bg-card);overflow-x:auto;" id="pfTabsBar">
       <button class="pf-tab active" onclick="pfTrocarAba('cadastro',this)">Cadastro</button>
+      <button class="pf-tab" onclick="pfTrocarAba('follow',this)">Follow-up</button>
       <button class="pf-tab" onclick="pfTrocarAba('agendamentos',this)">Agendamentos</button>
       <button class="pf-tab" onclick="pfTrocarAba('diagnostico',this)">Planejamento</button>
       <button class="pf-tab" onclick="pfTrocarAba('orcamentos',this)">Orçamentos</button>
@@ -13968,7 +13969,9 @@ function abrirAbaPaciente(aba, btn) {
   const el = document.getElementById('pfContent');
   const p = state.currentPatient;
   state.fichaAba = aba;
+  spSair();
   if (aba === 'cadastro') el.innerHTML = renderAbaCadastro(p);
+  else if (aba === 'follow') spAbrir(p, el);
   else if (aba === 'cirurgias-plan') renderAbaCirurgiasPlanejadas(p, el);
   else if (aba === 'cirurgias-exec') renderAbaCirurgiasExecutadas(p, el);
   else if (aba === 'proteses') renderAbaProteses(p, el);
@@ -25541,7 +25544,7 @@ async function mktWaAtualizarConversa(wa = mktWa.aberta) {
   mktWa.convs.sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
   mktSomSeChegou();
   if (mktWa.aberta === wa) mktWaMarcarLida(c);
-  if (mktAtivo() && mkt.aba === 'vez') svConvAtualizar();
+  if (sv.pac || mktAtivo() && mkt.aba === 'vez') svConvAtualizar();
   if (!mktAtivo() || mkt.aba !== 'conversas') return;
   mktWaRedesenharMsgs();
   mktWaListaAtualizar();
@@ -25722,6 +25725,7 @@ function mktAgendaMudou() {
 <script src="/fases.js"></script>
 <script src="/follow.js"></script>
 <script src="/sua-vez.js"></script>
+<script src="/follow-paciente.js"></script>
 <script src="/corretor.js"></script>
 <script src="/orcamento-ditado.js"></script>
 <script src="/tarefa-ditada.js"></script>

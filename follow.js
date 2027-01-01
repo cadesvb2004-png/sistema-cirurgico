@@ -16,12 +16,12 @@
     { id: 'nao', nome: 'Não querem contato', sub: '' }
   ];
   const FORA = ['perdido', 'fechou', 'agendado', 'compareceu', 'faltou'];
+  const vale = (l, conv) => !l.optout && !(FORA.includes(Fases.faseDe(l, conv)) && Math.max(l.etapaEm || 0, l.faseMao?.em || 0) > (l.acao?.desde || 0));
   // A ação deixa de valer se depois dela o lead agendou, veio, faltou, fechou ou foi para Perdido
   function acaoDe(l, conv) {
     const a = l?.acao;
     if (!a) return null;
-    const fase = Fases.faseDe(l, conv);
-    if (l.optout || ['perdido', 'fechou', 'agendado'].includes(fase) || ['compareceu', 'faltou'].includes(fase) && (l.etapaEm || 0) > (a.desde || 0)) return null;
+    if (!vale(l, conv) || a.saiu && l.pid) return null; // mensagem a paciente cadastrado não vira cobrança de resposta: se responder, sobe por escreveu()
     return a.saiu && (conv?.ultimaRecebidaEm || 0) > a.saiu ? null : a; // respondeu ao WhatsApp marcado: cumprida
   }
   // Escreveu depois de a ação ser marcada, e o doutor ainda não falou com a pessoa: sobe para o alto, mesmo se o automático respondeu. "Ok, obrigado" não conta
@@ -59,7 +59,7 @@
     if (g?.quer === 'nao') return { grupo: 'nao', ordem: 0, desde: g.em, g };
     if (g && !depois) return { grupo: 'msg', ordem: 0, desde: g.em, g };
     if (v && v.ordem <= 3) return { grupo: 'esp', ordem: v.ordem, desde: v.desde, v };
-    if (l.acao && !['perdido', 'fechou', 'agendado'].includes(Fases.faseDe(l, conv))) { const em = escreveu(l, conv); if (em) return { grupo: 'esp', ordem: 1, desde: em, v: { ordem: 1, motivo: l.acao.saiu ? 'Respondeu ao WhatsApp marcado' : 'Escreveu antes do dia marcado', desde: em } }; }
+    if (l.acao && vale(l, conv)) { const em = escreveu(l, conv); if (em) return { grupo: 'esp', ordem: 1, desde: em, v: { ordem: 1, motivo: l.acao.saiu ? 'Respondeu ao WhatsApp marcado' : 'Escreveu antes do dia marcado', desde: em } }; }
     if (a) return { grupo: no(acaoDia(a)), ordem: 0, desde: acaoDia(a), a };
     const t = tarefas.filter(x => x.id !== l.acao?.id).sort((x, y) => x.em - y.em)[0];
     if (t) return { grupo: no(t.em), ordem: 0, desde: t.em, t };

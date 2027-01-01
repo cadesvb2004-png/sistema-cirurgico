@@ -30,34 +30,35 @@ async function tfCarregar() {
   try { tfLista = ((await supaFetch(`/images?select=data&key=like.${encodeURIComponent('tarefa:')}%25&order=created_at&limit=2000`)) || []).map(r => odLinha(r.data)).filter(Boolean); } catch (_) { return; }
   tfPintarFaixa();
 }
+// A conversa da vez: a do Follow-up (sua-vez.js), se estiver na tela, ou a das Conversas
+const tfAqui = () => document.querySelector('.sv-conv')?.dataset.wa || mktWa.aberta;
 function tfPintarFaixa() {
-  const el = document.getElementById('mktWaTarefa'), c = el && tfConv(mktWa.aberta);
-  if (!c) return;
-  const h = tfFaixa(c);
-  if (el._h !== h) { el.innerHTML = h; el._h = h; }
+  const wa = tfAqui(), c = wa && (tfConv(wa) || { wa });
+  if (c) for (const el of document.querySelectorAll('#mktWaTarefa, .sv-tar')) { const h = tfFaixa(c); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
 }
 function tfFaixa(c) {
   const minhas = tfLista.filter(t => t.wa === c.wa && !t.visto && ['agendada', 'rodando', 'parada', 'falhou', 'lembrada'].includes(t.st)).sort((a, b) => a.em - b.em);
   const bt = (t, fn, txt) => `<button data-id="${escapeHtml(t.id)}" onclick="${fn}">${txt}</button>`;
   return minhas.map(t => {
     const msg = t.tipo === 'mensagem', custo = msg && t.st === 'agendada' ? tfVia(c, t.em) !== 'paga' ? ' · grátis' : t.pago ? ` · cobrada, ${TF_CUSTO}` : ' · passa do prazo grátis: só vou te avisar' : '';
-    const tit = t.st === 'agendada' ? `${msg ? 'Mensagem' : 'Lembrete'} em ${tfQuando(t.em)}${custo}` : t.st === 'rodando' ? 'Cumprindo a tarefa agora' : t.st === 'lembrada' ? 'Lembrete' : 'Mensagem não enviada: ' + (t.porque || '');
+    const tit = t.st === 'agendada' ? `${msg ? 'Mensagem' : t.acao ? 'Ligar de novo' : 'Lembrete'} em ${tfQuando(t.em)}${custo}` : t.st === 'rodando' ? 'Cumprindo a tarefa agora' : t.st === 'lembrada' ? t.acao ? 'Ligar de novo' : 'Lembrete' : 'Mensagem não enviada: ' + (t.porque || '');
     return `<div class="tf-linha ${['parada', 'falhou', 'lembrada'].includes(t.st) ? 'ver' : ''}"><div><b>${escapeHtml(tit)}</b><span>${escapeHtml(t.texto)}</span></div>
-      ${t.st === 'agendada' ? bt(t, 'tfMudar(this.dataset.id)', 'Mudar') + bt(t, 'tfCancelar(this)', 'Cancelar') : t.st === 'rodando' ? '' : (msg ? bt(t, 'tfEnviarJa(this)', 'Enviar agora') : '') + bt(t, 'tfVisto(this)', msg ? 'Não enviar' : 'Feito')}</div>`;
+      ${t.st === 'agendada' ? (t.contato ? '' : bt(t, 'tfMudar(this.dataset.id)', 'Mudar')) + bt(t, 'tfCancelar(this)', 'Cancelar') : t.st === 'rodando' ? '' : (msg ? bt(t, 'tfEnviarJa(this)', 'Enviar agora') : '') + bt(t, 'tfVisto(this)', msg ? 'Não enviar' : 'Feito')}</div>`;
   }).join('');
 }
 async function tfAcao(btn, pedido, ok) {
   btn.disabled = true;
-  try { await tfPedir({ ...pedido, wa: mktWa.aberta }); toast(ok); } catch (e) { toast(e.message, 'danger'); }
+  try { await tfPedir({ ...pedido, wa: tfAqui() }); toast(ok); } catch (e) { toast(e.message, 'danger'); }
   btn.disabled = false;
   await tfCarregar();
+  if (document.querySelector('.sv-conv')) { await MktDB.carregar().catch(() => {}); svRefazer(); }
 }
 // Cancelar e enviar pedem um segundo toque
 function tfCerteza(btn, txt) { if (btn.dataset.certeza) return true; btn.dataset.certeza = '1'; btn.textContent = txt; return false; }
 function tfCancelar(btn) { if (tfCerteza(btn, 'Cancelar mesmo?')) return tfAcao(btn, { cancelar: btn.dataset.id }, 'Tarefa cancelada'); }
 function tfVisto(btn) { return tfAcao(btn, { visto: btn.dataset.id }, 'Pronto'); }
 async function tfEnviarJa(btn) {
-  const paga = tfVia(tfConv(mktWa.aberta), Date.now()) === 'paga';
+  const paga = tfVia(tfConv(tfAqui()), Date.now()) === 'paga';
   if (!tfCerteza(btn, paga ? `Enviar? Será cobrada, ${TF_CUSTO}` : 'Enviar? É grátis')) { btn.dataset.paga = paga ? '1' : ''; return; }
   await tfAcao(btn, { enviarJa: btn.dataset.id, pago: btn.dataset.paga === '1' }, 'Mensagem enviada');
   mktWaAtualizarConversa();
@@ -86,7 +87,7 @@ function tfAbrir(wa) {
   tfDitar(); tfLerModelos();
 }
 function tfMudar(id) {
-  const t = tfLista.find(x => x.id === id), c = tfConv(mktWa.aberta); if (!t || !c) return;
+  const t = tfLista.find(x => x.id === id), c = tfConv(tfAqui()); if (!t || !c) return;
   const [dia, hora] = new Date(t.em - 3 * 3600000).toISOString().slice(0, 16).split('T');
   tf = { wa: c.wa, trocar: id, ditado: t.ditado || '', tipo: t.tipo, dia, hora, nome: t.nome === 'tudo bem' ? '' : t.nome || tfPrimeiro(tfLead(c)?.nome || c.nome), texto: t.modelo ? '' : t.texto, modelo: t.modelo?.id || '', sempre: !!t.sempre, pago: tfVia(c, t.em) === 'paga' ? !!t.pago : undefined, duvida: '' };
   tfConferir(); tfLerModelos();
@@ -190,5 +191,6 @@ async function tfConfirmar() {
     tfFechar();
     toast(`Tarefa guardada para ${tfQuando(em)}`);
     await Promise.all([tfCarregar(), MktDB.carregar()]);
+    if (document.querySelector('.sv-conv')) svRefazer();
   } catch (e) { b.disabled = false; toast(e.message, 'danger'); }
 }
