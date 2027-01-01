@@ -2585,6 +2585,7 @@ async function receber(value) {
       if (perfil?.id === 'pfsimulacao') perfilCotou(conv.noite, quando); // primeiro orçamento: vale o que ele tocou
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
+      if (perfil?.partes?.length && /^n\|pesq(sim|nao)$/.test(msgNova.botao || '')) hist(l, `Está só pesquisando e ${msgNova.botao === 'n|pesqsim' ? 'já' : 'ainda não'} fez outro orçamento. O sistema mandou o nosso`);
       if (perfil?.ddd === 'dfnao') aplicarDesfecho(l, { motivo: 'Distância / localização', porque: 'DDD de fora, não consegue fazer em Brasília' });
       if (perfil?.passo) noiteId = perfil.passo;
       else if (perfil?.partes) {
