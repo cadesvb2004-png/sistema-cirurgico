@@ -1707,6 +1707,7 @@ async function sumiuLinha(row, st, cfg, a, agora) {
   let textos = doisPrecos ? ['{nome}, só para esclarecer: aquele valor do anúncio é só do pino', `O implante completo, com a coroa e, se for necessário, o provisório, é o valor da simulação: ${n.valores.avistaDe[noiteQuanto(conv).q || 1]?.pix || n.valores.total} no Pix, ou parcelado`, 'O que você achou?'] : paraQue ? paraQue : continuar ? [d.onde.obrigado ? 'Por nada, {nome}!' : 'Certo, {nome}!', d.onde.curta ? 'Se tiver alguma dúvida, é só escrever aqui' : pergunta] : d.onde.ja ? ['{nome}, desculpe, não respondi a sua pergunta', pergunta] : iaLigada(cfg) ? await iaRetomar(conv, n, { vez: d.vez, ...d.onde, pergunta, botoes: titulos }).then(x => x && faltaToque(conv) && partesComPreco(x.map(texto => ({ texto }))) ? null : x).catch(e => { console.error('retomar', e.message); return null; }) : null;
   const daIA = !!textos && !doisPrecos && !paraQue && !d.onde.ja && !continuar;
   textos = (textos || sumiuReserva(a, d.onde, d.vez, pergunta, conv)).map(t => sumiuComNome(t, sumiuNome(l.dadosLidos?.nome || conv.nome))).filter(Boolean);
+  if (pergunta && (opcoes.botoes || []).some(b => b.id === 'n|ligsim') && !textos.join('\n\n').includes(pergunta)) textos.push(pergunta); // os botões são os do convite para a ligação
   // Enquanto a IA escrevia, ele pode ter respondido, ou alguém da clínica ter entrado na conversa
   const era = conv.msgs[conv.msgs.length - 1].id;
   conv = await ler(ck);
