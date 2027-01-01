@@ -1,7 +1,7 @@
 // Follow-up dos leads (Dr. Cádes, 01/01/2027): quem ele deve responder ou ligar, e em que ordem. Só lógica, sem rede: vale na tela (window.Follow) e no servidor (require).
 // l.acao = { t: 'ligar' | 'zap', em, id, desde, texto?, avisa?, saiu?, parou? }: a próxima ação marcada depois de uma ligação. id: a tarefa:<id> que avisa o celular ou manda o WhatsApp.
 // l.ligar = { quer: 'sim' | 'mensagem' | 'nao', periodo?, dia?, em, leve? }: o que respondeu ao convite para a ligação (lib/ligacao.js). leve: quando o doutor mandou a mensagem leve a quem não quer contato.
-// l.follow = [{ em, f, a }]: o histórico. f: o que a pessoa falou; a: a ação escolhida.
+// l.follow = [{ em, f, c?, a? }]: o histórico. f: o que a pessoa falou; c: por onde, 'lig' ou 'zap'; a: a ação escolhida.
 (function (raiz, f) { const no = typeof module === 'object' && module.exports, x = f(no ? require('./fases.js') : raiz.Fases); if (no) module.exports = x; else raiz.Follow = x; })(typeof self !== 'undefined' ? self : this, function (Fases) {
   const H = 3600000, DIA = 24 * H, dia = t => Math.floor((t - 3 * H) / DIA); // dia do calendário em Brasília
   const GRUPOS = [
