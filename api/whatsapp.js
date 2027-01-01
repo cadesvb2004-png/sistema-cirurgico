@@ -25,6 +25,7 @@ const { tratTrocar } = require('../lib/tratamento.js');
 const { comecar: novaComecar, pergunta: novaPergunta, aberta: novaAberta, novaReceber, escolherRoteiro, novaResumo } = require('../lib/roteiro-novo.js');
 const { pedidoTomo, pedidoTomoNome, pedidoPan, pedidoPanNome } = require('../lib/pedido-pan.js');
 const { PAN_DEPOIS, panDepoisEm, panEncerra, PAN_FIM, panFechou, panVagaVale, panDia, panTexto, panPerguntou, panEscolha, panDaIA, panQuandoLembrar, panDecidir, panPedido } = require('../lib/panoramica.js');
+const { ligacaoReceber, comAbertura } = require('../lib/ligacao.js');
 const { NOSSAS, querSair, despedidaEm, despediu, agradeceu, escolheuPagar, despedidaPartes, despedidaDecidir } = require('../lib/despedida.js');
 const { maoDecidir } = require('../lib/mao.js');
 const { daMadrugada, sumiuPergunta, sumiuOnde, sumiuDecidir, sumiuAnexo, sumiuNome, sumiuComNome, sumiuReserva, sumiuParaQue, deAjuda, sumiuAjudaResposta } = require('../lib/sumiu.js');
@@ -2143,6 +2144,19 @@ function novaNoLead(x, l, conv, aviso, dito, quando, msg) {
   if (x.ruim === 'nome') perderNomeSujo(l, 'não tem avalista, Pix nem cartão');
   if (x.ruim === 'entrada') aplicarDesfecho(l, { motivo: 'Sem a entrada mínima', porque: 'disse duas vezes que não consegue a entrada do boleto' });
 }
+// Respondeu ao convite para a ligação (lib/ligacao.js). l.ligar fica na ficha: quem põe na ordem é a aba Follow-up
+function ligacaoNoLead(x, l, conv, aviso, quando) {
+  aviso.mudo = true;
+  if (!x.ligar) return; // tocou duas vezes
+  const nv = conv.noite.nova, caso = nv ? novaResumo(nv) : '', nome = l.nome || foneBonito(l.wa);
+  l.ligar = x.ligar;
+  conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), x.id])];
+  if (x.ligar.quer === 'nao') { hist(l, 'Não quer contato agora: o sistema agradeceu. Não vai para Perdido nem recebe mensagem automática'); desligar(conv, quando); return; }
+  if (x.ligar.quer === 'mensagem') { hist(l, 'Prefere falar por mensagem, sem ligação'); marcarAtendente(l); chamarAtendente(aviso, l, ['Prefere mensagem: escreva para ele', caso].filter(Boolean).join('. ')); aviso.titulo = '💬 Prefere mensagem: ' + nome; }
+  else if (!x.ligar.periodo) { hist(l, 'Aceitou a ligação. Falta escolher o horário'); delete conv.noite.manual; return; }
+  else { const t = `Aceitou a ligação: ${x.quando}`; hist(l, t); chamarAtendente(aviso, l, [`Ligar ${x.quando}`, caso].filter(Boolean).join('. ')); aviso.titulo = '📞 Aceitou a ligação: ' + nome; }
+  if (!nv) conv.noite.manual = quando; // régua anterior: daqui para a frente, só a clínica responde
+}
 // "Compreendo{nome}!" → "Compreendo, Maria!"
 const comNome = (partes, nome) => partes && partes.map(p => p.texto ? { ...p, texto: p.texto.replace(/\{nome\}/g, nome ? ', ' + nome : '') } : p);
 async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
@@ -2595,7 +2609,9 @@ async function receber(value) {
     const quieto = !!dispensa || naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
     // Ignora os botões e só escreve: o aviso da sirene e, em seguida, a pergunta que ficou sem resposta (lib/botoes.js)
     if (msgNova.botao && conv.noite?.toq) delete conv.noite.toq;
-    const nova = naNova && !saiu && !fora && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && (noiteAtende(conv, l) || l.etapa === 'atendente' && !l.optout && !l.pid && !noiteAssumida(conv)) ? novaReceber(nCfg, conv, msgNova, quando) : null;
+    const daLigacao = !saiu && !fora && !quieto && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && !l.optout && !l.pid ? ligacaoReceber(nCfg, conv, msgNova, quando, sumiuNome(l.dadosLidos?.nome || conv.nome)) : null; // convite depois do preço, nas duas réguas
+    const nova = daLigacao || (naNova && !saiu && !fora && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && (noiteAtende(conv, l) || l.etapa === 'atendente' && !l.optout && !l.pid && !noiteAssumida(conv)) ? novaReceber(nCfg, conv, msgNova, quando) : null);
+    if (nova?.primeiro) nova.partes = comAbertura(nCfg, nova.partes, sumiuNome(l.dadosLidos?.nome || conv.nome));
     const naConversa = !nova && !saiu && !voltou && !acabou && !despede && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && !!conv.noite && !(conv.noite.motivo && !conv.noite.motivo.m) && !conv.noite.plano && l.etapa !== 'pan_solicitada' && (madrugada || peloBotao || toque) && noiteAtende(conv, l);
     const fotoErrada = naConversa && IMAGENS.includes(msgNova.midia?.mime) && iaLigada(cfg) && (conv.noite.orcNao || 0) < 2 && !faltaToque(conv) && !!caroSeguir(conv, msgNova, nCfg)?.estado?.foto && await naoEOrcamento(msgNova.midia);
     if (fotoErrada) { conv.noite.orcNao = (conv.noite.orcNao || 0) + 1; hist(l, 'Mandou uma imagem que não é um orçamento: o sistema avisou e repetiu os botões'); }
@@ -2667,6 +2683,7 @@ async function receber(value) {
     if (acabou) { noiteId = 'encerrar'; voltou = false; }
     else if (despede) { noiteId = 'despedida'; voltou = false; aviso.mudo = true; }
     else if (quieto) aviso.mudo = true;
+    else if (daLigacao) ligacaoNoLead(daLigacao, l, conv, aviso, quando);
     else if (nova) novaNoLead(nova, l, conv, aviso, r.texto, quando, msgNova);
     else if (pronto) {
       aviso.mudo = true;
@@ -2680,6 +2697,7 @@ async function receber(value) {
       perfil = ent ? null : continua || perfilReceber(nCfg, conv, msgNova, msgNova.tipo === 'text' ? noiteEntender(msgNova.texto) : null, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
+      if (perfil?.id === 'pfsimulacao' && perfil.partes?.[0]?.interativo) perfil.partes = comAbertura(nCfg, perfil.partes, sumiuNome(l.dadosLidos?.nome || conv.nome));
       if (perfil?.id === 'pfsimulacao') perfilCotou(conv.noite, quando); // primeiro orçamento: vale o que ele tocou
       if (perfil?.grava?.quantos && !l.perfil?.implante && conv.noite?.perfil?.implante) perfil.grava.implante = conv.noite.perfil.implante; // dois toques ao mesmo tempo: a ficha tinha perdido esta resposta
       const linha = perfil && perfilNaFicha(l, perfil.grava);
