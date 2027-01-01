@@ -6,6 +6,8 @@ const SV_QUAL = { excelente: ['Excelente', '#1b7a3d', '#fff'], bom: ['Bom', '#ff
 const sv = { conv: false, sel: null, aberta: false, f: null, salvando: false }; // aberta: no celular, a ficha fica no lugar da lista. conv: em tela sem espaço para três colunas, a conversa está por cima
 const svVazio = () => ({ falou: '', acao: '', dia: '', hora: '09:00', outra: false, texto: '', motivo: '', meu: '', pago: '' });
 const svTarefas = () => tfLista.filter(t => !t.visto && ['agendada', 'parada', 'falhou', 'lembrada'].includes(t.st)).sort((a, b) => a.em - b.em);
+const SV_LEVE = 'O seu orçamento continua guardado aqui. Se um dia quiser tirar alguma dúvida, estou à disposição, sem compromisso.'; // sugestão para quem não quer contato, 2 dias depois. Só sai se ele mandar
+const svFora = x => ['prox', 'nao'].includes(x.grupo); // não conta no número da aba
 // Todo mundo da tela, já com o grupo. Lembrete de quem não é lead (ou não tem conversa) entra só com a tarefa
 function svTodos() {
   if (!mkt.carregado) return [];
@@ -20,7 +22,7 @@ function svTodos() {
   const cor = x => x.ver ? MKT_CORES.indexOf(x.ver.calor.cor) : 9;
   return [...gente, ...soltas].sort((a, b) => a.ordem - b.ordem || (a.grupo === 'esp' ? cor(a) - cor(b) : 0) || a.desde - b.desde);
 }
-const svLista = () => svTodos().filter(x => x.grupo !== 'prox'); // o número da aba
+const svLista = () => svTodos().filter(x => !svFora(x)); // o número da aba
 function svEspera(ms) {
   const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
   return min < 60 ? `há ${min} min` : min < 24 * 60 ? `há ${Math.floor(min / 60)} h` : min < 48 * 60 ? 'há 1 dia' : `há ${Math.floor(min / 1440)} dias`;
@@ -35,8 +37,15 @@ function svUltima(c) {
 function svPorque(x) {
   const falta = em => Follow.dia(Date.now()) - Follow.dia(em), hora = em => new Date(em).toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' });
   const quando = (nome, em) => { const n = falta(em); return { txt: n > 0 ? `${nome}, atrasada desde ${tfQuando(em).split(',').slice(0, 2).join(',')}` : n === 0 ? `${nome} hoje às ${hora(em)}` : `${nome}: ${tfQuando(em)}`, atraso: n > 0 }; };
+  if (x.g) {
+    const g = x.g, n = falta(x.desde), p = Follow.PERIODOS[g.periodo], d = em => new Date(em).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
+    if (g.quer === 'mensagem') return { txt: `Prefere mensagem: espera você escrever, ${svEspera(g.em)}`, atraso: false };
+    if (g.quer === 'nao') return { txt: g.leve ? `Mensagem leve enviada em ${d(g.leve)}` : `Não quer contato, disse ${n <= 0 ? 'hoje' : n === 1 ? 'ontem' : `há ${n} dias`}${Follow.levePronta(g) ? '. Mensagem leve pronta' : ''}`, atraso: false };
+    if (!p) return { txt: `Aceitou a ligação, ainda não escolheu o horário, ${svEspera(g.em)}`, atraso: false };
+    return { txt: n > 0 ? `Aceitou a ligação, atrasada desde ${d(x.desde)} ${p.nome}` : `Aceitou a ligação: ${n === 0 ? 'hoje' : n === -1 ? 'amanhã' : d(x.desde)} ${p.nome}, das ${p.de}h às ${p.ate}h`, atraso: n > 0 };
+  }
   if (x.a) {
-    if (x.a.saiu) return { txt: `Não respondeu ao WhatsApp de ${tfQuando(x.a.saiu)}: ligar`, atraso: false };
+    if (x.a.saiu) return { txt: `Não respondeu ao WhatsApp de ${tfQuando(x.a.saiu)}${x.l.ligar?.quer === 'mensagem' ? '' : ': ligar'}`, atraso: false };
     if (x.a.parou) return { txt: 'WhatsApp não enviado: ' + x.a.parou, atraso: true };
     return quando(SV_ACOES[x.a.t], x.a.em);
   }
@@ -47,7 +56,7 @@ const svNome = x => (x.l && (fluxoNomeCurto(x.l.nome) || x.l.fone)) || (x.c || m
 function svEtqs(x) {
   if (!x.l) return '';
   const q = SV_QUAL[Fases.qualidadeDe(x.l, x.c)?.id];
-  return `<span class="sv-etqs">${x.ver.fase === 'novo' ? '' : `<span class="sv-etq">${escapeHtml(Fases.nomeFase(x.ver.fase))}</span>`}${Fases.semOrcamento(x.l, x.c) ? '<span class="sv-etq">Sem orçamento</span>' : ''}${q ? `<span class="sv-etq" style="background:${q[1]};color:${q[2]}">${q[0]}</span>` : ''}</span>`;
+  return `<span class="sv-etqs">${x.ver.fase === 'novo' ? '' : `<span class="sv-etq">${escapeHtml(Fases.nomeFase(x.ver.fase))}</span>`}${Fases.semOrcamento(x.l, x.c) ? '<span class="sv-etq">Sem orçamento</span>' : ''}${q ? `<span class="sv-etq" style="background:${q[1]};color:${q[2]}">${q[0]}</span>` : ''}${{ mensagem: '<span class="sv-etq">Prefere mensagem</span>', nao: '<span class="sv-etq">Não quer contato</span>' }[x.l.ligar?.quer === 'nao' ? x.g?.quer : x.l.ligar?.quer] || ''}</span>`;
 }
 const svTrat = x => { const p = x.l.perfil || {}; return ['mais', 'alguns'].includes(p.implante) ? mktEtqQuantos(p, x.c)[0] : MKT_ETQ[p.implante]?.[0] || ''; };
 function svLinha(x) {
@@ -59,14 +68,15 @@ function svHtml() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   svLer();
   const todos = svTodos(), rol = document.querySelector('.sv-ficha')?.scrollTop || 0;
-  if (!todos.some(x => x.id === sv.sel)) { sv.sel = todos.find(x => x.grupo !== 'prox')?.id || null; sv.f = svVazio(); sv.aberta = sv.conv = false; }
+  if (!todos.some(x => x.id === sv.sel)) { sv.sel = todos.find(x => !svFora(x))?.id || null; sv.f = svVazio(); sv.aberta = sv.conv = false; }
   sv.f = sv.f || svVazio();
   const conv = document.querySelector('.sv-conv'), topo = conv && svConvTopo(conv);
   queueMicrotask(() => { const f = document.querySelector('.sv-ficha'); if (f) f.scrollTop = rol; svConvVoltar(conv, topo); }); // refazer a tela não mexe na rolagem da ficha
-  const grupo = g => todos.filter(x => x.grupo === g.id), dep = grupo({ id: 'prox' });
-  const blocos = Follow.GRUPOS.filter(g => g.id !== 'prox').map(g => { const a = grupo(g); return a.length ? `<div class="sv-tit">${g.nome} (${a.length})<span>${g.sub}</span></div>${a.map(svLinha).join('')}` : ''; }).join('');
+  const grupo = g => todos.filter(x => x.grupo === g.id), dep = grupo({ id: 'prox' }), nao = grupo({ id: 'nao' }), leves = nao.filter(x => Follow.levePronta(x.g)).length;
+  const blocos = Follow.GRUPOS.filter(g => !['prox', 'nao'].includes(g.id)).map(g => { const a = grupo(g); return a.length ? `<div class="sv-tit">${g.nome} (${a.length})<span>${g.sub}</span></div>${a.map(svLinha).join('')}` : ''; }).join('');
   return `<div class="sv${sv.aberta ? ' aberta' : ''}${sv.conv ? ' lendo' : ''}"><div class="sv-lista">${blocos || '<div class="mkt-vazio">Ninguém para responder ou ligar agora.</div>'}
-      ${dep.length ? `<details${mkt._svDep ? ' open' : ''} ontoggle="mkt._svDep=this.open"><summary class="sv-tit">Próximas ações (${dep.length})</summary>${dep.map(svLinha).join('')}</details>` : ''}</div>
+      ${dep.length ? `<details${mkt._svDep ? ' open' : ''} ontoggle="mkt._svDep=this.open"><summary class="sv-tit">Próximas ações (${dep.length})</summary>${dep.map(svLinha).join('')}</details>` : ''}
+      ${nao.length ? `<details${mkt._svNao ?? leves > 0 ? ' open' : ''} ontoggle="mkt._svNao=this.open"><summary class="sv-tit">Não querem contato (${nao.length})${leves ? ` · mensagem pronta: ${leves}` : ''}</summary>${nao.map(svLinha).join('')}</details>` : ''}</div>
     <div class="sv-ficha" data-keep-case>${svFicha(todos.find(x => x.id === sv.sel))}</div>${svConvHtml(todos.find(x => x.id === sv.sel))}</div>`;
 }
 /* ---------- A conversa do WhatsApp ao lado da ficha, só para ler (Dr. Cádes, 01/01/2027, 18h33) ---------- */
@@ -131,7 +141,7 @@ function svFicha(x) {
   return `${volta}
     <div class="sv-cab"><div><div class="sv-nome">${escapeHtml(x.l.nome || x.c.nome || '')}</div>${svEtqs(x)}<div class="sv-fone">${escapeHtml(x.l.fone || x.c.fone || x.c.wa)}</div></div>
       <div class="sv-bts">${num ? `<a href="tel:+${num}" style="${PF_BTN_PRI}">Ligar</a>` : ''}${svBtVer}<button type="button" onclick="mktIrConversa('${x.l.id}')" style="${PF_BTN_SEC}">Abrir conversa</button>
-      ${x.v || x.t && x.t.st !== 'agendada' ? `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}" title="Sai daqui sem anotar nada e só volta se acontecer algo novo">Feito</button>` : ''}</div></div>
+      ${x.v || ['sim', 'mensagem'].includes(x.g?.quer) || x.t && x.t.st !== 'agendada' ? `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}" title="Sai daqui sem anotar nada e só volta se acontecer algo novo">Feito</button>` : ''}</div></div>
     <div class="sv-rec"><b>${escapeHtml(p.txt)}</b><br>${escapeHtml(x.a?.texto ? 'Mensagem: ' + x.a.texto : x.t ? x.t.texto : 'Última mensagem: ' + (svUltima(x.c) || 'nenhuma'))}</div>
     <div class="sv-dados">${svDados(x).map(([a, b]) => `<div><small>${a}</small>${escapeHtml(b)}</div>`).join('')}</div>
     <label class="sv-rot" for="svFalou">O que ele falou</label>
@@ -140,8 +150,8 @@ function svFicha(x) {
     <div class="form-hint" id="svVozTxt"></div>
     <div class="sv-ops curtas">${['Não atendeu', 'Está sem tempo', 'Vai pensar'].map(t => svBt(`svRapido('${t}')`, t)).join('')}</div>
     <div class="sv-rot">Próxima ação</div><div class="sv-ops">${Object.entries(SV_ACOES).map(([k, t]) => svBt(k === 'aval' ? 'svAvaliar()' : `svMuda({acao:'${k}',pago:''})`, t, f.acao === k)).join('')}</div>
-    ${['ligar', 'zap'].includes(f.acao) ? `<div class="sv-rot">Quando</div><div class="sv-ops">${dias.map(([d, t]) => svBt(`svMuda({dia:'${d}',outra:false,pago:''})`, t, !f.outra && f.dia === d)).join('')}${svBt('svMuda({outra:true})', 'Outra data', f.outra)}</div>
-      <div class="sv-dh">${f.outra ? `<input type="date" class="form-input" id="svDia" aria-label="Dia" min="${fluxoHoje()}" value="${f.dia}" onchange="svMuda({pago:''})">` : ''}<input type="time" class="form-input" id="svHora" aria-label="Hora" value="${f.hora}" onchange="svMuda({pago:''})"></div>` : ''}
+    ${['ligar', 'zap'].includes(f.acao) ? `<div class="sv-rot">Quando</div><div class="sv-ops">${f.acao === 'zap' ? svBt("svMuda({dia:'agora',outra:false,pago:''})", 'Agora', svJa()) : ''}${dias.map(([d, t]) => svBt(`svMuda({dia:'${d}',outra:false,pago:''})`, t, !f.outra && f.dia === d)).join('')}${svBt('svMuda({outra:true})', 'Outra data', f.outra)}</div>
+      ${svJa() ? '' : `<div class="sv-dh">${f.outra ? `<input type="date" class="form-input" id="svDia" aria-label="Dia" min="${fluxoHoje()}" value="${f.dia === 'agora' ? '' : f.dia}" onchange="svMuda({pago:''})">` : ''}<input type="time" class="form-input" id="svHora" aria-label="Hora" value="${f.hora}" onchange="svMuda({pago:''})"></div>`}` : ''}
     ${f.acao === 'zap' ? `<label class="sv-rot" for="svTexto">Mensagem</label><textarea class="form-input" id="svTexto" rows="2" maxlength="500" autocapitalize="sentences" placeholder="Ex.: conseguiu ver o melhor dia para a sua avaliação?" oninput="svPrevia()">${escapeHtml(f.texto)}</textarea><div class="sv-previa" id="svPrevia">${escapeHtml(svTextoFinal(x))}</div>` : ''}
     ${f.acao === 'fim' ? `<label class="sv-rot" for="svMotivo">Motivo</label><select class="form-select" id="svMotivo" onchange="svMuda()"><option value="">Escolha</option>${SV_MOTIVOS.map(t => `<option ${f.motivo === t ? 'selected' : ''}>${t}</option>`).join('')}<option value="outro" ${f.motivo === 'outro' ? 'selected' : ''}>Escrever o meu motivo</option></select>
       ${f.motivo === 'outro' ? `<label class="sv-rot" for="svMeu">Meu motivo</label><input class="form-input" id="svMeu" maxlength="120" autocomplete="off" placeholder="Ex.: vai se mudar de cidade" value="${escapeHtml(f.meu)}">` : ''}` : ''}
@@ -149,7 +159,8 @@ function svFicha(x) {
     <button type="button" id="svSalvar" onclick="svSalvar()" style="${PF_BTN_PRI}width:100%;min-height:48px;margin-top:14px;">Salvar</button>
     <div class="sv-rot">Histórico</div>${hist.map(h => `<div class="sv-hist"><small>${tfQuando(h.em)}</small>${escapeHtml(h.f || 'Sem anotação')}${h.a ? `<br><b>${escapeHtml(h.a)}</b>` : ''}</div>`).join('') || '<div class="form-hint">Nenhuma ligação anotada ainda.</div>'}`;
 }
-const svQuando = () => sv.f.dia && sv.f.hora ? Date.parse(`${sv.f.dia}T${sv.f.hora}:00-03:00`) : NaN;
+const svJa = () => sv.f.acao === 'zap' && sv.f.dia === 'agora' && !sv.f.outra; // sai assim que ele salvar
+const svQuando = () => svJa() ? Date.now() : sv.f.dia && sv.f.dia !== 'agora' && sv.f.hora ? Date.parse(`${sv.f.dia}T${sv.f.hora}:00-03:00`) : NaN;
 const svPaga = x => sv.f.acao === 'zap' && tfVia(x.c, svQuando()) === 'paga';
 // O texto inteiro que sai: é o mesmo do "Gravar tarefa" (lib/tarefa.js)
 const svTextoFinal = x => `Oi, ${tfPrimeiro(x.l.nome || x.c.nome) || 'tudo bem'}! Aqui é do atendimento de implantes dentários\n${sv.f.texto.replace(/\s+/g, ' ').trim() || '...'}\nÉ só responder por aqui que a gente continua o seu atendimento`;
@@ -158,9 +169,9 @@ function svAviso(x) {
   if (f.acao === 'fim') return '<div class="sv-av">Vai para Perdido e Arquivadas, e não recebe mais mensagens.</div>';
   if (!q || !['ligar', 'zap'].includes(f.acao)) return '';
   if (f.acao === 'ligar') return `<div class="sv-av">Volta para a lista em ${tfQuando(q)}, com aviso no seu celular.</div>`;
-  if (!svPaga(x)) return `<div class="sv-av ok"><b>GRÁTIS.</b> Sai sozinha em ${tfQuando(q)}, se ele não escrever antes.</div>`;
+  if (!svPaga(x)) return `<div class="sv-av ok"><b>GRÁTIS.</b> ${svJa() ? 'Sai assim que você salvar.' : `Sai sozinha em ${tfQuando(q)}, se ele não escrever antes.`}</div>`;
   const op = (v, t) => `<label><input type="radio" name="svPago" value="${v}" ${f.pago === v ? 'checked' : ''}> ${t}</label>`;
-  return `<div class="sv-av pg"><b>SERÁ COBRADA, ${TF_CUSTO}.</b> Nesse dia o prazo grátis dessa pessoa já terá acabado.${op('sim', 'Pode enviar')}${op('nao', 'Não pagar, só me avise no dia')}</div>`;
+  return `<div class="sv-av pg"><b>SERÁ COBRADA, ${TF_CUSTO}.</b> ${svJa() ? 'O prazo grátis dessa pessoa já acabou.' : 'Nesse dia o prazo grátis dessa pessoa já terá acabado.'}${op('sim', 'Pode enviar')}${svJa() ? '' : op('nao', 'Não pagar, só me avise no dia')}</div>`;
 }
 /* ---------- Toques ---------- */
 const svAtual = () => svTodos().find(x => x.id === sv.sel);
@@ -183,7 +194,7 @@ function svPrevia() { svLer(); const x = svAtual(), e = document.getElementById(
 function svRapido(t) { svCalar(); document.getElementById('svFalou').value = t; }
 function svAbrir(id) {
   svCalar(); sv.conv = false;
-  if (sv.sel !== id) { svLer(); sv.sel = id; sv.f = svVazio(); const d = document.getElementById('svDitado'); if (d) d.removeAttribute('id'); }
+  if (sv.sel !== id) { svLer(); sv.sel = id; sv.f = svVazio(); if (Follow.levePronta(svAtual()?.g)) Object.assign(sv.f, { acao: 'zap', dia: 'agora', texto: SV_LEVE }); const d = document.getElementById('svDitado'); if (d) d.removeAttribute('id'); }
   if (!sv.aberta) sv.rol = document.scrollingElement.scrollTop;
   sv.aberta = true; svPintar();
   const f = document.querySelector('.sv-ficha'); if (f) { f.scrollTop = 0; if (innerWidth <= 800) document.querySelector('.sv').scrollIntoView(); }
@@ -224,7 +235,7 @@ async function svSalvar() {
   if (!x?.l || sv.salvando) return;
   if (!f.acao) return falta('Escolha a próxima ação');
   if (f.acao !== 'fim' && !q) return falta('Escolha o dia e a hora');
-  if (f.acao !== 'fim' && q <= Date.now()) return falta('Escolha um dia e uma hora que ainda não passaram');
+  if (f.acao !== 'fim' && !svJa() && q <= Date.now()) return falta('Escolha um dia e uma hora que ainda não passaram');
   if (f.acao === 'zap' && !f.texto.trim()) return falta('Escreva a mensagem');
   const paga = svPaga(x);
   if (paga && !f.pago) { if (!document.querySelector('input[name="svPago"]')) svMuda(); return falta('Escolha se a mensagem cobrada pode ser enviada'); }
@@ -232,7 +243,7 @@ async function svSalvar() {
   if (f.acao === 'fim' && !motivo) return falta(f.motivo === 'outro' ? 'Escreva o motivo' : 'Escolha o motivo');
   sv.salvando = true;
   try {
-    const { lead } = await SaveOverlay.durante('Salvando...', () => svPedir({ leadId: x.l.id, wa: x.c.wa, falou: f.falou, acao: f.acao, em: q || undefined, texto: f.texto, nome: tfPrimeiro(x.l.nome || x.c.nome), pago: paga ? f.pago === 'sim' : undefined, motivo }));
+    const { lead } = await SaveOverlay.durante('Salvando...', () => svPedir({ leadId: x.l.id, wa: x.c.wa, falou: f.falou, acao: f.acao, em: q || undefined, agora: svJa() || undefined, texto: f.texto, nome: tfPrimeiro(x.l.nome || x.c.nome), pago: paga ? f.pago === 'sim' : undefined, motivo }));
     svTrocarLead(lead); await tfCarregar();
     toast(`${svNome(x)}: ${lead.follow.slice(-1)[0].a}`);
     svProxima();
@@ -266,7 +277,7 @@ async function svFeito(b) {
   b.disabled = true;
   try {
     if (x.t && x.t.st !== 'agendada') await tfPedir({ visto: x.t.id });
-    if (x.l && x.v) {
+    if (x.l && (x.v || x.g)) {
       const d = (await supaFetch(`/images?select=data&key=eq.${encodeURIComponent('lead:' + x.l.id)}&limit=1`))?.[0]?.data, l = typeof d === 'string' ? JSON.parse(d) : d;
       if (!l) throw new Error('lead não encontrado');
       l.vezEm = Date.now();
