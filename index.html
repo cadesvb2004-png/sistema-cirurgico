@@ -24154,6 +24154,12 @@ function mktWaQuando(ms, lista) {
   if (dif < 7) { const s = d.toLocaleDateString('pt-BR', { weekday: 'long' }); return s.charAt(0).toUpperCase() + s.slice(1); }
   return d.toLocaleDateString('pt-BR');
 }
+// Ao lado de cada mensagem: "hoje 17:31", "ontem 17:31" e, de anteontem para trás, "20/04/2026 17:31"
+function mktWaDataHora(ms) {
+  const d = new Date(ms), hoje = new Date(), ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
+  const dia = d.toDateString() === hoje.toDateString() ? 'hoje' : d.toDateString() === ontem.toDateString() ? 'ontem' : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'numeric', year: 'numeric' });
+  return `${dia} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
+}
 // Botão "Atendimento automático": com ele ligado, quem chamar pela primeira vez recebe o roteiro da madrugada a qualquer hora
 function mktWaAutoHtml() {
   const em = Number(mkt.cfg?.madrugada?.agora?.em) || 0, parado = em && !mktCfg().auto.ativo;
@@ -24675,7 +24681,7 @@ function mktWaHtmlMsgs(c, l, ler) {
     if (dia !== diaAnt) { h += `<div class="mkt-wa-dia">${mktWaQuando(m.em)}</div>`; deAnt = ''; }
     const ini = m.de !== deAnt;
     diaAnt = dia; deAnt = m.de;
-    const hora = new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    const hora = mktWaDataHora(m.em);
     const podeResp = !ler && aberta && !m.apagada && /^wamid\./.test(m.id || '') && m.status !== 'failed';
     if (m.apagada) return h + `<div class="mkt-wa-msg apagada ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}"><span class="mkt-wa-txt">Mensagem apagada do sistema</span><span class="mkt-wa-meta">${hora}</span></div>`;
     h += `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}">
