@@ -3,7 +3,7 @@
 const SV_ACOES = { ligar: 'Ligar de novo', zap: 'Mandar WhatsApp', aval: 'Marcar avaliação', fim: 'Encerrar' };
 const SV_MOTIVOS = ['Não tem interesse', 'Fez em outro lugar', 'Achou caro', 'Não consegue pagar', 'Nunca atende'];
 const SV_QUAL = { excelente: ['Excelente', '#1b7a3d', '#fff'], bom: ['Bom', '#ffd43b', '#3d2f00'], ruim: ['Ruim', '#111', '#fff'] };
-const sv = { sel: null, aberta: false, f: null, salvando: false }; // aberta: no celular, a ficha fica no lugar da lista
+const sv = { conv: false, sel: null, aberta: false, f: null, salvando: false }; // aberta: no celular, a ficha fica no lugar da lista. conv: em tela sem espaço para três colunas, a conversa está por cima
 const svVazio = () => ({ falou: '', acao: '', dia: '', hora: '09:00', outra: false, texto: '', motivo: '', meu: '', pago: '' });
 const svTarefas = () => tfLista.filter(t => !t.visto && ['agendada', 'parada', 'falhou', 'lembrada'].includes(t.st)).sort((a, b) => a.em - b.em);
 // Todo mundo da tela, já com o grupo. Lembrete de quem não é lead (ou não tem conversa) entra só com a tarefa
@@ -59,14 +59,47 @@ function svHtml() {
   if (!mktWaChave() || !mktWa.status?.ok) return mktHtmlWaConfig();
   svLer();
   const todos = svTodos(), rol = document.querySelector('.sv-ficha')?.scrollTop || 0;
-  if (!todos.some(x => x.id === sv.sel)) { sv.sel = todos.find(x => x.grupo !== 'prox')?.id || null; sv.f = svVazio(); sv.aberta = false; }
+  if (!todos.some(x => x.id === sv.sel)) { sv.sel = todos.find(x => x.grupo !== 'prox')?.id || null; sv.f = svVazio(); sv.aberta = sv.conv = false; }
   sv.f = sv.f || svVazio();
-  queueMicrotask(() => { const f = document.querySelector('.sv-ficha'); if (f) f.scrollTop = rol; }); // refazer a tela não mexe na rolagem da ficha
+  const conv = document.querySelector('.sv-conv'), topo = conv && svConvTopo(conv);
+  queueMicrotask(() => { const f = document.querySelector('.sv-ficha'); if (f) f.scrollTop = rol; svConvVoltar(conv, topo); }); // refazer a tela não mexe na rolagem da ficha
   const grupo = g => todos.filter(x => x.grupo === g.id), dep = grupo({ id: 'prox' });
   const blocos = Follow.GRUPOS.filter(g => g.id !== 'prox').map(g => { const a = grupo(g); return a.length ? `<div class="sv-tit">${g.nome} (${a.length})<span>${g.sub}</span></div>${a.map(svLinha).join('')}` : ''; }).join('');
-  return `<div class="sv${sv.aberta ? ' aberta' : ''}"><div class="sv-lista">${blocos || '<div class="mkt-vazio">Ninguém para responder ou ligar agora.</div>'}
+  return `<div class="sv${sv.aberta ? ' aberta' : ''}${sv.conv ? ' lendo' : ''}"><div class="sv-lista">${blocos || '<div class="mkt-vazio">Ninguém para responder ou ligar agora.</div>'}
       ${dep.length ? `<details${mkt._svDep ? ' open' : ''} ontoggle="mkt._svDep=this.open"><summary class="sv-tit">Próximas ações (${dep.length})</summary>${dep.map(svLinha).join('')}</details>` : ''}</div>
-    <div class="sv-ficha" data-keep-case>${svFicha(todos.find(x => x.id === sv.sel))}</div></div>`;
+    <div class="sv-ficha" data-keep-case>${svFicha(todos.find(x => x.id === sv.sel))}</div>${svConvHtml(todos.find(x => x.id === sv.sel))}</div>`;
+}
+/* ---------- A conversa do WhatsApp ao lado da ficha, só para ler (Dr. Cádes, 01/01/2027, 18h33) ---------- */
+// Usa o que já está baixado (mktWa.convs). Não marca como lida: para responder, "Abrir conversa"
+const svConvDe = x => x && (x.c || mktWa.convs.find(c => c.wa === x.t?.wa));
+const svConvMsgs = (x, c) => mktWaHtmlMsgs(c, x.l, true) || '<div class="mkt-wa-sis">Nenhuma mensagem ainda.</div>';
+function svConvHtml(x) {
+  const c = svConvDe(x);
+  if (!c) return '';
+  return `<section class="sv-conv" data-wa="${escapeHtml(c.wa)}" aria-label="Conversa do WhatsApp"><div class="sv-conv-cab"><b>${escapeHtml(svNome(x))}</b><small>Conversa do WhatsApp</small><button type="button" onclick="svConvVer(false)" aria-label="Fechar a conversa">×</button></div>
+    <div class="mkt-wa-msgs" tabindex="0">${svConvMsgs(x, c)}</div></section>`;
+}
+const svConvTopo = el => { const b = el.querySelector('.mkt-wa-msgs'); return b.scrollHeight - b.scrollTop - b.clientHeight < 60 ? null : b.scrollTop; }; // null: está no fim
+// Tela refeita: na mesma conversa, fica onde ele estava lendo. Em outra, abre na última mensagem
+function svConvVoltar(antes, topo) {
+  const el = document.querySelector('.sv-conv');
+  if (!el) return;
+  const mesma = antes && antes !== el && antes.dataset.wa === el.dataset.wa;
+  const b = el.querySelector('.mkt-wa-msgs');
+  b.scrollTop = mesma && topo !== null ? topo : b.scrollHeight;
+}
+const svOuvindo = () => [...document.querySelectorAll('.sv-conv audio')].some(a => !a.paused); // ouvindo um áudio, a tela não se refaz sozinha
+// Chegou mensagem: muda só os balões, sem tocar no que ele está escrevendo na ficha
+function svConvAtualizar() {
+  const el = document.querySelector('.sv-conv'), x = el && svTodos().find(y => y.id === sv.sel), c = svConvDe(x);
+  if (!c || c.wa !== el.dataset.wa || svOuvindo()) return;
+  const b = el.querySelector('.mkt-wa-msgs'), topo = svConvTopo(el);
+  b.innerHTML = svConvMsgs(x, c); b.scrollTop = topo === null ? b.scrollHeight : topo;
+}
+function svConvVer(sim) {
+  sv.conv = sim;
+  document.querySelector('.sv')?.classList.toggle('lendo', sim);
+  const b = document.querySelector('.sv-conv .mkt-wa-msgs'); if (sim && b) b.scrollTop = b.scrollHeight;
 }
 /* ---------- Ficha ---------- */
 // O último valor que saiu para ele: à vista e entrada como estão na mensagem; no cartão, só a maior quantidade de parcelas
@@ -87,16 +120,17 @@ function svDados(x) {
     ['WhatsApp', ate > Date.now() ? 'Grátis até ' + tfQuando(ate) : 'Prazo grátis acabou']];
 }
 const svBt = (fn, txt, on) => `<button type="button" class="sv-op${on ? ' on' : ''}" aria-pressed="${!!on}" onclick="${fn}">${txt}</button>`;
+const svBtVer = `<button type="button" class="sv-ver" onclick="svConvVer(true)" style="${PF_BTN_SEC}">Ver conversa aqui</button>`; // só onde não cabem três colunas
 function svFicha(x) {
   if (!x) return '<div class="form-hint">Toque em uma pessoa da lista para abrir a ficha.</div>';
   const volta = '<button type="button" class="sv-volta" onclick="svVoltar()">‹ Voltar para a lista</button>', p = svPorque(x), f = sv.f;
   if (!x.l) return `${volta}<div class="sv-nome">${escapeHtml(svNome(x))}</div><div class="sv-rec"><b>${escapeHtml(p.txt)}</b><br>${escapeHtml(x.t.texto || '')}</div>
-    <div class="sv-bts" style="margin-top:12px;"><button type="button" data-wa="${escapeHtml(x.t.wa)}" onclick="svConversa(this.dataset.wa)" style="${PF_BTN_PRI}">Abrir conversa</button>${x.t.st === 'agendada' ? '' : `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}">Feito</button>`}</div>`;
+    <div class="sv-bts" style="margin-top:12px;"><button type="button" data-wa="${escapeHtml(x.t.wa)}" onclick="svConversa(this.dataset.wa)" style="${PF_BTN_PRI}">Abrir conversa</button>${svConvDe(x) ? svBtVer : ''}${x.t.st === 'agendada' ? '' : `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}">Feito</button>`}</div>`;
   const num = mktNumeroWa(x.l.fone || x.c.wa), dias = [[1, 'Amanhã'], [3, '3 dias'], [7, '1 semana']].map(([n, t]) => [fluxoSomaDias(fluxoHoje(), n), t]);
   const hist = (x.l.follow || []).slice().reverse();
   return `${volta}
     <div class="sv-cab"><div><div class="sv-nome">${escapeHtml(x.l.nome || x.c.nome || '')}</div>${svEtqs(x)}<div class="sv-fone">${escapeHtml(x.l.fone || x.c.fone || x.c.wa)}</div></div>
-      <div class="sv-bts">${num ? `<a href="tel:+${num}" style="${PF_BTN_PRI}">Ligar</a>` : ''}<button type="button" onclick="mktIrConversa('${x.l.id}')" style="${PF_BTN_SEC}">Abrir conversa</button>
+      <div class="sv-bts">${num ? `<a href="tel:+${num}" style="${PF_BTN_PRI}">Ligar</a>` : ''}${svBtVer}<button type="button" onclick="mktIrConversa('${x.l.id}')" style="${PF_BTN_SEC}">Abrir conversa</button>
       ${x.v || x.t && x.t.st !== 'agendada' ? `<button type="button" onclick="svFeito(this)" style="${PF_BTN_SEC}" title="Sai daqui sem anotar nada e só volta se acontecer algo novo">Feito</button>` : ''}</div></div>
     <div class="sv-rec"><b>${escapeHtml(p.txt)}</b><br>${escapeHtml(x.a?.texto ? 'Mensagem: ' + x.a.texto : x.t ? x.t.texto : 'Última mensagem: ' + (svUltima(x.c) || 'nenhuma'))}</div>
     <div class="sv-dados">${svDados(x).map(([a, b]) => `<div><small>${a}</small>${escapeHtml(b)}</div>`).join('')}</div>
@@ -148,7 +182,7 @@ function svMuda(x = {}) {
 function svPrevia() { svLer(); const x = svAtual(), e = document.getElementById('svPrevia'); if (x && e) e.textContent = svTextoFinal(x); }
 function svRapido(t) { svCalar(); document.getElementById('svFalou').value = t; }
 function svAbrir(id) {
-  svCalar();
+  svCalar(); sv.conv = false;
   if (sv.sel !== id) { svLer(); sv.sel = id; sv.f = svVazio(); const d = document.getElementById('svDitado'); if (d) d.removeAttribute('id'); }
   if (!sv.aberta) sv.rol = document.scrollingElement.scrollTop;
   sv.aberta = true; svPintar();
@@ -176,7 +210,7 @@ function svCalar() {
   for (const [a, b] of [['svFalou', 'odTexto'], ['svMicBt', 'odMicBt'], ['svVozTxt', 'odVozTxt']]) { const e = document.getElementById(b); if (e) e.id = a; }
 }
 // Depois de salvar: a próxima pessoa da lista (no celular, volta para a lista)
-function svProxima() { svCalar(); document.getElementById('svDitado')?.removeAttribute('id'); sv.sel = null; sv.f = svVazio(); sv.aberta = false; if (mktAtivo() && mkt.aba === 'vez') { mktRender(); if (innerWidth <= 800) document.scrollingElement.scrollTop = sv.rol || 0; } }
+function svProxima() { svCalar(); document.getElementById('svDitado')?.removeAttribute('id'); sv.sel = null; sv.f = svVazio(); sv.aberta = sv.conv = false; if (mktAtivo() && mkt.aba === 'vez') { mktRender(); if (innerWidth <= 800) document.scrollingElement.scrollTop = sv.rol || 0; } }
 async function svPedir(follow) {
   if (!mktWaChave()) await mktWaChaveDoBanco();
   const r = await fetch(MKT_WA_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-sistema-chave': mktWaChave() }, body: JSON.stringify({ follow }) }), j = await r.json().catch(() => ({}));
@@ -257,6 +291,11 @@ async function svFeito(b) {
   .sv-ops.curtas{margin-top:7px} .curtas .sv-op{flex:0 0 auto;border-radius:22px;font-size:13px;font-weight:500} .sv-dh{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px} .sv-previa{white-space:pre-line;font-size:13px;color:var(--text-dim);border-left:3px solid var(--border-strong);padding-left:10px;margin-top:8px;overflow-wrap:anywhere}
   .sv-av{border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;background:var(--bg-input)} .sv-av.ok{background:#dcf3e4;color:#12492b} .sv-av.pg{background:#ffe3df;color:#7c1f1a} .sv-av label{display:flex;gap:8px;align-items:center;min-height:44px;color:#1a1814} .sv-av input{width:20px;height:20px;flex:none}
   .sv-hist{border-top:1px solid var(--border);padding:8px 0;font-size:14px;overflow-wrap:anywhere} .sv-hist small{display:block;font-size:12px;color:var(--text-dim)} .sv-volta{display:none;min-height:44px;margin-bottom:10px;padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--text);font-family:var(--sans);font-size:14px;cursor:pointer}
+  .sv-conv{display:none;flex-direction:column;min-width:0;border:1px solid var(--wa-borda);border-radius:12px;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;color:var(--wa-txt)} .sv-conv *{box-sizing:border-box}
+  .sv-conv-cab{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;background:var(--wa-cab);border-bottom:1px solid var(--wa-borda);padding:9px 14px} .sv-conv-cab b{font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .sv-conv-cab small{grid-row:2;font-size:13px;color:var(--wa-sec)} .sv-conv-cab button{display:none;grid-area:1/2/3/3;width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1;color:var(--wa-icone);cursor:pointer}
+  .sv-conv .mkt-wa-msgs{min-height:0;padding:12px 4% 10px;overscroll-behavior:contain} .sv-conv .mkt-wa-msg{max-width:88%;overflow-wrap:anywhere}
+  @media(min-width:1200px){.sv{grid-template-columns:minmax(0,4fr) minmax(0,6fr) minmax(0,5fr);max-width:none} .sv-conv{display:flex;position:sticky;top:12px;height:calc(100vh - 160px);min-height:420px} .sv-ver{display:none!important}}
+  @media(max-width:1199px){.sv.lendo .sv-conv{display:flex;position:fixed;z-index:900;inset:0 0 0 auto;width:min(460px,100%);border-radius:0;box-shadow:-6px 0 24px rgba(0,0,0,.25);padding-top:env(safe-area-inset-top);background:var(--wa-cab)} .sv-conv-cab button{display:block} .sv-conv .mkt-wa-msgs{padding-bottom:calc(10px + env(safe-area-inset-bottom))}}
   @media(max-width:800px){.sv{grid-template-columns:minmax(0,1fr)} .sv-ficha{display:none;position:static;max-height:none;padding:14px} .sv.aberta .sv-ficha{display:block} .sv.aberta .sv-lista{display:none} .sv-volta{display:block}}`;
   document.head.appendChild(e);
 })();

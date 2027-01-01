@@ -1110,7 +1110,8 @@ body:not(.logado) #rail { display:none; }
   .mkt-horas { white-space:normal; flex-wrap:wrap; }
 }
 /* Conversas com a cara do WhatsApp (cores, fontes, balões) */
-.mkt-wa { --wa-fundo:#efeae2; --wa-cab:#f0f2f5; --wa-borda:#d1d7db; --wa-linha:#e9edef; --wa-txt:#111b21; --wa-sec:#667781; --wa-icone:#54656f; --wa-verde:#00a884; --wa-verde2:#25d366; --wa-eu:#d9fdd3; --wa-azul:#53bdeb;
+.mkt-wa, .sv-conv { --wa-fundo:#efeae2; --wa-cab:#f0f2f5; --wa-borda:#d1d7db; --wa-linha:#e9edef; --wa-txt:#111b21; --wa-sec:#667781; --wa-icone:#54656f; --wa-verde:#00a884; --wa-verde2:#25d366; --wa-eu:#d9fdd3; --wa-azul:#53bdeb; }
+.mkt-wa {
   display:grid; grid-template-columns:minmax(300px, 30%) 1fr; border:1px solid var(--wa-borda); background:#fff; height:calc(100vh - 170px); min-height:440px;
   font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; color:var(--wa-txt); letter-spacing:normal; text-transform:none; }
 .mkt-wa * { box-sizing:border-box; }
@@ -24581,7 +24582,7 @@ function mktWaTomarResp(wa) {
 }
 // Toque na citação: vai até a mensagem original
 function mktWaIrPara(id, direto) {
-  const el = id && [...document.querySelectorAll('#mktWaMsgs .mkt-wa-msg')].find(x => x.dataset.id === id);
+  const el = id && [...document.querySelectorAll('#mktWaMsgs .mkt-wa-msg, .sv-conv .mkt-wa-msg')].find(x => x.dataset.id === id);
   if (!el) { toast('A mensagem original não está mais nesta conversa', 'warning'); return; }
   el.scrollIntoView({ block: 'center', behavior: direto ? 'instant' : 'smooth' });
   el.classList.add('destaque'); setTimeout(() => el.classList.remove('destaque'), 1500);
@@ -24646,8 +24647,8 @@ function mktWaFaixaAtualizar() {
     if (i && v && i !== document.activeElement && i.value === i.defaultValue && i.value !== v) { i.value = v; i.defaultValue = v; }
   }
 }
-function mktHtmlWaChat(c) {
-  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+// Os balões da conversa. ler: só para ler (a conversa ao lado da ficha, no Follow-up), sem responder, apagar nem ensinar
+function mktWaHtmlMsgs(c, l, ler) {
   const aberta = mktWaJanelaAberta(c);
   const midia = m => {
     if (m.localUrl && m.tipo === 'audio') return mktWaHtmlAudio(m, m.localUrl, c, l);
@@ -24665,23 +24666,27 @@ function mktHtmlWaChat(c) {
   const reais = new Set((c.msgs || []).map(m => m.id));
   mktWa.pendentes = mktWa.pendentes.filter(p => !(p.realId && reais.has(p.realId)));
   const pend = mktWa.pendentes.filter(p => p.wa === c.wa);
-  const msgs = [...(c.msgs || []), ...pend].map(m => {
+  return [...(c.msgs || []), ...pend].map(m => {
     const dia = new Date(m.em).toDateString();
     let h = '';
     if (dia !== diaAnt) { h += `<div class="mkt-wa-dia">${mktWaQuando(m.em)}</div>`; deAnt = ''; }
     const ini = m.de !== deAnt;
     diaAnt = dia; deAnt = m.de;
     const hora = new Date(m.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    const podeResp = aberta && !m.apagada && /^wamid\./.test(m.id || '') && m.status !== 'failed';
+    const podeResp = !ler && aberta && !m.apagada && /^wamid\./.test(m.id || '') && m.status !== 'failed';
     if (m.apagada) return h + `<div class="mkt-wa-msg apagada ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}"><span class="mkt-wa-txt">Mensagem apagada do sistema</span><span class="mkt-wa-meta">${hora}</span></div>`;
     h += `<div class="mkt-wa-msg ${m.de === 'clinica' ? 'eu' : ''} ${ini ? 'ini' : ''}" data-id="${escapeHtml(m.id || '')}">
-      ${reais.has(m.id) ? mktWaHtmlAcoes(m) : ''}
+      ${!ler && reais.has(m.id) ? mktWaHtmlAcoes(m) : ''}
       ${podeResp ? `<button class="mkt-wa-resp" onclick="mktWaResponder(this.parentElement.dataset.id)" title="Responder esta mensagem" aria-label="Responder esta mensagem">${MKT_WA_IC.responder}</button>` : ''}
       ${m.resp ? `<div class="mkt-wa-cit" data-ir="${escapeHtml(m.resp.id || '')}" onclick="mktWaIrPara(this.dataset.ir)">${mktWaHtmlCitacao(m.resp, l, c)}</div>` : ''}
       ${m.anuncio ? mktWaHtmlAnuncio(m.anuncio) : ''}
       ${midia(m)}${m.texto ? `<span class="mkt-wa-txt">${escapeHtml(m.texto)}</span>` : ''}${m.botoes ? `<span class="mkt-wa-botoes">${m.botoes.map(b => `<i>${escapeHtml(b)}</i>`).join('')}</span>` : ''}<span class="mkt-wa-meta">${m.modelo ? 'modelo · ' : ''}${m.auto ? 'automática · ' : ''}${hora}${mktWaTick(m)}</span></div>`;
     return h;
   }).join('');
+}
+function mktHtmlWaChat(c) {
+  const l = mkt.leads.find(x => x.id === c.leadId || mktMesmoFone(x.fone, c.wa));
+  const aberta = mktWaJanelaAberta(c), msgs = mktWaHtmlMsgs(c, l);
   const sub = mktWaSub(c, l);
   return `<div class="mkt-wa-cab">
       <button class="mkt-wa-icbtn mkt-wa-voltar" onclick="mktWaFechar()" title="Voltar">${MKT_WA_IC.voltar}</button>
@@ -25536,6 +25541,7 @@ async function mktWaAtualizarConversa(wa = mktWa.aberta) {
   mktWa.convs.sort((a, b) => (b.ultimaEm || 0) - (a.ultimaEm || 0));
   mktSomSeChegou();
   if (mktWa.aberta === wa) mktWaMarcarLida(c);
+  if (mktAtivo() && mkt.aba === 'vez') svConvAtualizar();
   if (!mktAtivo() || mkt.aba !== 'conversas') return;
   mktWaRedesenharMsgs();
   mktWaListaAtualizar();
@@ -25641,7 +25647,7 @@ async function mktAtualizarLeadsSilencioso() {
 }
 // Refaz a tela só se não atrapalhar quem está mexendo nela
 function mktRenderLivre() {
-  if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA' || mkt.aba === 'vez' && (document.activeElement?.tagName === 'SELECT' || document.querySelector('#svDitado #odTexto'))) return;
+  if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA' || mkt.aba === 'vez' && (document.activeElement?.tagName === 'SELECT' || document.querySelector('#svDitado #odTexto') || svOuvindo())) return;
   mktRender();
 }
 // Com texto sendo digitado: só atualiza as mensagens, sem refazer a tela
