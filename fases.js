@@ -25,7 +25,7 @@
   const humana = m => m.de === 'clinica' && !m.auto;
   // Valor do tratamento em alguma mensagem nossa. Fora: o raio-X (R$ 85)
   const valores = t => [...String(t || '').matchAll(/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)/g)].map(x => Number(x[1].replace(/\./g, '')));
-  const viuValor = (l, conv) => !!(l.orcEnviadoEm || l.orcAvulso?.enviado || ['negociacao', 'proposta'].includes(l.etapa)) || validas(conv).some(m => m.de === 'clinica' && valores(m.texto).some(v => v > 120));
+  const viuValor = (l, conv) => !!(l.orcEnviadoEm || l.orcAvulso?.enviado || ['negociacao', 'proposta'].includes(l.etapa)) || validas(conv).some(m => m.de === 'clinica' && (conv.noite?.nova ? m.noite === 'pfsimulacao' : valores(m.texto).some(v => v > 120))); // régua nova: a entrada mínima aparece na pergunta, antes do preço
   function falou(l, conv) {
     const m = validas(conv), i = m.findIndex(x => x.de === 'clinica');
     if (!m.length) return !['novo', 'sem_resposta'].includes(l.etapa);
@@ -80,7 +80,31 @@
   const pediuExame = l => l.pediuExame === true || !!l.pan?.enviadoEm || !!l.panPronta;
   // Quente (Dr. Cádes, 28/12/2026, 16h31): pediu o raio-X, quer pagar no Pix ou no cartão, nome limpo, ou restrição com avalista.
   // Sem avalista nunca é quente: morno se pode pagar no Pix ou no cartão de terceiros (16h36), frio enquanto não responde.
+  // Régua nova: consegue pagar? true (Pix, cartão, ou boleto com a entrada), false (não tem como) ou null (ainda não disse)
+  function novaPaga(l) {
+    const p = l?.perfil || {};
+    if (l?.roteiro !== 'nova') return null;
+    if (l.etapa === 'perdido' && l.nomeSujo === true && p.nome === 'semavalista') return false;
+    if (p.entrada === 'entsim' && p.nome !== 'semavalista' || ['pix', 'cartao'].includes(p.pagamento) || l.pixCartaoEm) return true;
+    return p.entrada === 'entnao' ? false : null;
+  }
+  // Régua nova (Dr. Cádes, 01/01/2027, 12h48): pode pagar e quer o quanto antes ou em até 1 mês = quente; pode pagar e só está pesquisando = morno; não pode pagar = frio
+  function calorNova(l) {
+    const p = l.perfil || {}, paga = novaPaga(l), por = [];
+    if (paga === false) return { cor: 'frio', por: [p.entrada === 'entnao' ? 'não tem a entrada mínima' : 'sem avalista, sem Pix e sem cartão'] };
+    if (!paga) return null;
+    if (l.querFazer) por.push('tocou em Quero fazer');
+    por.push(p.entrada === 'entsim' ? 'tem a entrada do boleto' : p.pagamento === 'cartao' ? 'quer pagar no cartão' : 'quer pagar no Pix');
+    if (p.prazo === 'logo') por.push('quer fazer o quanto antes'); else if (p.prazo === 'ummes') por.push('quer fazer em até 1 mês'); else if (p.prazo === 'pesquisa') por.push('só está pesquisando');
+    if (l.temExame) por.push('já tem exame');
+    if (p.outroorc === 'orcsim') por.push('já fez outro orçamento');
+    if (pediuExame(l)) por.push('pediu o raio-X');
+    if (p.entrada === 'entnao') por.push('disse que não tem a entrada do boleto');
+    return { cor: l.querFazer || pediuExame(l) || ['logo', 'ummes'].includes(p.prazo) && p.entrada !== 'entnao' ? 'quente' : 'morno', por };
+  }
   function calorDe(l, conv) {
+    const nova = l.roteiro === 'nova' ? calorNova(l) : null;
+    if (nova) return nova;
     const d = disse(l, conv), por = [];
     if (d.nome === 'semavalista') {
       const pode = l.podePagar ?? !!d.paga;
@@ -117,6 +141,7 @@
     const respondeu = /^h\d$/.test(antes?.lembrete || '') || antes && humana(antes) && /\?/.test(antes.texto || '') && /^(sim|quero|pode)( sim)?$/.test(norm(ult.texto));
     // 1. Pediu atendente, ou escreveu e ninguém respondeu
     const toque = msgs.filter(m => m.de === 'paciente').pop(), doutor = /^(seguir|chamar)\|/.test(toque?.botao || '') && /^(falar com o doutor|tirar duvidas?|tenho uma duvida)$/.test(norm(toque.texto)); // o sistema pediu para escrever a dúvida, e a vez continua sendo do doutor
+    if (l.querFazer && novo(l.querFazer) && l.querFazer >= dele - 1000) return vez(1, 'Quer fazer o tratamento', l.querFazer);
     const chamou = l.etapa === 'atendente' || mais.includes('atendente') || doutor;
     if ((chamou || ATENDENTE.includes(nossa?.noite)) && novo(dele)) return vez(1, nossa?.noite === 'naocompreende' ? 'O automático não entendeu: fale com ele logo' : 'Pediu para falar com você', dele);
     if (ult?.de === 'paciente' && agora - ult.em > 5 * 60000 && novo(ult.em) && !(!respondeu && ult.tipo === 'text' && CORTESIA.test(norm(ult.texto))) && ult.tipo !== 'sticker' && (!conv?.noite?.nada || conv.noite.nada !== ult.id))
@@ -161,5 +186,5 @@
   }
   // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
   const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
-  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, vezDe, gratisAte };
+  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, novaPaga, vezDe, gratisAte };
 });

@@ -1209,6 +1209,151 @@
       "id": "panlimite",
       "titulo": "Panorâmica: 3 dias depois (ou 7, se ele disse semana que vem), se o exame não chegou",
       "texto": "Oi! Tudo bem?\n\nVocê conseguiu fazer a panorâmica?"
+    },
+    {
+      "id": "nvabre",
+      "titulo": "Régua nova: abertura, com o botão Simular",
+      "texto": "Olá! Descubra em 1 minuto o valor do seu tratamento e as formas de pagamento. É só tocar no botão abaixo"
+    },
+    {
+      "id": "nvinicia",
+      "titulo": "Régua nova: tocou em Simular (a primeira pergunta vem em seguida)",
+      "texto": "Vamos iniciar a simulação do seu tratamento. Responda com atenção, só tocando nos botões. Não precisa escrever nada."
+    },
+    {
+      "id": "nvtrat",
+      "titulo": "Régua nova: 1ª pergunta",
+      "texto": "O que você precisa?"
+    },
+    {
+      "id": "nvquantos",
+      "titulo": "Régua nova: mais de um implante, quantos",
+      "texto": "Quantos implantes você precisa?"
+    },
+    {
+      "id": "nvprazo",
+      "titulo": "Régua nova: quando pretende começar",
+      "texto": "Em quanto tempo pretende iniciar o seu tratamento?"
+    },
+    {
+      "id": "nvexame",
+      "titulo": "Régua nova: exame",
+      "texto": "Você já possui algum exame da boca? (raio-X panorâmico ou tomografia)"
+    },
+    {
+      "id": "nvpagar",
+      "titulo": "Régua nova: forma de pagamento, antes do preço",
+      "texto": "Como pretende pagar por esse tratamento?"
+    },
+    {
+      "id": "nvnome",
+      "titulo": "Régua nova: escolheu o boleto",
+      "texto": "No boleto é necessário ter o nome limpo, ou usar um avalista para parcelar\n\nComo está o seu nome?"
+    },
+    {
+      "id": "nvavalista",
+      "titulo": "Régua nova: tem restrição no nome",
+      "texto": "Você tem um avalista com o nome limpo?"
+    },
+    {
+      "id": "nvavalistaok",
+      "titulo": "Régua nova: tem avalista (a entrada vem em seguida)",
+      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome"
+    },
+    {
+      "id": "nvsemavalista",
+      "titulo": "Régua nova: restrição e sem avalista",
+      "texto": "Com restrição no nome e sem avalista, infelizmente não conseguimos fazer no boleto\n\nMas você ainda pode pagar à vista no Pix, ou usar o cartão de outra pessoa. Como prefere?"
+    },
+    {
+      "id": "nvsempagar",
+      "titulo": "Régua nova: restrição, sem avalista, sem Pix e sem cartão (vai para Perdido)",
+      "texto": "Obrigado por responder! Infelizmente, sem uma dessas formas de pagamento, você não preenche os pré-requisitos para fazer o tratamento\n\nAgradecemos o seu contato"
+    },
+    {
+      "id": "nventrada",
+      "titulo": "Régua nova: entrada mínima do boleto",
+      "texto": "{oque} no boleto, a entrada mínima é de {nventrada}\n\nVocê consegue esse valor?"
+    },
+    {
+      "id": "nventrada2",
+      "titulo": "Régua nova: não tem a entrada, 2ª pergunta",
+      "texto": "Infelizmente, no boleto esse tratamento exige uma entrada mínima, que deve ser paga no Pix\n\nVocê consegue levantar esse valor mínimo de {nventrada}?"
+    },
+    {
+      "id": "nvsementrada",
+      "titulo": "Régua nova: não consegue a entrada mínima (vai para Perdido)",
+      "texto": "Obrigado por responder! Infelizmente, sem a entrada mínima não conseguimos fazer o tratamento\n\nSe você conseguir esse valor, é só me chamar por aqui"
+    },
+    {
+      "id": "nvsemboleto",
+      "titulo": "Régua nova: já viu o preço no Pix ou no cartão e não tem a entrada do boleto",
+      "texto": "Sem a entrada mínima, não conseguimos fazer no boleto. As outras formas de pagamento continuam valendo para você"
+    },
+    {
+      "id": "nvprecopix",
+      "titulo": "Régua nova: preço no Pix",
+      "texto": "{oque}\n\nNo Pix: a partir de {pix}"
+    },
+    {
+      "id": "nvprecocartao",
+      "titulo": "Régua nova: preço no cartão",
+      "texto": "{oque}\n\nNo cartão de crédito:\n{parcelas}\n\nSe você quiser dar uma entrada no Pix para diminuir as parcelas, também é possível"
+    },
+    {
+      "id": "nvprecoboleto",
+      "titulo": "Régua nova: preço no boleto",
+      "texto": "{oque}\n\nNo boleto:\nEntrada de {nventrada} + {nvboletos}"
+    },
+    {
+      "id": "nvopcoes",
+      "titulo": "Régua nova: logo abaixo do preço, com Quero fazer, Falar com o doutor e Encerrar atendimento",
+      "texto": "Como você quer continuar?"
+    },
+    {
+      "id": "nvoutro",
+      "titulo": "Régua nova: outro orçamento, uma vez só, depois do preço",
+      "texto": "Você já fez algum outro orçamento para esse tratamento?"
+    },
+    {
+      "id": "nvoutrosim",
+      "titulo": "Régua nova: já fez outro orçamento",
+      "texto": "Obrigado por responder! Se quiser, mande uma foto desse orçamento por aqui, para a gente ver o que podemos melhorar"
+    },
+    {
+      "id": "nvoutronao",
+      "titulo": "Régua nova: ainda não fez outro orçamento",
+      "texto": "Obrigado por responder! O doutor vai ver a sua simulação"
+    },
+    {
+      "id": "nvquer",
+      "titulo": "Régua nova: tocou em Quero fazer (seu celular avisa)",
+      "texto": "Que bom! Alguém da nossa equipe vai entrar em contato com você para conversar sobre os próximos passos"
+    },
+    {
+      "id": "nvdoutor",
+      "titulo": "Régua nova: tocou em Falar com o doutor (seu celular avisa)",
+      "texto": "Por favor, escreva a sua dúvida abaixo. O doutor entra em contato com você o mais rápido possível\n\nSe preferir, pode mandar um áudio também"
+    },
+    {
+      "id": "nvrecebi",
+      "titulo": "Régua nova: escreveu depois do preço (seu celular avisa)",
+      "texto": "Recebi a sua mensagem! Já passei para o doutor, e ele entra em contato com você o mais rápido possível"
+    },
+    {
+      "id": "nvencerra",
+      "titulo": "Régua nova: tocou em Encerrar atendimento depois do preço. Não vai para Perdido",
+      "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
+    },
+    {
+      "id": "nvarquivo",
+      "titulo": "Régua nova: mandou foto ou arquivo no meio das perguntas (a pergunta vem em seguida)",
+      "texto": "Recebi o seu arquivo, o doutor vai ver"
+    },
+    {
+      "id": "nvaviso",
+      "titulo": "Régua nova: escreveu ou mandou áudio no meio das perguntas (a pergunta que faltou vem em seguida)",
+      "texto": "🚨🚨🚨 *ATENÇÃO* 🚨🚨🚨\n*ESTE É UM ATENDIMENTO AUTOMÁTICO*\n*POR FAVOR, NÃO ESCREVA NADA E NEM MANDE ÁUDIO*\n*APENAS CLIQUE NOS BOTÕES* 👇"
     }
   ]
 }

@@ -22527,7 +22527,7 @@ const MKT_PERFIL = {
   nome: { limpo: 'Sem restrição', restricao: 'Com restrição', avalista: 'Com restrição, tem avalista', semavalista: 'Com restrição, sem avalista' }
 };
 const MKT_FILTRO_ROTULO = { entrada_cartao: 'Dá a entrada', entrada_boleto: 'Dá a entrada', restricao: 'Restrição no nome', avalista: 'Avalista' };
-const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Sem resposta', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
+const MKT_MOTIVOS_PERDA = ['Preço', 'Distância / localização', 'Medo / insegurança', 'Fechou com outro dentista', 'Só curiosidade / pesquisa de preço', 'Sem a entrada mínima', 'Sem resposta', 'Não respondeu mais', 'Fora do perfil (não é implante)', 'Outro'];
 const MKT_ORIGENS_PADRAO = [
   { id: 'meta', nome: 'Anúncio Meta (Instagram/Facebook)', frase: 'Olá! Vi o anúncio de implantes e quero saber mais.' },
   { id: 'instagram', nome: 'Instagram (orgânico)', frase: 'Olá! Vim pelo Instagram e quero saber mais sobre implantes.' },
@@ -22597,7 +22597,7 @@ function mktConvDe(l) {
 }
 const _mktVer = new WeakMap();
 function mktVer(l) {
-  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, l.orcEnviadoEm, l.orcAvulso?.em, l.hist?.length, p.implante, p.exame, p.prazo, p.pagamento, p.nome, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
+  const p = l.perfil || {}, c = mktConvDe(l), k = [l.etapa, l.atualizadoEm, l.faseMao?.id, l.temExame, l.nomeSujo, l.voltou?.em, l.orcEnviadoEm, l.orcAvulso?.em, l.hist?.length, p.implante, p.exame, p.prazo, p.pagamento, p.nome, p.entrada, p.outroorc, l.querFazer, c?.ultimaEm, c?.msgs?.length].join('|'), v = _mktVer.get(l);
   if (v?.k === k) return v;
   const n = { k, fase: Fases.faseDe(l, c), calor: Fases.calorDe(l, c), tags: MKT_TAGS.filter(id => mktTemEtiqueta(l, id)), etqs: mktEtqsLista(l, c) };
   n.cor = n.fase === 'perdido' ? 'arquivo' : n.fase === 'fechou' ? 'paciente' : n.calor.cor;
@@ -23222,6 +23222,7 @@ function mktAbrirLead(id) {
       ${orcCampo('Quantos implantes', 'mktLdPf_quantos', { naosei: 'Não sabe' }[l.perfil?.quantos] || l.perfil?.quantos || '', { attrs: 'maxlength="10"' })}
       ${orcCampo('Mora em', 'mktLdPf_cidade', l.perfil?.cidade || '', { attrs: 'maxlength="60"' })}
     </div>
+    ${l.roteiro ? `<div class="form-hint" style="margin-top:10px;">Atendimento: <b>${l.roteiro === 'nova' ? 'régua nova' : 'régua anterior'}</b>${[{ entsim: 'tem a entrada do boleto', entnao: 'não tem a entrada do boleto' }[l.perfil?.entrada], { orcsim: 'já fez outro orçamento', orcnao: 'não fez outro orçamento' }[l.perfil?.outroorc], l.querFazer ? 'tocou em Quero fazer' : ''].filter(Boolean).map(x => ' · ' + x).join('')}</div>` : ''}
     ${l.bloqueado ? `<div class="fx-aviso" style="margin-top:10px;">Contato bloqueado em <b>${new Date(l.bloqueado.em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</b>. As mensagens dele não chegam, e o sistema não manda nada para ele.</div>` : (l.etapa === 'perdido' || l.voltou) && l.motivoPerda ? `<div class="fx-aviso" style="margin-top:10px;">Motivo: ${escapeHtml(l.motivoPerda)}</div>` : ''}
     ${l.filtro?.r?.length ? `<div class="form-hint" style="margin-top:10px;">Respostas do filtro: <b>${l.filtro.r.map(x => escapeHtml((MKT_FILTRO_ROTULO[x.q] ? MKT_FILTRO_ROTULO[x.q] + ': ' : '') + x.t)).join(' · ')}</b></div>` : ''}
     ${l.retorno && l.etapa !== 'perdido' ? `<div class="fx-aviso" style="margin-top:10px;">${l.retorno.dito ? 'Pediu para falar depois' : 'Pediu para falar depois, sem dizer quando'}: chamar de novo em <b>${mktRetornoDia(l)}</b></div>` : ''}
