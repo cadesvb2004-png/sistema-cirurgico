@@ -124,6 +124,30 @@
     return por.length ? { cor: 'morno', por } : { cor: 'frio', por: [] };
   }
 
+  // Qualidade do lead (Dr. Cádes, 01/01/2027): excelente, bom ou ruim, pelo que ele já respondeu, nas duas réguas. À parte da cor, que continua como está.
+  // Pode pagar: Pix, cartão, ou boleto com a entrada mínima e nome limpo ou avalista (a régua anterior não pergunta a entrada). null: ainda não disse
+  function podePagar(l, conv) {
+    const p = l.perfil || {}, d = disse(l, conv), nova = novaPaga(l);
+    if (nova === false) return false;
+    if (d.nome === 'semavalista') return !!(d.paga || l.podePagar || l.pixCartaoEm);
+    if (nova || d.paga) return true;
+    if (p.entrada === 'entnao') return false;
+    const boleto = p.pagamento === 'boleto' || validas(conv).some(m => m.de === 'paciente' && m.botao === 'n|pgboleto');
+    return boleto && ['limpo', 'avalista'].includes(d.nome) && l.roteiro !== 'nova' ? true : null;
+  }
+  // ordem: 1 é o primeiro para ligar. Só pesquisando para no bom; quem toca em Quero fazer sobe para excelente
+  const QUALIDADES = [{ id: 'excelente', nome: 'Excelente' }, { id: 'bom', nome: 'Bom' }, { id: 'ruim', nome: 'Ruim' }];
+  function qualidadeDe(l, conv) {
+    const paga = podePagar(l, conv), prazo = l.perfil?.prazo;
+    if (paga === null || l.etapa === 'fechou') return null;
+    if (!paga) return { id: 'ruim', ordem: 9 };
+    const exame = !!l.temExame || ['pan', 'tomo'].includes(l.perfil?.exame);
+    const outro = l.perfil?.outroorc === 'orcsim' || (conv?.noite?.vistos || []).includes('pesqsim') || validas(conv).some(m => m.de === 'paciente' && m.botao === 'n|pesqsim');
+    if (l.querFazer || prazo === 'logo') return { id: 'excelente', ordem: 1 };
+    if (prazo === 'ummes') return exame || outro ? { id: 'excelente', ordem: 2 } : { id: 'bom', ordem: 3 };
+    return { id: 'bom', ordem: prazo !== 'pesquisa' ? 4 : exame || outro ? 5 : 6 }; // sem prazo ainda: bom, e muda quando ele responder
+  }
+
   // Sua vez: quem depende do doutor, na ordem em que ele deve atender. null: não depende dele agora. desde: quando começou a esperar
   const CORTESIA = /^((ok|okay|ta|bom|certo|beleza|blz|muito|obrigad[oa]|obg|valeu|sim|amem|de nada|dia|boa|tarde|noite|igualmente|combinado|perfeito|otimo|voce|vc|tambem|tamben|tbm|pra|para|doutor|dr) ?)*$/;
   const ENCERROU = ['n|fim', 'n|fimja', 'n|semint', 'n|encerraratend', 'n|desistir', 'seguir|nao', 'seguir|fim'];
@@ -186,5 +210,5 @@
   }
   // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
   const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
-  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, novaPaga, vezDe, gratisAte };
+  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, novaPaga, QUALIDADES, qualidadeDe, vezDe, gratisAte };
 });
