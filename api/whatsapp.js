@@ -2308,6 +2308,7 @@ async function receber(value) {
     const ck = `wa:conv:${digitos(wa)}`;
     const conv = (await ler(ck)) || { wa, fone: foneBonito(wa), nome: nomePerfil, msgs: [], criadoEm: Date.now() };
     if (conv.msgs.some(x => x.id === m.id)) continue; // a Meta às vezes reenvia
+    const qLida = conv.noite?.perfil?.q; // a pergunta que estava em aberto quando esta mensagem foi lida (gravarConvComMsg)
     conv.nome = nomePerfil || conv.nome;
     // Última vez que os dois lados conversaram (o que o sistema mandou sozinho não conta)
     const conversaram = Math.max(0, ...conv.msgs.filter(x => x.de === 'paciente' || !x.auto && x.status !== 'failed').map(x => x.em || 0));
@@ -2583,6 +2584,7 @@ async function receber(value) {
       if (perfil?.grava.quantos > 1) conv.noite.q = Number(perfil.grava.quantos); // vale para as próximas perguntas de preço
       if (['um', 'boca'].includes(perfil?.grava.implante)) delete conv.noite.q;
       if (perfil?.id === 'pfsimulacao') perfilCotou(conv.noite, quando); // primeiro orçamento: vale o que ele tocou
+      if (perfil?.grava?.quantos && !l.perfil?.implante && conv.noite?.perfil?.implante) perfil.grava.implante = conv.noite.perfil.implante; // dois toques ao mesmo tempo: a ficha tinha perdido esta resposta
       const linha = perfil && perfilNaFicha(l, perfil.grava);
       if (linha) hist(l, linha);
       if (perfil?.partes?.length && /^n\|pesq(sim|nao)$/.test(msgNova.botao || '')) hist(l, `Está só pesquisando e ${msgNova.botao === 'n|pesqsim' ? 'já' : 'ainda não'} fez outro orçamento. O sistema mandou o nosso`);
@@ -2697,7 +2699,7 @@ async function receber(value) {
       else if (arquivado || l.voltou) l.voltou = { em: quando, motivo: dePerdido.motivo };
     }
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
-    await gravarConvComMsg(ck, conv, m.id, quando);
+    await gravarConvComMsg(ck, conv, m.id, quando, qLida);
     await metaAvisar(l);
     if (m.type === 'text') await guardarDadosPaciente(ck, l.id, avisos).catch(e => console.error('dados', e.message));
     // As mensagens saem depois de responder à Meta: com a pausa entre elas, a Meta desistiria de esperar e mandaria tudo de novo
@@ -3197,12 +3199,13 @@ async function salvarPerfil(p) {
 
 // Junta a mensagem recebida ao que está guardado agora (a conversa pode ter mudado desde a leitura)
 const jaSaudamos = c => (c?.msgs || []).some(m => m.de === 'clinica' && m.status !== 'failed') || Date.now() - (c?.noite?.saudou || 0) < SAUDOU_MS;
-async function gravarConvComMsg(ck, conv, msgId, quando) {
+async function gravarConvComMsg(ck, conv, msgId, quando, qLida) {
   const nova = conv.msgs.find(x => x.id === msgId);
   await gravar(naoLidaChave(conv.wa || ck.slice(8), quando, msgId), 1, quando).catch(e => console.error('nao lida', e.message)); // antes da conversa: quem está com ela aberta já apaga a linha ao ler
   await mudarConv(ck, d => {
     if (!d) return conv;
     if (d.msgs?.some(x => x.id === msgId)) return false;
+    const perfilJa = d.noite?.perfil;
     d.nome = conv.nome; if (conv.leadId) d.leadId = conv.leadId;
     if (conv.filtro) d.filtro = conv.filtro;
     if (conv.recomeco) d.recomeco = conv.recomeco;
@@ -3212,6 +3215,8 @@ async function gravarConvComMsg(ck, conv, msgId, quando) {
       d.noite = { ...lida, ...d.noite, ...(lida.manual ? { manual: lida.manual } : {}), vistos: [...new Set([...(d.noite.vistos || []), ...(lida.vistos || [])])] };
     } else if (conv.noite?.trocou === quando) d.noite = conv.noite; // mudou de tratamento: os preços do anterior podem sair de novo
     else if (conv.noite) d.noite = { ...conv.noite, vistos: [...new Set([...(d.noite?.vistos || []), ...conv.noite.vistos])] };
+    // Dois toques ao mesmo tempo ("Mais de um implante" e "Tenho interesse"): o outro já respondeu a pergunta e este não mexeu nela. Não volta atrás (01/01/2027)
+    if (qLida && perfilJa && perfilJa.q !== qLida && conv.noite?.perfil?.q === qLida && d.noite !== conv.noite) d.noite.perfil = perfilJa;
     d.msgs = [...(d.msgs || []), nova].sort((a, b) => a.em - b.em).slice(-MAX_MSGS);
     d.ultimaEm = Math.max(d.ultimaEm || 0, quando); d.ultimaRecebidaEm = Math.max(d.ultimaRecebidaEm || 0, quando);
     d.naoLidas = (d.naoLidas || 0) + 1; marcarLidasAte(d, quando);
