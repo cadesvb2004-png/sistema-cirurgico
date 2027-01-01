@@ -223,7 +223,7 @@
       "id": "pgpix", "chave": "pgpix0101",
       "titulo": "Forma de pagamento: escolheu à vista no Pix",
       "opcoes": ["ligsim", "ligmsg", "lignao"],
-      "texto": "Ótimo! O Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
+      "texto": "Ótimo! O dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
     },
     {
       "id": "proximos", "rotulos": {"duvida": "Falar com o doutor", "fimja": "Encerrar"},
@@ -248,22 +248,22 @@
       "titulo": "Quero agendar: já viu os próximos passos",
       "texto": "Ótimo! Para marcar, precisamos de um raio-X panorâmico da boca toda. Você já tem?"
     },
-    {"id": "pgcartao", "chave": "pgcartao0101", "titulo": "Forma de pagamento: escolheu o cartão (as parcelas do orçamento dele vão antes, na mesma mensagem)", "opcoes": ["ligsim", "ligmsg", "lignao"], "texto": "Ótimo! O Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"},
+    {"id": "pgcartao", "chave": "pgcartao0101", "titulo": "Forma de pagamento: escolheu o cartão (as parcelas do orçamento dele vão antes, na mesma mensagem)", "opcoes": ["ligsim", "ligmsg", "lignao"], "texto": "Ótimo! O dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"},
     {"id": "cartaoparcelas", "titulo": "Escolheu o cartão: todas as parcelas do orçamento dele (vai junto da mensagem acima)", "texto": "No cartão de crédito, {oque} assim:\n{lista}\n\nSe você quiser dar uma entrada no Pix para diminuir as parcelas, também é possível"},
     {"id": "pgboleto", "chave": "pgboleto3112b", "titulo": "Forma de pagamento: escolheu o boleto (pergunta da restrição)", "opcoes": ["comrestricao", "semrestricao"], "texto": "Antes, preciso saber de uma coisa: você tem algum tipo de restrição em seu CPF?"},
-    {"id": "pgboletook", "chave": "pgboletook0101", "titulo": "Boleto depois do orçamento: não tem restrição (os valores do boleto vão antes, na mesma mensagem)", "opcoes": ["ligsim", "ligmsg", "lignao"], "texto": "Ótimo! O Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"},
+    {"id": "pgboletook", "chave": "pgboletook0101", "titulo": "Boleto depois do orçamento: não tem restrição (os valores do boleto vão antes, na mesma mensagem)", "opcoes": ["ligsim", "ligmsg", "lignao"], "texto": "Ótimo! O dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"},
     {"id": "boletoparcelas", "titulo": "Boleto, depois da resposta da restrição ou do avalista: entrada e parcelas do orçamento dele", "texto": "No boleto, {oque} assim:\nEntrada de {bentrada} + {bparcelas}"},
     {
       "id": "pgavalista", "chave": "pgavalista0101",
       "titulo": "Boleto depois do orçamento: tem avalista com o nome limpo",
       "opcoes": ["ligsim", "ligmsg", "lignao"],
-      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nO Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
+      "texto": "Dá para fazer sim no boleto, se o avalista também não tiver restrição no nome\n\nO dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
     },
     {
       "id": "pgposso", "chave": "pgposso0101",
       "titulo": "Boleto depois do orçamento: sem avalista, mas pode pagar no Pix ou no cartão de terceiros",
       "opcoes": ["ligsim", "ligmsg", "lignao"],
-      "texto": "Ótimo! O Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
+      "texto": "Ótimo! O dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
     },
     {
       "id": "semavalistaprotocolo",
@@ -1310,7 +1310,7 @@
     {
       "id": "ligconvite",
       "titulo": "Régua nova: logo abaixo do preço, o convite para a ligação (na régua anterior, ele vem depois da forma de pagamento)",
-      "texto": "O Dr. Cádes pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
+      "texto": "O dentista especialista pode te ligar para explicar o seu tratamento e tirar as suas dúvidas, sem compromisso. Você aceita?"
     },
     {
       "id": "lighora",
@@ -1320,7 +1320,7 @@
     {
       "id": "ligok",
       "titulo": "Nas duas réguas: escolheu o horário da ligação (seu celular avisa)",
-      "texto": "Combinado{nome}! O Dr. Cádes vai te ligar {quando}\n\nA ligação vem deste mesmo número do WhatsApp"
+      "texto": "Combinado{nome}! O dentista especialista vai te ligar {quando}\n\nA ligação vem deste mesmo número do WhatsApp"
     },
     {
       "id": "ligmsg",
