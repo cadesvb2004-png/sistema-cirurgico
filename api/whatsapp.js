@@ -1236,7 +1236,7 @@ async function tarefasGuardar(agora) {
   const rows = await supa(`/images?select=data,created_at&key=like.${encodeURIComponent('tarefa:')}%25&created_at=gt.${agora}&created_at=lt.${agora + 366 * DIA}&limit=200`) || [];
   let n = 0;
   for (const t of rows.map(r => parse(r.data))) {
-    if (t?.st !== 'agendada' || t.tipo !== 'mensagem' || t.sistema || !t.leadId) continue;
+    if (t?.st !== 'agendada' || t.tipo !== 'mensagem' && !t.acao || t.sistema || !t.leadId) continue;
     const l = await ler(`lead:${t.leadId}`);
     if (!l || l.pid || l.retorno && !l.retorno.avisado) continue;
     l.retorno = { em: t.em, dito: true, tarefa: t.id, ...(t.sempre ? { sempre: true } : {}) };
@@ -1351,12 +1351,13 @@ async function tarefaCumprir(t, versao, agora, forcar) {
   const atual = t.leadId && await ler(`lead:${t.leadId}`);
   if (atual) {
     if (atual.retorno?.tarefa === t.id) atual.retorno.avisado = agora;
+    if (atual.acao?.id === t.id) { if (fim.st === 'enviada') { atual.acao.saiu = Date.now(); delete atual.acao.parou; } else if (fim.st === 'cancelada') delete atual.acao; else if (fim.porque) atual.acao.parou = fim.porque; }
     hist(atual, fim.st === 'cancelada' ? `Mensagem agendada não foi necessária: ${fim.porque}` : fim.st === 'enviada' ? 'Tarefa cumprida: mensagem enviada pelo sistema' : fim.st === 'lembrada' ? `Lembrete: ${t.texto}` : `Tarefa não enviada: ${fim.porque}`);
     await gravar(`lead:${atual.id}`, atual, atual.criadoEmMs);
   }
   if (!['enviada', 'cancelada'].includes(fim.st) && !forcar) {
     const nome = l?.nome || conv?.nome || foneBonito(t.wa);
-    await avisarAparelhos({ naTela: true, titulo: (fim.st === 'lembrada' ? '⏰ Lembrete: ' : '⚠️ Tarefa não enviada: ') + nome, texto: fim.st === 'lembrada' ? t.texto : fim.porque + ' Abra a conversa para decidir.', wa: t.wa, tag: `wa-${t.wa}-tarefa-${t.id}`, grupo: 'wa-' + t.wa }).catch(e => console.error('push', e.message));
+    await avisarAparelhos({ naTela: true, titulo: (t.acao === 'ligar' && fim.st === 'lembrada' ? '📞 Ligar de novo: ' : fim.st === 'lembrada' ? '⏰ Lembrete: ' : '⚠️ Tarefa não enviada: ') + nome, texto: fim.st === 'lembrada' ? t.texto : fim.porque + (t.acao ? ' Abra o Follow-up para decidir.' : ' Abra a conversa para decidir.'), wa: t.acao ? 'vez' : t.wa, tag: `wa-${t.wa}-tarefa-${t.id}`, grupo: 'wa-' + t.wa }).catch(e => console.error('push', e.message));
   }
   await avisarTelas([t.wa]);
   return nova;
@@ -1367,7 +1368,35 @@ async function tarefaModelos() {
   const todos = [...CHAMAR, { ...AUTO_PADRAO.retorno, id: 'retorno', titulo: 'Voltar a falar' }, ...AUTO_PADRAO.modelos.filter(m => m.id === 'm6').map(m => ({ ...m, titulo: 'Encerrar atendimento' }))];
   return { recado: ok(RECADO), modelos: todos.map(m => { const x = ok(m) || !m.antes ? m : { ...m, ...m.antes }; return { id: m.id, titulo: m.titulo, nome: x.nome, texto: x.texto, botoes: m.botoes, ok: ok(x) }; }) };
 }
-async function tarefaPedido(b) {
+// Depois da ligação (aba Follow-up, sua-vez.js): guarda o que a pessoa falou e a próxima ação, tudo de uma vez.
+// b: { leadId, wa, falou, acao: 'ligar' | 'zap' | 'fim', em, texto, nome, pago, motivo }. A ação marcada é uma tarefa como as ditadas, com acao: avisa o celular ou manda o WhatsApp.
+// Vale também como dia combinado (l.retorno), então nenhuma mensagem automática sai antes
+async function followPedido(b) {
+  const agora = Date.now(), leadId = String(b.leadId || ''), l = leadId && await ler(`lead:${leadId}`), falou = String(b.falou || '').trim().slice(0, 1500), texto = String(b.texto || '').trim();
+  if (!l) throw new Error('Lead não encontrado');
+  if (!['ligar', 'zap', 'fim'].includes(b.acao)) throw new Error('Escolha a próxima ação');
+  const motivo = String(b.motivo || '').replace(/\s+/g, ' ').trim().slice(0, 150);
+  if (b.acao === 'fim' && !motivo) throw new Error('Escolha o motivo');
+  let t = null;
+  if (b.acao !== 'fim') ({ tarefa: t } = await tarefaPedido({ criar: { leadId, tipo: b.acao === 'zap' ? 'mensagem' : 'lembrete', wa: b.wa, em: b.em, nome: b.nome, pago: b.pago, texto: b.acao === 'zap' ? texto : falou ? `Na última ligação: ${falou}` : 'Você marcou para ligar hoje' } }, b.acao));
+  if (l.acao?.id) await followFechar(l.acao.id);
+  const x = await ler(`lead:${leadId}`), quando = t && new Date(t.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
+  const a = b.acao === 'fim' ? `Encerrado: ${motivo}` : `${b.acao === 'ligar' ? 'Ligar de novo' : 'Mandar WhatsApp'} em ${quando}`;
+  (x.follow = x.follow || []).push({ em: agora, f: falou, a });
+  hist(x, `Follow-up: ${falou ? `"${falou.slice(0, 300)}". ` : ''}${a}`);
+  x.vezEm = agora; // já foi atendida: só volta para "Esperando sua resposta" se acontecer algo novo
+  if (t) x.acao = { t: b.acao, em: t.em, id: t.id, desde: agora, ...(b.acao === 'zap' ? { texto: t.texto, ...(tarefaVia(await ler(`wa:conv:${t.wa}`), t.em) === 'paga' && !t.pago ? { avisa: true } : {}) } : {}) };
+  else { delete x.acao; delete x.faseMao; delete x.retorno; x.motivoPerda = motivo; setEtapa(x, 'perdido', `Perdido: ${motivo}. Conversa arquivada`); x.arquivadoEm = x.etapaEm; }
+  await gravar(`lead:${leadId}`, x, x.criadoEmMs);
+  return { lead: x };
+}
+// A ação anterior foi resolvida: se ainda não chegou a hora, é cancelada; se já chegou, sai dos lembretes da conversa
+async function followFechar(id) {
+  if (await tarefaCancelar(id)) return;
+  const x = await tarefaLer(id);
+  if (x?.t && !x.t.visto && x.t.st !== 'rodando') await tarefaMudar(x.t.id, x.versao, { ...x.t, visto: Date.now() }, x.versao);
+}
+async function tarefaPedido(b, acao) {
   const agora = Date.now();
   if (b.modelos) return tarefaModelos();
   if (b.interpretar) {
@@ -1383,7 +1412,7 @@ async function tarefaPedido(b) {
     if (!conv) throw new Error('Conversa não encontrada');
     const escolhido = b.criar.tipo !== 'lembrete' && b.criar.modelo ? (await tarefaModelos()).modelos.find(m => m.id === b.criar.modelo) : null;
     if (b.criar.tipo !== 'lembrete' && b.criar.modelo && !escolhido?.ok) throw new Error('Este modelo não está aprovado na Meta agora. Escolha outro');
-    const l = conv.leadId ? await ler(`lead:${conv.leadId}`) : null, t = { id: uid(), ...tarefaNova(b.criar, conv, l, agora, escolhido), ...(b.criar.sistema ? { sistema: String(b.criar.sistema).slice(0, 20) } : {}) };
+    const dono = acao && b.criar.leadId || conv.leadId, l = dono ? await ler(`lead:${dono}`) : null, t = { id: uid(), ...tarefaNova(b.criar, conv, l, agora, escolhido), ...(b.criar.sistema ? { sistema: String(b.criar.sistema).slice(0, 20) } : {}), ...(acao ? { acao } : {}) };
     t.wa = digitos(b.criar.wa);
     if (b.criar.trocar && !await tarefaCancelar(b.criar.trocar)) throw new Error('A tarefa antiga já foi cumprida ou cancelada');
     if (t.sistema) t.id = t.sistema + t.wa; // uma por conversa: a nova fica no lugar da anterior
@@ -1392,8 +1421,8 @@ async function tarefaPedido(b) {
     const atual = l && await ler(`lead:${l.id}`);
     if (atual) {
       // A mensagem do doutor vale no lugar do "oi" automático do dia combinado (lib/retorno.js): a pessoa não recebe as duas
-      if (t.tipo === 'mensagem' && !atual.pid) atual.retorno = { em: t.em, dito: true, tarefa: t.id, ...(t.sempre ? { sempre: true } : {}), ...(atual.retorno && !atual.retorno.avisado && !atual.retorno.tarefa ? { antes: atual.retorno } : {}) };
-      hist(atual, `Tarefa criada (${t.tipo}) para ${new Date(t.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}`);
+      if ((t.tipo === 'mensagem' || t.acao) && !atual.pid) atual.retorno = { em: t.em, dito: true, tarefa: t.id, ...(t.sempre ? { sempre: true } : {}), ...(atual.retorno && !atual.retorno.avisado && !atual.retorno.tarefa ? { antes: atual.retorno } : {}) };
+      if (!t.acao) hist(atual, `Tarefa criada (${t.tipo}) para ${new Date(t.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}`);
       await gravar(`lead:${atual.id}`, atual, atual.criadoEmMs);
     }
     return { tarefa: t };
@@ -1401,7 +1430,7 @@ async function tarefaPedido(b) {
   if (b.cancelar) { if (!await tarefaCancelar(b.cancelar)) throw new Error('Esta tarefa já foi cumprida ou cancelada'); return {}; }
   const id = b.enviarJa || b.visto, x = id && await tarefaLer(id);
   if (!x?.t) throw new Error('Tarefa não encontrada');
-  if (b.visto) { await tarefaMudar(x.t.id, x.versao, { ...x.t, visto: agora }, x.versao); return {}; }
+  if (b.visto) { await tarefaMudar(x.t.id, x.versao, { ...x.t, visto: agora }, x.versao); if (x.t.acao) await followLimpar(x.t); return {}; }
   if (!['parada', 'falhou'].includes(x.t.st) || x.t.tipo !== 'mensagem') throw new Error('Esta tarefa já foi resolvida');
   const t = await tarefaCumprir({ ...x.t, porque: undefined, pago: x.t.pago || b.pago === true }, x.versao, agora, true);
   if (t?.st !== 'enviada') throw new Error(t?.porque || 'A tarefa já está sendo enviada');
@@ -1416,12 +1445,20 @@ async function panDepois(ck) {
   const x = await ler(`lead:${l.id}`);
   if (x) { paraContatar(x); await gravar(`lead:${x.id}`, x, x.criadoEmMs); }
 }
+// Tocou em "Feito" na conversa: a ação do Follow-up está resolvida
+async function followLimpar(t) {
+  const l = t.leadId && await ler(`lead:${t.leadId}`);
+  if (l?.acao?.id !== t.id) return;
+  delete l.acao; l.vezEm = Date.now();
+  await gravar(`lead:${l.id}`, l, l.criadoEmMs);
+}
 async function tarefaCancelar(id) {
   const x = await tarefaLer(id);
   if (x?.t?.st !== 'agendada' || !await tarefaMudar(x.t.id, x.versao, { ...x.t, st: 'cancelada', fimEm: Date.now() }, TAREFA_FIM)) return false;
   const l = x.t.leadId && await ler(`lead:${x.t.leadId}`);
   if (l) {
     if (l.retorno?.tarefa === x.t.id) { if (l.retorno.antes?.em > Date.now()) l.retorno = l.retorno.antes; else delete l.retorno; }
+    if (l.acao?.id === x.t.id) delete l.acao;
     hist(l, 'Tarefa cancelada');
     await gravar(`lead:${l.id}`, l, l.criadoEmMs);
   }
@@ -3562,6 +3599,11 @@ module.exports = async (req, res) => {
         if (!achou) return res.status(404).json({ erro: 'Mensagem não encontrada' });
         await avisarTelas([d]);
         return res.status(200).json({ ok: true });
+      }
+      if (b.follow) {
+        const x = await followPedido(b.follow);
+        await avisarTelas([digitos(b.follow.wa)]);
+        return res.status(200).json({ ok: true, ...x });
       }
       if (b.tarefa) {
         const x = await tarefaPedido(b.tarefa), wa = digitos(b.tarefa.interpretar ? '' : b.tarefa.wa || b.tarefa.criar?.wa);
