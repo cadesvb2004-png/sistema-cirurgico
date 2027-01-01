@@ -38,7 +38,7 @@
     const t = tarefas.filter(x => x.id !== l.acao?.id).sort((x, y) => x.em - y.em)[0];
     if (t) return { grupo: no(t.em), ordem: 0, desde: t.em, t };
     const fase = Fases.faseDe(l, conv), q = Fases.qualidadeDe(l, conv);
-    const ligar = ['novo', 'valor', 'conversando'].includes(fase) && !l.pid && !l.voltou && !(l.retorno?.em > agora && !l.retorno.avisado) && Fases.viuValor(l, conv);
+    const ligar = ['novo', 'conversando'].includes(fase) && !l.pid && !l.voltou && !(l.retorno?.em > agora && !l.retorno.avisado) && Fases.temOrcamento(l, conv);
     if (!v && !ligar) return null;
     if (q) return q.id === 'ruim' ? null : { grupo: q.id, ordem: q.ordem, desde: -(conv?.ultimaRecebidaEm || 0), v }; // dentro da mesma ordem, quem falou por último
     return v ? { grupo: 'out', ordem: v.ordem, desde: v.desde, v } : null;

@@ -22587,7 +22587,7 @@ const mkt = { leads: [], carregado: false, cfg: null, aba: 'vez', busca: '', per
 
 // Etapa que esta tela não conhece (aba aberta antes de uma atualização) mostra o próprio nome, nunca "Novo contato"
 const mktEtapa = id => MKT_ETAPAS.find(e => e.id === id) || (id ? { id, nome: String(id).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), temp: 'morno' } : MKT_ETAPAS[0]);
-// O que o doutor vê (fases.js, 28/12/2026): uma etapa, das 10, uma cor e até duas etiquetas. As etapas de MKT_ETAPAS continuam por dentro, comandando o automático e a régua
+// O que o doutor vê (fases.js, 28/12/2026): uma etapa, das 9, uma cor e até duas etiquetas. As etapas de MKT_ETAPAS continuam por dentro, comandando o automático e a régua
 let _mktConvIdx = null;
 function mktConvDe(l) {
   const t = mktWa.convs;
@@ -22608,6 +22608,7 @@ const mktTemp = l => MKT_TEMP[mktVer(l).cor];
 // Etiquetas da lista de contatos (Dr. Cádes, 31/12/2026), sempre nesta ordem: o que quer, exame, quando, pagamento e, só no boleto, a restrição.
 // Quem tem avalista leva só "Tem avalista": já diz que é boleto e que há restrição. Saem do que o lead tocou ou disse e do que está na ficha
 const MKT_ETQ = {
+  semorc: ['Sem orçamento', '#5d4037'],
   um: ['1 implante', '#455a64'], boca: ['Protocolo', '#455a64'],
   exame: ['Já tem exame', '#1b5e20'],
   logo: ['O quanto antes', '#c2185b'], ummes: ['Até 1 mês', '#b45309'], pesquisa: ['Pesquisando', '#6b6560'],
@@ -22623,12 +22624,12 @@ function mktEtqQuantos(p, c) {
 const MKT_QUAL = { excelente: 'background:#1b7a3d', bom: 'background:#ffd43b;color:#3d2f00', ruim: 'background:#111' };
 const mktQualNome = id => Fases.QUALIDADES.find(x => x.id === id)?.nome || '';
 // As mesmas etiquetas no filtro das Conversas (Dr. Cádes, 01/01/2027)
-const MKT_ETQ_FILTRO = { etq_um: '1 implante', etq_mais: 'Mais de um implante', etq_boca: 'Protocolo', etq_pesquisa: 'Só pesquisando', etq_ummes: 'Até 1 mês', etq_logo: 'Quero fazer o quanto antes', etq_pix: 'Pix', etq_cartao: 'Cartão', etq_boletolimpo: 'Boleto sem restrição', etq_avalista: 'Tem avalista' };
+const MKT_ETQ_FILTRO = { etq_semorc: 'Sem orçamento', etq_um: '1 implante', etq_mais: 'Mais de um implante', etq_boca: 'Protocolo', etq_pesquisa: 'Só pesquisando', etq_ummes: 'Até 1 mês', etq_logo: 'Quero fazer o quanto antes', etq_pix: 'Pix', etq_cartao: 'Cartão', etq_boletolimpo: 'Boleto sem restrição', etq_avalista: 'Tem avalista' };
 function mktEtqsLista(l, c) {
   const p = l.perfil || {}, d = Fases.disse(l, c), nome = d.nome === 'limpo' ? '' : d.nome;
   const paga = p.pagamento || (['pix', 'cartao'].includes(d.paga) ? d.paga : '');
   const pagar = ['pix', 'cartao'].includes(paga) ? [paga] : nome === 'avalista' ? ['avalista'] : [paga, nome];
-  const ids = [p.implante, l.temExame || ['pan', 'tomo'].includes(p.exame) ? 'exame' : '', p.prazo, ...pagar];
+  const ids = [Fases.semOrcamento(l, c) ? 'semorc' : '', p.implante, l.temExame || ['pan', 'tomo'].includes(p.exame) ? 'exame' : '', p.prazo, ...pagar];
   return {
     etqs: ids.map(x => ['mais', 'alguns'].includes(x) ? mktEtqQuantos(p, c) : MKT_ETQ[x]).filter(Boolean),
     filtros: [...ids, paga === 'boleto' && d.nome === 'limpo' ? 'boletolimpo' : ''].map(x => 'etq_' + (x === 'alguns' ? 'mais' : x)).filter(x => x in MKT_ETQ_FILTRO)
@@ -22756,7 +22757,7 @@ function mktMarcarEtiquetas(l, ids) {
   }
   return mudou;
 }
-// Etapa escolhida à mão, entre as 10. As quatro primeiras saem da conversa: a escolha vale até a conversa andar para outra (l.faseMao)
+// Etapa escolhida à mão, entre as 9. As três primeiras saem da conversa: a escolha vale até a conversa andar para outra (l.faseMao)
 const MKT_FASE_ETAPA = { raiox: 'pan_solicitada', agendado: 'agendado', compareceu: 'pensando', faltou: 'faltou', fechou: 'fechou' };
 function mktSetFase(l, fase) {
   const c = mktConvDe(l);
@@ -22921,7 +22922,7 @@ function mktNaoCabe(l, quando) {
   if (ac?.ate > agora) return `Disse que volta a falar. Espere até ${new Date(ac.ate).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Sao_Paulo' })}`;
   if (ult?.de === 'paciente') return 'Escreveu por último: responda pela conversa';
   if (ult && ult.em > (quando || 0)) return 'Vocês já conversaram depois que esta mensagem foi marcada';
-  if (['semresposta', 'novo', 'conversando', 'valor', 'raiox'].includes(mktVer(l).fase)) return 'O lembrete deste contato já sai sozinho pelas réguas';
+  if (['semresposta', 'novo', 'conversando', 'raiox'].includes(mktVer(l).fase)) return 'O lembrete deste contato já sai sozinho pelas réguas';
   return '';
 }
 const _mktInsiste = {};

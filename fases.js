@@ -1,15 +1,15 @@
-// Separação dos leads (Dr. Cádes, 28/12/2026; Sem resposta, Novo e Conversando desde 31/12/2026): 10 etapas, a cor (quente, morno, frio) e a lista "Sua vez". Só lógica, sem rede.
+// Separação dos leads (Dr. Cádes, 28/12/2026; Sem resposta, Novo e Conversando desde 31/12/2026): 9 etapas, a cor (quente, morno, frio) e a lista "Sua vez". Só lógica, sem rede.
 // A mesma regra vale na tela (window.Fases) e no servidor (require). Nada daqui é gravado: sai do lead e da conversa toda vez.
-// l.etapa continua por dentro, porque é ela que comanda o automático e os lembretes (api/whatsapp.js); aqui ela vira uma das 10 etapas que o doutor vê.
+// l.etapa continua por dentro, porque é ela que comanda o automático e os lembretes (api/whatsapp.js); aqui ela vira uma das 9 etapas que o doutor vê.
 // l.faseMao = { id, nat, v: 2 }: etapa escolhida à mão. Vale até a conversa andar sozinha para outra (nat = a que o sistema via quando ele escolheu).
 //   Sem o v: escolhida antes de 31/12/2026, quando 'novo' era quem não respondeu e 'conversando' era quem respondeu (faseMaoDe traduz).
+// "Recebeu o valor" deixou de ser etapa em 01/01/2027 (Dr. Cádes, 18h27): quase todos recebem. Ficou o contrário, a etiqueta "Sem orçamento" (semOrcamento). Escolhas antigas à mão valem como Novo.
 // l.vezEm: quando ele tocou em "Feito" na lista. Só volta para a lista se acontecer algo novo depois.
 (function (raiz, f) { const x = f(); if (typeof module === 'object' && module.exports) module.exports = x; else raiz.Fases = x; })(typeof self !== 'undefined' ? self : this, function () {
   const H = 3600000, DIA = 24 * H;
   const FASES = [
     { id: 'semresposta', nome: 'Sem resposta', quem: 'Só mandou a mensagem do anúncio' },
-    { id: 'novo', nome: 'Novo', quem: 'Respondeu ao automático, ainda não viu o valor' },
-    { id: 'valor', nome: 'Recebeu o valor', quem: 'Viu o valor pelo automático' },
+    { id: 'novo', nome: 'Novo', quem: 'Respondeu ao automático, ainda não falou com você' },
     { id: 'conversando', nome: 'Conversando', quem: 'Você já falou com ele' },
     { id: 'raiox', nome: 'Fazendo o raio-X', quem: 'Recebeu o pedido do exame' },
     { id: 'agendado', nome: 'Agendado', quem: 'Tem dia e hora' },
@@ -26,6 +26,11 @@
   // Valor do tratamento em alguma mensagem nossa. Fora: o raio-X (R$ 85)
   const valores = t => [...String(t || '').matchAll(/R\$\s?(\d{1,3}(?:\.\d{3})+|\d+)/g)].map(x => Number(x[1].replace(/\./g, '')));
   const viuValor = (l, conv) => !!(l.orcEnviadoEm || l.orcAvulso?.enviado || ['negociacao', 'proposta'].includes(l.etapa)) || validas(conv).some(m => m.de === 'clinica' && (conv.noite?.nova ? m.noite === 'pfsimulacao' : valores(m.texto).some(v => v > 120))); // régua nova: a entrada mínima aparece na pergunta, antes do preço
+  // Orçamento feito à mão pelo doutor: um valor escrito, ou um arquivo com orçamento no nome ou na legenda. Por áudio não dá para saber
+  const orcMao = m => humana(m) && (m.tipo === 'document' && /or[cç]amento/i.test(`${m.midia?.nome || ''} ${m.texto || ''}`) || valores(m.texto).some(v => v > 120) || /\b\d{1,2} ?x (de )?(R\$ ?)?\d/i.test(m.texto || ''));
+  const temOrcamento = (l, conv) => viuValor(l, conv) || validas(conv).some(orcMao);
+  // Sem orçamento: ainda não sabe quanto custa, nem pelo automático nem pelo doutor. Não vale para quem saiu do funil ou já é paciente
+  const semOrcamento = (l, conv) => !l.pid && !['perdido', 'fechou', 'compareceu'].includes(faseDe(l, conv)) && !temOrcamento(l, conv);
   function falou(l, conv) {
     const m = validas(conv), i = m.findIndex(x => x.de === 'clinica');
     if (!m.length) return !['novo', 'sem_resposta'].includes(l.etapa);
@@ -40,14 +45,15 @@
   }
   // A etapa que sai da conversa, sem olhar o que foi escolhido à mão
   // l.voltou: estava em Perdido e escreveu de novo. Por dentro a conversa anda (andando), mas para o doutor continua Perdido
-  const andando = (l, conv) => FIXAS[l.etapa] || (doutorAtendeu(l, conv) ? 'conversando' : viuValor(l, conv) ? 'valor' : falou(l, conv) ? 'novo' : 'semresposta');
+  const andando = (l, conv) => FIXAS[l.etapa] || (doutorAtendeu(l, conv) ? 'conversando' : falou(l, conv) ? 'novo' : 'semresposta');
   const natural = (l, conv) => l.voltou ? 'perdido' : andando(l, conv);
-  const ANTES = { novo: ['semresposta'], conversando: ['novo', 'conversando'], valor: ['valor', 'conversando'] };
+  const ANTES = { novo: ['semresposta'], conversando: ['novo', 'conversando'], valor: ['novo', 'conversando'] };
   function faseMaoDe(l, n) {
     const f = l.faseMao;
     if (!f) return '';
-    if (f.v) return f.nat === n ? f.id : '';
-    return (ANTES[f.nat] || [f.nat]).includes(n) ? f.id === 'novo' ? 'semresposta' : f.id : '';
+    const hoje = id => id === 'valor' ? 'novo' : id;
+    if (f.v) return hoje(f.nat) === n ? hoje(f.id) : '';
+    return (ANTES[f.nat] || [f.nat]).includes(n) ? f.id === 'novo' ? 'semresposta' : hoje(f.id) : '';
   }
   function faseDe(l, conv) { const n = natural(l, conv), f = faseMaoDe(l, n); return FASES.some(x => x.id === f) ? f : n; }
   const nomeFase = id => FASES.find(f => f.id === id)?.nome || id;
@@ -172,7 +178,7 @@
       return vez(1, 'Escreveu e está sem resposta', ult.em);
     // 2. Fez uma proposta de valor
     const prop = ms(l.contraproposta?.em) || (l.etapa === 'proposta' ? l.etapaEm || dele : 0);
-    if (['novo', 'valor', 'conversando'].includes(fase) && (l.etapa === 'proposta' || DOUTOR.includes(nossa?.noite)) && novo(prop || dele))
+    if (['novo', 'conversando'].includes(fase) && (l.etapa === 'proposta' || DOUTOR.includes(nossa?.noite)) && novo(prop || dele))
       return vez(2, l.contraproposta?.texto ? 'Fez uma proposta: ' + l.contraproposta.texto : 'Espera a sua resposta sobre o valor', prop || dele);
     // 3. Mandou o exame, ou é boca toda: espera o orçamento do doutor
     const exame = Math.max(0, ...msgs.filter(m => m.de === 'paciente' && m.exame === 'exame').map(m => m.em));
@@ -184,7 +190,7 @@
     if (nossa?.noite === 'dadosplano' && !l.pan?.enviadoEm && novo(dele)) return vez(3, 'Espera o pedido do raio-X assinado', dele);
     // 4. Quer agendar
     const quis = Math.max(ms(l.sinais?.quis), ms(l.sinais?.agendou));
-    if (['novo', 'conversando', 'valor', 'raiox'].includes(fase) && quis && novo(quis) && (l.temExame || l.agendou)) return vez(4, l.reserva?.d ? 'Escolheu a data ' + l.reserva.d.split('-').reverse().slice(0, 2).join('/') : l.temExame ? 'Quer agendar e já tem exame' : 'Quer agendar', quis);
+    if (['novo', 'conversando', 'raiox'].includes(fase) && quis && novo(quis) && (l.temExame || l.agendou)) return vez(4, l.reserva?.d ? 'Escolheu a data ' + l.reserva.d.split('-').reverse().slice(0, 2).join('/') : l.temExame ? 'Quer agendar e já tem exame' : 'Quer agendar', quis);
     // Depois da avaliação
     if (fase === 'faltou' && agora - (l.etapaEm || agora) >= 2 * DIA && novo(l.etapaEm)) return vez(4, 'Faltou e não remarcou', l.etapaEm);
     if (fase === 'compareceu' && agora - (l.etapaEm || agora) >= 7 * DIA && novo(l.etapaEm)) return vez(4, 'Compareceu e ainda não fechou', l.etapaEm);
@@ -210,5 +216,5 @@
   }
   // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
   const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
-  return { FASES, FIXAS, viuValor, natural, faseDe, nomeFase, disse, calorDe, novaPaga, QUALIDADES, qualidadeDe, vezDe, gratisAte };
+  return { FASES, FIXAS, viuValor, temOrcamento, semOrcamento, natural, faseDe, nomeFase, disse, calorDe, novaPaga, QUALIDADES, qualidadeDe, vezDe, gratisAte };
 });
