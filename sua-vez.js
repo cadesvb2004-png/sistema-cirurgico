@@ -41,13 +41,13 @@ function svPorque(x) {
     return quando(SV_ACOES[x.a.t], x.a.em);
   }
   if (x.t) return x.t.porque ? { txt: 'Mensagem não enviada: ' + x.t.porque, atraso: true } : quando(x.t.tipo === 'mensagem' ? 'Mensagem agendada' : 'Lembrete', x.t.em);
-  return { txt: x.v ? `${x.v.motivo}, ${svEspera(x.v.desde)}` : `Recebeu o valor. Falou por último ${svEspera(x.c.ultimaRecebidaEm || x.l.criadoEmMs || Date.now())}`, atraso: false };
+  return { txt: x.v ? `${x.v.motivo}, ${svEspera(x.v.desde)}` : `Falou por último ${svEspera(x.c.ultimaRecebidaEm || x.l.criadoEmMs || Date.now())}`, atraso: false };
 }
 const svNome = x => (x.l && (fluxoNomeCurto(x.l.nome) || x.l.fone)) || (x.c || mktWa.convs.find(c => c.wa === x.t?.wa))?.nome || x.t?.nome || x.t?.wa || '';
 function svEtqs(x) {
   if (!x.l) return '';
   const q = SV_QUAL[Fases.qualidadeDe(x.l, x.c)?.id];
-  return `<span class="sv-etqs"><span class="sv-etq">${escapeHtml(Fases.nomeFase(x.ver.fase))}</span>${q ? `<span class="sv-etq" style="background:${q[1]};color:${q[2]}">${q[0]}</span>` : ''}</span>`;
+  return `<span class="sv-etqs">${x.ver.fase === 'novo' ? '' : `<span class="sv-etq">${escapeHtml(Fases.nomeFase(x.ver.fase))}</span>`}${Fases.semOrcamento(x.l, x.c) ? '<span class="sv-etq">Sem orçamento</span>' : ''}${q ? `<span class="sv-etq" style="background:${q[1]};color:${q[2]}">${q[0]}</span>` : ''}</span>`;
 }
 const svTrat = x => { const p = x.l.perfil || {}; return ['mais', 'alguns'].includes(p.implante) ? mktEtqQuantos(p, x.c)[0] : MKT_ETQ[p.implante]?.[0] || ''; };
 function svLinha(x) {
