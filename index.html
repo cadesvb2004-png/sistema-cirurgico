@@ -22853,7 +22853,8 @@ async function mktVincularAgendamento(a) {
   l.agendaId = a.id;
   if (a.pid) l.pid = a.pid;
   mktSetEtapa(l, 'agendado', `Avaliação agendada para ${formatDate(a.data)}${a.hora ? ' ' + a.hora : ''}`);
-  try { await MktDB.salvar(l); } catch (e) { toast('O lead não foi atualizado: ' + e.message, 'warning'); }
+  const depois = x.follow ? svAgendado(l, a) : null; // veio do Follow-up: guarda a anotação da ligação
+  try { await MktDB.salvar(l); await depois?.(); } catch (e) { toast('O lead não foi atualizado: ' + e.message, 'warning'); }
 }
 
 /* ---------- Régua ---------- */
@@ -23002,7 +23003,7 @@ function mktRender() {
   const nWa = mktWaAtiva() ? mktWa.convs.reduce((t, c) => t + (mktWaNaoLidas(c) ? 1 : 0), 0) : 0;
   if (mktWaAtiva()) mktNumeroIcone();
   const nVez = svLista().length;
-  const abas = [['vez', `Sua vez${nVez ? ` <b class="mkt-badge">${nVez}</b>` : ''}`], ['funil', 'Funil'], ['conversas', `Conversas${nWa ? ` <b class="mkt-badge">${nWa}</b>` : ''}`], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
+  const abas = [['vez', `Follow-up${nVez ? ` <b class="mkt-badge">${nVez}</b>` : ''}`], ['funil', 'Funil'], ['conversas', `Conversas${nWa ? ` <b class="mkt-badge">${nWa}</b>` : ''}`], ['enviar', `Enviar hoje${n ? ` <b class="mkt-badge">${n}</b>` : ''}`], ['links', 'Links e QR'], ['regua', 'Régua'], ['relatorio', 'Relatório']];
   const corpo = { vez: svHtml, funil: mktHtmlFunil, conversas: mktHtmlConversas, enviar: mktHtmlEnviar, links: mktHtmlLinks, regua: mktHtmlRegua, relatorio: mktHtmlRelatorio }[mkt.aba] || mktHtmlFunil;
   const scroll = el.querySelector('.mkt-board')?.scrollLeft || 0;
   const rolagem = mktWaGuardarRolagem();
@@ -25636,7 +25637,7 @@ async function mktAtualizarLeadsSilencioso() {
 }
 // Refaz a tela só se não atrapalhar quem está mexendo nela
 function mktRenderLivre() {
-  if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+  if (document.querySelector('.mkt-board .arrastando') || document.getElementById('mktLead') || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA' || mkt.aba === 'vez' && (document.activeElement?.tagName === 'SELECT' || document.querySelector('#svDitado #odTexto'))) return;
   mktRender();
 }
 // Com texto sendo digitado: só atualiza as mensagens, sem refazer a tela
@@ -25709,6 +25710,7 @@ function mktAgendaMudou() {
 <script src="/confirmacao.js"></script>
 <script src="/lib/retorno.js"></script>
 <script src="/fases.js"></script>
+<script src="/follow.js"></script>
 <script src="/sua-vez.js"></script>
 <script src="/corretor.js"></script>
 <script src="/orcamento-ditado.js"></script>
