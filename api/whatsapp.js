@@ -2084,7 +2084,7 @@ function novaNoLead(x, l, conv, aviso, dito, quando, msg) {
   const linha = perfilNaFicha(l, x.grava || {}), nv = conv.noite.nova;
   aviso.mudo = true;
   if (linha) hist(l, linha);
-  if (x.aviso) hist(l, 'Escreveu ou mandou áudio em vez de tocar: saiu o aviso da sirene e a pergunta que faltava');
+  if (x.aviso) hist(l, 'Escreveu, mandou áudio ou foto em vez de tocar: saiu o aviso da sirene');
   if (x.partes.length) conv.noite.vistos = [...new Set([...(conv.noite.vistos || []), x.id])];
   if (x.preco) hist(l, `Viu o preço ${{ pix: 'no Pix', cartao: 'no cartão', boleto: 'no boleto' }[nv.r.pag]}`);
   if (x.quer) { const t = `Quer fazer: ${novaResumo(nv)}`; l.querFazer = quando; hist(l, t); marcarAtendente(l); chamarAtendente(aviso, l, t); aviso.titulo = '✅ Quer fazer: ' + (l.nome || foneBonito(l.wa)); }
@@ -2094,8 +2094,7 @@ function novaNoLead(x, l, conv, aviso, dito, quando, msg) {
     conv.noite.manual = Date.now(); // daqui para a frente, só a clínica responde
   }
   if (x.arquivo && !nv.ruim) {
-    if (novaAberta(nv)) { aviso.mudo = false; aviso.texto = 'Mandou uma foto ou um arquivo no meio das perguntas'; }
-    else { hist(l, 'Mandou uma foto ou um arquivo depois do preço'); marcarAtendente(l); chamarAtendente(aviso, l, 'Mandou uma foto ou um arquivo. Veja se é o outro orçamento ou o exame'); }
+    hist(l, 'Mandou uma foto ou um arquivo depois do preço'); marcarAtendente(l); chamarAtendente(aviso, l, 'Mandou uma foto ou um arquivo. Veja se é o outro orçamento ou o exame');
   }
   // Bom lead que encerrou: não vai para Perdido nem para Arquivadas. Só as réguas continuam
   if (x.encerra) {
@@ -2230,12 +2229,14 @@ async function iaAtender(ck, leadId, msgId, reserva, n, dia) {
 // Imagem que veio quando o assunto é o exame. Parece raio-X ou tomografia, ou ficou a dúvida: segue como antes e o celular da clínica avisa.
 // Com certeza é outra coisa: diz com educação e pede o exame. Recusa no máximo 2 vezes; depois quem responde é a clínica.
 const IMAGENS = ['image/jpeg', 'image/png', 'image/webp'];
-async function verImagem(midia) {
+async function verImagem(midia, orcamento) {
   const info = await graph(`/${midia.id}`);
   if (Number(info.file_size) > 3.7e6) return null; // limite da IA
   const r = await fetch(info.url, { headers: { Authorization: `Bearer ${WA_TOKEN}` } });
-  return r.ok ? iaImagem(Buffer.from(await r.arrayBuffer()).toString('base64'), midia.mime) : null;
+  return r.ok ? iaImagem(Buffer.from(await r.arrayBuffer()).toString('base64'), midia.mime, orcamento) : null;
 }
+// Foto no lugar do outro orçamento: true quando com certeza não é um (Dr. Cádes, 01/01/2027, 17h35). Se a IA falhar ou demorar, vale como orçamento e o doutor confere
+const naoEOrcamento = midia => Promise.race([verImagem(midia, true), espera(9000)]).then(x => ['outra', 'boca'].includes(x?.tipo), e => { console.error('ia imagem', e.message); return false; });
 // Mandou várias fotos ou arquivos seguidos, e cada um chega numa chamada separada da Meta: só o primeiro recebe "Recebi!" (Dr. Cádes, 25/12/2026)
 const jaRecebi = c => { if (c.recebiEm && Date.now() - c.recebiEm < 30 * 60000) return true; c.recebiEm = Date.now(); return false; };
 async function fotoConferir(ck, leadId, foto, n, dia) {
@@ -2555,14 +2556,16 @@ async function receber(value) {
     const naoAgora = msgNova.botao === 'seguir|nao' && aCfg.ativo; // "Agora não" numa mensagem de follow-up (lib/seguir.js): só agradece
     if (naoAgora) { recusou = true; hist(l, 'Tocou em "Agora não"'); }
     const quieto = !!dispensa || naoAgora || agradeceu(conv, msgNova) && !noiteAssumida(conv); // agradeceu a despedida: não manda mais nada
-    // Ignora os botões e só escreve: pede para tocar (lib/botoes.js). Continuar traz de volta a pergunta que ficou sem resposta
+    // Ignora os botões e só escreve: o aviso da sirene e, em seguida, a pergunta que ficou sem resposta (lib/botoes.js)
     if (msgNova.botao && conv.noite?.toq) delete conv.noite.toq;
     const nova = naNova && !saiu && !fora && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && (noiteAtende(conv, l) || l.etapa === 'atendente' && !l.optout && !l.pid && !noiteAssumida(conv)) ? novaReceber(nCfg, conv, msgNova, quando) : null;
     const naConversa = !nova && !saiu && !voltou && !acabou && !despede && !quieto && !convite && !pan && !volta && !identidade && aCfg.ativo && !leadNovo && !conv.filtro && !!conv.noite && !(conv.noite.motivo && !conv.noite.motivo.m) && !conv.noite.plano && l.etapa !== 'pan_solicitada' && (madrugada || peloBotao || toque) && noiteAtende(conv, l);
-    const continuou = naConversa && querContinuar(conv, msgNova), semTocar = naConversa && !continuou && escreveuSemTocar(conv, msgNova) ? vezDoToque(conv, quando) : null;
+    const fotoErrada = naConversa && IMAGENS.includes(msgNova.midia?.mime) && iaLigada(cfg) && (conv.noite.orcNao || 0) < 2 && !faltaToque(conv) && !!caroSeguir(conv, msgNova, nCfg)?.estado?.foto && await naoEOrcamento(msgNova.midia);
+    if (fotoErrada) { conv.noite.orcNao = (conv.noite.orcNao || 0) + 1; hist(l, 'Mandou uma imagem que não é um orçamento: o sistema avisou e repetiu os botões'); }
+    const continuou = naConversa && querContinuar(conv, msgNova), semTocar = fotoErrada ? 'foto' : naConversa && !continuou && escreveuSemTocar(conv, msgNova) ? vezDoToque(conv, quando) : null;
     if (continuou) delete conv.noite.toq;
-    const retoma = continuou || semTocar === 'sotoque2' ? continuarAtendimento(nCfg, conv, msgNova, !naHora, continuou ? undefined : semTocar) : null;
-    if (semTocar) hist(l, semTocar === 'naocompreende' ? 'Terceira mensagem sem tocar nos botões: passou para o doutor' : 'Escreveu ou mandou áudio em vez de tocar: o sistema pediu para tocar nos botões');
+    const retoma = continuou || ['sotoque', 'foto'].includes(semTocar) ? continuarAtendimento(nCfg, conv, msgNova, !naHora, continuou ? undefined : fotoErrada ? 'naoorcamento' : 'nvaviso') : null;
+    if (semTocar && !fotoErrada) hist(l, semTocar === 'naocompreende' ? 'Terceira mensagem sem tocar nos botões: passou para o doutor' : 'Escreveu, mandou áudio ou foto em vez de tocar: saiu o aviso da sirene');
     const rot = nova ? null : continuou || semTocar !== null ? { muda: {}, ...(retoma ? { id: retoma.id, partes: retoma.partes } : semTocar ? { passo: semTocar } : { partes: [] }) } : !acabou && !despede && !quieto && !convite && !pan && !volta && !(conv.noite?.motivo && !conv.noite.motivo.m) && aCfg.ativo && !leadNovo && !conv.filtro && (madrugada || peloBotao || toque) && noiteAtende(conv, l) ? roteiroReceber(nCfg, conv, msgNova) : null;
     if (rot) {
       conv.noite = rot.noite || { ...conv.noite, ...rot.muda };
@@ -2725,7 +2728,7 @@ async function receber(value) {
     }
     if (m.type === 'text' && !leadNovo && !nova && !noiteMsg && !iaReserva && conv.noite && !conv.msgs.some(x => x.de === 'clinica' && x.status !== 'failed')) recebida.noMeio = true; // ver boasVindas
     // Pedimos o exame e veio uma imagem: antes de responder "Recebi!", vê se parece raio-X ou tomografia (fotoConferir)
-    if (!nova && !caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
+    if (!nova && semTocar === null && !caro && !convite && !leadNovo && !conv.filtro && aCfg.ativo && iaLigada(cfg) && IMAGENS.includes(msgNova.midia?.mime) && !l.optout && !l.pid && !noiteAssumida(conv)
       && (l.etapa === 'pan_solicitada' || (madrugada || peloBotao) && noiteAtende(conv, l) && (perguntouExame || ['pan', 'tomo'].includes(conv.noite?.perfil?.exame) || (conv.noite?.vistos || []).some(x => ['proximos', 'comecar', 'tenho', 'naotenho', 'naoexame', 'fotoboca'].includes(x))))) {
       foto = { id: m.id, midia: msgNova.midia, partes: noiteMsg, noite: noiteId, perguntou: perguntouExame, pan: l.etapa === 'pan_solicitada', aviso: { ...aviso } };
       noiteMsg = null; aviso.mudo = true;

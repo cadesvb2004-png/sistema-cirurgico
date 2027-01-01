@@ -186,6 +186,7 @@
     {"id": "pesqsegue", "titulo": "Só pesquisando: frase antes do nosso orçamento, para implante", "texto": "Segue abaixo o nosso orçamento referente ao tratamento com implante"},
     {"id": "pesqsegueprotocolo", "titulo": "Só pesquisando: frase antes do nosso orçamento, para protocolo", "texto": "Segue abaixo o nosso orçamento referente ao protocolo da arcada superior ou inferior. Caso você precise nas duas arcadas (superior e inferior), precisamos fazer outro orçamento"},
     {"id": "pesqfoto", "titulo": "Só pesquisando: tocou em Enviar orçamento (quando a foto chega, seu celular avisa)", "texto": "Pode tirar uma foto do orçamento e mandar para a gente por aqui"},
+    {"id": "naoorcamento", "titulo": "Convidamos a mandar o outro orçamento e veio uma imagem que não é um (os botões que ficaram sem resposta vêm em seguida)", "texto": "Recebi a sua imagem, mas ela não parece ser um orçamento\n\nPara continuar, toque em um dos botões abaixo"},
     {"id": "pesqsemfoto", "titulo": "Só pesquisando: tocou em Enviar orçamento, mas não tem o orçamento", "opcoes": ["verorc", "duvida"], "texto": "Sem problema! Como você prefere continuar?"},
     {"id": "pfantes", "chave": "pfantes3112b", "titulo": "Perguntou outra coisa antes de responder uma pergunta do roteiro (a pergunta vem em seguida)", "texto": "Vou te ajudar com isso! Antes, preciso que você toque em uma das opções abaixo"},
     {"id": "pftoque", "titulo": "Escreveu a resposta de uma pergunta do roteiro em vez de tocar no botão (a pergunta vem em seguida)", "texto": "Para eu preparar o seu orçamento, preciso que você toque em uma das opções abaixo"},
@@ -1128,8 +1129,6 @@
     },
     {"id": "atendente", "titulo": "Escreveu muita coisa sem perguntar nada e a conversa ficou confusa: oferece uma pessoa ou encerrar", "rotulos": {"fimja": "Encerrar"}, "opcoes": ["duvida", "fimja"], "texto": "Precisa de mais alguma ajuda?"},
     {"id": "falaratendente", "chave": "falaratendente3112b", "titulo": "Pediu para falar com uma pessoa: o celular da clínica avisa e o automático para nesta conversa", "texto": "Certo! Vou passar para o doutor\n\nAssim que possível, ele continua a conversa com você por aqui"},
-    {"id": "sotoque", "titulo": "Escreveu ou mandou áudio em vez de tocar, 1ª vez: pede para tocar nos botões", "rotulos": {"encerraratend": "Encerrar"}, "opcoes": ["seguiratend", "duvida", "encerraratend"], "texto": "Este é um atendimento automático. Para ser atendido, toque nos botões e evite escrever ou mandar áudio"},
-    {"id": "sotoque2", "titulo": "Escreveu ou mandou áudio de novo, 2ª vez: a pergunta que ele deixou sem resposta vem em seguida", "texto": "Para continuar o atendimento, toque em um dos botões abaixo"},
     {"id": "seguiratend", "titulo": "Tocou em Continuar depois desse aviso: a pergunta que ele deixou sem resposta vem em seguida", "texto": "Perfeito! Para continuar o atendimento, não esqueça de tocar nos botões"},
     {"id": "naocompreende", "chave": "naocompreende3112", "titulo": "3ª vez sem tocar nos botões: o automático para e passa para o doutor", "texto": "Estamos com dificuldade para entender as suas mensagens\n\nVou passar o seu atendimento para o doutor"},
     {"id": "naocompreendenoite", "chave": "naocompreendenoite3112", "titulo": "Não deu para compreender, de madrugada: passa para o atendente de manhã", "texto": "Estamos com dificuldade para entender as suas mensagens\n\nVou passar o seu atendimento para o doutor. De manhã ele continua a conversa com você por aqui"},
@@ -1341,13 +1340,8 @@
       "texto": "Obrigado pelo seu contato! Se mudar de ideia, é só me chamar por aqui. Ficamos à disposição"
     },
     {
-      "id": "nvarquivo",
-      "titulo": "Régua nova: mandou foto ou arquivo no meio das perguntas (a pergunta vem em seguida)",
-      "texto": "Recebi o seu arquivo, o doutor vai ver"
-    },
-    {
       "id": "nvaviso",
-      "titulo": "Régua nova: escreveu ou mandou áudio no meio das perguntas (a pergunta que faltou vem em seguida)",
+      "titulo": "Nas duas réguas: escreveu, mandou áudio ou foto em vez de tocar. A pergunta que ficou sem resposta vem em seguida",
       "texto": "🚨🚨🚨 *ATENÇÃO* 🚨🚨🚨\n*ESTE É UM ATENDIMENTO AUTOMÁTICO*\n*POR FAVOR, NÃO ESCREVA NADA E NEM MANDE ÁUDIO*\n*APENAS CLIQUE NOS BOTÕES* 👇"
     }
   ]
