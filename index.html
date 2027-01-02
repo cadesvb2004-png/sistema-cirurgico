@@ -24190,7 +24190,7 @@ async function mktWaAutoReler() {
 // Quadro "Valores e informações": o único lugar de onde o atendimento automático (botões e IA) tira preço e informação
 function mktInfo() {
   const p = mkt.infoPadrao, i = mkt.cfg?.madrugada?.info || {};
-  return p ? { valores: Fases.quadro(p.valores, i.valores), texto: i.texto ?? p.informacoes, agenda: i.agenda || p.agenda || [], em: Number(i.em) || 0 } : null;
+  return p ? { valores: Fases.quadro(p.valores, i.valores, i.em), texto: i.texto ?? p.informacoes, agenda: i.agenda || p.agenda || [], em: Number(i.em) || 0 } : null;
 }
 // Parcela do pacote completo no cartão, com a taxa da maquininha por cima e arredondada para o real inteiro de cima (mesma conta do lib/madrugada.js)
 const mktParcela = (avista, n) => Math.ceil(avista / (1 - (PRECO_CARTAO[n] || 0) / 100) / n - 1e-6);

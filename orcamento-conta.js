@@ -198,7 +198,7 @@
     r.maxBoletos = max;
     const parcela = (l, k) => {
       if (l.tabela?.[k]) return l.q * teto((l.tabela[k] - ctx.tarifa) * l.resta / l.de + ctx.tarifa);
-      // No prazo e na entrada do quadro, a parcela é a do quadro, com os centavos (R$ 479,90)
+      // No prazo e na entrada do quadro, a parcela é a do quadro, com os centavos (R$ 499,99)
       if (l.doQuadro && Math.abs(l.resta / l.q / fator(j, k) + ctx.tarifa - l.doQuadro) < 0.005) return l.q * l.doQuadro;
       if (!l.quadro) return (l.q || 1) * teto(l.resta / (l.q || 1) / fator(j, k) + ctx.tarifa);
       const base = teto(l.resta / n0);
