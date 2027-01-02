@@ -216,5 +216,12 @@
   }
   // Até quando dá para escrever de graça: 24 h da última mensagem dele, ou o prazo do anúncio
   const gratisAte = conv => Math.max((conv?.ultimaRecebidaEm || 0) + DIA, conv?.gratisAte || 0);
-  return { FASES, FIXAS, viuValor, temOrcamento, semOrcamento, natural, faseDe, nomeFase, disse, calorDe, novaPaga, QUALIDADES, qualidadeDe, vezDe, gratisAte };
+  // O quadro de valores: o que está no conhecimento-ia.json com o que o doutor salvou na tela por cima. Quadro salvo antes de 02/01/2027 (sem protProgMinimo)
+  // ainda guarda o boleto antigo do protocolo, R$ 2.500 + 18x R$ 499: nele vale o novo (Dr. Cádes, 01/01/2027, 23h52)
+  function quadro(padrao, salvo) {
+    const v = { ...padrao, ...(salvo || {}) };
+    if (salvo && !(salvo.protProgMinimo > 0) && salvo.protEntrada === 2500 && salvo.protParcela === 499) { v.protEntrada = padrao.protEntrada; v.protParcela = padrao.protParcela; }
+    return v;
+  }
+  return { quadro, FASES, FIXAS, viuValor, temOrcamento, semOrcamento, natural, faseDe, nomeFase, disse, calorDe, novaPaga, QUALIDADES, qualidadeDe, vezDe, gratisAte };
 });

@@ -85,7 +85,7 @@
   }
 
   // ctx: { valores (quadro do Marketing), taxas: { 1: 0.58, ... }, antigas (taxasDoLead, se ele já ouviu preço), tarifa, precos (config:orcamento) }
-  function calcularOpcao(op, todas, ctx) {
+  function calcularOpcao(op, todas, ctx, comum) { // comum: a entrada já cobre o mínimo do programado, e a conta é a do plano normal
     // A soma acompanha a entrada e o preço fechado que ele mudou nos orçamentos somados, se ela não tiver os seus
     const filhos = op.junta.map(n => todas[n - 1]).filter(Boolean);
     if (filhos.length && !op.itens.length && filhos.some(o => o.entrada > 0 && !op.entrada || o.total_pix > 0 && !op.total_pix || o.programado && !op.programado)) {
@@ -94,7 +94,9 @@
         total_pix: op.total_pix || (filhos.some(o => o.total_pix > 0) ? cent(rs.reduce((s, r) => s + r.pix, 0)) : 0),
         ...(filhos.some(o => o.programado) ? { programado: true, minimo: op.minimo || (rs.every(r => (r.minimo || r.entrada) > 0) ? cent(rs.reduce((s, r) => s + (r.minimo || r.entrada), 0)) : 0) } : {}) };
     }
-    const v = ctx.valores, j = v.boletoJuros / 100, precos = { ...PRECOS_PADRAO, ...(ctx.precos || {}) };
+    // No tratamento programado, o protocolo continua na conta de antes (começa com R$ 2.500 pagos, parcela base de R$ 499), até o doutor decidir como fica com a entrada de R$ 1.699
+    const v = op.programado && !comum && ctx.valores.protProgMinimo > 0 && ctx.valores.protProgParcela > 0 ? { ...ctx.valores, protEntrada: ctx.valores.protProgMinimo, protParcela: ctx.valores.protProgParcela } : ctx.valores;
+    const j = v.boletoJuros / 100, precos = { ...PRECOS_PADRAO, ...(ctx.precos || {}) };
     const origem = [...op.junta.flatMap(n => (todas[n - 1]?.itens || []).map((item, k) => ({ item, de: n - 1, k }))), ...op.itens.map((item, k) => ({ item, de: todas.indexOf(op), k }))];
     const avisos = [], faltas = [], linhas = [], grupos = {}; // cada linha: { ent: entrada, resta: o que vai para os boletos, max }
     const doQuadro = t => t.arcada && v.protocolo > 0 && v.protEntrada > 0 && v.protBoletos > 0 && v.protParcela > 0;
@@ -117,7 +119,7 @@
         return { ...base, pix: um * q, fonte: 'quadro' };
       }
       if (doQuadro(t)) { // o que vai para os boletos é o que dá a parcela do quadro no número de boletos do quadro
-        linhas.push({ prot: true, q, ent: v.protEntrada * q, resta: (v.protParcela - ctx.tarifa) * fator(j, v.protBoletos) * q, max: v.protBoletos });
+        linhas.push({ prot: true, q, ent: v.protEntrada * q, resta: (v.protParcela - ctx.tarifa) * fator(j, v.protBoletos) * q, max: v.protBoletos, doQuadro: v.protParcela });
         return { ...base, pix: v.protocolo * q, noCartao: temCartao(v) ? q : 0, fonte: 'quadro' };
       }
       if (etapa) { // a parcela de 6 e a de 12 são fechadas; "de" guarda o financiado, para ajustar se a entrada mudar
@@ -170,11 +172,15 @@
     r.entradaNormal = normal;
     // Tratamento programado (Dr. Cádes, 30/12/2026): entrada menor, e o tratamento só começa quando a entrada e os boletos pagos completam
     // a entrada mínima. Ele não recebe nem um centavo a menos: o que falta da entrada é financiado no mesmo prazo, com os juros, e somado à parcela do plano normal.
-    let prog = !!op.programado;
+    const prog = !!op.programado && !comum;
     if (prog) {
       if (!(op.minimo > 0) && linhas.some(l => l.semEntrada)) { r.semBoleto = 'Tratamento programado: diga com quanto pago o tratamento pode começar.'; return r; }
       if (!(op.entrada > 0)) { r.semBoleto = 'Tratamento programado: diga quanto o paciente dá de entrada.'; r.pedeEntrada = true; return r; }
-      if (op.entrada >= (op.minimo || normal)) { prog = false; avisos.push(`A entrada já cobre o mínimo para começar (${brl(op.minimo || normal)}): ficou como orçamento comum.`); }
+      if (op.entrada >= (op.minimo || normal)) { // já cobre o mínimo: é o orçamento comum, com a entrada e a parcela do plano normal
+        const r2 = calcularOpcao(op, todas, ctx, true);
+        r2.avisos.push(`A entrada já cobre o mínimo para começar (${brl(op.minimo || normal)}): ficou como orçamento comum.`);
+        return r2;
+      }
     }
     const pedida = prog ? op.minimo || 0 : op.entrada;
     let tirar = (pedida > 0 ? pedida - normal : 0) + (op.total_pix > 0 ? soma - op.total_pix : 0);
@@ -186,12 +192,14 @@
     if (!pedida && linhas.some(l => l.semEntrada)) { r.entrada = 0; r.semBoleto = 'Diga o valor da entrada para eu calcular o boleto.'; r.pedeEntrada = true; return r; }
     const financiadas = linhas.filter(l => l.resta > 0.004);
     if (!financiadas.length) { r.semBoleto = 'O valor inteiro ficou na entrada. Diga uma entrada menor para ter boletos.'; r.pedeEntrada = true; return r; }
-    if (pedida > 0 && pedida < normal && !linhas.some(l => l.semEntrada)) avisos.push(`A entrada está abaixo da normal (${brl(normal)}), que cobre os custos do começo.`);
+    if (pedida > 0 && pedida < normal && !linhas.some(l => l.semEntrada)) avisos.push(`A entrada está abaixo da normal (${brl(normal)})${linhas.some(l => l.prot) ? '' : ', que cobre os custos do começo'}.`);
     const outras = financiadas.filter(l => !l.prot); // com outro tratamento junto, vale o limite dele: os 18 boletos são só do protocolo
     const max = Math.max(...(outras.length ? outras : financiadas).map(l => l.max)), n0 = v.boletos;
     r.maxBoletos = max;
     const parcela = (l, k) => {
       if (l.tabela?.[k]) return l.q * teto((l.tabela[k] - ctx.tarifa) * l.resta / l.de + ctx.tarifa);
+      // No prazo e na entrada do quadro, a parcela é a do quadro, com os centavos (R$ 479,90)
+      if (l.doQuadro && Math.abs(l.resta / l.q / fator(j, k) + ctx.tarifa - l.doQuadro) < 0.005) return l.q * l.doQuadro;
       if (!l.quadro) return (l.q || 1) * teto(l.resta / (l.q || 1) / fator(j, k) + ctx.tarifa);
       const base = teto(l.resta / n0);
       return k <= n0 ? teto(l.resta / k) : teto((base - ctx.tarifa) * fator(j, n0) / fator(j, k) + ctx.tarifa);
@@ -204,7 +212,7 @@
     }
     const prazos = op.boletos.length ? op.boletos : prog ? [12, MAX_PROGRAMADO] : financiadas.every(l => l.tabela) ? [6, 12] : [max]; // programado: 12 e 18 sempre que ele não disser outro prazo
     for (const k of prog ? [...new Set(prazos.map(k => Math.min(k, MAX_PROGRAMADO)))] : prazos) {
-      let p = financiadas.reduce((s, l) => s + parcela(l, k), 0);
+      let p = cent(financiadas.reduce((s, l) => s + parcela(l, k), 0));
       if (prog) p = teto(p + falta / fator(j, k));
       r.boletos.push({ k, parcela: p, total: cent(r.entrada + p * k), ...(prog ? { inicio: Math.min(k, Math.ceil(falta / p)) } : {}) });
       if (etapas && k !== 6 && k !== 12) avisos.push(`Nas etapas do protocolo você só oferece 6 ou 12 boletos; em ${k} a parcela é calculada com os juros.`);
