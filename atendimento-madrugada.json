@@ -1298,6 +1298,11 @@
       "texto": "{oque}\n\nNo cartão de crédito:\n{parcelas}\n\nSe você quiser dar uma entrada no Pix para diminuir as parcelas, também é possível"
     },
     {
+      "id": "protjaneiro",
+      "titulo": "Nas duas réguas: logo abaixo do preço do protocolo no boleto, até 31/01/2027. Depois dessa data, some sozinha",
+      "texto": "Condição para quem fechar em janeiro"
+    },
+    {
       "id": "nvprecoboleto",
       "titulo": "Régua nova: preço no boleto",
       "texto": "{oque}\n\nNo boleto:\nEntrada de {nventrada} + {nvboletos}"
